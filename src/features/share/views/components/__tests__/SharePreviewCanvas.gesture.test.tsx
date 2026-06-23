@@ -49,6 +49,7 @@ class MockGestureBuilder {
 const mockPanGestures: MockGestureBuilder[] = [];
 const mockPinchGestures: MockGestureBuilder[] = [];
 const mockRotationGestures: MockGestureBuilder[] = [];
+const mockSpumSkiaCharacterSurface = jest.fn();
 
 jest.mock('react-native-worklets', () => ({
   createSerializable: <T,>(value: T) => value,
@@ -120,6 +121,18 @@ jest.mock('../DraggableStat', () => ({
 jest.mock('../DraggableRouteMap', () => ({
   DraggableRouteMap: () => null,
 }));
+
+jest.mock('~/features/character/components/SpumSkiaCharacterSurface', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+
+  return {
+    SpumSkiaCharacterSurface: (props: unknown) => {
+      mockSpumSkiaCharacterSurface(props);
+      return React.createElement(View, { testID: 'mock-spum-skia-character-surface' });
+    },
+  };
+});
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const PREVIEW_WIDTH = SCREEN_WIDTH - 32;
@@ -336,5 +349,49 @@ describe('SharePreviewCanvas gesture sync', () => {
     });
 
     expect(onCharacterRotationChange).toHaveBeenLastCalledWith(55);
+  });
+
+  it('renders an inline JS character surface for export captures when requested', () => {
+    const { getByTestId } = render(
+      <SharePreviewCanvas
+        statElements={[]}
+        onStatTransformChange={jest.fn()}
+        runningData={runningData}
+        characterTransform={{ x: 0.5, y: 0.5, scale: 1 }}
+        avatarVisible
+        interactive={false}
+        renderInlineJsCharacterSurface
+      />
+    );
+
+    const inlineSurface = getByTestId('share-inline-js-character-surface');
+    expect(inlineSurface).toBeTruthy();
+    expect(inlineSurface.props.nativeID).toBe('share-inline-js-character-surface');
+    expect(inlineSurface.props.collapsable).toBe(false);
+    expect(mockSpumSkiaCharacterSurface).toHaveBeenCalledWith(
+      expect.objectContaining({
+        width: PREVIEW_WIDTH,
+        height: PREVIEW_HEIGHT,
+        autoAdvanceAnimation: false,
+        registerCaptureProvider: false,
+      })
+    );
+  });
+
+  it('does not render an inline JS character surface when the avatar is hidden', () => {
+    const { queryByTestId } = render(
+      <SharePreviewCanvas
+        statElements={[]}
+        onStatTransformChange={jest.fn()}
+        runningData={runningData}
+        characterTransform={{ x: 0.5, y: 0.5, scale: 1 }}
+        avatarVisible={false}
+        interactive={false}
+        renderInlineJsCharacterSurface
+      />
+    );
+
+    expect(queryByTestId('share-inline-js-character-surface')).toBeNull();
+    expect(mockSpumSkiaCharacterSurface).not.toHaveBeenCalled();
   });
 });

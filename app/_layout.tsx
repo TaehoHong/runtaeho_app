@@ -6,7 +6,8 @@ import { AuthProvider } from '~/providers/AuthProvider';
 import { AppStateProvider } from '~/providers/AppStateProvider';
 import { UpdateProvider } from '~/features/updates';
 import { ForceUpdateProvider } from '~/features/forceUpdate';
-import { GlobalUnityHost } from '~/features/unity/components/GlobalUnityHost';
+import { GlobalCharacterHost } from '~/features/character/components/GlobalCharacterHost';
+import { CharacterRuntimeSmokeOverlay } from '~/features/character/components/CharacterRuntimeSmokeOverlay';
 import { initializeSentry, Sentry } from '~/config/sentry';
 import { ErrorBoundary } from '~/shared/components/ErrorBoundary';
 import { GREY } from '~/shared/styles';
@@ -45,7 +46,7 @@ function RootLayout() {
                 autoDownload={false}
               >
                 <View style={{ flex: 1, backgroundColor: GREY.WHITE }}>
-                  <GlobalUnityHost />
+                  <GlobalCharacterHost />
                   <Stack>
                     <Stack.Screen
                       name="index"
@@ -102,6 +103,7 @@ function RootLayout() {
                       }}
                     />
                   </Stack>
+                  <CharacterRuntimeSmokeOverlay />
                   {isShareEntryTransitionActive && (
                     <View
                       pointerEvents="none"

@@ -5,7 +5,7 @@ import { useAuthStore } from '~/features';
 import { useUserStore } from '~/stores/user/userStore';
 import { pointService } from '~/features/point/services/pointService';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { unityService } from '~/features/unity/services/UnityService';
+import { getCharacterRuntime } from '~/features/character';
 import type { Item } from '~/features/avatar';
 
 interface AppStateProviderProps {
@@ -127,7 +127,7 @@ export const AppStateProvider: React.FC<AppStateProviderProps> = ({ children }) 
     console.log('🎮 [AppStateProvider] Checking Unity connection...');
 
     try {
-      const result = await unityService.recoverConnection();
+      const result = await getCharacterRuntime().recoverConnection();
       console.log('✅ [AppStateProvider] Unity connection checked:', result);
     } catch (error) {
       console.error('❌ [AppStateProvider] Unity check failed:', error);
@@ -148,21 +148,22 @@ export const AppStateProvider: React.FC<AppStateProviderProps> = ({ children }) 
     // ★ 5분 이상 백그라운드 시 Unity 상태 강제 리셋 + 아바타 재적용
     if (backgroundDuration > BACKGROUND_SYNC_THRESHOLD_SECONDS) {
       console.log('🎮 [AppStateProvider] 5분 이상 백그라운드 - Unity 상태 리셋');
+      const characterRuntime = getCharacterRuntime();
 
       // 1. Store 상태 리셋 + Native 동기화
-      await unityService.resetReadyAndResync();
+      await characterRuntime.resetReadyAndResync();
 
       // 2. 사용자 데이터 동기화
       await syncUserDataFromServer();
 
       // 3. Unity 재초기화 완료 후 아바타 재적용
-      await unityService.runWhenReady(async () => {
+      await characterRuntime.runWhenReady(async () => {
         try {
           const currentState = useUserStore.getState();
           const items = Object.values(currentState.equippedItems).filter(
             (item): item is Item => !!item
           );
-          const syncResult = await unityService.syncAvatar(items, currentState.hairColor, {
+          const syncResult = await characterRuntime.syncAvatar(items, currentState.hairColor, {
             waitForReady: false,
           });
           console.log(

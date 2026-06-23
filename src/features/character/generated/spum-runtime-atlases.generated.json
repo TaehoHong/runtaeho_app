@@ -1,0 +1,2926 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "unityProject": "RunTaehoUnity"
+  },
+  "atlasPolicy": {
+    "type": "category-horizontal-shelf",
+    "paddingPixels": 1
+  },
+  "atlases": [
+    {
+      "category": "Armor",
+      "bundledPath": "atlases/armor.png",
+      "imageCount": 12,
+      "size": {
+        "width": 391,
+        "height": 32
+      },
+      "sprites": [
+        {
+          "image": "Assets/05.Resource/Armor/New_Armor_01.png",
+          "sourceMeta": "Assets/05.Resource/Armor/New_Armor_01.png.meta",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Armor",
+              "name": "New_Armor_01",
+              "guid": "49278b333c23b464fbe87f4618639aa0"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Armor/New_Armor_02.png",
+          "sourceMeta": "Assets/05.Resource/Armor/New_Armor_02.png.meta",
+          "rect": {
+            "x": 33,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Armor",
+              "name": "New_Armor_02",
+              "guid": "7c5a293137726445abd2b50a8922119b"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Armor/New_Armor_03.png",
+          "sourceMeta": "Assets/05.Resource/Armor/New_Armor_03.png.meta",
+          "rect": {
+            "x": 66,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Armor",
+              "name": "New_Armor_03",
+              "guid": "8ba3b6e1f45dc4bc994e67fb1591c169"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Armor/New_Armor_04.png",
+          "sourceMeta": "Assets/05.Resource/Armor/New_Armor_04.png.meta",
+          "rect": {
+            "x": 99,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Armor",
+              "name": "New_Armor_04",
+              "guid": "a0f407e4c5e1341129d8309f3c87e53c"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Armor/New_Armor_05.png",
+          "sourceMeta": "Assets/05.Resource/Armor/New_Armor_05.png.meta",
+          "rect": {
+            "x": 132,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Armor",
+              "name": "New_Armor_05",
+              "guid": "303412e2e31364d52aa2381383ffc211"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Armor/New_Armor_06.png",
+          "sourceMeta": "Assets/05.Resource/Armor/New_Armor_06.png.meta",
+          "rect": {
+            "x": 165,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Armor",
+              "name": "New_Armor_06",
+              "guid": "7837b3161c8b7477e9711cb259036797"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Armor/New_Armor_07.png",
+          "sourceMeta": "Assets/05.Resource/Armor/New_Armor_07.png.meta",
+          "rect": {
+            "x": 198,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Armor",
+              "name": "New_Armor_07",
+              "guid": "cdf6ea08334f54b81b8e1bfb81a896c7"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Armor/New_Armor_08.png",
+          "sourceMeta": "Assets/05.Resource/Armor/New_Armor_08.png.meta",
+          "rect": {
+            "x": 231,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Armor",
+              "name": "New_Armor_08",
+              "guid": "f5bfb7e5e8f8d482a8209d1f2f91e467"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Armor/New_Armor_09.png",
+          "sourceMeta": "Assets/05.Resource/Armor/New_Armor_09.png.meta",
+          "rect": {
+            "x": 264,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Armor",
+              "name": "New_Armor_09",
+              "guid": "e0f672d1760234cecaebc26bc4c22b6e"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Armor/New_Armor_10.png",
+          "sourceMeta": "Assets/05.Resource/Armor/New_Armor_10.png.meta",
+          "rect": {
+            "x": 297,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Armor",
+              "name": "New_Armor_10",
+              "guid": "b4bf5105033e04d45baa948da8b503b0"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Armor/New_Armor_12.png",
+          "sourceMeta": "Assets/05.Resource/Armor/New_Armor_12.png.meta",
+          "rect": {
+            "x": 330,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Armor",
+              "name": "New_Armor_12",
+              "guid": "fa1984f46ef804b5b814b834d6b8c754"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Armor/Normal_Armor1.png",
+          "sourceMeta": "Assets/05.Resource/Armor/Normal_Armor1.png.meta",
+          "rect": {
+            "x": 363,
+            "y": 0,
+            "width": 28,
+            "height": 12
+          },
+          "sourceSize": {
+            "width": 28,
+            "height": 12
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Armor",
+              "name": "Normal_Armor1",
+              "guid": "8e2ee760cea01a640bf6b790a349b6be"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": "Base",
+      "bundledPath": "atlases/base.png",
+      "imageCount": 3,
+      "size": {
+        "width": 28,
+        "height": 31
+      },
+      "sprites": [
+        {
+          "image": "Assets/SPUM/Resources/Addons/Legacy/0_Unit/0_Sprite/0_Eye/Eye_Close.png",
+          "sourceMeta": "Assets/SPUM/Resources/Addons/Legacy/0_Unit/0_Sprite/0_Eye/Eye_Close.png.meta",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 4,
+            "height": 1
+          },
+          "sourceSize": {
+            "width": 4,
+            "height": 1
+          },
+          "usages": [
+            {
+              "type": "prefab-sprite",
+              "prefab": "Assets/SPUM/Resources/Units/SPUM_20241224155507762.prefab",
+              "nodePath": "UnitRoot/Root/BodySet/P_Body/HeadSet/P_Head/P_Eye/P_LClose/PivotFront/Front",
+              "guid": "36f759892f0769b42aeec738b5a2fce9",
+              "fileID": "-659639939"
+            },
+            {
+              "type": "prefab-sprite",
+              "prefab": "Assets/SPUM/Resources/Units/SPUM_20241224155507762.prefab",
+              "nodePath": "UnitRoot/Root/BodySet/P_Body/HeadSet/P_Head/P_Eye/P_RClose/PivotFront/Front",
+              "guid": "36f759892f0769b42aeec738b5a2fce9",
+              "fileID": "-659639939"
+            },
+            {
+              "type": "prefab-sprite",
+              "prefab": "Assets/SPUM/Resources/Units/SPUM_20250518141313488.prefab",
+              "nodePath": "UnitRoot/Root/BodySet/P_Body/HeadSet/P_Head/P_Eye/P_LClose/PivotFront/Front",
+              "guid": "36f759892f0769b42aeec738b5a2fce9",
+              "fileID": "-659639939"
+            },
+            {
+              "type": "prefab-sprite",
+              "prefab": "Assets/SPUM/Resources/Units/SPUM_20250518141313488.prefab",
+              "nodePath": "UnitRoot/Root/BodySet/P_Body/HeadSet/P_Head/P_Eye/P_RClose/PivotFront/Front",
+              "guid": "36f759892f0769b42aeec738b5a2fce9",
+              "fileID": "-659639939"
+            }
+          ]
+        },
+        {
+          "image": "Assets/SPUM/Resources/Addons/Legacy/0_Unit/0_Sprite/0_Eye/Eye0.png",
+          "sourceMeta": "Assets/SPUM/Resources/Addons/Legacy/0_Unit/0_Sprite/0_Eye/Eye0.png.meta",
+          "rect": {
+            "x": 5,
+            "y": 0,
+            "width": 1,
+            "height": 3
+          },
+          "sourceSize": {
+            "width": 1,
+            "height": 3
+          },
+          "usages": [
+            {
+              "type": "prefab-sprite",
+              "prefab": "Assets/SPUM/Resources/Units/SPUM_20241224155507762.prefab",
+              "nodePath": "UnitRoot/Root/BodySet/P_Body/HeadSet/P_Head/P_Eye/P_LEye/PivotBack/Back",
+              "guid": "e2579aadb18ab4cf1b2461fb9e0f0cdf",
+              "fileID": "-7692467856717486879"
+            },
+            {
+              "type": "prefab-sprite",
+              "prefab": "Assets/SPUM/Resources/Units/SPUM_20241224155507762.prefab",
+              "nodePath": "UnitRoot/Root/BodySet/P_Body/HeadSet/P_Head/P_Eye/P_LEye/PivotFront/Front",
+              "guid": "e2579aadb18ab4cf1b2461fb9e0f0cdf",
+              "fileID": "-227387616865308203"
+            },
+            {
+              "type": "prefab-sprite",
+              "prefab": "Assets/SPUM/Resources/Units/SPUM_20241224155507762.prefab",
+              "nodePath": "UnitRoot/Root/BodySet/P_Body/HeadSet/P_Head/P_Eye/P_REye/PivotBack/Back",
+              "guid": "e2579aadb18ab4cf1b2461fb9e0f0cdf",
+              "fileID": "-7692467856717486879"
+            },
+            {
+              "type": "prefab-sprite",
+              "prefab": "Assets/SPUM/Resources/Units/SPUM_20241224155507762.prefab",
+              "nodePath": "UnitRoot/Root/BodySet/P_Body/HeadSet/P_Head/P_Eye/P_REye/PivotFront/Front",
+              "guid": "e2579aadb18ab4cf1b2461fb9e0f0cdf",
+              "fileID": "-227387616865308203"
+            },
+            {
+              "type": "prefab-sprite",
+              "prefab": "Assets/SPUM/Resources/Units/SPUM_20250518141313488.prefab",
+              "nodePath": "UnitRoot/Root/BodySet/P_Body/HeadSet/P_Head/P_Eye/P_LEye/PivotBack/Back",
+              "guid": "e2579aadb18ab4cf1b2461fb9e0f0cdf",
+              "fileID": "-7692467856717486879"
+            },
+            {
+              "type": "prefab-sprite",
+              "prefab": "Assets/SPUM/Resources/Units/SPUM_20250518141313488.prefab",
+              "nodePath": "UnitRoot/Root/BodySet/P_Body/HeadSet/P_Head/P_Eye/P_LEye/PivotFront/Front",
+              "guid": "e2579aadb18ab4cf1b2461fb9e0f0cdf",
+              "fileID": "-227387616865308203"
+            },
+            {
+              "type": "prefab-sprite",
+              "prefab": "Assets/SPUM/Resources/Units/SPUM_20250518141313488.prefab",
+              "nodePath": "UnitRoot/Root/BodySet/P_Body/HeadSet/P_Head/P_Eye/P_REye/PivotBack/Back",
+              "guid": "e2579aadb18ab4cf1b2461fb9e0f0cdf",
+              "fileID": "-7692467856717486879"
+            },
+            {
+              "type": "prefab-sprite",
+              "prefab": "Assets/SPUM/Resources/Units/SPUM_20250518141313488.prefab",
+              "nodePath": "UnitRoot/Root/BodySet/P_Body/HeadSet/P_Head/P_Eye/P_REye/PivotFront/Front",
+              "guid": "e2579aadb18ab4cf1b2461fb9e0f0cdf",
+              "fileID": "-227387616865308203"
+            }
+          ]
+        },
+        {
+          "image": "Assets/SPUM/Resources/Addons/Legacy/0_Unit/0_Sprite/1_Body/Human_1.png",
+          "sourceMeta": "Assets/SPUM/Resources/Addons/Legacy/0_Unit/0_Sprite/1_Body/Human_1.png.meta",
+          "rect": {
+            "x": 7,
+            "y": 0,
+            "width": 21,
+            "height": 31
+          },
+          "sourceSize": {
+            "width": 21,
+            "height": 31
+          },
+          "usages": [
+            {
+              "type": "prefab-sprite",
+              "prefab": "Assets/SPUM/Resources/Units/SPUM_20241224155507762.prefab",
+              "nodePath": "UnitRoot/Root/BodySet/P_Body/ArmSet/ArmL/P_LArm/P_Arm/20_L_Arm",
+              "guid": "d24756e433435b249be5737019648d69",
+              "fileID": "5223213533427645220"
+            },
+            {
+              "type": "prefab-sprite",
+              "prefab": "Assets/SPUM/Resources/Units/SPUM_20241224155507762.prefab",
+              "nodePath": "UnitRoot/Root/BodySet/P_Body/ArmSet/ArmR/P_RArm/P_Arm/-20_R_Arm",
+              "guid": "d24756e433435b249be5737019648d69",
+              "fileID": "2554473656886179314"
+            },
+            {
+              "type": "prefab-sprite",
+              "prefab": "Assets/SPUM/Resources/Units/SPUM_20241224155507762.prefab",
+              "nodePath": "UnitRoot/Root/BodySet/P_Body/Body",
+              "guid": "d24756e433435b249be5737019648d69",
+              "fileID": "2792606791867966216"
+            },
+            {
+              "type": "prefab-sprite",
+              "prefab": "Assets/SPUM/Resources/Units/SPUM_20241224155507762.prefab",
+              "nodePath": "UnitRoot/Root/BodySet/P_Body/HeadSet/P_Head/P_Head/5_Head",
+              "guid": "d24756e433435b249be5737019648d69",
+              "fileID": "3923885903126733222"
+            },
+            {
+              "type": "prefab-sprite",
+              "prefab": "Assets/SPUM/Resources/Units/SPUM_20241224155507762.prefab",
+              "nodePath": "UnitRoot/Root/P_LFoot/_3L_Foot",
+              "guid": "d24756e433435b249be5737019648d69",
+              "fileID": "1583482623376728253"
+            },
+            {
+              "type": "prefab-sprite",
+              "prefab": "Assets/SPUM/Resources/Units/SPUM_20241224155507762.prefab",
+              "nodePath": "UnitRoot/Root/P_RFoot/_12R_Foot",
+              "guid": "d24756e433435b249be5737019648d69",
+              "fileID": "5053251350606442050"
+            },
+            {
+              "type": "prefab-sprite",
+              "prefab": "Assets/SPUM/Resources/Units/SPUM_20250518141313488.prefab",
+              "nodePath": "UnitRoot/Root/BodySet/P_Body/ArmSet/ArmL/P_LArm/P_Arm/20_L_Arm",
+              "guid": "d24756e433435b249be5737019648d69",
+              "fileID": "5223213533427645220"
+            },
+            {
+              "type": "prefab-sprite",
+              "prefab": "Assets/SPUM/Resources/Units/SPUM_20250518141313488.prefab",
+              "nodePath": "UnitRoot/Root/BodySet/P_Body/ArmSet/ArmR/P_RArm/P_Arm/-20_R_Arm",
+              "guid": "d24756e433435b249be5737019648d69",
+              "fileID": "2554473656886179314"
+            },
+            {
+              "type": "prefab-sprite",
+              "prefab": "Assets/SPUM/Resources/Units/SPUM_20250518141313488.prefab",
+              "nodePath": "UnitRoot/Root/BodySet/P_Body/Body",
+              "guid": "d24756e433435b249be5737019648d69",
+              "fileID": "2792606791867966216"
+            },
+            {
+              "type": "prefab-sprite",
+              "prefab": "Assets/SPUM/Resources/Units/SPUM_20250518141313488.prefab",
+              "nodePath": "UnitRoot/Root/BodySet/P_Body/HeadSet/P_Head/P_Head/5_Head",
+              "guid": "d24756e433435b249be5737019648d69",
+              "fileID": "3923885903126733222"
+            },
+            {
+              "type": "prefab-sprite",
+              "prefab": "Assets/SPUM/Resources/Units/SPUM_20250518141313488.prefab",
+              "nodePath": "UnitRoot/Root/P_LFoot/_3L_Foot",
+              "guid": "d24756e433435b249be5737019648d69",
+              "fileID": "1583482623376728253"
+            },
+            {
+              "type": "prefab-sprite",
+              "prefab": "Assets/SPUM/Resources/Units/SPUM_20250518141313488.prefab",
+              "nodePath": "UnitRoot/Root/P_RFoot/_12R_Foot",
+              "guid": "d24756e433435b249be5737019648d69",
+              "fileID": "5053251350606442050"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": "Cloth",
+      "bundledPath": "atlases/cloth.png",
+      "imageCount": 13,
+      "size": {
+        "width": 422,
+        "height": 32
+      },
+      "sprites": [
+        {
+          "image": "Assets/05.Resource/Cloth/New_Cloth_01.png",
+          "sourceMeta": "Assets/05.Resource/Cloth/New_Cloth_01.png.meta",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Cloth",
+              "name": "New_Cloth_01",
+              "guid": "0aba1c3d9e6814991b93ff6a9540656b"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Cloth/New_Cloth_02.png",
+          "sourceMeta": "Assets/05.Resource/Cloth/New_Cloth_02.png.meta",
+          "rect": {
+            "x": 33,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Cloth",
+              "name": "New_Cloth_02",
+              "guid": "d1bc3ad920b0d41c5b5d8aff14f0dee9"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Cloth/New_Cloth_03.png",
+          "sourceMeta": "Assets/05.Resource/Cloth/New_Cloth_03.png.meta",
+          "rect": {
+            "x": 66,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Cloth",
+              "name": "New_Cloth_03",
+              "guid": "20826ee5fbaa8418b93e6ece5f885b00"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Cloth/New_Cloth_04.png",
+          "sourceMeta": "Assets/05.Resource/Cloth/New_Cloth_04.png.meta",
+          "rect": {
+            "x": 99,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Cloth",
+              "name": "New_Cloth_04",
+              "guid": "d6b31bb9a1263457d996d905401b4217"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Cloth/New_Cloth_05.png",
+          "sourceMeta": "Assets/05.Resource/Cloth/New_Cloth_05.png.meta",
+          "rect": {
+            "x": 132,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Cloth",
+              "name": "New_Cloth_05",
+              "guid": "dacd5b318f89e48bd97879d660685938"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Cloth/New_Cloth_06.png",
+          "sourceMeta": "Assets/05.Resource/Cloth/New_Cloth_06.png.meta",
+          "rect": {
+            "x": 165,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Cloth",
+              "name": "New_Cloth_06",
+              "guid": "119a166f9da694dd4834e556f1c65f76"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Cloth/New_Cloth_07.png",
+          "sourceMeta": "Assets/05.Resource/Cloth/New_Cloth_07.png.meta",
+          "rect": {
+            "x": 198,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Cloth",
+              "name": "New_Cloth_07",
+              "guid": "873ea45df537d45c48be3a02632e6f2e"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Cloth/New_Cloth_08.png",
+          "sourceMeta": "Assets/05.Resource/Cloth/New_Cloth_08.png.meta",
+          "rect": {
+            "x": 231,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Cloth",
+              "name": "New_Cloth_08",
+              "guid": "7e3224cd6fc3145d691ec45fdc8265fb"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Cloth/New_Cloth_09.png",
+          "sourceMeta": "Assets/05.Resource/Cloth/New_Cloth_09.png.meta",
+          "rect": {
+            "x": 264,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Cloth",
+              "name": "New_Cloth_09",
+              "guid": "91837876145ff43d4a8e8f457b708199"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Cloth/New_Cloth_10.png",
+          "sourceMeta": "Assets/05.Resource/Cloth/New_Cloth_10.png.meta",
+          "rect": {
+            "x": 297,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Cloth",
+              "name": "New_Cloth_10",
+              "guid": "ad98517497e964b00add5977d2257a7a"
+            },
+            {
+              "type": "prefab-sprite",
+              "prefab": "Assets/SPUM/Resources/Units/SPUM_20250518141313488.prefab",
+              "nodePath": "UnitRoot/Root/BodySet/P_Body/ArmSet/ArmL/P_LArm/P_Arm/20_L_Arm/P_LCArm/21_LCArm",
+              "guid": "ad98517497e964b00add5977d2257a7a",
+              "fileID": "-5800836446433278925"
+            },
+            {
+              "type": "prefab-sprite",
+              "prefab": "Assets/SPUM/Resources/Units/SPUM_20250518141313488.prefab",
+              "nodePath": "UnitRoot/Root/BodySet/P_Body/ArmSet/ArmR/P_RArm/P_Arm/-20_R_Arm/P_RCArm/-19_RCArm",
+              "guid": "ad98517497e964b00add5977d2257a7a",
+              "fileID": "3763680570071632466"
+            },
+            {
+              "type": "prefab-sprite",
+              "prefab": "Assets/SPUM/Resources/Units/SPUM_20250518141313488.prefab",
+              "nodePath": "UnitRoot/Root/BodySet/P_Body/Body/P_ClothBody/ClothBody",
+              "guid": "ad98517497e964b00add5977d2257a7a",
+              "fileID": "4207501386822081471"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Cloth/New_Cloth_11.png",
+          "sourceMeta": "Assets/05.Resource/Cloth/New_Cloth_11.png.meta",
+          "rect": {
+            "x": 330,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Cloth",
+              "name": "New_Cloth_11",
+              "guid": "5ed80003cb7f545ab87b7c0b79ad2eed"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Cloth/New_Cloth_12.png",
+          "sourceMeta": "Assets/05.Resource/Cloth/New_Cloth_12.png.meta",
+          "rect": {
+            "x": 363,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Cloth",
+              "name": "New_Cloth_12",
+              "guid": "42d85c8a42d3e427c972183183efd4f9"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Cloth/Normal_Cloth1.png",
+          "sourceMeta": "Assets/05.Resource/Cloth/Normal_Cloth1.png.meta",
+          "rect": {
+            "x": 396,
+            "y": 0,
+            "width": 26,
+            "height": 13
+          },
+          "sourceSize": {
+            "width": 26,
+            "height": 13
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Cloth",
+              "name": "Normal_Cloth1",
+              "guid": "d0fda40ef2eb1ab4f945e56bc4020f8b"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": "Ect",
+      "bundledPath": "atlases/ect.png",
+      "imageCount": 1,
+      "size": {
+        "width": 1024,
+        "height": 1024
+      },
+      "sprites": [
+        {
+          "image": "Assets/SPUM/Basic_Resources/Ect/Shadow.png",
+          "sourceMeta": "Assets/SPUM/Basic_Resources/Ect/Shadow.png.meta",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 1024,
+            "height": 1024
+          },
+          "sourceSize": {
+            "width": 1024,
+            "height": 1024
+          },
+          "usages": [
+            {
+              "type": "prefab-sprite",
+              "prefab": "Assets/SPUM/Resources/Units/SPUM_20241224155507762.prefab",
+              "nodePath": "UnitRoot/Shadow/Shadow",
+              "guid": "acb3bfd86ae6c41b084245f578292734",
+              "fileID": "21300000"
+            },
+            {
+              "type": "prefab-sprite",
+              "prefab": "Assets/SPUM/Resources/Units/SPUM_20250518141313488.prefab",
+              "nodePath": "UnitRoot/Shadow/Shadow",
+              "guid": "acb3bfd86ae6c41b084245f578292734",
+              "fileID": "21300000"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": "Hair",
+      "bundledPath": "atlases/hair.png",
+      "imageCount": 33,
+      "size": {
+        "width": 902,
+        "height": 32
+      },
+      "sprites": [
+        {
+          "image": "Assets/05.Resource/Hair/New_Hair_01.png",
+          "sourceMeta": "Assets/05.Resource/Hair/New_Hair_01.png.meta",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Hair",
+              "name": "New_Hair_01",
+              "guid": "a04f720901d7e40daa3a509c2ba96a0c"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Hair/New_Hair_02.png",
+          "sourceMeta": "Assets/05.Resource/Hair/New_Hair_02.png.meta",
+          "rect": {
+            "x": 33,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Hair",
+              "name": "New_Hair_02",
+              "guid": "a221d28f8581d4b5eb0e20fee81c5cc9"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Hair/New_Hair_03.png",
+          "sourceMeta": "Assets/05.Resource/Hair/New_Hair_03.png.meta",
+          "rect": {
+            "x": 66,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Hair",
+              "name": "New_Hair_03",
+              "guid": "102ccb2edb80b48cca0777e2323f1a7c"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Hair/New_Hair_04.png",
+          "sourceMeta": "Assets/05.Resource/Hair/New_Hair_04.png.meta",
+          "rect": {
+            "x": 99,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Hair",
+              "name": "New_Hair_04",
+              "guid": "555fa4a87b6b8459ba08a841fb8e1f4b"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Hair/New_Hair_05.png",
+          "sourceMeta": "Assets/05.Resource/Hair/New_Hair_05.png.meta",
+          "rect": {
+            "x": 132,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Hair",
+              "name": "New_Hair_05",
+              "guid": "3c914e501961d4d2b9adf2dcc2d8ff8e"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Hair/New_Hair_06.png",
+          "sourceMeta": "Assets/05.Resource/Hair/New_Hair_06.png.meta",
+          "rect": {
+            "x": 165,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Hair",
+              "name": "New_Hair_06",
+              "guid": "b6063378e26704067a2587f07d800ee9"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Hair/New_Hair_07.png",
+          "sourceMeta": "Assets/05.Resource/Hair/New_Hair_07.png.meta",
+          "rect": {
+            "x": 198,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Hair",
+              "name": "New_Hair_07",
+              "guid": "f32b27de9394bf3489d83d11bf523f21"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Hair/New_Hair_08.png",
+          "sourceMeta": "Assets/05.Resource/Hair/New_Hair_08.png.meta",
+          "rect": {
+            "x": 231,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Hair",
+              "name": "New_Hair_08",
+              "guid": "9fa181de1959b4dac921f0756f002901"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Hair/New_Hair_09.png",
+          "sourceMeta": "Assets/05.Resource/Hair/New_Hair_09.png.meta",
+          "rect": {
+            "x": 264,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Hair",
+              "name": "New_Hair_09",
+              "guid": "6595b0d4b46cd43a5b517d5475ec1567"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Hair/New_Hair_10.png",
+          "sourceMeta": "Assets/05.Resource/Hair/New_Hair_10.png.meta",
+          "rect": {
+            "x": 297,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Hair",
+              "name": "New_Hair_10",
+              "guid": "80e0cccdaf539a44c89e4d96d0fcfb3a"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Hair/New_Hair_11.png",
+          "sourceMeta": "Assets/05.Resource/Hair/New_Hair_11.png.meta",
+          "rect": {
+            "x": 330,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Hair",
+              "name": "New_Hair_11",
+              "guid": "08107ca2f240d4540a1dfbd069e25146"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Hair/New_Hair_12.png",
+          "sourceMeta": "Assets/05.Resource/Hair/New_Hair_12.png.meta",
+          "rect": {
+            "x": 363,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Hair",
+              "name": "New_Hair_12",
+              "guid": "418362a88ec484e62b5aae771d2e687e"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Hair/New_Hair_13.png",
+          "sourceMeta": "Assets/05.Resource/Hair/New_Hair_13.png.meta",
+          "rect": {
+            "x": 396,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Hair",
+              "name": "New_Hair_13",
+              "guid": "d44027b40417a4fd88ee6ebc5e7b3ba5"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Hair/New_Hair_14.png",
+          "sourceMeta": "Assets/05.Resource/Hair/New_Hair_14.png.meta",
+          "rect": {
+            "x": 429,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Hair",
+              "name": "New_Hair_14",
+              "guid": "0519c0165e34c4e439be04571b1af58f"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Hair/New_Hair_15.png",
+          "sourceMeta": "Assets/05.Resource/Hair/New_Hair_15.png.meta",
+          "rect": {
+            "x": 462,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Hair",
+              "name": "New_Hair_15",
+              "guid": "417e081ac47ec7446b1b9a119ad36394"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Hair/New_Hair_16.png",
+          "sourceMeta": "Assets/05.Resource/Hair/New_Hair_16.png.meta",
+          "rect": {
+            "x": 495,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Hair",
+              "name": "New_Hair_16",
+              "guid": "a0738f9b6fc444146ae1b68541e000f5"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Hair/New_Hair_17.png",
+          "sourceMeta": "Assets/05.Resource/Hair/New_Hair_17.png.meta",
+          "rect": {
+            "x": 528,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Hair",
+              "name": "New_Hair_17",
+              "guid": "33a806a2795e8465296a826af89e28e8"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Hair/New_Hair_18.png",
+          "sourceMeta": "Assets/05.Resource/Hair/New_Hair_18.png.meta",
+          "rect": {
+            "x": 561,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Hair",
+              "name": "New_Hair_18",
+              "guid": "a6472ecd26e224a72b9b5dc31231784b"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Hair/New_Hair_19.png",
+          "sourceMeta": "Assets/05.Resource/Hair/New_Hair_19.png.meta",
+          "rect": {
+            "x": 594,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Hair",
+              "name": "New_Hair_19",
+              "guid": "7ce63253b35484946b3f790c2e4b54dc"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Hair/New_Hair_20.png",
+          "sourceMeta": "Assets/05.Resource/Hair/New_Hair_20.png.meta",
+          "rect": {
+            "x": 627,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Hair",
+              "name": "New_Hair_20",
+              "guid": "b7c72ebe62ba01e4f8be989021267fbc"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Hair/Normal_Hair1.png",
+          "sourceMeta": "Assets/05.Resource/Hair/Normal_Hair1.png.meta",
+          "rect": {
+            "x": 660,
+            "y": 0,
+            "width": 23,
+            "height": 23
+          },
+          "sourceSize": {
+            "width": 23,
+            "height": 23
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Hair",
+              "name": "Normal_Hair1",
+              "guid": "ef566990d29ef9b43a69464e4e475232"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Hair/Normal_Hair10.png",
+          "sourceMeta": "Assets/05.Resource/Hair/Normal_Hair10.png.meta",
+          "rect": {
+            "x": 684,
+            "y": 0,
+            "width": 15,
+            "height": 9
+          },
+          "sourceSize": {
+            "width": 15,
+            "height": 9
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Hair",
+              "name": "Normal_Hair10",
+              "guid": "526a63f569f45764bb83cd597474b85e"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Hair/Normal_Hair11.png",
+          "sourceMeta": "Assets/05.Resource/Hair/Normal_Hair11.png.meta",
+          "rect": {
+            "x": 700,
+            "y": 0,
+            "width": 18,
+            "height": 17
+          },
+          "sourceSize": {
+            "width": 18,
+            "height": 17
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Hair",
+              "name": "Normal_Hair11",
+              "guid": "11e592b1fafcd784b92a43910cc736b1"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Hair/Normal_Hair12.png",
+          "sourceMeta": "Assets/05.Resource/Hair/Normal_Hair12.png.meta",
+          "rect": {
+            "x": 719,
+            "y": 0,
+            "width": 19,
+            "height": 16
+          },
+          "sourceSize": {
+            "width": 19,
+            "height": 16
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Hair",
+              "name": "Normal_Hair12",
+              "guid": "8ccaab09cead2a44daee6bc998cbef7d"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Hair/Normal_Hair13.png",
+          "sourceMeta": "Assets/05.Resource/Hair/Normal_Hair13.png.meta",
+          "rect": {
+            "x": 739,
+            "y": 0,
+            "width": 21,
+            "height": 15
+          },
+          "sourceSize": {
+            "width": 21,
+            "height": 15
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Hair",
+              "name": "Normal_Hair13",
+              "guid": "050680dd0362dd14f9a89844ca20b644"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Hair/Normal_Hair2.png",
+          "sourceMeta": "Assets/05.Resource/Hair/Normal_Hair2.png.meta",
+          "rect": {
+            "x": 761,
+            "y": 0,
+            "width": 9,
+            "height": 8
+          },
+          "sourceSize": {
+            "width": 9,
+            "height": 8
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Hair",
+              "name": "Normal_Hair2",
+              "guid": "4fd33a6638beeed4ca29d781afc6fb8a"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Hair/Normal_Hair3.png",
+          "sourceMeta": "Assets/05.Resource/Hair/Normal_Hair3.png.meta",
+          "rect": {
+            "x": 771,
+            "y": 0,
+            "width": 20,
+            "height": 11
+          },
+          "sourceSize": {
+            "width": 20,
+            "height": 11
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Hair",
+              "name": "Normal_Hair3",
+              "guid": "f0751717167b55a43847e8904c89bf3a"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Hair/Normal_Hair4.png",
+          "sourceMeta": "Assets/05.Resource/Hair/Normal_Hair4.png.meta",
+          "rect": {
+            "x": 792,
+            "y": 0,
+            "width": 18,
+            "height": 12
+          },
+          "sourceSize": {
+            "width": 18,
+            "height": 12
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Hair",
+              "name": "Normal_Hair4",
+              "guid": "4a816c9996d33c74794a28c5a1c1e7eb"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Hair/Normal_Hair5.png",
+          "sourceMeta": "Assets/05.Resource/Hair/Normal_Hair5.png.meta",
+          "rect": {
+            "x": 811,
+            "y": 0,
+            "width": 18,
+            "height": 18
+          },
+          "sourceSize": {
+            "width": 18,
+            "height": 18
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Hair",
+              "name": "Normal_Hair5",
+              "guid": "7e37027477a387941bdf0b128a49c474"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Hair/Normal_Hair6.png",
+          "sourceMeta": "Assets/05.Resource/Hair/Normal_Hair6.png.meta",
+          "rect": {
+            "x": 830,
+            "y": 0,
+            "width": 18,
+            "height": 13
+          },
+          "sourceSize": {
+            "width": 18,
+            "height": 13
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Hair",
+              "name": "Normal_Hair6",
+              "guid": "491cb7b79a820ef4e8caf22062770893"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Hair/Normal_Hair7.png",
+          "sourceMeta": "Assets/05.Resource/Hair/Normal_Hair7.png.meta",
+          "rect": {
+            "x": 849,
+            "y": 0,
+            "width": 17,
+            "height": 14
+          },
+          "sourceSize": {
+            "width": 17,
+            "height": 14
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Hair",
+              "name": "Normal_Hair7",
+              "guid": "3f13697fd3c8b59458928cf59fea660f"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Hair/Normal_Hair8.png",
+          "sourceMeta": "Assets/05.Resource/Hair/Normal_Hair8.png.meta",
+          "rect": {
+            "x": 867,
+            "y": 0,
+            "width": 17,
+            "height": 15
+          },
+          "sourceSize": {
+            "width": 17,
+            "height": 15
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Hair",
+              "name": "Normal_Hair8",
+              "guid": "93a9a243857ef944ba425e20a9a91b22"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Hair/Normal_Hair9.png",
+          "sourceMeta": "Assets/05.Resource/Hair/Normal_Hair9.png.meta",
+          "rect": {
+            "x": 885,
+            "y": 0,
+            "width": 17,
+            "height": 12
+          },
+          "sourceSize": {
+            "width": 17,
+            "height": 12
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Hair",
+              "name": "Normal_Hair9",
+              "guid": "224141f741d494348afcb758c4be4f38"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": "Helmet",
+      "bundledPath": "atlases/helmet.png",
+      "imageCount": 13,
+      "size": {
+        "width": 397,
+        "height": 32
+      },
+      "sprites": [
+        {
+          "image": "Assets/05.Resource/Helmet/New_Helmet_01.png",
+          "sourceMeta": "Assets/05.Resource/Helmet/New_Helmet_01.png.meta",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Helmet",
+              "name": "New_Helmet_01",
+              "guid": "3b1cdd4130bbd4ca5ac423339a8f6ec1"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Helmet/New_Helmet_02.png",
+          "sourceMeta": "Assets/05.Resource/Helmet/New_Helmet_02.png.meta",
+          "rect": {
+            "x": 33,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Helmet",
+              "name": "New_Helmet_02",
+              "guid": "a79f145e10eea4e999334e278812b365"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Helmet/New_Helmet_03.png",
+          "sourceMeta": "Assets/05.Resource/Helmet/New_Helmet_03.png.meta",
+          "rect": {
+            "x": 66,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Helmet",
+              "name": "New_Helmet_03",
+              "guid": "b1873796bc6a04d0e851a8b13585448b"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Helmet/New_Helmet_04.png",
+          "sourceMeta": "Assets/05.Resource/Helmet/New_Helmet_04.png.meta",
+          "rect": {
+            "x": 99,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Helmet",
+              "name": "New_Helmet_04",
+              "guid": "ea5c4fc418c71491eb063b759868a2a1"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Helmet/New_Helmet_05.png",
+          "sourceMeta": "Assets/05.Resource/Helmet/New_Helmet_05.png.meta",
+          "rect": {
+            "x": 132,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Helmet",
+              "name": "New_Helmet_05",
+              "guid": "31e8165d2fc2d4ac592eaf7b04efcf2a"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Helmet/New_Helmet_06.png",
+          "sourceMeta": "Assets/05.Resource/Helmet/New_Helmet_06.png.meta",
+          "rect": {
+            "x": 165,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Helmet",
+              "name": "New_Helmet_06",
+              "guid": "2904f6c2d794c458e898120e51a66cd9"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Helmet/New_Helmet_07.png",
+          "sourceMeta": "Assets/05.Resource/Helmet/New_Helmet_07.png.meta",
+          "rect": {
+            "x": 198,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Helmet",
+              "name": "New_Helmet_07",
+              "guid": "732442a90ec3747df83c46125de06b60"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Helmet/New_Helmet_08.png",
+          "sourceMeta": "Assets/05.Resource/Helmet/New_Helmet_08.png.meta",
+          "rect": {
+            "x": 231,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Helmet",
+              "name": "New_Helmet_08",
+              "guid": "9bad6bc83651a47fd87cadff0d08bdc8"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Helmet/New_Helmet_09.png",
+          "sourceMeta": "Assets/05.Resource/Helmet/New_Helmet_09.png.meta",
+          "rect": {
+            "x": 264,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Helmet",
+              "name": "New_Helmet_09",
+              "guid": "84f507f509f5547a2904b830b2e98874"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Helmet/New_Helmet_10.png",
+          "sourceMeta": "Assets/05.Resource/Helmet/New_Helmet_10.png.meta",
+          "rect": {
+            "x": 297,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Helmet",
+              "name": "New_Helmet_10",
+              "guid": "7dfd9fba81e474004986cd7f812dbe38"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Helmet/Normal_Helmet1.png",
+          "sourceMeta": "Assets/05.Resource/Helmet/Normal_Helmet1.png.meta",
+          "rect": {
+            "x": 330,
+            "y": 0,
+            "width": 27,
+            "height": 23
+          },
+          "sourceSize": {
+            "width": 27,
+            "height": 23
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Helmet",
+              "name": "Normal_Helmet1",
+              "guid": "71c3509a7d03cd04ab79608bc4787d09"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Helmet/Normal_Helmet2.png",
+          "sourceMeta": "Assets/05.Resource/Helmet/Normal_Helmet2.png.meta",
+          "rect": {
+            "x": 358,
+            "y": 0,
+            "width": 19,
+            "height": 18
+          },
+          "sourceSize": {
+            "width": 19,
+            "height": 18
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Helmet",
+              "name": "Normal_Helmet2",
+              "guid": "a28ee4ecdec1fb14ab3637ec6be2fcf1"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Helmet/Normal_Helmet3.png",
+          "sourceMeta": "Assets/05.Resource/Helmet/Normal_Helmet3.png.meta",
+          "rect": {
+            "x": 378,
+            "y": 0,
+            "width": 19,
+            "height": 20
+          },
+          "sourceSize": {
+            "width": 19,
+            "height": 20
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Helmet",
+              "name": "Normal_Helmet3",
+              "guid": "ddd6b2be2ceeb1a4a905f2f5a905f65a"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": "Pant",
+      "bundledPath": "atlases/pant.png",
+      "imageCount": 12,
+      "size": {
+        "width": 395,
+        "height": 32
+      },
+      "sprites": [
+        {
+          "image": "Assets/05.Resource/Pant/New_Pant_01.png",
+          "sourceMeta": "Assets/05.Resource/Pant/New_Pant_01.png.meta",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Pant",
+              "name": "New_Pant_01",
+              "guid": "a4b630b105c514614b9ba9d9937fef5d"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Pant/New_Pant_02.png",
+          "sourceMeta": "Assets/05.Resource/Pant/New_Pant_02.png.meta",
+          "rect": {
+            "x": 33,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Pant",
+              "name": "New_Pant_02",
+              "guid": "75c6efef2560d4417bd40473e15859cb"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Pant/New_Pant_03.png",
+          "sourceMeta": "Assets/05.Resource/Pant/New_Pant_03.png.meta",
+          "rect": {
+            "x": 66,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Pant",
+              "name": "New_Pant_03",
+              "guid": "c9a0377619143454f813b786ccb2467c"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Pant/New_Pant_04.png",
+          "sourceMeta": "Assets/05.Resource/Pant/New_Pant_04.png.meta",
+          "rect": {
+            "x": 99,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Pant",
+              "name": "New_Pant_04",
+              "guid": "9f70f3b311741431cbbda23a4cfbc285"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Pant/New_Pant_05.png",
+          "sourceMeta": "Assets/05.Resource/Pant/New_Pant_05.png.meta",
+          "rect": {
+            "x": 132,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Pant",
+              "name": "New_Pant_05",
+              "guid": "e7d2d469a9a9548bcb468fc5ff5792c1"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Pant/New_Pant_06.png",
+          "sourceMeta": "Assets/05.Resource/Pant/New_Pant_06.png.meta",
+          "rect": {
+            "x": 165,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Pant",
+              "name": "New_Pant_06",
+              "guid": "c8b0805f6931f4f7f90aea6bd3b08f57"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Pant/New_Pant_07.png",
+          "sourceMeta": "Assets/05.Resource/Pant/New_Pant_07.png.meta",
+          "rect": {
+            "x": 198,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Pant",
+              "name": "New_Pant_07",
+              "guid": "8ac8f08f2a7884907b931477b1694539"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Pant/New_Pant_08.png",
+          "sourceMeta": "Assets/05.Resource/Pant/New_Pant_08.png.meta",
+          "rect": {
+            "x": 231,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Pant",
+              "name": "New_Pant_08",
+              "guid": "2367f636a80334d659849604908ab07b"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Pant/New_Pant_09.png",
+          "sourceMeta": "Assets/05.Resource/Pant/New_Pant_09.png.meta",
+          "rect": {
+            "x": 264,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Pant",
+              "name": "New_Pant_09",
+              "guid": "e12314fa70008464fa8d15d08fffd50a"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Pant/New_Pant_10.png",
+          "sourceMeta": "Assets/05.Resource/Pant/New_Pant_10.png.meta",
+          "rect": {
+            "x": 297,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Pant",
+              "name": "New_Pant_10",
+              "guid": "39b5df11e0c48498c8743958d95396b7"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Pant/New_Pant_11.png",
+          "sourceMeta": "Assets/05.Resource/Pant/New_Pant_11.png.meta",
+          "rect": {
+            "x": 330,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Pant",
+              "name": "New_Pant_11",
+              "guid": "37e94653dd0034cee98125a6d5d6a2bf"
+            },
+            {
+              "type": "prefab-sprite",
+              "prefab": "Assets/SPUM/Resources/Units/SPUM_20250518141313488.prefab",
+              "nodePath": "UnitRoot/Root/P_LFoot/P_LCloth/_2L_Cloth",
+              "guid": "37e94653dd0034cee98125a6d5d6a2bf",
+              "fileID": "-4207956258031686970"
+            },
+            {
+              "type": "prefab-sprite",
+              "prefab": "Assets/SPUM/Resources/Units/SPUM_20250518141313488.prefab",
+              "nodePath": "UnitRoot/Root/P_RFoot/P_RCloth/_11R_Cloth",
+              "guid": "37e94653dd0034cee98125a6d5d6a2bf",
+              "fileID": "-8972433390842509929"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/Pant/New_Pant_12.png",
+          "sourceMeta": "Assets/05.Resource/Pant/New_Pant_12.png.meta",
+          "rect": {
+            "x": 363,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "Pant",
+              "name": "New_Pant_12",
+              "guid": "f71ba98f5e5894a9e9a109dc34922832"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": "shield",
+      "bundledPath": "atlases/shield.png",
+      "imageCount": 9,
+      "size": {
+        "width": 204,
+        "height": 32
+      },
+      "sprites": [
+        {
+          "image": "Assets/05.Resource/shield/New_Shield_01.png",
+          "sourceMeta": "Assets/05.Resource/shield/New_Shield_01.png.meta",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "shield",
+              "name": "New_Shield_01",
+              "guid": "3710a9b513cfe4549bbf0390faef38e0"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/shield/New_Shield_02.png",
+          "sourceMeta": "Assets/05.Resource/shield/New_Shield_02.png.meta",
+          "rect": {
+            "x": 33,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "shield",
+              "name": "New_Shield_02",
+              "guid": "e03eed09328f2413d8a7cf2a8e5d1b94"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/shield/New_Shield_03.png",
+          "sourceMeta": "Assets/05.Resource/shield/New_Shield_03.png.meta",
+          "rect": {
+            "x": 66,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "shield",
+              "name": "New_Shield_03",
+              "guid": "6007e256ee90b4b0b92980878208f788"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/shield/New_Shield_04.png",
+          "sourceMeta": "Assets/05.Resource/shield/New_Shield_04.png.meta",
+          "rect": {
+            "x": 99,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "shield",
+              "name": "New_Shield_04",
+              "guid": "93b24a9c34e5343cfa78e20fb833609a"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/shield/SteelShield1.png",
+          "sourceMeta": "Assets/05.Resource/shield/SteelShield1.png.meta",
+          "rect": {
+            "x": 132,
+            "y": 0,
+            "width": 12,
+            "height": 17
+          },
+          "sourceSize": {
+            "width": 12,
+            "height": 17
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "shield",
+              "name": "SteelShield1",
+              "guid": "5ae8790598aa50a41a56581f5331198e"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/shield/WoodShield1.png",
+          "sourceMeta": "Assets/05.Resource/shield/WoodShield1.png.meta",
+          "rect": {
+            "x": 145,
+            "y": 0,
+            "width": 14,
+            "height": 14
+          },
+          "sourceSize": {
+            "width": 14,
+            "height": 14
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "shield",
+              "name": "WoodShield1",
+              "guid": "8a48d37b36401284ab682c6f4001638d"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/shield/WoodShield2.png",
+          "sourceMeta": "Assets/05.Resource/shield/WoodShield2.png.meta",
+          "rect": {
+            "x": 160,
+            "y": 0,
+            "width": 14,
+            "height": 14
+          },
+          "sourceSize": {
+            "width": 14,
+            "height": 14
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "shield",
+              "name": "WoodShield2",
+              "guid": "85ecb2f1dc34e22468a7dc7ac5d23071"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/shield/WoodShield3.png",
+          "sourceMeta": "Assets/05.Resource/shield/WoodShield3.png.meta",
+          "rect": {
+            "x": 175,
+            "y": 0,
+            "width": 14,
+            "height": 14
+          },
+          "sourceSize": {
+            "width": 14,
+            "height": 14
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "shield",
+              "name": "WoodShield3",
+              "guid": "7ac296aa739462b4a874bf49cb637f2c"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/shield/WoodShield4.png",
+          "sourceMeta": "Assets/05.Resource/shield/WoodShield4.png.meta",
+          "rect": {
+            "x": 190,
+            "y": 0,
+            "width": 14,
+            "height": 16
+          },
+          "sourceSize": {
+            "width": 14,
+            "height": 16
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "shield",
+              "name": "WoodShield4",
+              "guid": "119fb0b286335eb40b5bccd74e1df90d"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": "weapon",
+      "bundledPath": "atlases/weapon.png",
+      "imageCount": 23,
+      "size": {
+        "width": 691,
+        "height": 64
+      },
+      "sprites": [
+        {
+          "image": "Assets/05.Resource/weapon/AxeLong1.png",
+          "sourceMeta": "Assets/05.Resource/weapon/AxeLong1.png.meta",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 13,
+            "height": 38
+          },
+          "sourceSize": {
+            "width": 13,
+            "height": 38
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "weapon",
+              "name": "AxeLong1",
+              "guid": "be8252f11d666d54aa6bd41959de2a8c"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/weapon/AxeNormal1.png",
+          "sourceMeta": "Assets/05.Resource/weapon/AxeNormal1.png.meta",
+          "rect": {
+            "x": 14,
+            "y": 0,
+            "width": 20,
+            "height": 27
+          },
+          "sourceSize": {
+            "width": 20,
+            "height": 27
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "weapon",
+              "name": "AxeNormal1",
+              "guid": "59a7f0c391e16bb4d98b4be022f6d461"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/weapon/AxeSmall1.png",
+          "sourceMeta": "Assets/05.Resource/weapon/AxeSmall1.png.meta",
+          "rect": {
+            "x": 35,
+            "y": 0,
+            "width": 12,
+            "height": 21
+          },
+          "sourceSize": {
+            "width": 12,
+            "height": 21
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "weapon",
+              "name": "AxeSmall1",
+              "guid": "b8a87b07b40dd90488025a3ddc29f46f"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/weapon/New_Weapon_01.png",
+          "sourceMeta": "Assets/05.Resource/weapon/New_Weapon_01.png.meta",
+          "rect": {
+            "x": 48,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "weapon",
+              "name": "New_Weapon_01",
+              "guid": "920510d3994f1469f8f88fd76b9f7277"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/weapon/New_weapon_02.png",
+          "sourceMeta": "Assets/05.Resource/weapon/New_weapon_02.png.meta",
+          "rect": {
+            "x": 81,
+            "y": 0,
+            "width": 32,
+            "height": 64
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 64
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "weapon",
+              "name": "New_weapon_02",
+              "guid": "865a7131292ca4737a2713362d123c94"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/weapon/New_Weapon_03.png",
+          "sourceMeta": "Assets/05.Resource/weapon/New_Weapon_03.png.meta",
+          "rect": {
+            "x": 114,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "weapon",
+              "name": "New_Weapon_03",
+              "guid": "ffef52aa2bdb04c1394af5d4599ed210"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/weapon/New_Weapon_04.png",
+          "sourceMeta": "Assets/05.Resource/weapon/New_Weapon_04.png.meta",
+          "rect": {
+            "x": 147,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "weapon",
+              "name": "New_Weapon_04",
+              "guid": "86c53b704f9924b74b39f01a089056b2"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/weapon/New_Weapon_05.png",
+          "sourceMeta": "Assets/05.Resource/weapon/New_Weapon_05.png.meta",
+          "rect": {
+            "x": 180,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "weapon",
+              "name": "New_Weapon_05",
+              "guid": "dd6402512f85d4ca2a6e3b4944b5e6b5"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/weapon/New_Weapon_06.png",
+          "sourceMeta": "Assets/05.Resource/weapon/New_Weapon_06.png.meta",
+          "rect": {
+            "x": 213,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "weapon",
+              "name": "New_Weapon_06",
+              "guid": "27428f826bad840f9bdbc88d5dcbfa6c"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/weapon/New_Weapon_07.png",
+          "sourceMeta": "Assets/05.Resource/weapon/New_Weapon_07.png.meta",
+          "rect": {
+            "x": 246,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "weapon",
+              "name": "New_Weapon_07",
+              "guid": "529a1a0c4dde84b71a261ee01ec0e428"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/weapon/New_Weapon_08.png",
+          "sourceMeta": "Assets/05.Resource/weapon/New_Weapon_08.png.meta",
+          "rect": {
+            "x": 279,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "weapon",
+              "name": "New_Weapon_08",
+              "guid": "89a79317a445e4ed8a8e70115f8a1cc0"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/weapon/New_Weapon_09.png",
+          "sourceMeta": "Assets/05.Resource/weapon/New_Weapon_09.png.meta",
+          "rect": {
+            "x": 312,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "weapon",
+              "name": "New_Weapon_09",
+              "guid": "a65be32c958034377978891516dc581d"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/weapon/New_Weapon_10.png",
+          "sourceMeta": "Assets/05.Resource/weapon/New_Weapon_10.png.meta",
+          "rect": {
+            "x": 345,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "weapon",
+              "name": "New_Weapon_10",
+              "guid": "b703d7727b08947219074023baf91225"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/weapon/New_Weapon_11.png",
+          "sourceMeta": "Assets/05.Resource/weapon/New_Weapon_11.png.meta",
+          "rect": {
+            "x": 378,
+            "y": 0,
+            "width": 16,
+            "height": 16
+          },
+          "sourceSize": {
+            "width": 16,
+            "height": 16
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "weapon",
+              "name": "New_Weapon_11",
+              "guid": "83ce399493f9f4771b62359dc94f5010"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/weapon/New_Weapon_12.png",
+          "sourceMeta": "Assets/05.Resource/weapon/New_Weapon_12.png.meta",
+          "rect": {
+            "x": 395,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "weapon",
+              "name": "New_Weapon_12",
+              "guid": "1242d9257f164482a9504def032942ed"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/weapon/New_Weapon_13.png",
+          "sourceMeta": "Assets/05.Resource/weapon/New_Weapon_13.png.meta",
+          "rect": {
+            "x": 428,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "weapon",
+              "name": "New_Weapon_13",
+              "guid": "bb71197c3cd5f4dc09e7b129399d0048"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/weapon/New_Weapon_14.png",
+          "sourceMeta": "Assets/05.Resource/weapon/New_Weapon_14.png.meta",
+          "rect": {
+            "x": 461,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "weapon",
+              "name": "New_Weapon_14",
+              "guid": "d9e76854390974b5aa6d9ba973659387"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/weapon/New_Weapon_15.png",
+          "sourceMeta": "Assets/05.Resource/weapon/New_Weapon_15.png.meta",
+          "rect": {
+            "x": 494,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "weapon",
+              "name": "New_Weapon_15",
+              "guid": "3fce61441a9114f3ba09e2c496de7ca8"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/weapon/New_Weapon_16.png",
+          "sourceMeta": "Assets/05.Resource/weapon/New_Weapon_16.png.meta",
+          "rect": {
+            "x": 527,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "weapon",
+              "name": "New_Weapon_16",
+              "guid": "9ceba41c6fb6d463ab9ecab86706972e"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/weapon/New_Weapon_17.png",
+          "sourceMeta": "Assets/05.Resource/weapon/New_Weapon_17.png.meta",
+          "rect": {
+            "x": 560,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "weapon",
+              "name": "New_Weapon_17",
+              "guid": "69a11d8cb1f7e46718b2f15d0878ae0e"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/weapon/New_Weapon_18.png",
+          "sourceMeta": "Assets/05.Resource/weapon/New_Weapon_18.png.meta",
+          "rect": {
+            "x": 593,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "weapon",
+              "name": "New_Weapon_18",
+              "guid": "5d146494dac5544c8bbfd426f29a9110"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/weapon/New_Weapon_19.png",
+          "sourceMeta": "Assets/05.Resource/weapon/New_Weapon_19.png.meta",
+          "rect": {
+            "x": 626,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "weapon",
+              "name": "New_Weapon_19",
+              "guid": "01c22b6d497e0484db647e3d384dfe67"
+            }
+          ]
+        },
+        {
+          "image": "Assets/05.Resource/weapon/New_Weapon_20.png",
+          "sourceMeta": "Assets/05.Resource/weapon/New_Weapon_20.png.meta",
+          "rect": {
+            "x": 659,
+            "y": 0,
+            "width": 32,
+            "height": 32
+          },
+          "sourceSize": {
+            "width": 32,
+            "height": 32
+          },
+          "usages": [
+            {
+              "type": "avatar-item",
+              "category": "weapon",
+              "name": "New_Weapon_20",
+              "guid": "fcd3983f703124c5f9580c4d3b5a5823"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "metrics": {
+    "atlasCount": 9,
+    "packedImageCount": 119
+  }
+}

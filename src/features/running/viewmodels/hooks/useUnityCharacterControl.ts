@@ -10,7 +10,7 @@
  */
 
 import { useEffect } from 'react';
-import { unityService } from '../../../unity/services/UnityService';
+import { getCharacterRuntime } from '~/features/character';
 import { RunningState } from '~/stores/app/appStore';
 import type { UseUnityCharacterControlProps, UseUnityCharacterControlReturn } from './types';
 
@@ -26,12 +26,13 @@ export const useUnityCharacterControl = ({
     console.log('[useUnityCharacterControl] isUnityReady:', isUnityReady);
 
     if (!isUnityReady) return;
+    const characterRuntime = getCharacterRuntime();
     if (runningState === RunningState.Running) {
-      void unityService.setCharacterSpeed(speed);
+      void characterRuntime.setCharacterSpeed(speed);
       return;
     }
 
-    void unityService.stopCharacter();
+    void characterRuntime.stopCharacter();
   }, [isUnityReady, runningState, speed]);
 
   // 이 hook은 순수하게 reactive하며, 외부로 노출하는 action이 없음

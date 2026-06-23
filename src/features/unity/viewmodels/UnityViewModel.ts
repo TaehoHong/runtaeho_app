@@ -5,8 +5,8 @@
  */
 
 import { useCallback } from 'react';
+import { getCharacterRuntime } from '~/features/character';
 import { useUnityStore } from '../../../stores/unity/unityStore';
-import { unityService } from '../services/UnityService';
 import type { CharacterMotion } from '../types/UnityTypes';
 import type { Item } from '~/features/avatar';
 
@@ -40,7 +40,7 @@ export const useUnityViewModel = () => {
     // ★ setError(null) 제거 - 이전 에러 유지
 
     try {
-      await unityService.setCharacterSpeed(speed);
+      await getCharacterRuntime().setCharacterSpeed(speed);
 
       const timestamp = new Date().toISOString();
       if (characterState) {
@@ -74,7 +74,7 @@ export const useUnityViewModel = () => {
     // ★ setError(null) 제거 - 이전 에러 유지
 
     try {
-      await unityService.stopCharacter();
+      await getCharacterRuntime().stopCharacter();
 
       const timestamp = new Date().toISOString();
       if (characterState) {
@@ -110,7 +110,7 @@ export const useUnityViewModel = () => {
     // ★ setError(null) 제거 - 이전 에러 유지
 
     try {
-      await unityService.setCharacterMotion(motion);
+      await getCharacterRuntime().setCharacterMotion(motion);
 
       const timestamp = new Date().toISOString();
       if (characterState) {
@@ -145,7 +145,7 @@ export const useUnityViewModel = () => {
     // ★ setError(null) 제거 - 이전 에러 유지
 
     try {
-      await unityService.changeAvatar(items);
+      await getCharacterRuntime().changeAvatar(items);
       clearError(); // ★ 성공 시에만 에러 클리어
       setLoading(false);
     } catch (error) {

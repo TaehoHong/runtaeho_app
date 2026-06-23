@@ -1,6 +1,24 @@
 import * as Sentry from '@sentry/react-native';
 import Constants from 'expo-constants';
 
+const SENSITIVE_BREADCRUMB_PATTERN = /token|password/i;
+
+const getBreadcrumbSearchText = (value: unknown): string | null => {
+  if (typeof value === 'string') {
+    return value;
+  }
+
+  if (value == null || typeof value === 'boolean' || typeof value === 'number') {
+    return null;
+  }
+
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return String(value);
+  }
+};
+
 /**
  * Sentry 초기화 설정
  */
@@ -76,7 +94,13 @@ export const initializeSentry = () => {
       // 민감한 정보가 포함된 breadcrumb 제외
       if (breadcrumb.category === 'console' && breadcrumb.data?.arguments) {
         const args = breadcrumb.data.arguments;
-        if (args.some((arg: string) => arg?.includes('token') || arg?.includes('password'))) {
+        if (
+          Array.isArray(args) &&
+          args.some((arg) => {
+            const searchText = getBreadcrumbSearchText(arg);
+            return searchText ? SENSITIVE_BREADCRUMB_PATTERN.test(searchText) : false;
+          })
+        ) {
           return null;
         }
       }

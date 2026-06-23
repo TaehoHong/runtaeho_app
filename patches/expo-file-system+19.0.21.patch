@@ -1,0 +1,13 @@
+diff --git a/node_modules/expo-file-system/src/legacy/FileSystem.ts b/node_modules/expo-file-system/src/legacy/FileSystem.ts
+index 27bcce9..cb0e77b 100644
+--- a/node_modules/expo-file-system/src/legacy/FileSystem.ts
++++ b/node_modules/expo-file-system/src/legacy/FileSystem.ts
+@@ -557,7 +557,7 @@ export class DownloadResumable {
+       url: this.url,
+       fileUri: this.fileUri,
+       options: this.options,
+-      resumeData: this.resumeData,
++      ...(this.resumeData !== undefined && { resumeData: this.resumeData }),
+     };
+   }
+ }

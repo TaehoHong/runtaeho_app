@@ -3,8 +3,8 @@ import { useFocusEffect } from '@react-navigation/native';
 import { View, StyleSheet } from 'react-native';
 import type { EquippedItemsMap, Item } from '~/features/avatar';
 import { UNITY_PREVIEW } from '~/features/avatar';
+import { getCharacterRuntime } from '~/features/character';
 import { UnityLoadingState } from '~/features/unity/components/UnityLoadingState';
-import { unityService } from '~/features/unity/services/UnityService';
 import { useUnityBootstrap } from '~/features/unity/hooks';
 import { useUnityStore } from '~/stores/unity/unityStore';
 
@@ -82,7 +82,7 @@ export const AvatarPreview: React.FC<Props> = ({ equippedItems, hairColor }) => 
 
     const items = Object.values(equippedItems).filter((item): item is Item => !!item);
 
-    void unityService
+    void getCharacterRuntime()
       .syncAvatar(items, hairColor, {
         waitForReady: false,
       })

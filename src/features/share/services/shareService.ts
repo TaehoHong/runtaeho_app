@@ -9,6 +9,7 @@ import type { View } from 'react-native';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import type { ShareResult } from '../models/types';
 import { CANVAS_SIZE } from '../constants/shareOptions';
+import { getConfiguredCharacterRuntimeKind } from '~/features/character/runtime';
 
 let captureScreen: ((options?: object) => Promise<string>) | null = null;
 let captureRef: ((viewRef: RefObject<View | null>, options?: object) => Promise<string>) | null = null;
@@ -133,6 +134,13 @@ const captureStageImageAndroid = async (
   return composedImage.uri;
 };
 
+const captureStageImageWithJsRuntime = async (
+  viewRef: RefObject<View | null>
+): Promise<string> => {
+  const stageCapture = await captureOverlaySnapshot(viewRef);
+  return stageCapture.uri;
+};
+
 const captureStageImageIOS = async (
   viewRef: RefObject<View | null>,
   boundsOverride?: ViewBounds
@@ -191,6 +199,10 @@ export const captureViewAsImage = async (
   await ensureShareDependenciesLoaded();
 
   try {
+    if (getConfiguredCharacterRuntimeKind() === 'js-skia') {
+      return await captureStageImageWithJsRuntime(viewRef);
+    }
+
     if (Platform.OS === 'android') {
       return await captureStageImageAndroid(viewRef);
     }

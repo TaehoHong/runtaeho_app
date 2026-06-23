@@ -7,6 +7,8 @@
  */
 
 import { useCallback } from 'react';
+import type { RunningRecordItem } from '../models';
+import type { RunningRecordItemResponse } from '../services/runningService';
 
 /**
  * 오프라인 동기화 결과
@@ -15,6 +17,28 @@ interface SyncResult {
   records: { success: number; failed: number };
   segments: { success: number; failed: number };
 }
+
+export const mapOfflineSegmentForUpload = (
+  segment: RunningRecordItem
+): RunningRecordItemResponse => ({
+  distance: segment.distance,
+  durationSec: segment.durationSec,
+  cadence: segment.cadence ?? 0,
+  heartRate: segment.heartRate ?? 0,
+  minHeartRate: segment.heartRate ?? 0,
+  maxHeartRate: segment.heartRate ?? 0,
+  orderIndex: segment.orderIndex,
+  startTimeStamp: segment.startTimestamp,
+  endTimeStamp: segment.startTimestamp + segment.durationSec,
+  gpsPoints: (segment.locations ?? []).map((point) => ({
+    latitude: point.latitude,
+    longitude: point.longitude,
+    timestampMs: point.timestamp.getTime(),
+    speed: point.speed,
+    altitude: point.altitude,
+    ...(point.accuracy !== undefined && { accuracy: point.accuracy }),
+  })),
+});
 
 /**
  * 오프라인 러닝 데이터 동기화 Hook
@@ -78,25 +102,7 @@ export const useOfflineSync = () => {
 
         const segmentResult = await offlineStorageService.retryAllPendingSegmentUploads(
           async (runningRecordId, segments) => {
-            const itemsForServer = segments.map(segment => ({
-              distance: segment.distance,
-              durationSec: segment.durationSec,
-              cadence: segment.cadence ?? 0,
-              heartRate: segment.heartRate ?? 0,
-              minHeartRate: segment.heartRate ?? 0,
-              maxHeartRate: segment.heartRate ?? 0,
-              orderIndex: segment.orderIndex,
-              startTimeStamp: segment.startTimestamp,
-              endTimeStamp: segment.startTimestamp + segment.durationSec,
-              gpsPoints: (segment.locations ?? []).map((point) => ({
-                latitude: point.latitude,
-                longitude: point.longitude,
-                timestampMs: point.timestamp.getTime(),
-                speed: point.speed,
-                altitude: point.altitude,
-                accuracy: point.accuracy,
-              })),
-            }));
+            const itemsForServer = segments.map(mapOfflineSegmentForUpload);
 
             await runningService.saveRunningRecordItems({
               runningRecordId,

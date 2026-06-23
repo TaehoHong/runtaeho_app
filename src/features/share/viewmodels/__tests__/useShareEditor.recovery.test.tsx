@@ -1,4 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
+import type { View } from 'react-native';
 import type { BackgroundOption, PoseOption, ShareRunningData } from '~/features/share/models/types';
 import { useShareEditor } from '~/features/share/viewmodels/useShareEditor';
 import { useUnityStore } from '~/stores/unity/unityStore';
@@ -15,6 +16,19 @@ const mockSetCharacterRotation = jest.fn();
 const mockSetCharacterVisible = jest.fn();
 const mockStopCharacter = jest.fn();
 const mockRunWhenReady = jest.fn();
+const mockUnityServiceSetBackground = jest.fn();
+const mockUnityServiceSetBackgroundColor = jest.fn();
+const mockUnityServiceSetBackgroundFromPhoto = jest.fn();
+const mockUnityServiceSetPoseForSlider = jest.fn();
+const mockUnityServiceSetAnimationNormalizedTime = jest.fn();
+const mockUnityServiceSetCharacterPosition = jest.fn();
+const mockUnityServiceSetCharacterScale = jest.fn();
+const mockUnityServiceSetCharacterRotation = jest.fn();
+const mockUnityServiceSetCharacterVisible = jest.fn();
+const mockUnityServiceStopCharacter = jest.fn();
+const mockUnityServiceRunWhenReady = jest.fn();
+const mockGetCharacterRuntime = jest.fn();
+const mockGetConfiguredCharacterRuntimeKind = jest.fn();
 const mockUseUnityBootstrap = jest.fn();
 const mockStartUnity = jest.fn();
 
@@ -39,18 +53,23 @@ jest.mock('~/features/share/services/shareService', () => ({
 
 jest.mock('~/features/unity/services/UnityService', () => ({
   unityService: {
-    setBackground: (...args: unknown[]) => mockSetBackground(...args),
-    setBackgroundColor: (...args: unknown[]) => mockSetBackgroundColor(...args),
-    setBackgroundFromPhoto: (...args: unknown[]) => mockSetBackgroundFromPhoto(...args),
-    setPoseForSlider: (...args: unknown[]) => mockSetPoseForSlider(...args),
-    setAnimationNormalizedTime: (...args: unknown[]) => mockSetAnimationNormalizedTime(...args),
-    setCharacterPosition: (...args: unknown[]) => mockSetCharacterPosition(...args),
-    setCharacterScale: (...args: unknown[]) => mockSetCharacterScale(...args),
-    setCharacterRotation: (...args: unknown[]) => mockSetCharacterRotation(...args),
-    setCharacterVisible: (...args: unknown[]) => mockSetCharacterVisible(...args),
-    stopCharacter: (...args: unknown[]) => mockStopCharacter(...args),
-    runWhenReady: (...args: unknown[]) => mockRunWhenReady(...args),
+    setBackground: (...args: unknown[]) => mockUnityServiceSetBackground(...args),
+    setBackgroundColor: (...args: unknown[]) => mockUnityServiceSetBackgroundColor(...args),
+    setBackgroundFromPhoto: (...args: unknown[]) => mockUnityServiceSetBackgroundFromPhoto(...args),
+    setPoseForSlider: (...args: unknown[]) => mockUnityServiceSetPoseForSlider(...args),
+    setAnimationNormalizedTime: (...args: unknown[]) => mockUnityServiceSetAnimationNormalizedTime(...args),
+    setCharacterPosition: (...args: unknown[]) => mockUnityServiceSetCharacterPosition(...args),
+    setCharacterScale: (...args: unknown[]) => mockUnityServiceSetCharacterScale(...args),
+    setCharacterRotation: (...args: unknown[]) => mockUnityServiceSetCharacterRotation(...args),
+    setCharacterVisible: (...args: unknown[]) => mockUnityServiceSetCharacterVisible(...args),
+    stopCharacter: (...args: unknown[]) => mockUnityServiceStopCharacter(...args),
+    runWhenReady: (...args: unknown[]) => mockUnityServiceRunWhenReady(...args),
   },
+}));
+
+jest.mock('~/features/character', () => ({
+  getCharacterRuntime: (...args: unknown[]) => mockGetCharacterRuntime(...args),
+  getConfiguredCharacterRuntimeKind: () => mockGetConfiguredCharacterRuntimeKind(),
 }));
 
 jest.mock('~/features/unity/hooks', () => ({
@@ -99,6 +118,7 @@ describe('useShareEditor recovery', () => {
     readinessState.canSendMessage = false;
     readinessState.isInitialAvatarSynced = false;
     readinessState.handleUnityReady = jest.fn();
+    mockGetConfiguredCharacterRuntimeKind.mockReturnValue('unity');
 
     mockCaptureAndShare.mockResolvedValue({ success: true });
     mockSetBackground.mockResolvedValue(undefined);
@@ -118,6 +138,37 @@ describe('useShareEditor recovery', () => {
       } catch {
         return false;
       }
+    });
+    mockUnityServiceSetBackground.mockResolvedValue(undefined);
+    mockUnityServiceSetBackgroundColor.mockResolvedValue(undefined);
+    mockUnityServiceSetBackgroundFromPhoto.mockResolvedValue(undefined);
+    mockUnityServiceSetPoseForSlider.mockResolvedValue(undefined);
+    mockUnityServiceSetAnimationNormalizedTime.mockResolvedValue(undefined);
+    mockUnityServiceSetCharacterPosition.mockResolvedValue(undefined);
+    mockUnityServiceSetCharacterScale.mockResolvedValue(undefined);
+    mockUnityServiceSetCharacterRotation.mockResolvedValue(undefined);
+    mockUnityServiceSetCharacterVisible.mockResolvedValue(undefined);
+    mockUnityServiceStopCharacter.mockResolvedValue(undefined);
+    mockUnityServiceRunWhenReady.mockImplementation(async (task: () => void | Promise<void>) => {
+      try {
+        await task();
+        return true;
+      } catch {
+        return false;
+      }
+    });
+    mockGetCharacterRuntime.mockReturnValue({
+      setBackground: (...args: unknown[]) => mockSetBackground(...args),
+      setBackgroundColor: (...args: unknown[]) => mockSetBackgroundColor(...args),
+      setBackgroundFromPhoto: (...args: unknown[]) => mockSetBackgroundFromPhoto(...args),
+      setPoseForSlider: (...args: unknown[]) => mockSetPoseForSlider(...args),
+      setAnimationNormalizedTime: (...args: unknown[]) => mockSetAnimationNormalizedTime(...args),
+      setCharacterPosition: (...args: unknown[]) => mockSetCharacterPosition(...args),
+      setCharacterScale: (...args: unknown[]) => mockSetCharacterScale(...args),
+      setCharacterRotation: (...args: unknown[]) => mockSetCharacterRotation(...args),
+      setCharacterVisible: (...args: unknown[]) => mockSetCharacterVisible(...args),
+      stopCharacter: (...args: unknown[]) => mockStopCharacter(...args),
+      runWhenReady: (...args: unknown[]) => mockRunWhenReady(...args),
     });
 
     mockUseUnityBootstrap.mockImplementation(() => ({
@@ -175,6 +226,8 @@ describe('useShareEditor recovery', () => {
     expect(mockSetCharacterScale).toHaveBeenCalledWith(1.8);
     expect(mockSetCharacterRotation).toHaveBeenCalledWith(30);
     expect(mockSetCharacterVisible).toHaveBeenCalledWith(true);
+    expect(mockUnityServiceRunWhenReady).not.toHaveBeenCalled();
+    expect(mockUnityServiceSetBackgroundColor).not.toHaveBeenCalled();
   });
 
   it('updates the live Unity scene immediately while connected', async () => {
@@ -284,6 +337,131 @@ describe('useShareEditor recovery', () => {
       unmount();
       await Promise.resolve();
     });
+  });
+
+  it('does not wait for a native Unity rendered viewport when JS Skia runtime is configured', async () => {
+    mockGetConfiguredCharacterRuntimeKind.mockReturnValue('js-skia');
+    readinessState.isReady = true;
+    readinessState.canSendMessage = true;
+    readinessState.isInitialAvatarSynced = true;
+
+    const { result } = renderHook(() =>
+      useShareEditor({ runningData: createRunningData() })
+    );
+
+    await waitFor(() => {
+      expect(mockRunWhenReady).toHaveBeenCalledTimes(1);
+    });
+
+    expect(useUnityStore.getState().renderedViewport).toBeNull();
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+  });
+
+  it('flushes the latest editor runtime state before capture', async () => {
+    readinessState.isReady = true;
+    readinessState.canSendMessage = true;
+    readinessState.isInitialAvatarSynced = true;
+    let now = 1000;
+    const dateNowSpy = jest.spyOn(Date, 'now').mockImplementation(() => now);
+    const exportStageRef = { current: {} as View };
+
+    try {
+      const { result } = renderHook(() =>
+        useShareEditor({ runningData: createRunningData() })
+      );
+
+      await waitFor(() => {
+        expect(mockRunWhenReady).toHaveBeenCalledTimes(1);
+      });
+
+      act(() => {
+        result.current.setAnimationTime(0.1);
+        now = 1005;
+        result.current.setAnimationTime(0.9);
+        result.current.updateCharacterPosition(0.62, 0.72);
+        result.current.updateCharacterScale(1.7);
+        result.current.updateCharacterRotation(25);
+      });
+
+      mockRunWhenReady.mockClear();
+      mockSetAnimationNormalizedTime.mockClear();
+      mockSetCharacterPosition.mockClear();
+      mockSetCharacterScale.mockClear();
+      mockSetCharacterRotation.mockClear();
+      mockCaptureAndShare.mockClear();
+
+      await act(async () => {
+        await result.current.shareResult(exportStageRef);
+      });
+
+      expect(mockRunWhenReady).toHaveBeenCalledTimes(1);
+      expect(mockSetAnimationNormalizedTime).toHaveBeenCalledWith(0.9);
+      const exportPositionCall = mockSetCharacterPosition.mock.calls.at(-1);
+      expect(exportPositionCall?.[0]).toBeCloseTo(0.62);
+      expect(exportPositionCall?.[1]).toBeCloseTo(0.28);
+      expect(mockSetCharacterScale).toHaveBeenCalledWith(1.7);
+      expect(mockSetCharacterRotation).toHaveBeenCalledWith(25);
+      expect(mockCaptureAndShare).toHaveBeenCalledTimes(1);
+
+      const flushCallOrder = mockSetAnimationNormalizedTime.mock.invocationCallOrder[0] ?? 0;
+      const captureCallOrder = mockCaptureAndShare.mock.invocationCallOrder[0] ?? 0;
+      expect(flushCallOrder).toBeGreaterThan(0);
+      expect(captureCallOrder).toBeGreaterThan(flushCallOrder);
+    } finally {
+      dateNowSpy.mockRestore();
+    }
+  });
+
+  it('waits one animation frame after the pre-capture runtime flush before capturing', async () => {
+    readinessState.isReady = true;
+    readinessState.canSendMessage = true;
+    readinessState.isInitialAvatarSynced = true;
+    const exportStageRef = { current: {} as View };
+    const animationFrameCallbacks: ((time: number) => void)[] = [];
+    const requestAnimationFrameSpy = jest
+      .spyOn(global, 'requestAnimationFrame')
+      .mockImplementation((callback: (time: number) => void) => {
+        animationFrameCallbacks.push(callback);
+        return animationFrameCallbacks.length;
+      });
+
+    try {
+      const { result } = renderHook(() =>
+        useShareEditor({ runningData: createRunningData() })
+      );
+
+      await waitFor(() => {
+        expect(mockRunWhenReady).toHaveBeenCalledTimes(1);
+      });
+
+      mockRunWhenReady.mockClear();
+      mockCaptureAndShare.mockClear();
+
+      let sharePromise: Promise<unknown> | null = null;
+      act(() => {
+        sharePromise = result.current.shareResult(exportStageRef);
+      });
+
+      await waitFor(() => {
+        expect(mockRunWhenReady).toHaveBeenCalledTimes(1);
+        expect(mockCaptureAndShare).not.toHaveBeenCalled();
+        expect(animationFrameCallbacks).toHaveLength(1);
+      });
+
+      act(() => {
+        animationFrameCallbacks.shift()?.(16);
+      });
+
+      await act(async () => {
+        await sharePromise;
+      });
+
+      expect(mockCaptureAndShare).toHaveBeenCalledTimes(1);
+    } finally {
+      requestAnimationFrameSpy.mockRestore();
+    }
   });
 
   it('restores running result defaults once even if requested repeatedly', async () => {

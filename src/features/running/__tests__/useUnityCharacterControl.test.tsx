@@ -4,11 +4,20 @@ import { RunningState } from '~/stores/app/appStore';
 
 const mockSetCharacterSpeed = jest.fn();
 const mockStopCharacter = jest.fn();
+const mockUnityServiceSetCharacterSpeed = jest.fn();
+const mockUnityServiceStopCharacter = jest.fn();
+
+jest.mock('~/features/character', () => ({
+  getCharacterRuntime: () => ({
+    setCharacterSpeed: (...args: unknown[]) => mockSetCharacterSpeed(...args),
+    stopCharacter: (...args: unknown[]) => mockStopCharacter(...args),
+  }),
+}));
 
 jest.mock('~/features/unity/services/UnityService', () => ({
   unityService: {
-    setCharacterSpeed: (...args: unknown[]) => mockSetCharacterSpeed(...args),
-    stopCharacter: (...args: unknown[]) => mockStopCharacter(...args),
+    setCharacterSpeed: (...args: unknown[]) => mockUnityServiceSetCharacterSpeed(...args),
+    stopCharacter: (...args: unknown[]) => mockUnityServiceStopCharacter(...args),
   },
 }));
 
@@ -28,6 +37,8 @@ describe('useUnityCharacterControl', () => {
 
     expect(mockSetCharacterSpeed).not.toHaveBeenCalled();
     expect(mockStopCharacter).not.toHaveBeenCalled();
+    expect(mockUnityServiceSetCharacterSpeed).not.toHaveBeenCalled();
+    expect(mockUnityServiceStopCharacter).not.toHaveBeenCalled();
   });
 
   it('applies running speed when Unity is ready and running', () => {
@@ -46,6 +57,8 @@ describe('useUnityCharacterControl', () => {
     expect(mockSetCharacterSpeed).toHaveBeenCalledTimes(1);
     expect(mockSetCharacterSpeed).toHaveBeenCalledWith(6.7);
     expect(mockStopCharacter).not.toHaveBeenCalled();
+    expect(mockUnityServiceSetCharacterSpeed).not.toHaveBeenCalled();
+    expect(mockUnityServiceStopCharacter).not.toHaveBeenCalled();
 
     rerender({
       isUnityReady: true,
@@ -55,6 +68,8 @@ describe('useUnityCharacterControl', () => {
 
     expect(mockSetCharacterSpeed).toHaveBeenCalledTimes(2);
     expect(mockSetCharacterSpeed).toHaveBeenLastCalledWith(5.2);
+    expect(mockUnityServiceSetCharacterSpeed).not.toHaveBeenCalled();
+    expect(mockUnityServiceStopCharacter).not.toHaveBeenCalled();
   });
 
   it('stops character when Unity is ready and not running', () => {
@@ -72,6 +87,8 @@ describe('useUnityCharacterControl', () => {
 
     expect(mockStopCharacter).toHaveBeenCalledTimes(1);
     expect(mockSetCharacterSpeed).not.toHaveBeenCalled();
+    expect(mockUnityServiceSetCharacterSpeed).not.toHaveBeenCalled();
+    expect(mockUnityServiceStopCharacter).not.toHaveBeenCalled();
 
     rerender({
       isUnityReady: true,
@@ -80,5 +97,7 @@ describe('useUnityCharacterControl', () => {
     });
 
     expect(mockStopCharacter).toHaveBeenCalledTimes(2);
+    expect(mockUnityServiceSetCharacterSpeed).not.toHaveBeenCalled();
+    expect(mockUnityServiceStopCharacter).not.toHaveBeenCalled();
   });
 });

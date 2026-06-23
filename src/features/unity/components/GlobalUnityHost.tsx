@@ -73,6 +73,7 @@ export const GlobalUnityHost: React.FC = () => {
         const currentViewport = useUnityStore.getState().activeViewport;
         if (
           measureToken !== renderedViewportMeasureTokenRef.current
+          || !currentViewport
           || width <= MIN_HOST_SIZE
           || height <= MIN_HOST_SIZE
           || !doesViewportMeasurementMatch(currentViewport, resolvedViewport)

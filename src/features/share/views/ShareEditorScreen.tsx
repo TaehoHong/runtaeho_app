@@ -32,6 +32,7 @@ import { useShareStore } from '../stores/shareStore';
 import { generateDummyShareRunningData } from '../utils/dummyGpsData';
 import { useShareEditor } from '../viewmodels/useShareEditor';
 import { useShareExportSurface } from './hooks/useShareExportSurface';
+import { getConfiguredCharacterRuntimeKind } from '~/features/character/runtime';
 import {
   BackgroundSelector,
   PoseSelector,
@@ -89,6 +90,8 @@ export const ShareEditorScreen: React.FC<ShareEditorScreenProps> = ({ runningDat
   const currentUser = useUserStore((state) => state.currentUser);
   const setShareData = useShareStore((state) => state.setShareData);
   const isDummyDataUser = currentUser?.id === 1;
+  const shouldRenderInlineJsCharacterSurface =
+    getConfiguredCharacterRuntimeKind() === 'js-skia';
 
   const handleAddDummyData = useCallback(() => {
     const dummyShareData = generateDummyShareRunningData(runningData);
@@ -322,6 +325,7 @@ export const ShareEditorScreen: React.FC<ShareEditorScreenProps> = ({ runningDat
                     interactive={false}
                     containerPadding={false}
                     cornerRadius={EXPORT_CORNER_RADIUS}
+                    renderInlineJsCharacterSurface={shouldRenderInlineJsCharacterSurface}
                   />
                 </View>
                 <View style={styles.exportSideMask} />

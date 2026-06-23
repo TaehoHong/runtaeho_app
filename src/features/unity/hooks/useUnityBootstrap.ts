@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Item } from '~/features/avatar';
+import { getCharacterRuntime } from '~/features/character';
 import { useUnityStore } from '~/stores/unity/unityStore';
-import { unityService } from '../services/UnityService';
 import { unitySessionController } from '../services/UnitySessionController';
 import type { UnityReadyEvent } from '../bridge/UnityBridge';
 import {
@@ -121,7 +121,7 @@ export const useUnityBootstrap = (
 
     reattachSyncInFlightRef.current = true;
 
-    void unityService
+    void getCharacterRuntime()
       .syncAvatar(payload.items, payload.hairColor, { waitForReady: false })
       .then((result) => {
         if (result === 'failed') {
@@ -278,7 +278,7 @@ export const useUnityBootstrap = (
     inFlightRef.current = true;
     setBootstrapPhase('syncing-avatar');
 
-    void unityService
+    void getCharacterRuntime()
       .syncAvatar(payload.items, payload.hairColor, { waitForReady: false })
       .then((result) => {
         if (requestIdRef.current !== requestId) {

@@ -1,13 +1,29 @@
 import React from 'react';
-import TestRenderer, { act } from 'react-test-renderer';
 
-const mockDispatchViewManagerCommand = jest.fn();
-const mockGetViewManagerConfig = jest.fn(() => ({
+interface ReactTestRendererInstance {
+  update(element: React.ReactElement): void;
+  unmount(): void;
+}
+
+interface ReactTestRendererModule {
+  create(element: React.ReactElement): ReactTestRendererInstance;
+  act(callback: () => void | Promise<void>): Promise<void>;
+}
+
+const TestRenderer = require('react-test-renderer') as ReactTestRendererModule;
+const { act } = TestRenderer;
+
+const mockDispatchViewManagerCommand = jest.fn((
+  _reactTag: number,
+  _commandID: number,
+  _commandArgs: unknown[]
+) => undefined);
+const mockGetViewManagerConfig = jest.fn((_name: string) => ({
   Commands: {
     reattachUnityView: 4,
   },
 }));
-const mockFindNodeHandle = jest.fn(() => 101);
+const mockFindNodeHandle = jest.fn((_node: unknown) => 101);
 const mockSyncReadyState = jest.fn();
 const mockResetGameObjectReady = jest.fn();
 
@@ -24,31 +40,37 @@ jest.mock('react-native', () => {
     Platform: {
       OS: 'ios',
     },
-    findNodeHandle: (...args: unknown[]) => mockFindNodeHandle(...args),
+    findNodeHandle: (node: unknown) => mockFindNodeHandle(node),
     requireNativeComponent: () => MockNativeUnityView,
     StyleSheet: {
       create: (styles: Record<string, unknown>) => styles,
     },
     UIManager: {
-      dispatchViewManagerCommand: (...args: unknown[]) => mockDispatchViewManagerCommand(...args),
-      getViewManagerConfig: (...args: unknown[]) => mockGetViewManagerConfig(...args),
+      dispatchViewManagerCommand: (
+        reactTag: number,
+        commandID: number,
+        commandArgs: unknown[]
+      ) => mockDispatchViewManagerCommand(reactTag, commandID, commandArgs),
+      getViewManagerConfig: (name: string) => mockGetViewManagerConfig(name),
     },
   };
 });
 
 jest.mock('~/features/unity/bridge/UnityBridge', () => ({
   UnityBridge: {
-    syncReadyState: (...args: unknown[]) => mockSyncReadyState(...args),
+    syncReadyState: () => mockSyncReadyState(),
   },
 }));
 
 jest.mock('~/features/unity/services/UnityService', () => ({
   unityService: {
-    resetGameObjectReady: (...args: unknown[]) => mockResetGameObjectReady(...args),
+    resetGameObjectReady: () => mockResetGameObjectReady(),
   },
 }));
 
-const { UnityView } = require('~/features/unity/components/UnityView');
+const { UnityView } = require('~/features/unity/components/UnityView') as {
+  UnityView: React.FC<{ reattachToken?: number }>;
+};
 
 describe('UnityView reattach command', () => {
   beforeEach(() => {
@@ -58,7 +80,7 @@ describe('UnityView reattach command', () => {
   });
 
   it('dispatches native reattach command when token changes', async () => {
-    let renderer: TestRenderer.ReactTestRenderer;
+    let renderer: ReactTestRendererInstance | undefined;
 
     await act(async () => {
       renderer = TestRenderer.create(<UnityView reattachToken={0} />);
@@ -69,7 +91,7 @@ describe('UnityView reattach command', () => {
     expect(mockDispatchViewManagerCommand).not.toHaveBeenCalled();
 
     await act(async () => {
-      renderer!.update(<UnityView reattachToken={1} />);
+      renderer?.update(<UnityView reattachToken={1} />);
       await Promise.resolve();
     });
 
@@ -77,7 +99,7 @@ describe('UnityView reattach command', () => {
     expect(mockDispatchViewManagerCommand).toHaveBeenCalledWith(101, 4, []);
 
     await act(async () => {
-      renderer!.unmount();
+      renderer?.unmount();
       await Promise.resolve();
     });
   });

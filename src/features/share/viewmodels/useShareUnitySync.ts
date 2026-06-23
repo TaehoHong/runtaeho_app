@@ -11,9 +11,9 @@ import {
   DEFAULT_POSE,
   INITIAL_CHARACTER_TRANSFORM,
 } from '../constants/shareOptions';
+import { getCharacterRuntime, getConfiguredCharacterRuntimeKind } from '~/features/character';
 import type { UnityReadyEvent } from '~/features/unity/bridge/UnityBridge';
 import { useUnityBootstrap } from '~/features/unity/hooks';
-import { unityService } from '~/features/unity/services/UnityService';
 import type { CharacterMotion } from '~/features/unity/types/UnityTypes';
 import type { Item } from '~/features/avatar';
 import { useUnityStore } from '~/stores/unity/unityStore';
@@ -42,6 +42,7 @@ interface UseShareUnitySyncValue {
   syncCharacterRotation: (rotation: number) => void;
   syncCharacterVisibility: (visible: boolean) => void;
   syncAnimationTime: (time: number) => void;
+  syncCurrentEditorState: () => Promise<boolean>;
   resetShareEditorUnityState: () => Promise<void>;
   restoreRunningResultDefaults: () => Promise<void>;
 }
@@ -87,6 +88,7 @@ export const useShareUnitySync = ({
 
   const [isInitializing, setIsInitializing] = useState(true);
   const [hasInitializedUnity, setHasInitializedUnity] = useState(false);
+  const isJsCharacterRuntime = getConfiguredCharacterRuntimeKind() === 'js-skia';
   const lastAnimationTimeCallRef = useRef(0);
   const initRequestIdRef = useRef(0);
   const isInitializingRef = useRef(false);
@@ -130,54 +132,63 @@ export const useShareUnitySync = ({
 
   const applyBackgroundToUnity = useCallback(async (background: BackgroundOption) => {
     if (background.type === 'unity' && background.unityBackgroundId) {
-      await unityService.setBackground(background.unityBackgroundId);
+      await getCharacterRuntime().setBackground(background.unityBackgroundId);
       return;
     }
 
     if (background.type === 'photo' && background.photoUri) {
-      await unityService.setBackgroundFromPhoto(
+      await getCharacterRuntime().setBackgroundFromPhoto(
         await resizeImageToBase64(background.photoUri)
       );
       return;
     }
 
     if (background.type === 'color' && typeof background.source === 'string') {
-      await unityService.setBackgroundColor(background.source);
+      await getCharacterRuntime().setBackgroundColor(background.source);
     }
   }, []);
 
   const applyDefaultUnityVisualState = useCallback(async () => {
     await applyBackgroundToUnity(DEFAULT_BACKGROUND);
-    await unityService.setCharacterPosition(
+    await getCharacterRuntime().setCharacterPosition(
       INITIAL_CHARACTER_TRANSFORM.x,
       1 - INITIAL_CHARACTER_TRANSFORM.y
     );
-    await unityService.setCharacterScale(INITIAL_CHARACTER_TRANSFORM.scale);
-    await unityService.setCharacterRotation(INITIAL_CHARACTER_TRANSFORM.rotation ?? 0);
-    await unityService.setCharacterVisible(true);
+    await getCharacterRuntime().setCharacterScale(INITIAL_CHARACTER_TRANSFORM.scale);
+    await getCharacterRuntime().setCharacterRotation(INITIAL_CHARACTER_TRANSFORM.rotation ?? 0);
+    await getCharacterRuntime().setCharacterVisible(true);
   }, [applyBackgroundToUnity]);
 
   const applyDefaultShareEditorUnityState = useCallback(async () => {
     await applyDefaultUnityVisualState();
-    await unityService.setPoseForSlider(toCharacterMotion(DEFAULT_POSE.trigger));
-    await unityService.setAnimationNormalizedTime(0);
+    await getCharacterRuntime().setPoseForSlider(toCharacterMotion(DEFAULT_POSE.trigger));
+    await getCharacterRuntime().setAnimationNormalizedTime(0);
   }, [applyDefaultUnityVisualState]);
+
+  const applyCurrentShareEditorUnityState = useCallback(async () => {
+    await applyBackgroundToUnity(selectedBackground);
+    await getCharacterRuntime().setPoseForSlider(toCharacterMotion(selectedPose.trigger));
+    await getCharacterRuntime().setAnimationNormalizedTime(animationTime);
+    await getCharacterRuntime().setCharacterPosition(
+      characterTransform.x,
+      1 - characterTransform.y
+    );
+    await getCharacterRuntime().setCharacterScale(characterTransform.scale);
+    await getCharacterRuntime().setCharacterRotation(characterTransform.rotation ?? 0);
+    await getCharacterRuntime().setCharacterVisible(avatarVisible);
+  }, [
+    animationTime,
+    applyBackgroundToUnity,
+    avatarVisible,
+    characterTransform,
+    selectedBackground,
+    selectedPose.trigger,
+  ]);
 
   const runUnityInitialization = useCallback(
     async (requestId: number) => {
-      const initialized = await unityService.runWhenReady(
-        async () => {
-          await applyBackgroundToUnity(selectedBackground);
-          await unityService.setPoseForSlider(toCharacterMotion(selectedPose.trigger));
-          await unityService.setAnimationNormalizedTime(animationTime);
-          await unityService.setCharacterPosition(
-            characterTransform.x,
-            1 - characterTransform.y
-          );
-          await unityService.setCharacterScale(characterTransform.scale);
-          await unityService.setCharacterRotation(characterTransform.rotation ?? 0);
-          await unityService.setCharacterVisible(avatarVisible);
-        },
+      const initialized = await getCharacterRuntime().runWhenReady(
+        applyCurrentShareEditorUnityState,
         { waitForAvatar: false, timeoutMs: 3000, forceReadyOnTimeout: true }
       );
 
@@ -189,14 +200,7 @@ export const useShareUnitySync = ({
         setHasInitializedUnity(true);
       }
     },
-    [
-      animationTime,
-      applyBackgroundToUnity,
-      avatarVisible,
-      characterTransform,
-      selectedBackground,
-      selectedPose.trigger,
-    ]
+    [applyCurrentShareEditorUnityState]
   );
 
   const restoreRunningResultDefaults = useCallback(async () => {
@@ -210,10 +214,10 @@ export const useShareUnitySync = ({
     }
 
     const restoreTask = (async () => {
-      const restored = await unityService.runWhenReady(
+      const restored = await getCharacterRuntime().runWhenReady(
         async () => {
           await applyDefaultUnityVisualState();
-          await unityService.stopCharacter();
+          await getCharacterRuntime().stopCharacter();
         },
         { waitForAvatar: false, timeoutMs: 3000, forceReadyOnTimeout: true }
       );
@@ -318,10 +322,10 @@ export const useShareUnitySync = ({
       }
 
       try {
-        await unityService.setPoseForSlider(toCharacterMotion(pose.trigger));
+        await getCharacterRuntime().setPoseForSlider(toCharacterMotion(pose.trigger));
 
         if (typeof nextAnimationTime === 'number') {
-          await unityService.setAnimationNormalizedTime(nextAnimationTime);
+          await getCharacterRuntime().setAnimationNormalizedTime(nextAnimationTime);
         }
       } catch (error) {
         console.error('[useShareUnitySync] Failed to change pose:', error);
@@ -335,7 +339,7 @@ export const useShareUnitySync = ({
       return;
     }
 
-    unityService.setCharacterPosition(x, 1 - y).catch((error) => {
+    getCharacterRuntime().setCharacterPosition(x, 1 - y).catch((error) => {
       console.warn('[useShareUnitySync] Position update failed:', error);
     });
   }, [canSendMessage]);
@@ -345,7 +349,7 @@ export const useShareUnitySync = ({
       return;
     }
 
-    unityService.setCharacterScale(scale).catch((error) => {
+    getCharacterRuntime().setCharacterScale(scale).catch((error) => {
       console.warn('[useShareUnitySync] Scale update failed:', error);
     });
   }, [canSendMessage]);
@@ -355,7 +359,7 @@ export const useShareUnitySync = ({
       return;
     }
 
-    unityService.setCharacterRotation(rotation).catch((error) => {
+    getCharacterRuntime().setCharacterRotation(rotation).catch((error) => {
       console.warn('[useShareUnitySync] Rotation update failed:', error);
     });
   }, [canSendMessage]);
@@ -365,7 +369,7 @@ export const useShareUnitySync = ({
       return;
     }
 
-    unityService.setCharacterVisible(visible).catch((error) => {
+    getCharacterRuntime().setCharacterVisible(visible).catch((error) => {
       console.error('[useShareUnitySync] Failed to toggle avatar visibility:', error);
     });
   }, [canSendMessage]);
@@ -382,10 +386,26 @@ export const useShareUnitySync = ({
       return;
     }
 
-    unityService.setAnimationNormalizedTime(time).catch((error) => {
+    getCharacterRuntime().setAnimationNormalizedTime(time).catch((error) => {
       console.warn('[useShareUnitySync] Animation time update failed:', error);
     });
   }, [canSendMessage]);
+
+  const syncCurrentEditorState = useCallback(async (): Promise<boolean> => {
+    if (!canSendMessage) {
+      return false;
+    }
+
+    try {
+      return await getCharacterRuntime().runWhenReady(
+        applyCurrentShareEditorUnityState,
+        { waitForAvatar: false, timeoutMs: 3000, forceReadyOnTimeout: true }
+      );
+    } catch (error) {
+      console.error('[useShareUnitySync] Failed to sync current editor state:', error);
+      return false;
+    }
+  }, [applyCurrentShareEditorUnityState, canSendMessage]);
 
   const resetShareEditorUnityState = useCallback(async () => {
     if (!canSendMessage) {
@@ -399,11 +419,13 @@ export const useShareUnitySync = ({
     }
   }, [applyDefaultShareEditorUnityState, canSendMessage]);
 
-  const shareSurfaceAttached = isShareSurfaceAttached(
-    activeViewport,
-    renderedViewport,
-    isSurfaceVisible
-  );
+  const shareSurfaceAttached = isJsCharacterRuntime
+    ? hasInitializedUnity
+    : isShareSurfaceAttached(
+      activeViewport,
+      renderedViewport,
+      isSurfaceVisible
+    );
 
   return {
     isLoading: isInitializing || !shareSurfaceAttached,
@@ -416,6 +438,7 @@ export const useShareUnitySync = ({
     syncCharacterRotation,
     syncCharacterVisibility,
     syncAnimationTime,
+    syncCurrentEditorState,
     resetShareEditorUnityState,
     restoreRunningResultDefaults,
   };

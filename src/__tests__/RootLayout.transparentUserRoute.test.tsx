@@ -2,6 +2,8 @@ import React from 'react';
 import { render } from '@testing-library/react-native';
 
 const mockStackScreen = jest.fn();
+const mockCharacterRuntimeSmokeOverlay = jest.fn();
+const mockGlobalCharacterHost = jest.fn();
 
 jest.mock('expo-router/stack', () => {
   const React = require('react');
@@ -57,8 +59,18 @@ jest.mock('~/features/forceUpdate', () => ({
   },
 }));
 
-jest.mock('~/features/unity/components/GlobalUnityHost', () => ({
-  GlobalUnityHost: () => null,
+jest.mock('~/features/character/components/GlobalCharacterHost', () => ({
+  GlobalCharacterHost: () => {
+    mockGlobalCharacterHost();
+    return null;
+  },
+}));
+
+jest.mock('~/features/character/components/CharacterRuntimeSmokeOverlay', () => ({
+  CharacterRuntimeSmokeOverlay: () => {
+    mockCharacterRuntimeSmokeOverlay();
+    return null;
+  },
 }));
 
 jest.mock('~/shared/components/ErrorBoundary', () => ({
@@ -88,6 +100,19 @@ describe('RootLayout transparent route policy', () => {
     jest.clearAllMocks();
   });
 
+  const loadRootLayout = (): React.ComponentType => {
+    let RootLayout: React.ComponentType | undefined;
+    jest.isolateModules(() => {
+      RootLayout = require('../../app/_layout').default as React.ComponentType;
+    });
+
+    if (!RootLayout) {
+      throw new Error('RootLayout module did not load');
+    }
+
+    return RootLayout;
+  };
+
   afterAll(() => {
     Object.defineProperty(global, '__DEV__', {
       configurable: true,
@@ -95,18 +120,17 @@ describe('RootLayout transparent route policy', () => {
     });
   });
 
-  it('keeps the user stack route transparent so the single GlobalUnityHost can render through child screens', () => {
+  it('keeps the user stack route transparent so the global character host can render through child screens', () => {
     Object.defineProperty(global, '__DEV__', {
       configurable: true,
       value: false,
     });
 
-    let RootLayout: React.ComponentType;
-    jest.isolateModules(() => {
-      RootLayout = require('../../app/_layout').default as React.ComponentType;
-    });
+    const RootLayout = loadRootLayout();
 
     render(<RootLayout />);
+
+    expect(mockGlobalCharacterHost).toHaveBeenCalledTimes(1);
 
     const screenProps = mockStackScreen.mock.calls.map(([props]) => props) as {
       name: string;
@@ -117,5 +141,13 @@ describe('RootLayout transparent route policy', () => {
     expect(userScreen?.options?.contentStyle).toMatchObject({
       backgroundColor: 'transparent',
     });
+  });
+
+  it('mounts the character runtime smoke overlay at the root so dev-only JS Skia checks do not require login navigation', () => {
+    const RootLayout = loadRootLayout();
+
+    render(<RootLayout />);
+
+    expect(mockCharacterRuntimeSmokeOverlay).toHaveBeenCalledTimes(1);
   });
 });

@@ -67,6 +67,9 @@ const PoseButton = React.memo<PoseButtonProps>(({
     <GestureDetector gesture={tapGesture}>
       <Animated.View
         style={[disabled ? styles.buttonDisabled : undefined]}
+        nativeID={`share-pose-option-${option.trigger}`}
+        testID={`share-pose-option-${option.trigger}`}
+        collapsable={false}
         accessible={true}
         accessibilityLabel={`${option.name} 포즈${isSelected ? ', 선택됨' : ''}`}
         accessibilityRole="button"
@@ -213,6 +216,9 @@ const FrameSlider = React.memo<FrameSliderProps>(({
       <GestureDetector gesture={composedGesture}>
         <View
           style={styles.sliderTrackContainer}
+          nativeID="share-pose-timeline-slider"
+          testID="share-pose-timeline-slider"
+          collapsable={false}
           onLayout={onTrackLayout}
           accessible={true}
           accessibilityLabel={`프레임 슬라이더, ${percentage}%`}

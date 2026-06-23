@@ -4,7 +4,15 @@ import type { EquippedItemsMap, Item } from '~/features/avatar';
 import { AvatarPreview } from '~/features/avatar/views/components/AvatarPreview';
 import { renderWithProviders } from '~/test-utils/renderWithProviders';
 
-const mockSyncAvatar = jest.fn<Promise<'applied' | 'empty' | 'failed'>, [Item[], string]>();
+const mockRuntimeSyncAvatar = jest.fn<
+  Promise<'applied' | 'empty' | 'failed'>,
+  [Item[], string, { waitForReady?: boolean }?]
+>();
+const mockUnityServiceSyncAvatar = jest.fn<
+  Promise<'applied' | 'empty' | 'failed'>,
+  [Item[], string, { waitForReady?: boolean }?]
+>();
+const mockGetCharacterRuntime = jest.fn();
 const mockUseUnityBootstrap = jest.fn();
 const mockUseFocusEffect = jest.fn();
 const mockSetActiveViewport = jest.fn();
@@ -15,8 +23,13 @@ const originalRequestAnimationFrame = global.requestAnimationFrame;
 
 jest.mock('~/features/unity/services/UnityService', () => ({
   unityService: {
-    syncAvatar: (items: Item[], hairColor: string) => mockSyncAvatar(items, hairColor),
+    syncAvatar: (items: Item[], hairColor: string, options?: { waitForReady?: boolean }) =>
+      mockUnityServiceSyncAvatar(items, hairColor, options),
   },
+}));
+
+jest.mock('~/features/character', () => ({
+  getCharacterRuntime: (...args: unknown[]) => mockGetCharacterRuntime(...args),
 }));
 
 jest.mock('~/features/unity/hooks', () => ({
@@ -75,7 +88,12 @@ describe('AvatarPreview initial sync', () => {
       callback(0);
       return 0;
     }) as typeof requestAnimationFrame;
-    mockSyncAvatar.mockResolvedValue('applied');
+    mockRuntimeSyncAvatar.mockResolvedValue('applied');
+    mockUnityServiceSyncAvatar.mockResolvedValue('applied');
+    mockGetCharacterRuntime.mockReturnValue({
+      syncAvatar: (items: Item[], hairColor: string, options?: { waitForReady?: boolean }) =>
+        mockRuntimeSyncAvatar(items, hairColor, options),
+    });
     mockUseUnityBootstrap.mockReturnValue({
       canSendMessage: true,
       isInitialAvatarSynced: true,
@@ -100,17 +118,23 @@ describe('AvatarPreview initial sync', () => {
     );
 
     expect(screen.getByTestId('avatar-preview-viewport')).toBeTruthy();
-    expect(mockSyncAvatar).toHaveBeenCalledTimes(0);
+    expect(mockRuntimeSyncAvatar).toHaveBeenCalledTimes(0);
 
     rerender(<AvatarPreview equippedItems={equippedItems} hairColor="#000000" />);
 
-    expect(mockSyncAvatar).toHaveBeenCalledTimes(0);
+    expect(mockRuntimeSyncAvatar).toHaveBeenCalledTimes(0);
 
     rerender(<AvatarPreview equippedItems={equippedItems} hairColor="#8B4513" />);
 
     await waitFor(() => {
-      expect(mockSyncAvatar).toHaveBeenCalledTimes(1);
+      expect(mockRuntimeSyncAvatar).toHaveBeenCalledTimes(1);
     });
+    expect(mockRuntimeSyncAvatar).toHaveBeenCalledWith(
+      [equippedItems[1]],
+      '#8B4513',
+      { waitForReady: false }
+    );
+    expect(mockUnityServiceSyncAvatar).not.toHaveBeenCalled();
   });
 
   it('keeps the loading placeholder active until the Unity surface is visible', () => {

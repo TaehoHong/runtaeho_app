@@ -9,8 +9,8 @@
 
 import { useCallback, useRef, useEffect } from 'react';
 import type { Item } from '~/features/avatar';
+import { getCharacterRuntime } from '~/features/character';
 import type { UnityReadyEvent } from '~/features/unity/bridge/UnityBridge';
-import { unityService } from '~/features/unity/services/UnityService';
 import { useUnityBootstrap } from '~/features/unity/hooks';
 import { useUserStore } from '~/stores/user/userStore';
 import { LeagueResultStatus } from '../models';
@@ -90,7 +90,7 @@ export const useLeagueResultAnimation = ({
 
     try {
       const motion = getMotionForResult(resultStatus);
-      await unityService.setCharacterMotion(motion);
+      await getCharacterRuntime().setCharacterMotion(motion);
       console.log(`[LeagueResultAnimation] Playing motion: ${motion} for status: ${resultStatus}`);
     } catch (error) {
       console.error('[LeagueResultAnimation] Failed to play animation:', error);

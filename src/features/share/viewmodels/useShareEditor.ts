@@ -59,6 +59,12 @@ interface UseShareEditorReturn {
   setAnimationTime: (time: number) => void;
 }
 
+const waitForAnimationFrame = async (): Promise<void> => {
+  await new Promise<void>((resolve) => {
+    requestAnimationFrame(() => resolve());
+  });
+};
+
 export const useShareEditor = ({ runningData }: UseShareEditorProps): UseShareEditorReturn => {
   const canvasRef = useRef<View>(null);
   const includeMap = hasRenderableRoute(runningData.locations ?? []);
@@ -91,6 +97,7 @@ export const useShareEditor = ({ runningData }: UseShareEditorProps): UseShareEd
     syncCharacterRotation,
     syncCharacterVisibility,
     syncAnimationTime,
+    syncCurrentEditorState,
     resetShareEditorUnityState,
     restoreRunningResultDefaults,
   } = useShareUnitySync({
@@ -100,7 +107,10 @@ export const useShareEditor = ({ runningData }: UseShareEditorProps): UseShareEd
     avatarVisible,
     animationTime,
   });
-  const { isCapturing, shareResult } = useShareCaptureActions({ runningData });
+  const {
+    isCapturing,
+    shareResult: captureAndShareResult,
+  } = useShareCaptureActions({ runningData });
 
   const setSelectedBackground = useCallback(async (background: BackgroundOption) => {
     selectBackground(background);
@@ -141,6 +151,24 @@ export const useShareEditor = ({ runningData }: UseShareEditorProps): UseShareEd
     setAnimationTimeState(time);
     syncAnimationTime(time);
   }, [setAnimationTimeState, syncAnimationTime]);
+
+  const shareResult = useCallback(async (
+    exportStageRef: React.RefObject<View | null>,
+    exportStageBounds?: ViewBounds
+  ): Promise<ShareResult> => {
+    const synced = await syncCurrentEditorState();
+
+    if (!synced) {
+      return {
+        success: false,
+        message: '캐릭터 상태를 공유 이미지에 반영하지 못했습니다.',
+      };
+    }
+
+    await waitForAnimationFrame();
+
+    return captureAndShareResult(exportStageRef, exportStageBounds);
+  }, [captureAndShareResult, syncCurrentEditorState]);
 
   const resetAll = useCallback(async (options: ResetAllOptions = {}) => {
     const { syncUnity = true } = options;

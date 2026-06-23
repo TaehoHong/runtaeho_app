@@ -17,6 +17,7 @@ const mockUseFocusEffect = jest.fn();
 const mockSetActiveViewport = jest.fn();
 const mockClearActiveViewport = jest.fn();
 const mockEndEntryTransition = jest.fn();
+const mockGetConfiguredCharacterRuntimeKind = jest.fn(() => 'unity');
 let mockCurrentUser: { id: number } | null = null;
 let previewMeasureInWindowCalls = 0;
 const mockUnityStoreState = {
@@ -78,6 +79,10 @@ jest.mock('~/features/share/stores/shareEntryTransitionStore', () => ({
   }),
 }));
 
+jest.mock('~/features/character/runtime', () => ({
+  getConfiguredCharacterRuntimeKind: () => mockGetConfiguredCharacterRuntimeKind(),
+}));
+
 jest.mock('@expo/vector-icons', () => ({
   Ionicons: () => null,
 }));
@@ -136,6 +141,7 @@ describe('ShareEditorScreen exit behavior', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockGetConfiguredCharacterRuntimeKind.mockReturnValue('unity');
     mockCurrentUser = null;
     mockCanvasRef = { current: null };
     previewMeasureInWindowCalls = 0;
@@ -275,6 +281,7 @@ describe('ShareEditorScreen exit behavior', () => {
         interactive: false,
         containerPadding: false,
         cornerRadius: 0,
+        renderInlineJsCharacterSurface: false,
       })
     );
 
@@ -326,6 +333,26 @@ describe('ShareEditorScreen exit behavior', () => {
     expect(restoreCallOrder).toBeGreaterThan(0);
     expect(resetCallOrder).toBeGreaterThan(restoreCallOrder);
     expect(backCallOrder).toBeGreaterThan(resetCallOrder);
+  });
+
+  it('renders the export canvas with an inline JS character surface when js-skia is configured', async () => {
+    mockGetConfiguredCharacterRuntimeKind.mockReturnValue('js-skia');
+
+    renderWithProviders(<ShareEditorScreen runningData={runningData} />);
+
+    fireEvent.press(screen.getByTestId('action-share'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('share-export-surface')).toBeTruthy();
+    });
+
+    expect(mockSharePreviewCanvas).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        interactive: false,
+        containerPadding: false,
+        renderInlineJsCharacterSurface: true,
+      })
+    );
   });
 
   it('restores the editor after a canceled share without navigating', async () => {

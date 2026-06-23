@@ -83,7 +83,7 @@ describe('usePointViewModel', () => {
     });
 
     expect(result.current.filteredPointHistory).toHaveLength(1);
-    expect(result.current.filteredPointHistory[0].isPositive).toBe(true);
+    expect(result.current.filteredPointHistory[0]?.isPositive).toBe(true);
     expect(mockRefetchOlder).not.toHaveBeenCalled();
   });
 
@@ -211,9 +211,13 @@ describe('usePointViewModel', () => {
 
   it('uses override point value and logs debug state safely', () => {
     const consoleSpy = jest.spyOn(console, 'log').mockImplementation(() => undefined);
-    const { result, rerender } = renderHook(({ pointOverride }) => usePointViewModel(pointOverride), {
-      initialProps: { pointOverride: undefined as number | undefined },
-    });
+    const { result, rerender } = renderHook(
+      ({ pointOverride }: { pointOverride: number | undefined }) =>
+        usePointViewModel(pointOverride),
+      {
+        initialProps: { pointOverride: undefined },
+      }
+    );
 
     expect(result.current.currentPoints).toBe(1200);
 

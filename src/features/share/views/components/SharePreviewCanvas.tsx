@@ -25,6 +25,7 @@ import { DEFAULT_GESTURE_HIT_SLOP, SCALE_RANGES } from '../../constants/shareOpt
 import { DraggableStat } from './DraggableStat';
 import { DraggableRouteMap } from './DraggableRouteMap';
 import { PRIMARY } from '~/shared/styles';
+import { SpumSkiaCharacterSurface } from '~/features/character/components/SpumSkiaCharacterSurface';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CANVAS_PADDING = 16;
@@ -54,6 +55,7 @@ interface SharePreviewCanvasProps {
   interactive?: boolean;
   containerPadding?: boolean;
   cornerRadius?: number;
+  renderInlineJsCharacterSurface?: boolean;
 }
 
 export const SharePreviewCanvas = forwardRef<View, SharePreviewCanvasProps>(
@@ -70,6 +72,7 @@ export const SharePreviewCanvas = forwardRef<View, SharePreviewCanvasProps>(
       interactive = true,
       containerPadding = true,
       cornerRadius = DEFAULT_CANVAS_CORNER_RADIUS,
+      renderInlineJsCharacterSurface = false,
     },
     ref
   ) => {
@@ -385,6 +388,23 @@ export const SharePreviewCanvas = forwardRef<View, SharePreviewCanvasProps>(
         >
           <View pointerEvents="none" style={styles.unityViewport} />
 
+          {renderInlineJsCharacterSurface && avatarVisible && (
+            <View
+              nativeID="share-inline-js-character-surface"
+              pointerEvents="none"
+              collapsable={false}
+              style={styles.inlineJsCharacterSurface}
+              testID="share-inline-js-character-surface"
+            >
+              <SpumSkiaCharacterSurface
+                width={PREVIEW_WIDTH}
+                height={PREVIEW_HEIGHT}
+                autoAdvanceAnimation={false}
+                registerCaptureProvider={false}
+              />
+            </View>
+          )}
+
           {interactive
             && avatarVisible
             && (onCharacterPositionChange || onCharacterScaleChange || onCharacterRotationChange) && (
@@ -454,6 +474,10 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   unityViewport: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'transparent',
+  },
+  inlineJsCharacterSurface: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'transparent',
   },

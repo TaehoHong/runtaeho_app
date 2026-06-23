@@ -9,6 +9,8 @@ const mockBackgroundIsTaskRegistered = jest.fn();
 const mockBackgroundSyncTracking = jest.fn();
 const mockBackgroundResumeTracking = jest.fn();
 const mockBackgroundPauseTracking = jest.fn();
+const mockBackgroundPersistTrackingState = jest.fn();
+const mockBackgroundActivateSession = jest.fn();
 const mockGetTotalDistance = jest.fn();
 const mockGetBackgroundLocations = jest.fn();
 const mockGetLatestPaceSignal = jest.fn();
@@ -32,6 +34,9 @@ jest.mock('~/features/running/services/BackgroundTaskService', () => ({
     syncBackgroundTracking: (...args: unknown[]) => mockBackgroundSyncTracking(...args),
     resumeBackgroundTracking: (...args: unknown[]) => mockBackgroundResumeTracking(...args),
     pauseBackgroundTracking: (...args: unknown[]) => mockBackgroundPauseTracking(...args),
+    persistBackgroundTrackingState: (...args: unknown[]) =>
+      mockBackgroundPersistTrackingState(...args),
+    activateBackgroundSession: (...args: unknown[]) => mockBackgroundActivateSession(...args),
     getTotalDistance: (...args: unknown[]) => mockGetTotalDistance(...args),
     getBackgroundLocations: (...args: unknown[]) => mockGetBackgroundLocations(...args),
     getLatestPaceSignal: (...args: unknown[]) => mockGetLatestPaceSignal(...args),
@@ -90,6 +95,8 @@ describe('RunningTrackingCoordinator Android background handoff', () => {
     mockBackgroundSyncTracking.mockResolvedValue(undefined);
     mockBackgroundResumeTracking.mockResolvedValue(undefined);
     mockBackgroundPauseTracking.mockResolvedValue(undefined);
+    mockBackgroundPersistTrackingState.mockResolvedValue(undefined);
+    mockBackgroundActivateSession.mockResolvedValue(undefined);
     mockGetTotalDistance.mockResolvedValue(0);
     mockGetBackgroundLocations.mockResolvedValue([]);
     mockGetLatestPaceSignal.mockResolvedValue(null);
@@ -118,7 +125,11 @@ describe('RunningTrackingCoordinator Android background handoff', () => {
 
     await coordinator.startSession(101);
 
-    expect(mockBackgroundStartTracking).toHaveBeenCalledWith(101, {}, { isActive: false });
+    expect(mockBackgroundStartTracking).toHaveBeenCalledWith(
+      101,
+      {},
+      { shouldProcessLocations: false }
+    );
     expect(mockLocationStartTracking).toHaveBeenCalledTimes(1);
     expect(mockBackgroundSyncTracking).not.toHaveBeenCalled();
     expect(coordinator.getSnapshot().source).toBe('foreground');
@@ -139,12 +150,12 @@ describe('RunningTrackingCoordinator Android background handoff', () => {
     await startPromise;
 
     expect(mockLocationStartTracking).not.toHaveBeenCalled();
-    expect(mockBackgroundSyncTracking).toHaveBeenCalledWith(
+    expect(mockBackgroundPersistTrackingState).toHaveBeenCalledWith(
       102,
       expect.objectContaining({ totalDistance: 0 }),
-      { isActive: true }
+      { shouldProcessLocations: true }
     );
-    expect(mockBackgroundResumeTracking).toHaveBeenCalledWith({ resetFilterState: false });
+    expect(mockBackgroundActivateSession).toHaveBeenCalledWith({ resetFilterState: false });
     expect(coordinator.getSnapshot().source).toBe('background');
   });
 
@@ -164,12 +175,12 @@ describe('RunningTrackingCoordinator Android background handoff', () => {
     await startPromise;
 
     expect(mockLocationStopTracking).toHaveBeenCalledTimes(1);
-    expect(mockBackgroundSyncTracking).toHaveBeenCalledWith(
+    expect(mockBackgroundPersistTrackingState).toHaveBeenCalledWith(
       103,
       expect.objectContaining({ filterState }),
-      { isActive: true }
+      { shouldProcessLocations: true }
     );
-    expect(mockBackgroundResumeTracking).toHaveBeenCalledWith({ resetFilterState: false });
+    expect(mockBackgroundActivateSession).toHaveBeenCalledWith({ resetFilterState: false });
     expect(coordinator.getSnapshot().source).toBe('background');
   });
 
@@ -189,12 +200,12 @@ describe('RunningTrackingCoordinator Android background handoff', () => {
     await startPromise;
 
     expect(mockLocationStopTracking).toHaveBeenCalledTimes(1);
-    expect(mockBackgroundSyncTracking).toHaveBeenCalledWith(
+    expect(mockBackgroundPersistTrackingState).toHaveBeenCalledWith(
       104,
       expect.objectContaining({ totalDistance: 0 }),
-      { isActive: true }
+      { shouldProcessLocations: true }
     );
-    expect(mockBackgroundResumeTracking).toHaveBeenCalledWith({ resetFilterState: false });
+    expect(mockBackgroundActivateSession).toHaveBeenCalledWith({ resetFilterState: false });
     expect(mockBackgroundStopTracking).not.toHaveBeenCalled();
     expect(mockBackgroundClearData).not.toHaveBeenCalled();
     expect(coordinator.getSnapshot().source).toBe('background');
@@ -208,15 +219,18 @@ describe('RunningTrackingCoordinator Android background handoff', () => {
 
     const result = await coordinator.handleAppStateChange('background');
 
-    expect(result).toBeNull();
+    expect(result).toEqual({ autoPaused: true, reason: 'background_tracking_unavailable' });
     expect(mockBackgroundStartTracking).not.toHaveBeenCalled();
-    expect(mockLocationStopTracking).not.toHaveBeenCalled();
+    expect(mockLocationStopTracking).toHaveBeenCalledTimes(1);
     expect(mockBackgroundSyncTracking).not.toHaveBeenCalled();
     expect(mockBackgroundResumeTracking).not.toHaveBeenCalled();
+    expect(mockBackgroundPersistTrackingState).not.toHaveBeenCalled();
+    expect(mockBackgroundActivateSession).not.toHaveBeenCalled();
     expect(consoleWarnSpy).toHaveBeenCalledWith(
-      '[RunningTrackingCoordinator] Background task is unavailable during background handoff; keeping current source active'
+      '[RunningTrackingCoordinator] Auto-pausing session because background tracking is unavailable:',
+      expect.any(Error)
     );
-    expect(coordinator.getSnapshot().source).toBe('foreground');
+    expect(coordinator.getSnapshot().source).toBe('idle');
   });
 
   it('fails initial background start when no registered task is available and clears startup state', async () => {

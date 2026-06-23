@@ -2,6 +2,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import type { View } from 'react-native';
+import { getConfiguredCharacterRuntimeKind } from '~/features/character/runtime';
 import type { ViewBounds } from '../../services/shareService';
 import { isShareExportViewportSettled } from '../../viewmodels/shareUnitySurfaceReady';
 import type { UnityViewport, UnityViewportFrame } from '~/stores/unity/unityStore';
@@ -67,6 +68,7 @@ export const useShareExportSurface = ({
 }: UseShareExportSurfaceOptions): UseShareExportSurfaceValue => {
   const setActiveViewport = useUnityStore((state) => state.setActiveViewport);
   const clearActiveViewport = useUnityStore((state) => state.clearActiveViewport);
+  const isJsCharacterRuntime = getConfiguredCharacterRuntimeKind() === 'js-skia';
 
   const exportStageRef = useRef<View>(null);
   const exportStageBoundsRef = useRef<ViewBounds | null>(null);
@@ -243,6 +245,17 @@ export const useShareExportSurface = ({
     });
   }, [syncViewport]);
 
+  const measureExportStageViewport = useCallback(async (): Promise<ViewBounds> => {
+    const frame = await measureViewAsync(exportStageRef);
+    if (!frame) {
+      throw new Error('Export stage bounds are not ready');
+    }
+
+    exportStageBoundsRef.current = frame;
+    publishViewport(frame, EXPORT_CORNER_RADIUS);
+    return frame;
+  }, [measureViewAsync, publishViewport]);
+
   const handleExportStageLayout = useCallback(() => {
     syncExportStageViewport();
     exportStageLayoutResolverRef.current?.();
@@ -290,9 +303,13 @@ export const useShareExportSurface = ({
     setIsExportSurfaceVisible(true);
     await layoutReady;
     await waitForAnimationFrames(2);
-    syncExportStageViewport();
+    const exportStageBounds = await measureExportStageViewport();
+    if (isJsCharacterRuntime) {
+      return exportStageBounds;
+    }
+
     return await waitForExportViewportRender();
-  }, [syncExportStageViewport, waitForExportViewportRender]);
+  }, [isJsCharacterRuntime, measureExportStageViewport, waitForExportViewportRender]);
 
   const restorePreviewSurface = useCallback(async () => {
     exportStageLayoutResolverRef.current = null;

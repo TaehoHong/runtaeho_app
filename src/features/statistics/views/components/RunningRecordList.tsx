@@ -22,6 +22,10 @@ export const RunningRecordList: React.FC<RunningRecordListProps> = ({
   endDate,
   emptyMessage = DEFAULT_EMPTY_MESSAGE,
 }) => {
+  const listParams = {
+    ...(startDate !== undefined && { startDate }),
+    ...(endDate !== undefined && { endDate }),
+  };
   const {
     records,
     isLoading,
@@ -29,7 +33,7 @@ export const RunningRecordList: React.FC<RunningRecordListProps> = ({
     isFetchingNextPage,
     hasNextPage,
     fetchNextPage,
-  } = useRunningRecordList({ startDate, endDate });
+  } = useRunningRecordList(listParams);
 
   if (isLoading) {
     return (

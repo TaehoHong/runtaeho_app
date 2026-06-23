@@ -12,6 +12,11 @@ const mockRecoverConnection = jest.fn();
 const mockResetReadyAndResync = jest.fn();
 const mockRunWhenReady = jest.fn();
 const mockSyncAvatar = jest.fn();
+const mockUnityServiceRecoverConnection = jest.fn();
+const mockUnityServiceResetReadyAndResync = jest.fn();
+const mockUnityServiceRunWhenReady = jest.fn();
+const mockUnityServiceSyncAvatar = jest.fn();
+const mockGetCharacterRuntime = jest.fn();
 
 jest.mock('~/features', () => {
   const { useAuthStore } = jest.requireActual('~/features/auth/stores/authStore');
@@ -26,11 +31,15 @@ jest.mock('~/features/point/services/pointService', () => ({
 
 jest.mock('~/features/unity/services/UnityService', () => ({
   unityService: {
-    recoverConnection: (...args: unknown[]) => mockRecoverConnection(...args),
-    resetReadyAndResync: (...args: unknown[]) => mockResetReadyAndResync(...args),
-    runWhenReady: (...args: unknown[]) => mockRunWhenReady(...args),
-    syncAvatar: (...args: unknown[]) => mockSyncAvatar(...args),
+    recoverConnection: (...args: unknown[]) => mockUnityServiceRecoverConnection(...args),
+    resetReadyAndResync: (...args: unknown[]) => mockUnityServiceResetReadyAndResync(...args),
+    runWhenReady: (...args: unknown[]) => mockUnityServiceRunWhenReady(...args),
+    syncAvatar: (...args: unknown[]) => mockUnityServiceSyncAvatar(...args),
   },
+}));
+
+jest.mock('~/features/character', () => ({
+  getCharacterRuntime: (...args: unknown[]) => mockGetCharacterRuntime(...args),
 }));
 
 const asyncStorageMock = AsyncStorage as jest.Mocked<typeof AsyncStorage>;
@@ -101,11 +110,28 @@ describe('AppStateProvider lifecycle', () => {
       recovered: true,
       usedForceReset: false,
     });
+    mockUnityServiceRecoverConnection.mockResolvedValue({
+      valid: true,
+      recovered: true,
+      usedForceReset: false,
+    });
     mockResetReadyAndResync.mockResolvedValue(undefined);
+    mockUnityServiceResetReadyAndResync.mockResolvedValue(undefined);
     mockSyncAvatar.mockResolvedValue('empty');
+    mockUnityServiceSyncAvatar.mockResolvedValue('empty');
     mockRunWhenReady.mockImplementation(async (task: () => Promise<void>) => {
       await task();
       return true;
+    });
+    mockUnityServiceRunWhenReady.mockImplementation(async (task: () => Promise<void>) => {
+      await task();
+      return true;
+    });
+    mockGetCharacterRuntime.mockReturnValue({
+      recoverConnection: (...args: unknown[]) => mockRecoverConnection(...args),
+      resetReadyAndResync: (...args: unknown[]) => mockResetReadyAndResync(...args),
+      runWhenReady: (...args: unknown[]) => mockRunWhenReady(...args),
+      syncAvatar: (...args: unknown[]) => mockSyncAvatar(...args),
     });
 
     appStateHandler = null;
@@ -153,6 +179,7 @@ describe('AppStateProvider lifecycle', () => {
     await waitFor(() => {
       expect(mockRecoverConnection).toHaveBeenCalledTimes(1);
     });
+    expect(mockUnityServiceRecoverConnection).not.toHaveBeenCalled();
     expect(mockResetReadyAndResync).not.toHaveBeenCalled();
     expect(mockGetUserPoint).not.toHaveBeenCalled();
     expect(asyncStorageMock.removeItem).toHaveBeenCalledWith('backgroundEnterTime');
@@ -179,6 +206,10 @@ describe('AppStateProvider lifecycle', () => {
     expect(mockRunWhenReady).toHaveBeenCalledTimes(1);
     expect(mockSyncAvatar).toHaveBeenCalledTimes(1);
     expect(mockRecoverConnection).toHaveBeenCalledTimes(1);
+    expect(mockUnityServiceResetReadyAndResync).not.toHaveBeenCalled();
+    expect(mockUnityServiceRunWhenReady).not.toHaveBeenCalled();
+    expect(mockUnityServiceSyncAvatar).not.toHaveBeenCalled();
+    expect(mockUnityServiceRecoverConnection).not.toHaveBeenCalled();
     expect(useUserStore.getState().totalPoint).toBe(777);
 
     nowSpy.mockRestore();

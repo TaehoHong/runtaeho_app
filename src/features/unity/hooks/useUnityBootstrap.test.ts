@@ -7,12 +7,15 @@ import { UnityLoadingState } from '../components/UnityLoadingState';
 import type { InitialAvatarPayload } from './useUnityBootstrap';
 import { useUnityBootstrap } from './useUnityBootstrap';
 
-const mockSyncAvatar = jest.fn();
+const mockRuntimeSyncAvatar = jest.fn();
+const mockUnityServiceSyncAvatar = jest.fn();
+const mockGetCharacterRuntime = jest.fn();
 const mockUseUnityReadiness = jest.fn();
 const mockBaseHandleUnityReady = jest.fn();
 const mockStartUnity = jest.fn();
 const mockReset = jest.fn();
 const mockResetGameObjectReady = jest.fn();
+const mockUnityServiceResetGameObjectReady = jest.fn();
 const mockSyncReadyState = jest.fn();
 
 jest.mock('react-native-worklets', () => ({
@@ -57,9 +60,13 @@ jest.mock('react-native-reanimated', () => {
 
 jest.mock('../services/UnityService', () => ({
   unityService: {
-    syncAvatar: (...args: unknown[]) => mockSyncAvatar(...args),
-    resetGameObjectReady: (...args: unknown[]) => mockResetGameObjectReady(...args),
+    syncAvatar: (...args: unknown[]) => mockUnityServiceSyncAvatar(...args),
+    resetGameObjectReady: (...args: unknown[]) => mockUnityServiceResetGameObjectReady(...args),
   },
+}));
+
+jest.mock('~/features/character', () => ({
+  getCharacterRuntime: (...args: unknown[]) => mockGetCharacterRuntime(...args),
 }));
 
 jest.mock('./useUnityReadiness', () => ({
@@ -106,17 +113,25 @@ describe('useUnityBootstrap', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     useUnityStore.getState().resetUnityState();
-    mockSyncAvatar.mockReset();
+    mockRuntimeSyncAvatar.mockReset();
+    mockUnityServiceSyncAvatar.mockReset();
+    mockGetCharacterRuntime.mockReset();
     mockUseUnityReadiness.mockReset();
     mockResetGameObjectReady.mockReset();
+    mockUnityServiceResetGameObjectReady.mockReset();
     mockSyncReadyState.mockReset();
     readinessState.isReady = false;
     readinessState.isAvatarApplied = false;
     readinessState.canSendMessage = false;
     readinessState.isUnityStarted = false;
 
-    mockSyncAvatar.mockResolvedValue('applied');
+    mockRuntimeSyncAvatar.mockResolvedValue('applied');
+    mockGetCharacterRuntime.mockReturnValue({
+      syncAvatar: (...args: unknown[]) => mockRuntimeSyncAvatar(...args),
+      resetGameObjectReady: (...args: unknown[]) => mockResetGameObjectReady(...args),
+    });
     mockResetGameObjectReady.mockResolvedValue(undefined);
+    mockUnityServiceResetGameObjectReady.mockResolvedValue(undefined);
     mockSyncReadyState.mockResolvedValue(false);
     mockUseUnityReadiness.mockImplementation(() => ({
       ...readinessState,
@@ -164,7 +179,7 @@ describe('useUnityBootstrap', () => {
     });
   });
 
-  it('calls syncAvatar once even when onUnityReady is fired multiple times', async () => {
+  it('calls character runtime syncAvatar once even when onUnityReady is fired multiple times', async () => {
     const payload: InitialAvatarPayload = {
       items: [createItem(1)],
       hairColor: '#000000',
@@ -184,7 +199,7 @@ describe('useUnityBootstrap', () => {
     });
 
     expect(mockBaseHandleUnityReady).toHaveBeenCalledTimes(2);
-    expect(mockSyncAvatar).toHaveBeenCalledTimes(0);
+    expect(mockRuntimeSyncAvatar).toHaveBeenCalledTimes(0);
 
     act(() => {
       readinessState.canSendMessage = true;
@@ -193,13 +208,15 @@ describe('useUnityBootstrap', () => {
     rerender(undefined);
 
     await waitFor(() => {
-      expect(mockSyncAvatar).toHaveBeenCalledTimes(1);
+      expect(mockRuntimeSyncAvatar).toHaveBeenCalledTimes(1);
     });
+    expect(mockUnityServiceSyncAvatar).not.toHaveBeenCalled();
 
     rerender(undefined);
     await waitFor(() => {
-      expect(mockSyncAvatar).toHaveBeenCalledTimes(1);
+      expect(mockRuntimeSyncAvatar).toHaveBeenCalledTimes(1);
     });
+    expect(mockUnityServiceSyncAvatar).not.toHaveBeenCalled();
   });
 
   it('waits until payload becomes available and then syncs once', async () => {
@@ -232,15 +249,16 @@ describe('useUnityBootstrap', () => {
     rerender(undefined);
 
     await waitFor(() => {
-      expect(mockSyncAvatar).toHaveBeenCalledTimes(1);
+      expect(mockRuntimeSyncAvatar).toHaveBeenCalledTimes(1);
       expect(result.current.isInitialAvatarSynced).toBe(true);
       expect(result.current.bootstrapPhase).toBe('done');
     });
+    expect(mockUnityServiceSyncAvatar).not.toHaveBeenCalled();
   });
 
   it('treats empty-items payload as synced when hairColor exists', async () => {
     let payload: InitialAvatarPayload = null;
-    mockSyncAvatar.mockResolvedValue('empty');
+    mockRuntimeSyncAvatar.mockResolvedValue('empty');
 
     const { result, rerender } = renderHook(
       (_props: undefined) =>
@@ -269,8 +287,8 @@ describe('useUnityBootstrap', () => {
     rerender(undefined);
 
     await waitFor(() => {
-      expect(mockSyncAvatar).toHaveBeenCalledTimes(1);
-      expect(mockSyncAvatar).toHaveBeenCalledWith([], '#445566', { waitForReady: false });
+      expect(mockRuntimeSyncAvatar).toHaveBeenCalledTimes(1);
+      expect(mockRuntimeSyncAvatar).toHaveBeenCalledWith([], '#445566', { waitForReady: false });
       expect(result.current.isInitialAvatarSynced).toBe(true);
       expect(result.current.bootstrapPhase).toBe('done');
     });
@@ -297,7 +315,7 @@ describe('useUnityBootstrap', () => {
     rerender(undefined);
 
     await waitFor(() => {
-      expect(mockSyncAvatar).toHaveBeenCalledTimes(1);
+      expect(mockRuntimeSyncAvatar).toHaveBeenCalledTimes(1);
       expect(result.current.isInitialAvatarSynced).toBe(true);
     });
 
@@ -319,7 +337,7 @@ describe('useUnityBootstrap', () => {
     rerender(undefined);
 
     await waitFor(() => {
-      expect(mockSyncAvatar).toHaveBeenCalledTimes(2);
+      expect(mockRuntimeSyncAvatar).toHaveBeenCalledTimes(2);
       expect(result.current.isInitialAvatarSynced).toBe(true);
     });
   });
@@ -345,7 +363,7 @@ describe('useUnityBootstrap', () => {
     rerender(undefined);
 
     await waitFor(() => {
-      expect(mockSyncAvatar).toHaveBeenCalledTimes(1);
+      expect(mockRuntimeSyncAvatar).toHaveBeenCalledTimes(1);
       expect(result.current.isInitialAvatarSynced).toBe(true);
       expect(result.current.bootstrapPhase).toBe('done');
     });
@@ -355,7 +373,7 @@ describe('useUnityBootstrap', () => {
     });
 
     await waitFor(() => {
-      expect(mockSyncAvatar).toHaveBeenCalledTimes(2);
+      expect(mockRuntimeSyncAvatar).toHaveBeenCalledTimes(2);
       expect(result.current.isInitialAvatarSynced).toBe(true);
       expect(result.current.bootstrapPhase).toBe('done');
     });
@@ -382,7 +400,7 @@ describe('useUnityBootstrap', () => {
     rerender(undefined);
 
     await waitFor(() => {
-      expect(mockSyncAvatar).toHaveBeenCalledTimes(1);
+      expect(mockRuntimeSyncAvatar).toHaveBeenCalledTimes(1);
       expect(result.current.isInitialAvatarSynced).toBe(true);
     });
 
@@ -395,7 +413,7 @@ describe('useUnityBootstrap', () => {
     });
 
     await waitFor(() => {
-      expect(mockSyncAvatar).toHaveBeenCalledTimes(2);
+      expect(mockRuntimeSyncAvatar).toHaveBeenCalledTimes(2);
     });
 
     dateNowSpy.mockRestore();
@@ -408,7 +426,7 @@ describe('useUnityBootstrap', () => {
       hairColor: '#334455',
     };
 
-    mockSyncAvatar
+    mockRuntimeSyncAvatar
       .mockResolvedValueOnce('applied') // initial
       .mockResolvedValueOnce('failed')  // reattach first try
       .mockResolvedValueOnce('applied'); // retry
@@ -428,7 +446,7 @@ describe('useUnityBootstrap', () => {
     rerender(undefined);
 
     await waitFor(() => {
-      expect(mockSyncAvatar).toHaveBeenCalledTimes(1);
+      expect(mockRuntimeSyncAvatar).toHaveBeenCalledTimes(1);
       expect(result.current.isInitialAvatarSynced).toBe(true);
     });
 
@@ -441,7 +459,7 @@ describe('useUnityBootstrap', () => {
       await Promise.resolve();
     });
 
-    expect(mockSyncAvatar).toHaveBeenCalledTimes(2);
+    expect(mockRuntimeSyncAvatar).toHaveBeenCalledTimes(2);
     expect(result.current.isInitialAvatarSynced).toBe(true);
     expect(result.current.bootstrapPhase).toBe('done');
 
@@ -451,7 +469,7 @@ describe('useUnityBootstrap', () => {
       await Promise.resolve();
     });
 
-    expect(mockSyncAvatar).toHaveBeenCalledTimes(3);
+    expect(mockRuntimeSyncAvatar).toHaveBeenCalledTimes(3);
     expect(result.current.isInitialAvatarSynced).toBe(true);
     expect(result.current.bootstrapPhase).toBe('done');
   });
@@ -463,7 +481,7 @@ describe('useUnityBootstrap', () => {
       hairColor: '#abcdef',
     };
 
-    mockSyncAvatar
+    mockRuntimeSyncAvatar
       .mockResolvedValueOnce('failed')
       .mockResolvedValueOnce('applied');
 
@@ -485,7 +503,7 @@ describe('useUnityBootstrap', () => {
       await Promise.resolve();
     });
 
-    expect(mockSyncAvatar).toHaveBeenCalledTimes(1);
+    expect(mockRuntimeSyncAvatar).toHaveBeenCalledTimes(1);
     expect(result.current.isInitialAvatarSynced).toBe(false);
     expect(result.current.bootstrapPhase).toBe('error');
 
@@ -499,7 +517,7 @@ describe('useUnityBootstrap', () => {
       await Promise.resolve();
     });
 
-    expect(mockSyncAvatar).toHaveBeenCalledTimes(2);
+    expect(mockRuntimeSyncAvatar).toHaveBeenCalledTimes(2);
     expect(result.current.isInitialAvatarSynced).toBe(true);
     expect(result.current.bootstrapPhase).toBe('done');
   });
@@ -511,7 +529,7 @@ describe('useUnityBootstrap', () => {
       hairColor: '#fedcba',
     };
 
-    mockSyncAvatar.mockResolvedValue('failed');
+    mockRuntimeSyncAvatar.mockResolvedValue('failed');
 
     const { result, rerender } = renderHook(
       (_props: undefined) =>
@@ -531,7 +549,7 @@ describe('useUnityBootstrap', () => {
       await Promise.resolve();
     });
 
-    expect(mockSyncAvatar).toHaveBeenCalledTimes(1);
+    expect(mockRuntimeSyncAvatar).toHaveBeenCalledTimes(1);
     expect(result.current.bootstrapPhase).toBe('error');
 
     act(() => {
@@ -545,7 +563,7 @@ describe('useUnityBootstrap', () => {
       await Promise.resolve();
     });
 
-    expect(mockSyncAvatar).toHaveBeenCalledTimes(1);
+    expect(mockRuntimeSyncAvatar).toHaveBeenCalledTimes(1);
     expect(result.current.isInitialAvatarSynced).toBe(false);
     expect(result.current.bootstrapPhase).toBe('waiting-ready');
   });
@@ -669,6 +687,7 @@ describe('UnityView mount initialization', () => {
     const view = await renderUnityViewWithSyncState([false, false]);
     expect(mockSyncReadyState).toHaveBeenCalledTimes(2);
     expect(mockResetGameObjectReady).toHaveBeenCalledTimes(1);
+    expect(mockUnityServiceResetGameObjectReady).not.toHaveBeenCalled();
     await view.unmount();
   });
 

@@ -6,7 +6,7 @@ import {
   UIManager,
   type ViewProps,
 } from 'react-native';
-import { unityService } from '../services/UnityService';
+import { getCharacterRuntime } from '~/features/character';
 import { UnityBridge } from '../bridge/UnityBridge';
 import { useUnityStore } from '~/stores/unity/unityStore';
 
@@ -64,7 +64,7 @@ export const UnityView: React.FC<UnityViewProps> = (props) => {
         }
 
         if (!syncedReady) {
-          await unityService.resetGameObjectReady();
+          await getCharacterRuntime().resetGameObjectReady();
           if (isMounted) {
             await UnityBridge.syncReadyState();
           }

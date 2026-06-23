@@ -4,9 +4,9 @@ import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { useRouter } from 'expo-router';
 import { GREY } from '~/shared/styles';
 import type { Item } from '~/features/avatar';
+import { getCharacterRuntime } from '~/features/character';
 import { UnityLoadingState } from '~/features/unity/components/UnityLoadingState';
 import { useUnityBootstrap } from '~/features/unity/hooks';
-import { unityService } from '~/features/unity/services/UnityService';
 import { LoadingView } from '~/shared/components';
 import { usePermissionRequest } from '~/shared/hooks/usePermissionRequest';
 import { HealthPermissionModal } from '~/features/healthImport/components/HealthPermissionModal';
@@ -54,11 +54,21 @@ export const RunningView: React.FC = () => {
   const focusSyncInFlightRef = useRef(false);
   const unityViewportRef = useRef<View>(null);
   const viewportSyncTokenRef = useRef(0);
+  const viewportAnimationFrameRef = useRef<number | null>(null);
   const isRunningActiveRef = useRef(isRunningActive);
   const unityStartedRef = useRef(false);
   const setActiveViewport = useUnityStore((state) => state.setActiveViewport);
   const clearActiveViewport = useUnityStore((state) => state.clearActiveViewport);
   const isUnitySurfaceVisible = useUnityStore((state) => state.isSurfaceVisible);
+
+  const cancelPendingViewportSync = useCallback(() => {
+    if (viewportAnimationFrameRef.current === null) {
+      return;
+    }
+
+    cancelAnimationFrame(viewportAnimationFrameRef.current);
+    viewportAnimationFrameRef.current = null;
+  }, []);
 
   const getInitialAvatarPayload = useCallback(() => {
     if (!currentUser) {
@@ -166,14 +176,15 @@ export const RunningView: React.FC = () => {
       }
 
       focusSyncInFlightRef.current = true;
-      void unityService
+      const characterRuntime = getCharacterRuntime();
+      void characterRuntime
         .runWhenReady(async () => {
           try {
             const currentState = useUserStore.getState();
             const items = Object.values(currentState.equippedItems).filter(
               (item): item is Item => !!item
             );
-            const syncResult = await unityService.syncAvatar(items, currentState.hairColor, {
+            const syncResult = await characterRuntime.syncAvatar(items, currentState.hairColor, {
               waitForReady: false,
             });
             console.log(
@@ -261,7 +272,8 @@ export const RunningView: React.FC = () => {
     const subscription = AppState.addEventListener('change', (nextAppState) => {
       if (nextAppState === 'active') {
         console.log('🔄 [RunningView] 포그라운드 복귀 - 캐릭터 재초기화');
-        void unityService.runWhenReady(async () => {
+        const characterRuntime = getCharacterRuntime();
+        void characterRuntime.runWhenReady(async () => {
           try {
             const currentState = useUserStore.getState();
             const currentRunningState = useAppStore.getState().runningState;
@@ -270,7 +282,7 @@ export const RunningView: React.FC = () => {
             );
 
             if (currentRunningState === RunningState.Running) {
-              const syncResult = await unityService.syncAvatar(items, currentState.hairColor, {
+              const syncResult = await characterRuntime.syncAvatar(items, currentState.hairColor, {
                 waitForReady: false,
               });
               console.log(
@@ -279,7 +291,7 @@ export const RunningView: React.FC = () => {
               return;
             }
 
-            await unityService.initCharacter(items, currentState.hairColor);
+            await characterRuntime.initCharacter(items, currentState.hairColor);
             console.log(`✅ [RunningView] 포그라운드 재초기화 완료 (${items.length}개)`);
           } catch (error) {
             console.error('❌ [RunningView] 포그라운드 재초기화 실패:', error);
@@ -306,12 +318,13 @@ export const RunningView: React.FC = () => {
     hasInitializedCharacterRef.current = true;
     console.log('[RunningView] ✅ GameObject Ready! 초기화 시작');
 
-    void unityService.runWhenReady(async () => {
+    const characterRuntime = getCharacterRuntime();
+    void characterRuntime.runWhenReady(async () => {
       try {
         if (runningState === RunningState.Running) {
           console.log('✅ [RunningView] 초기화 완료 (러닝 중 상태 유지)');
         } else {
-          await unityService.stopCharacter();
+          await characterRuntime.stopCharacter();
           console.log('✅ [RunningView] 초기화 완료 (캐릭터 정지 상태 적용)');
         }
       } catch (error) {
@@ -338,15 +351,17 @@ export const RunningView: React.FC = () => {
     isRunningActiveRef.current = isRunningActive;
     if (!isRunningActive) {
       viewportSyncTokenRef.current += 1;
+      cancelPendingViewportSync();
     }
-  }, [isRunningActive]);
+  }, [cancelPendingViewportSync, isRunningActive]);
 
   useEffect(() => {
     unityStartedRef.current = unityStarted;
     if (!unityStarted) {
       viewportSyncTokenRef.current += 1;
+      cancelPendingViewportSync();
     }
-  }, [unityStarted]);
+  }, [cancelPendingViewportSync, unityStarted]);
 
   useEffect(() => {
     if (!isRunningActive || !isUnityReady || !isInitialAvatarSynced) {
@@ -354,16 +369,27 @@ export const RunningView: React.FC = () => {
     }
   }, [isInitialAvatarSynced, isRunningActive, isUnityReady]);
 
+  useEffect(() => {
+    return () => {
+      viewportSyncTokenRef.current += 1;
+      cancelPendingViewportSync();
+    };
+  }, [cancelPendingViewportSync]);
+
   const syncUnityViewport = useCallback(() => {
     const viewport = unityViewportRef.current;
     if (!isRunningActiveRef.current || !unityStartedRef.current || !viewport) {
+      cancelPendingViewportSync();
       return;
     }
 
     viewportSyncTokenRef.current += 1;
     const syncToken = viewportSyncTokenRef.current;
 
-    requestAnimationFrame(() => {
+    cancelPendingViewportSync();
+    viewportAnimationFrameRef.current = requestAnimationFrame(() => {
+      viewportAnimationFrameRef.current = null;
+
       if (syncToken !== viewportSyncTokenRef.current) {
         return;
       }
@@ -386,7 +412,7 @@ export const RunningView: React.FC = () => {
         });
       });
     });
-  }, [setActiveViewport]);
+  }, [cancelPendingViewportSync, setActiveViewport]);
 
   useFocusEffect(
     useCallback(() => {
@@ -396,9 +422,10 @@ export const RunningView: React.FC = () => {
 
       return () => {
         viewportSyncTokenRef.current += 1;
+        cancelPendingViewportSync();
         clearActiveViewport('running');
       };
-    }, [clearActiveViewport, syncUnityViewport])
+    }, [cancelPendingViewportSync, clearActiveViewport, syncUnityViewport])
   );
 
   useEffect(() => {

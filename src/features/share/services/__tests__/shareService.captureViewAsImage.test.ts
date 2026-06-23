@@ -10,6 +10,8 @@ import { CANVAS_SIZE } from '~/features/share/constants/shareOptions';
 
 const mockCaptureScreen = jest.fn();
 const mockCaptureRef = jest.fn();
+const mockGetConfiguredCharacterRuntimeKind = jest.fn(() => 'unity');
+const mockCaptureAvatar = jest.fn();
 
 jest.mock('react-native-view-shot', () => ({
   captureScreen: (...args: unknown[]) => mockCaptureScreen(...args),
@@ -28,6 +30,13 @@ jest.mock('react-native-share', () => ({
   default: {
     open: jest.fn(),
   },
+}));
+
+jest.mock('~/features/character/runtime', () => ({
+  getCharacterRuntime: () => ({
+    captureAvatar: (...args: unknown[]) => mockCaptureAvatar(...args),
+  }),
+  getConfiguredCharacterRuntimeKind: () => mockGetConfiguredCharacterRuntimeKind(),
 }));
 
 describe('shareService', () => {
@@ -52,6 +61,8 @@ describe('shareService', () => {
 
     mockCaptureScreen.mockResolvedValue('file://captured-screen.png');
     mockCaptureRef.mockResolvedValue('file://overlay-stage.png');
+    mockGetConfiguredCharacterRuntimeKind.mockReturnValue('unity');
+    mockCaptureAvatar.mockResolvedValue('data:image/png;base64,js-character');
     manipulateAsyncMock.mockResolvedValue({ uri: 'file://exported-stage.png' } as never);
     shareOpenMock.mockResolvedValue({ success: true, app: 'com.example.share' });
     mockComposeShareExportFromUnityAndOverlay.mockResolvedValue({
@@ -178,6 +189,36 @@ describe('shareService', () => {
       title: 'Title',
       message: 'Message',
       url: 'file://native-share-export.png',
+      type: 'image/png',
+      failOnCancel: false,
+    });
+    expect(result).toEqual({
+      success: true,
+      app: 'com.example.share',
+    });
+  });
+
+  it('captures the export stage instead of Android Unity composition when js-skia is configured', async () => {
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' });
+    mockGetConfiguredCharacterRuntimeKind.mockReturnValue('js-skia');
+
+    const exportStageRef = createViewRef({ x: 10, y: 20, width: 100, height: 125 });
+
+    const result = await captureAndShare(exportStageRef, 'Title', 'Message');
+
+    expect(mockCaptureRef).toHaveBeenCalledWith(exportStageRef, {
+      format: 'png',
+      quality: 1,
+      result: 'tmpfile',
+      width: CANVAS_SIZE.width,
+      height: CANVAS_SIZE.height,
+    });
+    expect(mockCaptureAvatar).not.toHaveBeenCalled();
+    expect(mockComposeShareExportFromUnityAndOverlay).not.toHaveBeenCalled();
+    expect(shareOpenMock).toHaveBeenCalledWith({
+      title: 'Title',
+      message: 'Message',
+      url: 'file://overlay-stage.png',
       type: 'image/png',
       failOnCancel: false,
     });

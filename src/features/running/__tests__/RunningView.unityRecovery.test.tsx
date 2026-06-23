@@ -14,6 +14,11 @@ const mockRunWhenReady = jest.fn();
 const mockInitCharacter = jest.fn();
 const mockSyncAvatar = jest.fn();
 const mockStopCharacter = jest.fn();
+const mockUnityServiceRunWhenReady = jest.fn();
+const mockUnityServiceInitCharacter = jest.fn();
+const mockUnityServiceSyncAvatar = jest.fn();
+const mockUnityServiceStopCharacter = jest.fn();
+const mockGetCharacterRuntime = jest.fn();
 const mockCheckUncheckedLeagueResult = jest.fn();
 const mockRequestPermissionsOnFirstLogin = jest.fn();
 const mockUnityLoadingState = jest.fn();
@@ -66,11 +71,15 @@ jest.mock('~/shared/hooks/usePermissionRequest', () => ({
 
 jest.mock('~/features/unity/services/UnityService', () => ({
   unityService: {
-    runWhenReady: (...args: unknown[]) => mockRunWhenReady(...args),
-    initCharacter: (...args: unknown[]) => mockInitCharacter(...args),
-    syncAvatar: (...args: unknown[]) => mockSyncAvatar(...args),
-    stopCharacter: (...args: unknown[]) => mockStopCharacter(...args),
+    runWhenReady: (...args: unknown[]) => mockUnityServiceRunWhenReady(...args),
+    initCharacter: (...args: unknown[]) => mockUnityServiceInitCharacter(...args),
+    syncAvatar: (...args: unknown[]) => mockUnityServiceSyncAvatar(...args),
+    stopCharacter: (...args: unknown[]) => mockUnityServiceStopCharacter(...args),
   },
+}));
+
+jest.mock('~/features/character', () => ({
+  getCharacterRuntime: (...args: unknown[]) => mockGetCharacterRuntime(...args),
 }));
 
 jest.mock('~/features/running/contexts/RunningContext', () => ({
@@ -127,9 +136,24 @@ describe('RunningView unity recovery', () => {
       }
       return true;
     });
+    mockUnityServiceRunWhenReady.mockImplementation(async (task?: () => void | Promise<void>) => {
+      if (typeof task === 'function') {
+        await task();
+      }
+      return true;
+    });
     mockInitCharacter.mockResolvedValue(undefined);
+    mockUnityServiceInitCharacter.mockResolvedValue(undefined);
     mockSyncAvatar.mockResolvedValue('applied');
+    mockUnityServiceSyncAvatar.mockResolvedValue('applied');
     mockStopCharacter.mockResolvedValue(undefined);
+    mockUnityServiceStopCharacter.mockResolvedValue(undefined);
+    mockGetCharacterRuntime.mockReturnValue({
+      runWhenReady: (...args: unknown[]) => mockRunWhenReady(...args),
+      initCharacter: (...args: unknown[]) => mockInitCharacter(...args),
+      syncAvatar: (...args: unknown[]) => mockSyncAvatar(...args),
+      stopCharacter: (...args: unknown[]) => mockStopCharacter(...args),
+    });
     appStateHandler = null;
     mockAppStateRemove.mockReset();
 
@@ -174,6 +198,7 @@ describe('RunningView unity recovery', () => {
     await waitFor(() => {
       expect(mockStopCharacter).toHaveBeenCalledTimes(1);
     });
+    expect(mockUnityServiceStopCharacter).not.toHaveBeenCalled();
     expect(mockRequestPermissionsOnFirstLogin).toHaveBeenCalledTimes(1);
   });
 
@@ -208,6 +233,9 @@ describe('RunningView unity recovery', () => {
     });
     expect(mockInitCharacter).not.toHaveBeenCalled();
     expect(mockStopCharacter).not.toHaveBeenCalled();
+    expect(mockUnityServiceSyncAvatar).not.toHaveBeenCalled();
+    expect(mockUnityServiceInitCharacter).not.toHaveBeenCalled();
+    expect(mockUnityServiceStopCharacter).not.toHaveBeenCalled();
   });
 
   it('keeps the loading placeholder active until the Unity surface is actually visible', async () => {

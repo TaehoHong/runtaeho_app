@@ -95,6 +95,7 @@ jest.mock('@sentry/react-native', () => ({
   captureException: jest.fn(),
   setUser: jest.fn(),
   addBreadcrumb: jest.fn(),
+  reactNavigationIntegration: jest.fn(() => ({})),
 }));
 
 jest.mock('@react-native-google-signin/google-signin', () => ({

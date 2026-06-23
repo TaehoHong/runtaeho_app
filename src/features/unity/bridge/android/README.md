@@ -98,19 +98,21 @@ Unity Activity 권한 및 설정 추가 (필요시):
 ### TypeScript에서 사용
 
 ```typescript
-import { UnityService } from '~/features/unity';
+import { getCharacterRuntime } from '~/features/character';
+
+const characterRuntime = getCharacterRuntime();
 
 // 캐릭터 속도 설정
-await unityService.setCharacterSpeed(5.0);
+await characterRuntime.setCharacterSpeed(5.0);
 
 // 캐릭터 정지
-await unityService.stopCharacter();
+await characterRuntime.stopCharacter();
 
 // 캐릭터 모션 설정
-await unityService.setCharacterMotion('MOVE');
+await characterRuntime.setCharacterMotion('MOVE');
 
 // 아바타 변경
-await unityService.changeAvatar(items);
+await characterRuntime.changeAvatar(items);
 ```
 
 ## iOS vs Android 비교

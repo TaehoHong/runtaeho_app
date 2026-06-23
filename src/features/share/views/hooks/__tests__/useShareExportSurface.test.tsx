@@ -7,6 +7,7 @@ import { useShareExportSurface } from '../useShareExportSurface';
 const mockSetActiveViewport = jest.fn();
 const mockClearActiveViewport = jest.fn();
 const mockUseFocusEffect = jest.fn();
+const mockGetConfiguredCharacterRuntimeKind = jest.fn();
 
 const mockUnityStoreState = {
   setActiveViewport: mockSetActiveViewport,
@@ -25,6 +26,10 @@ jest.mock('~/stores/unity/unityStore', () => ({
       getState: () => mockUnityStoreState,
     }
   ),
+}));
+
+jest.mock('~/features/character/runtime', () => ({
+  getConfiguredCharacterRuntimeKind: () => mockGetConfiguredCharacterRuntimeKind(),
 }));
 
 describe('useShareExportSurface', () => {
@@ -96,6 +101,7 @@ describe('useShareExportSurface', () => {
       animationFrameQueue.delete(frameId);
     }) as typeof global.cancelAnimationFrame;
 
+    mockGetConfiguredCharacterRuntimeKind.mockReturnValue('unity');
     mockUseFocusEffect.mockImplementation(() => {});
   });
 
@@ -148,5 +154,53 @@ describe('useShareExportSurface', () => {
       borderRadius: 16,
       frame: { x: 16, y: 148, width: 398, height: 497.66668701171875 },
     });
+  });
+
+  it('prepares the JS Skia export surface without waiting for a Unity rendered viewport', async () => {
+    mockGetConfiguredCharacterRuntimeKind.mockReturnValue('js-skia');
+    const previewRef = createPreviewRef([
+      { x: 16, y: 148, width: 398, height: 497.66668701171875 },
+    ]);
+    const exportStageView = createPreviewRef([
+      { x: 0, y: 0, width: 1080, height: 1350 },
+    ]).current;
+    const { result } = renderHook(() => useShareExportSurface({ previewRef, isLoading: false }));
+
+    result.current.exportStageRef.current = exportStageView;
+
+    let exportBounds: ViewBounds | null = null;
+    const preparePromiseRef: { current?: Promise<void> } = {};
+    await act(async () => {
+      preparePromiseRef.current = result.current.prepareExportSurface().then((bounds) => {
+        exportBounds = bounds;
+      });
+      await Promise.resolve();
+    });
+
+    const preparePromise = preparePromiseRef.current;
+    if (!preparePromise) {
+      throw new Error('prepareExportSurface promise was not created');
+    }
+
+    const observedPreparePromise = preparePromise.then(() => 'resolved');
+
+    await act(async () => {
+      result.current.handleExportStageLayout();
+      await Promise.resolve();
+    });
+
+    await flushAnimationFrames(5);
+    await expect(Promise.race([
+      observedPreparePromise,
+      Promise.resolve('pending'),
+    ])).resolves.toBe('resolved');
+
+    expect(exportBounds).toEqual({ x: 0, y: 0, width: 1080, height: 1350 });
+    expect(mockSetActiveViewport).toHaveBeenLastCalledWith({
+      owner: 'share',
+      borderRadius: 0,
+      frame: { x: 0, y: 0, width: 1080, height: 1350 },
+    });
+    expect(mockUnityStoreState.renderedViewport).toBeNull();
   });
 });

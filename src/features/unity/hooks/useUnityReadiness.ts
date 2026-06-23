@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useUnityStore } from '~/stores/unity/unityStore';
-import { unityService } from '~/features/unity/services/UnityService';
+import { getCharacterRuntime, getConfiguredCharacterRuntimeKind } from '~/features/character';
 import { unitySessionController } from '../services/UnitySessionController';
 import type { UnityReadyEvent } from '../bridge/UnityBridge';
 
@@ -126,9 +126,13 @@ export const useUnityReadiness = (
   const isGameObjectReady = useUnityStore((state) => state.isGameObjectReady);
   const isAvatarReady = useUnityStore((state) => state.isAvatarReady);
   const error = useUnityStore((state) => state.error);
+  const isJsCharacterRuntime = getConfiguredCharacterRuntimeKind() === 'js-skia';
 
   // Store 액션
   const resetReadyStates = useUnityStore((state) => state.resetReadyStates);
+  const setAvatarReady = useUnityStore((state) => state.setAvatarReady);
+  const setGameObjectReady = useUnityStore((state) => state.setGameObjectReady);
+  const setSurfaceVisible = useUnityStore((state) => state.setSurfaceVisible);
 
   // 로컬 상태 (Unity 시작 여부만 로컬로 관리)
   const [isUnityStarted, setIsUnityStarted] = useState(false);
@@ -151,6 +155,16 @@ export const useUnityReadiness = (
   const startUnity = useCallback(() => {
     if (isUnityStarted) return;
 
+    if (isJsCharacterRuntime) {
+      startRequestedRef.current = true;
+      setGameObjectReady(true);
+      setAvatarReady(true);
+      setSurfaceVisible(true);
+      unitySessionController.markMessageChannelReady('startUnity:js_skia_ready');
+      setIsUnityStarted(true);
+      return;
+    }
+
     if (canSendMessage) {
       startRequestedRef.current = true;
       unitySessionController.markMessageChannelReady('startUnity:already_ready');
@@ -169,7 +183,15 @@ export const useUnityReadiness = (
       setIsUnityStarted(true);
       startDelayTimerRef.current = null;
     }, startDelay);
-  }, [canSendMessage, startDelay, isUnityStarted]);
+  }, [
+    canSendMessage,
+    isJsCharacterRuntime,
+    isUnityStarted,
+    setAvatarReady,
+    setGameObjectReady,
+    setSurfaceVisible,
+    startDelay,
+  ]);
 
   /**
    * 상태 리셋
@@ -188,7 +210,7 @@ export const useUnityReadiness = (
       const requestId = waitRequestIdRef.current + 1;
       waitRequestIdRef.current = requestId;
 
-      void unityService
+      void getCharacterRuntime()
         .waitForReady({
           waitForAvatar,
           ...(typeof timeout === 'number' ? { timeoutMs: timeout } : {}),
@@ -267,7 +289,7 @@ export const useUnityReadiness = (
 
       readySyncInFlightRef.current = true;
       try {
-        await unityService.syncReady();
+        await getCharacterRuntime().syncReady();
       } catch (error) {
         console.error('[useUnityReadiness] syncReady poll failed:', error);
       } finally {

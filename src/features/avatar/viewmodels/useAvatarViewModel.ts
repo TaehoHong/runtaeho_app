@@ -21,7 +21,7 @@ import {
   type EquippedItemsMap,
   type HairColor,
 } from '~/features/avatar';
-import { unityService } from '~/features/unity/services/UnityService';
+import { getCharacterRuntime } from '~/features/character';
 import { useUserStore } from '~/stores/user/userStore';
 
 // ===================================
@@ -445,7 +445,7 @@ export function useAvatarViewModel(): AvatarViewModel {
 
     // Unity 프리뷰 복원 (원래 상태로)
     const items = Object.values(globalEquippedItems).filter((item): item is Item => !!item);
-    void unityService.syncAvatar(items, globalHairColor, { waitForReady: true });
+    void getCharacterRuntime().syncAvatar(items, globalHairColor, { waitForReady: true });
 
   }, [globalEquippedItems, globalHairColor]);
 

@@ -34,6 +34,12 @@ describe('RunningRecordList', () => {
     expect(mockUseRunningRecordList).toHaveBeenCalledWith({ startDate, endDate });
   });
 
+  it('omits undefined date filters from the running record list hook params', () => {
+    renderWithProviders(<RunningRecordList />);
+
+    expect(Object.keys(mockUseRunningRecordList.mock.calls[0]?.[0] ?? {})).toEqual([]);
+  });
+
   it('renders the period-specific empty message when records are empty', () => {
     renderWithProviders(<RunningRecordList emptyMessage="선택한 기간에 러닝 기록이 없어요." />);
 
