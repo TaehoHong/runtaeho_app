@@ -1,36 +1,35 @@
 import React from 'react';
 import { BackHandler, Platform, type NativeEventSubscription } from 'react-native';
-import { screen } from '@testing-library/react-native';
 import { RunningView } from '~/features/running/views/RunningView';
 import { RunningState, ViewState, useAppStore } from '~/stores/app/appStore';
 import { renderWithProviders } from '~/test-utils/renderWithProviders';
 
-const mockOnReady = jest.fn((..._args: unknown[]) => () => {});
 const mockUseFocusEffect = jest.fn();
 const mockUseIsFocused = jest.fn();
-const mockUseUnityBootstrap = jest.fn();
-const mockStartUnity = jest.fn();
-const mockHandleUnityReady = jest.fn();
+const mockUseCharacterBootstrap = jest.fn();
+const mockStartCharacterRuntime = jest.fn();
 const mockRunWhenReady = jest.fn();
 const mockInitCharacter = jest.fn();
 const mockSyncAvatar = jest.fn();
+const mockCharacterLoadingState = jest.fn();
 const mockCheckUncheckedLeagueResult = jest.fn();
 const mockBackHandlerRemove = jest.fn();
 let hardwareBackPressHandler: (() => boolean | null | undefined) | null = null;
 let mockIsLoggedIn = false;
 const readinessState = {
   isReady: false,
-  isUnityStarted: false,
+  isCharacterStarted: false,
   isInitialAvatarSynced: false,
+};
+const mockCharacterViewportState = {
+  isSurfaceVisible: true,
+  setActiveViewport: jest.fn(),
+  clearActiveViewport: jest.fn(),
 };
 
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (...args: unknown[]) => mockUseFocusEffect(...args),
   useIsFocused: () => mockUseIsFocused(),
-}));
-
-jest.mock('~/features/unity/hooks', () => ({
-  useUnityBootstrap: (...args: unknown[]) => mockUseUnityBootstrap(...args),
 }));
 
 jest.mock('~/features', () => ({
@@ -61,12 +60,28 @@ jest.mock('~/shared/hooks/usePermissionRequest', () => ({
   }),
 }));
 
-jest.mock('~/features/unity/services/UnityService', () => ({
-  unityService: {
-    onReady: (...args: unknown[]) => mockOnReady(...args),
+jest.mock('~/features/character/runtime/characterRuntimeAccessor', () => ({
+  getCharacterRuntime: () => ({
     runWhenReady: (...args: unknown[]) => mockRunWhenReady(...args),
     initCharacter: (...args: unknown[]) => mockInitCharacter(...args),
     syncAvatar: (...args: unknown[]) => mockSyncAvatar(...args),
+  }),
+}));
+
+jest.mock('~/features/character/hooks/useCharacterBootstrap', () => ({
+  useCharacterBootstrap: (...args: unknown[]) => mockUseCharacterBootstrap(...args),
+}));
+
+jest.mock('~/features/character/viewport/characterViewportStore', () => ({
+  useCharacterViewportStore: (
+    selector: (state: typeof mockCharacterViewportState) => unknown
+  ) => selector(mockCharacterViewportState),
+}));
+
+jest.mock('~/features/character/components/CharacterLoadingState', () => ({
+  CharacterLoadingState: (props: { children: React.ReactNode; isLoading: boolean }) => {
+    mockCharacterLoadingState(props);
+    return <>{props.children}</>;
   },
 }));
 
@@ -78,17 +93,6 @@ jest.mock('../contexts/RunningContext', () => {
 
 jest.mock('../views/components/ControlPanelView', () => ({
   ControlPanelView: () => null,
-}));
-
-jest.mock('~/features/unity/components/UnityView', () => ({
-  UnityView: () => {
-    const { View: MockView } = require('react-native');
-    return <MockView testID="running-unity-view" />;
-  },
-}));
-
-jest.mock('~/features/unity/components/UnityLoadingState', () => ({
-  UnityLoadingState: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
 jest.mock('~/shared/components', () => ({
@@ -108,16 +112,16 @@ describe('RunningView android back handler', () => {
 
     mockIsLoggedIn = false;
     readinessState.isReady = false;
-    readinessState.isUnityStarted = false;
+    readinessState.isCharacterStarted = false;
     readinessState.isInitialAvatarSynced = false;
+    mockCharacterViewportState.isSurfaceVisible = true;
     mockUseFocusEffect.mockReset();
     mockUseIsFocused.mockReturnValue(true);
-    mockUseUnityBootstrap.mockImplementation(() => ({
+    mockUseCharacterBootstrap.mockImplementation(() => ({
       isReady: readinessState.isReady,
-      isUnityStarted: readinessState.isUnityStarted,
+      isCharacterStarted: readinessState.isCharacterStarted,
       isInitialAvatarSynced: readinessState.isInitialAvatarSynced,
-      startUnity: mockStartUnity,
-      handleUnityReady: mockHandleUnityReady,
+      startCharacterRuntime: mockStartCharacterRuntime,
     }));
     mockRunWhenReady.mockResolvedValue(true);
     mockInitCharacter.mockResolvedValue(undefined);
@@ -178,17 +182,17 @@ describe('RunningView android back handler', () => {
     expect(mockBackHandlerRemove).toHaveBeenCalledTimes(1);
   });
 
-  it('does not trigger unity controls when screen is unfocused', () => {
+  it('does not trigger character controls when screen is unfocused', () => {
     mockIsLoggedIn = true;
     readinessState.isReady = true;
-    readinessState.isUnityStarted = true;
+    readinessState.isCharacterStarted = true;
     readinessState.isInitialAvatarSynced = true;
     mockUseIsFocused.mockReturnValue(false);
 
     renderRunningView();
 
-    expect(mockStartUnity).not.toHaveBeenCalled();
+    expect(mockStartCharacterRuntime).not.toHaveBeenCalled();
     expect(mockRunWhenReady).not.toHaveBeenCalled();
-    expect(screen.queryByTestId('running-unity-view')).toBeNull();
+    expect(mockCharacterLoadingState).not.toHaveBeenCalled();
   });
 });

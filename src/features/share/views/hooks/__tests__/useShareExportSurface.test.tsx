@@ -7,9 +7,8 @@ import { useShareExportSurface } from '../useShareExportSurface';
 const mockSetActiveViewport = jest.fn();
 const mockClearActiveViewport = jest.fn();
 const mockUseFocusEffect = jest.fn();
-const mockGetConfiguredCharacterRuntimeKind = jest.fn();
 
-const mockUnityStoreState = {
+const mockCharacterViewportState = {
   setActiveViewport: mockSetActiveViewport,
   clearActiveViewport: mockClearActiveViewport,
   renderedViewport: null,
@@ -19,17 +18,14 @@ jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (...args: unknown[]) => mockUseFocusEffect(...args),
 }));
 
-jest.mock('~/stores/unity/unityStore', () => ({
-  useUnityStore: Object.assign(
-    (selector: (state: typeof mockUnityStoreState) => unknown) => selector(mockUnityStoreState),
+jest.mock('~/features/character/viewport/characterViewportStore', () => ({
+  useCharacterViewportStore: Object.assign(
+    (selector: (state: typeof mockCharacterViewportState) => unknown) =>
+      selector(mockCharacterViewportState),
     {
-      getState: () => mockUnityStoreState,
+      getState: () => mockCharacterViewportState,
     }
   ),
-}));
-
-jest.mock('~/features/character/runtime', () => ({
-  getConfiguredCharacterRuntimeKind: () => mockGetConfiguredCharacterRuntimeKind(),
 }));
 
 describe('useShareExportSurface', () => {
@@ -101,7 +97,6 @@ describe('useShareExportSurface', () => {
       animationFrameQueue.delete(frameId);
     }) as typeof global.cancelAnimationFrame;
 
-    mockGetConfiguredCharacterRuntimeKind.mockReturnValue('unity');
     mockUseFocusEffect.mockImplementation(() => {});
   });
 
@@ -156,8 +151,7 @@ describe('useShareExportSurface', () => {
     });
   });
 
-  it('prepares the JS Skia export surface without waiting for a Unity rendered viewport', async () => {
-    mockGetConfiguredCharacterRuntimeKind.mockReturnValue('js-skia');
+  it('prepares the export surface without waiting for a native rendered viewport', async () => {
     const previewRef = createPreviewRef([
       { x: 16, y: 148, width: 398, height: 497.66668701171875 },
     ]);
@@ -201,6 +195,6 @@ describe('useShareExportSurface', () => {
       borderRadius: 0,
       frame: { x: 0, y: 0, width: 1080, height: 1350 },
     });
-    expect(mockUnityStoreState.renderedViewport).toBeNull();
+    expect(mockCharacterViewportState.renderedViewport).toBeNull();
   });
 });

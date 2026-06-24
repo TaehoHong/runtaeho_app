@@ -4,21 +4,16 @@ import {
   type SpumCharacterFrameManifest,
 } from './spumCharacterFrame';
 import {
+  SPUM_RUNTIME_ATLAS_MANIFEST,
+  SPUM_RUNTIME_MANIFEST,
+} from '../generated';
+import {
   bindSpumFrameDrawCommandAtlases,
   bindSpumFrameDrawCommandAssets,
   buildSpumFrameDrawCommands,
   buildSpumFrameRenderLayers,
   type SpumFrameSpriteAsset,
 } from './spumFrameDrawCommands';
-
-const {
-  buildSpumRuntimeManifest,
-  writeSpumRuntimeAtlases,
-  writeSpumRuntimeAssets,
-} = require('../../../../tools/extract-spum-metadata.cjs');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
 
 const createFrame = (): SpumCharacterFrame => ({
   motion: 'IDLE',
@@ -234,10 +229,10 @@ describe('spumFrameDrawCommands', () => {
     ).toBeUndefined();
   });
 
-  it('builds drawable avatar commands from the real Unity-derived SPUM manifest', () => {
-    const runtimeManifest = buildSpumRuntimeManifest({
-      unityRoot: '../unity/RunTaehoUnity',
-    }) as SpumCharacterFrameManifest & { spriteAssets: SpumFrameSpriteAsset[] };
+  it('builds drawable avatar commands from the generated SPUM manifest', () => {
+    const runtimeManifest = SPUM_RUNTIME_MANIFEST as SpumCharacterFrameManifest & {
+      spriteAssets: readonly SpumFrameSpriteAsset[];
+    };
     const frame = buildSpumCharacterFrame({
       manifest: runtimeManifest,
       motion: 'MOVE',
@@ -394,23 +389,10 @@ describe('spumFrameDrawCommands', () => {
     ]);
   });
 
-  it('binds real Unity-derived draw commands against the generated asset manifest', () => {
-    const unityRoot = '../unity/RunTaehoUnity';
-    const runtimeManifest = buildSpumRuntimeManifest({
-      unityRoot,
-    }) as SpumCharacterFrameManifest & { spriteAssets: SpumFrameSpriteAsset[] };
-    const assetOutDir = fs.mkdtempSync(path.join(os.tmpdir(), 'spum-frame-assets-'));
-    const assetWriteResult = writeSpumRuntimeAssets({
-      unityRoot,
-      outDir: assetOutDir,
-    });
-    const assetManifest = JSON.parse(fs.readFileSync(assetWriteResult.manifestPath, 'utf8'));
-    const atlasOutDir = fs.mkdtempSync(path.join(os.tmpdir(), 'spum-frame-atlases-'));
-    const atlasWriteResult = writeSpumRuntimeAtlases({
-      unityRoot,
-      outDir: atlasOutDir,
-    });
-    const atlasManifest = JSON.parse(fs.readFileSync(atlasWriteResult.manifestPath, 'utf8'));
+  it('binds generated draw commands against the committed generated atlas manifest', () => {
+    const runtimeManifest = SPUM_RUNTIME_MANIFEST as SpumCharacterFrameManifest & {
+      spriteAssets: readonly SpumFrameSpriteAsset[];
+    };
     const frame = buildSpumCharacterFrame({
       manifest: runtimeManifest,
       motion: 'MOVE',
@@ -450,24 +432,18 @@ describe('spumFrameDrawCommands', () => {
     const drawCommands = buildSpumFrameDrawCommands(frame, {
       spriteAssets: runtimeManifest.spriteAssets,
     });
-    const boundCommands = bindSpumFrameDrawCommandAssets(drawCommands, assetManifest);
-    const atlasBoundCommands = bindSpumFrameDrawCommandAtlases(drawCommands, atlasManifest);
-    const renderLayers = buildSpumFrameRenderLayers(boundCommands);
+    const atlasBoundCommands = bindSpumFrameDrawCommandAtlases(
+      drawCommands,
+      SPUM_RUNTIME_ATLAS_MANIFEST
+    );
     const atlasRenderLayers = buildSpumFrameRenderLayers(atlasBoundCommands);
 
-    expect(boundCommands.missingAssets).toEqual([]);
     expect(atlasBoundCommands.missingAssets).toEqual([]);
-    expect(boundCommands.commands.length).toBe(drawCommands.commands.length);
     expect(atlasBoundCommands.commands.length).toBe(drawCommands.commands.length);
-    expect(boundCommands.commands.every((command) => command.bundledPath.endsWith('.png'))).toBe(true);
     expect(
       atlasBoundCommands.commands.every((command) => command.bundledPath.startsWith('atlases/'))
     ).toBe(true);
-    expect(renderLayers.layers.length).toBeGreaterThan(0);
     expect(atlasRenderLayers.layers.length).toBeGreaterThan(0);
-    expect(
-      renderLayers.layers.some((layer) => layer.avatarSprite?.itemName === 'New_Cloth_10')
-    ).toBe(true);
     expect(
       atlasRenderLayers.layers.some((layer) => layer.avatarSprite?.itemName === 'New_Cloth_10')
     ).toBe(true);

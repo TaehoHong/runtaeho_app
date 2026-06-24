@@ -40,7 +40,7 @@ const createScene = (): SpumSkiaAtlasScene => ({
 });
 
 describe('spumSkiaAtlasBatches', () => {
-  it('groups scene sprites by atlas path and converts pivot anchors to Skia atlas transforms', () => {
+  it('groups scene sprites by atlas path and converts pivot anchors to local Skia atlas transforms', () => {
     expect(buildSpumSkiaAtlasBatches(createScene())).toEqual([
       {
         bundledPath: 'atlases/cloth.png',
@@ -74,5 +74,34 @@ describe('spumSkiaAtlasBatches', () => {
         ],
       },
     ]);
+  });
+
+  it('does not let atlas source origin move the destination transform', () => {
+    const baseScene = createScene();
+    const shiftedScene: SpumSkiaAtlasScene = {
+      sprites: baseScene.sprites.map((sprite) => {
+        if (!sprite.sourceRect) {
+          return sprite;
+        }
+
+        return {
+          ...sprite,
+          sourceRect: {
+            ...sprite.sourceRect,
+            x: sprite.sourceRect.x + 300,
+            y: sprite.sourceRect.y + 400,
+          },
+        };
+      }),
+    };
+
+    const baseBatches = buildSpumSkiaAtlasBatches(baseScene);
+    const shiftedBatches = buildSpumSkiaAtlasBatches(shiftedScene);
+
+    expect(shiftedBatches.map((batch) =>
+      batch.sprites.map((sprite) => sprite.transform)
+    )).toEqual(baseBatches.map((batch) =>
+      batch.sprites.map((sprite) => sprite.transform)
+    ));
   });
 });

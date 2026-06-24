@@ -4,7 +4,7 @@
  *
  * 스택 진입 시점에 headerShown: false를 적용하여
  * 개별 화면 진입 시 레이아웃 변경을 방지하고
- * UnityView 재마운트로 인한 "Not loaded" 오류를 해결
+ * 캐릭터 host 재마운트로 인한 초기화 오류를 방지
  */
 
 import { Stack } from 'expo-router/stack';

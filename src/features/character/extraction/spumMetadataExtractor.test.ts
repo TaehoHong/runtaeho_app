@@ -19,6 +19,7 @@ const {
   writeSpumRuntimeManifest,
 } = require('../../../../tools/extract-spum-metadata.cjs');
 const {
+  RETIRED_SPUM_GENERATION_MESSAGE,
   generateSpumRuntimeBundle,
   verifySpumRuntimeBundle,
 } = require('../../../../tools/generate-spum-runtime-bundle.cjs');
@@ -1126,37 +1127,80 @@ AnimationClip:
     });
   });
 
-  it('generates and verifies the recommended app-bundle SPUM runtime output layout', () => {
-    const unityRoot = createAtlasUnityFixture();
-    const outputRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'spum-app-bundle-output-'));
+  it('retires app-bundle generation from the Unity source project', () => {
+    expect(() => generateSpumRuntimeBundle()).toThrow(RETIRED_SPUM_GENERATION_MESSAGE);
+  });
+
+  it('verifies the generated app-bundle layout without requiring the source project', () => {
+    const outputRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'spum-app-bundle-self-verify-'));
     const metadataDir = path.join(outputRoot, 'src/features/character/generated');
     const assetDir = path.join(outputRoot, 'assets/character/generated/spum');
 
-    const result = generateSpumRuntimeBundle({
-      unityRoot,
+    writeFixtureFile(
       metadataDir,
-      assetDir,
-    });
-
-    expect(result).toMatchObject({
+      'spum-runtime-manifest.generated.json',
+      `${JSON.stringify(
+        {
+          schemaVersion: 1,
+          requiredMotions: ['IDLE'],
+          animations: {
+            IDLE: {
+              name: 'IDLE',
+            },
+          },
+          prefabs: [{ source: 'fixture-prefab' }],
+          spriteAssets: [{ source: 'fixture-sprite-asset' }],
+          itemSprites: [{ source: 'fixture-item-sprite' }],
+        },
+        null,
+        2
+      )}\n`
+    );
+    writeFixtureFile(
       metadataDir,
-      assetDir,
-      runtimeManifestPath: path.join(metadataDir, 'spum-runtime-manifest.generated.json'),
-      atlasManifestPath: path.join(metadataDir, 'spum-runtime-atlases.generated.json'),
-      atlasAssetDir: path.join(assetDir, 'atlases'),
-      metrics: {
-        atlasCount: 3,
-        packedImageCount: 4,
-      },
-    });
-    expect(fs.existsSync(result.runtimeManifestPath)).toBe(true);
-    expect(fs.existsSync(result.atlasManifestPath)).toBe(true);
-    expect(fs.existsSync(path.join(result.atlasAssetDir, 'hair.png'))).toBe(true);
-    expect(fs.existsSync(path.join(assetDir, 'spum-runtime-atlases.generated.json'))).toBe(false);
+      'spum-runtime-atlases.generated.json',
+      `${JSON.stringify(
+        {
+          schemaVersion: 1,
+          atlases: [
+            {
+              category: 'Hair',
+              bundledPath: 'atlases/hair.png',
+              imageCount: 1,
+              size: {
+                width: 1,
+                height: 1,
+              },
+              sprites: [
+                {
+                  image: 'Assets/05.Resource/Hair/New_Hair_01.png',
+                },
+              ],
+            },
+          ],
+          metrics: {
+            atlasCount: 1,
+            packedImageCount: 1,
+          },
+        },
+        null,
+        2
+      )}\n`
+    );
+    writeFixtureFile(
+      metadataDir,
+      'spum-runtime-atlas-assets.generated.ts',
+      [
+        'export const SPUM_RUNTIME_ATLAS_ASSETS = {',
+        "  'atlases/hair.png': require('#/assets/character/generated/spum/atlases/hair.png'),",
+        '} as const;',
+        '',
+      ].join('\n')
+    );
+    writePngFixtureFile(assetDir, 'atlases/hair.png', 1, 1, [255, 0, 0, 255]);
 
     expect(
       verifySpumRuntimeBundle({
-        unityRoot,
         metadataDir,
         assetDir,
       })
@@ -1240,6 +1284,12 @@ AnimationClip:
       writeAtlases: true,
       outDir: path.resolve('../generated/spum'),
       assetPlan: true,
+    });
+  });
+
+  it('does not default CLI extraction to the repository Unity source project', () => {
+    expect(parseArgs(['node', 'extract-spum-metadata.cjs'])).toMatchObject({
+      unityRoot: null,
     });
   });
 });

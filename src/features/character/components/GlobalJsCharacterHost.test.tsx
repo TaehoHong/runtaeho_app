@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react-native';
 import { GlobalJsCharacterHost } from './GlobalJsCharacterHost';
 
-type MockUnityViewport = {
+type MockCharacterViewport = {
   owner: 'running' | 'share' | 'avatar' | 'league';
   frame: {
     x: number;
@@ -13,24 +13,24 @@ type MockUnityViewport = {
   borderRadius?: number;
 };
 
-type MockUnityStoreState = {
-  activeViewport: MockUnityViewport | null;
+type MockCharacterViewportState = {
+  activeViewport: MockCharacterViewport | null;
   setRenderedViewport: jest.Mock;
 };
 
-let mockUnityStoreState: MockUnityStoreState;
+let mockCharacterViewportState: MockCharacterViewportState;
 const mockSpumSkiaCharacterSurface = jest.fn();
 
-jest.mock('~/stores/unity/unityStore', () => {
-  const useUnityStore = Object.assign(
-    (selector: (state: MockUnityStoreState) => unknown) =>
-      selector(mockUnityStoreState),
+jest.mock('~/features/character/viewport/characterViewportStore', () => {
+  const useCharacterViewportStore = Object.assign(
+    (selector: (state: MockCharacterViewportState) => unknown) =>
+      selector(mockCharacterViewportState),
     {
-      getState: () => mockUnityStoreState,
+      getState: () => mockCharacterViewportState,
     }
   );
 
-  return { useUnityStore };
+  return { useCharacterViewportStore };
 });
 
 jest.mock('./SpumSkiaCharacterSurface', () => ({
@@ -47,7 +47,7 @@ jest.mock('./SpumSkiaCharacterSurface', () => ({
 describe('GlobalJsCharacterHost', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockUnityStoreState = {
+    mockCharacterViewportState = {
       activeViewport: null,
       setRenderedViewport: jest.fn(),
     };
@@ -62,7 +62,7 @@ describe('GlobalJsCharacterHost', () => {
   });
 
   it('exposes stable identifiers for device JS host verification', async () => {
-    mockUnityStoreState.activeViewport = {
+    mockCharacterViewportState.activeViewport = {
       owner: 'share',
       frame: { x: 16, y: 90, width: 328, height: 410 },
       borderRadius: 12,

@@ -2,11 +2,11 @@ import React, { useCallback, useEffect, useRef } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { View, StyleSheet } from 'react-native';
 import type { EquippedItemsMap, Item } from '~/features/avatar';
-import { UNITY_PREVIEW } from '~/features/avatar';
-import { getCharacterRuntime } from '~/features/character';
-import { UnityLoadingState } from '~/features/unity/components/UnityLoadingState';
-import { useUnityBootstrap } from '~/features/unity/hooks';
-import { useUnityStore } from '~/stores/unity/unityStore';
+import { CHARACTER_PREVIEW } from '~/features/avatar';
+import { CharacterLoadingState } from '~/features/character/components/CharacterLoadingState';
+import { useCharacterBootstrap } from '~/features/character/hooks/useCharacterBootstrap';
+import { getCharacterRuntime } from '~/features/character/runtime/characterRuntimeAccessor';
+import { useCharacterViewportStore } from '~/features/character/viewport/characterViewportStore';
 
 interface Props {
   equippedItems: EquippedItemsMap;
@@ -17,13 +17,13 @@ export const AvatarPreview: React.FC<Props> = ({ equippedItems, hairColor }) => 
   // ★ 이전 장착 아이템/색상 저장 (변경 감지용)
   const prevEquippedItemsRef = useRef<EquippedItemsMap>(equippedItems);
   const prevHairColorRef = useRef<string>(hairColor);
-  const unityViewportRef = useRef<View>(null);
+  const characterViewportRef = useRef<View>(null);
   const viewportSyncTokenRef = useRef(0);
   const isViewportFocusedRef = useRef(false);
-  const isUnityStartedRef = useRef(false);
-  const setActiveViewport = useUnityStore((state) => state.setActiveViewport);
-  const clearActiveViewport = useUnityStore((state) => state.clearActiveViewport);
-  const isUnitySurfaceVisible = useUnityStore((state) => state.isSurfaceVisible);
+  const isCharacterStartedRef = useRef(false);
+  const setActiveViewport = useCharacterViewportStore((state) => state.setActiveViewport);
+  const clearActiveViewport = useCharacterViewportStore((state) => state.clearActiveViewport);
+  const isCharacterSurfaceVisible = useCharacterViewportStore((state) => state.isSurfaceVisible);
 
   const getInitialAvatarPayload = useCallback(() => {
     const items = Object.values(equippedItems).filter((item): item is Item => !!item);
@@ -34,22 +34,22 @@ export const AvatarPreview: React.FC<Props> = ({ equippedItems, hairColor }) => 
   const {
     canSendMessage,
     isInitialAvatarSynced,
-    isUnityStarted,
-  } = useUnityBootstrap({
-    waitForAvatar: true,  // isGameObjectReady && isAvatarReady 모두 체크
+    isCharacterStarted,
+  } = useCharacterBootstrap({
+    waitForAvatar: true,
     timeout: 5000,        // 5초 타임아웃
     getInitialAvatarPayload,
   });
 
   useEffect(() => {
-    isUnityStartedRef.current = isUnityStarted;
-    if (!isUnityStarted) {
+    isCharacterStartedRef.current = isCharacterStarted;
+    if (!isCharacterStarted) {
       viewportSyncTokenRef.current += 1;
     }
-  }, [isUnityStarted]);
+  }, [isCharacterStarted]);
 
   /**
-   * 장착 아이템 또는 헤어 색상 변경 시 Unity 아바타 동기화
+   * 장착 아이템 또는 헤어 색상 변경 시 캐릭터 아바타 동기화
    * 초기 bootstrap 이후 변경 감지만 반영
    */
   useEffect(() => {
@@ -96,11 +96,11 @@ export const AvatarPreview: React.FC<Props> = ({ equippedItems, hairColor }) => 
       });
   }, [equippedItems, hairColor, canSendMessage, isInitialAvatarSynced]);
 
-  const syncUnityViewport = useCallback(() => {
-    const viewport = unityViewportRef.current;
+  const syncCharacterViewport = useCallback(() => {
+    const viewport = characterViewportRef.current;
     if (
       !isViewportFocusedRef.current
-      || !isUnityStartedRef.current
+      || !isCharacterStartedRef.current
       || !viewport
       || typeof viewport.measureInWindow !== 'function'
     ) {
@@ -119,7 +119,7 @@ export const AvatarPreview: React.FC<Props> = ({ equippedItems, hairColor }) => 
         if (
           syncToken !== viewportSyncTokenRef.current
           || !isViewportFocusedRef.current
-          || !isUnityStartedRef.current
+          || !isCharacterStartedRef.current
           || width <= 0
           || height <= 0
         ) {
@@ -138,8 +138,8 @@ export const AvatarPreview: React.FC<Props> = ({ equippedItems, hairColor }) => 
   useFocusEffect(
     useCallback(() => {
       isViewportFocusedRef.current = true;
-      if (isUnityStartedRef.current) {
-        syncUnityViewport();
+      if (isCharacterStartedRef.current) {
+        syncCharacterViewport();
       }
 
       return () => {
@@ -147,32 +147,32 @@ export const AvatarPreview: React.FC<Props> = ({ equippedItems, hairColor }) => 
         viewportSyncTokenRef.current += 1;
         clearActiveViewport('avatar');
       };
-    }, [clearActiveViewport, syncUnityViewport])
+    }, [clearActiveViewport, syncCharacterViewport])
   );
 
   useEffect(() => {
-    if (!isUnityStarted) {
+    if (!isCharacterStarted) {
       return;
     }
 
-    syncUnityViewport();
-  }, [isUnityStarted, syncUnityViewport]);
+    syncCharacterViewport();
+  }, [isCharacterStarted, syncCharacterViewport]);
 
   return (
     <View style={styles.container}>
-      <UnityLoadingState
-        isLoading={!isInitialAvatarSynced || !isUnitySurfaceVisible}
+      <CharacterLoadingState
+        isLoading={!isInitialAvatarSynced || !isCharacterSurfaceVisible}
         variant="avatar"
         minDisplayTime={300}
       >
         <View
-          ref={unityViewportRef}
-          style={styles.unity}
+          ref={characterViewportRef}
+          style={styles.character}
           testID="avatar-preview-viewport"
-          onLayout={syncUnityViewport}
+          onLayout={syncCharacterViewport}
           collapsable={false}
         />
-      </UnityLoadingState>
+      </CharacterLoadingState>
     </View>
   );
 };
@@ -180,12 +180,12 @@ export const AvatarPreview: React.FC<Props> = ({ equippedItems, hairColor }) => 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    height: UNITY_PREVIEW.HEIGHT,
+    height: CHARACTER_PREVIEW.HEIGHT,
     borderRadius: 16,
     backgroundColor: 'transparent',
     overflow: 'hidden',
   },
-  unity: {
+  character: {
     width: '100%',
     height: '100%',
   },

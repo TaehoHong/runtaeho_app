@@ -5,7 +5,7 @@ export type {
   CharacterRuntimeSyncAvatarOptions,
   CharacterRuntimeWaitForReadyOptions,
 } from './CharacterRuntime';
-export { UnityCharacterRuntime } from './UnityCharacterRuntime';
+export type { CharacterMotion } from './CharacterMotion';
 export { JsCharacterRuntime } from './JsCharacterRuntime';
 export type {
   JsCharacterRuntimeManifest,
@@ -13,16 +13,7 @@ export type {
   JsCharacterRuntimeState,
   JsCharacterRuntimeStateListener,
 } from './JsCharacterRuntime';
-export {
-  CHARACTER_RUNTIME_ENV_KEY,
-  getConfiguredCharacterRuntimeKind,
-  resolveCharacterRuntimeKind,
-} from './characterRuntimeConfig';
-export type { CharacterRuntimeKind } from './characterRuntimeConfig';
-export {
-  createCharacterRuntime,
-  createConfiguredCharacterRuntime,
-} from './characterRuntimeFactory';
+export { createCharacterRuntime } from './characterRuntimeFactory';
 export {
   createCharacterRuntimeRegistry,
 } from './characterRuntimeRegistry';

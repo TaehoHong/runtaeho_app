@@ -13,7 +13,7 @@ import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import { useAppStore } from '~/stores/app/appStore';
 import { useAuthStore } from '~/features/auth/stores/authStore';
 import { useUserStore } from '~/stores/user/userStore';
-import { useUnityStore } from '~/stores/unity/unityStore';
+import { useCharacterViewportStore } from '~/features/character/viewport/characterViewportStore';
 import { useTermsStore } from '~/features/terms/stores/termsStore';
 import { useLeagueCheckStore } from '~/stores/league/leagueCheckStore';
 import { clearUserContext } from '~/config/sentry';
@@ -35,7 +35,7 @@ const resetAllStores = (): void => {
   useAppStore.getState().resetAppState();
   useAuthStore.getState().logout();
   useUserStore.getState().logout();
-  useUnityStore.getState().resetUnityState();
+  useCharacterViewportStore.getState().resetCharacterViewportState();
   useTermsStore.getState().reset();
   useLeagueCheckStore.getState().reset();
 
@@ -75,7 +75,7 @@ const clearSecureStore = async (): Promise<void> => {
  *
  * 초기화 대상:
  * - React Query 캐시
- * - Zustand 스토어 (app, auth, user, unity, terms)
+ * - Zustand 스토어 (app, auth, user, character, terms)
  * - AsyncStorage (Zustand persist 데이터)
  * - SecureStore (JWT 토큰)
  * - Sentry 사용자 컨텍스트

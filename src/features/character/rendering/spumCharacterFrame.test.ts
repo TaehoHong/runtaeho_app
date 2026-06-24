@@ -1,9 +1,6 @@
 import type { Item } from '~/features/avatar';
+import { SPUM_RUNTIME_MANIFEST } from '../generated';
 import { buildSpumCharacterFrame, type SpumCharacterFrameManifest } from './spumCharacterFrame';
-
-const {
-  buildSpumRuntimeManifest,
-} = require('../../../../tools/extract-spum-metadata.cjs');
 
 const createItem = ({
   id,
@@ -241,13 +238,9 @@ describe('spumCharacterFrame', () => {
     expect(frame.renderList.find((part) => part.path === 'UnitRoot/RightArm')?.sprite).toBeNull();
   });
 
-  it('builds a frame from the real Unity-derived SPUM manifest shape', () => {
-    const runtimeManifest = buildSpumRuntimeManifest({
-      unityRoot: '../unity/RunTaehoUnity',
-    }) as SpumCharacterFrameManifest;
-
+  it('builds a frame from the generated SPUM manifest shape', () => {
     const frame = buildSpumCharacterFrame({
-      manifest: runtimeManifest,
+      manifest: SPUM_RUNTIME_MANIFEST as SpumCharacterFrameManifest,
       motion: 'MOVE',
       normalizedTime: 0.5,
       hairColor: '#000000',

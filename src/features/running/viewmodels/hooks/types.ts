@@ -169,18 +169,18 @@ export interface UseGpsTrackingReturn {
 }
 
 /**
- * useUnityCharacterControl hook props
+ * useCharacterRuntimeControl hook props
  */
-export interface UseUnityCharacterControlProps {
-  isUnityReady: boolean;
+export interface UseCharacterRuntimeControlProps {
+  isCharacterReady: boolean;
   runningState: RunningState;
   speed: number;
 }
 
 /**
- * useUnityCharacterControl hook 반환 타입
+ * useCharacterRuntimeControl hook 반환 타입
  */
-export type UseUnityCharacterControlReturn = Record<string, never>;
+export type UseCharacterRuntimeControlReturn = Record<string, never>;
 
 /**
  * useRunningLifecycle hook props

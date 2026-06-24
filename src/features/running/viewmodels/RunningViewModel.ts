@@ -8,7 +8,7 @@
  * - useRunningStats: 통계 계산 및 포맷팅
  * - useRunningSegments: 10m 세그먼트 관리
  * - useGpsTracking: GPS 추적 (포그라운드/백그라운드)
- * - useUnityCharacterControl: Unity 캐릭터 속도 제어
+ * - useCharacterRuntimeControl: 캐릭터 런타임 속도 제어
  * - useRunningLifecycle: 러닝 라이프사이클 (시작/일시정지/재개/종료)
  *
  * NOTE: 기존 API 100% 호환 유지
@@ -23,15 +23,15 @@ import {
   useRunningStats,
   useRunningSegments,
   useGpsTracking,
-  useUnityCharacterControl,
+  useCharacterRuntimeControl,
   useRunningLifecycle,
 } from './hooks';
 
 /**
  * Running ViewModel Hook
- * @param isUnityReady Unity 준비 상태
+ * @param isCharacterReady 캐릭터 런타임 준비 상태
  */
-export const useRunningViewModel = (isUnityReady: boolean = false) => {
+export const useRunningViewModel = (isCharacterReady: boolean = false) => {
   const autoPauseHandlerRef = useRef<(() => void) | null>(null);
 
   // ============================================
@@ -138,10 +138,10 @@ export const useRunningViewModel = (isUnityReady: boolean = false) => {
   autoPauseHandlerRef.current = applyAutoPause;
 
   // ============================================
-  // 5. Unity Character Control Hook
+  // 5. Character runtime control hook
   // ============================================
-  useUnityCharacterControl({
-    isUnityReady,
+  useCharacterRuntimeControl({
+    isCharacterReady,
     runningState,
     speed: stats.speed,
   });

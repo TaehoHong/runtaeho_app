@@ -15,8 +15,8 @@ export type {
   UseRunningStatsReturn,
   UseGpsTrackingProps,
   UseGpsTrackingReturn,
-  UseUnityCharacterControlProps,
-  UseUnityCharacterControlReturn,
+  UseCharacterRuntimeControlProps,
+  UseCharacterRuntimeControlReturn,
   UseRunningLifecycleProps,
   UseRunningLifecycleReturn,
   UseRunningViewModelReturn,
@@ -28,5 +28,5 @@ export { DEFAULT_RUNNING_STATS, DEFAULT_PACE_DATA } from './types';
 export { useRunningSegments } from './useRunningSegments';
 export { useRunningStats } from './useRunningStats';
 export { useGpsTracking } from './useGpsTracking';
-export { useUnityCharacterControl } from './useUnityCharacterControl';
+export { useCharacterRuntimeControl } from './useCharacterRuntimeControl';
 export { useRunningLifecycle } from './useRunningLifecycle';

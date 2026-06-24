@@ -8,6 +8,7 @@ const mockUseLeagueResultAnimation = jest.fn();
 const mockUseFocusEffect = jest.fn();
 const mockSetActiveViewport = jest.fn();
 const mockClearActiveViewport = jest.fn();
+const mockCharacterLoadingState = jest.fn();
 
 jest.mock('~/features/league/hooks/useLeagueResultAnimation', () => ({
   useLeagueResultAnimation: (...args: unknown[]) => mockUseLeagueResultAnimation(...args),
@@ -17,8 +18,8 @@ jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (...args: unknown[]) => mockUseFocusEffect(...args),
 }));
 
-jest.mock('~/stores/unity/unityStore', () => ({
-  useUnityStore: (
+jest.mock('~/features/character/viewport/characterViewportStore', () => ({
+  useCharacterViewportStore: (
     selector: (state: {
       setActiveViewport: typeof mockSetActiveViewport;
       clearActiveViewport: typeof mockClearActiveViewport;
@@ -30,8 +31,9 @@ jest.mock('~/stores/unity/unityStore', () => ({
     }),
 }));
 
-jest.mock('~/features/unity/components/UnityLoadingState', () => ({
-  UnityLoadingState: ({ children }: { children?: React.ReactNode }) => {
+jest.mock('~/features/character/components/CharacterLoadingState', () => ({
+  CharacterLoadingState: ({ children, isLoading }: { children?: React.ReactNode; isLoading: boolean }) => {
+    mockCharacterLoadingState({ isLoading });
     const React = require('react');
     const { View } = require('react-native');
     return React.createElement(View, null, children);
@@ -46,11 +48,11 @@ describe('LeagueResultCharacterView', () => {
     });
   });
 
-  it('renders a global host viewport when Unity is available', () => {
+  it('renders a global host viewport when the character runtime is available', () => {
     mockUseLeagueResultAnimation.mockReturnValue({
-      isUnityReady: true,
-      isUnityStarted: true,
-      handleUnityReady: jest.fn(),
+      isCharacterReady: true,
+      isCharacterStarted: true,
+      handleCharacterReady: jest.fn(),
     });
 
     renderWithProviders(
@@ -60,11 +62,11 @@ describe('LeagueResultCharacterView', () => {
     expect(screen.getByTestId('league-result-viewport')).toBeTruthy();
   });
 
-  it('keeps rendering the global host viewport while Unity is still loading', () => {
+  it('keeps rendering the global host viewport while the character runtime is still loading', () => {
     mockUseLeagueResultAnimation.mockReturnValue({
-      isUnityReady: false,
-      isUnityStarted: false,
-      handleUnityReady: jest.fn(),
+      isCharacterReady: false,
+      isCharacterStarted: false,
+      handleCharacterReady: jest.fn(),
     });
 
     renderWithProviders(

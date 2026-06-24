@@ -17,7 +17,6 @@ import expo.modules.ApplicationLifecycleDispatcher
 import expo.modules.ReactNativeHostWrapper
 
 import com.hongtaeho.app.health.RNHealthImportBridgePackage
-import com.hongtaeho.app.unity.RNUnityBridgePackage
 
 class MainApplication : Application(), ReactApplication {
 
@@ -29,8 +28,6 @@ class MainApplication : Application(), ReactApplication {
               // Packages that cannot be autolinked yet can be added manually here, for example:
               // add(MyReactNativePackage())
 
-              // Unity Bridge Package 등록
-              add(RNUnityBridgePackage())
               add(RNHealthImportBridgePackage())
             }
 

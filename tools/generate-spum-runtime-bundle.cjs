@@ -2,18 +2,10 @@
 
 /* eslint-disable no-console */
 
-const crypto = require('crypto');
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
 
-const {
-  writeSpumRuntimeAtlases,
-  writeSpumRuntimeManifest,
-} = require('./extract-spum-metadata.cjs');
-
 const APP_ROOT = path.resolve(__dirname, '..');
-const DEFAULT_UNITY_ROOT = path.resolve(APP_ROOT, '..', 'unity', 'RunTaehoUnity');
 const DEFAULT_METADATA_DIR = path.join(
   APP_ROOT,
   'src',
@@ -25,136 +17,134 @@ const DEFAULT_ASSET_DIR = path.join(APP_ROOT, 'assets', 'character', 'generated'
 const RUNTIME_MANIFEST_FILENAME = 'spum-runtime-manifest.generated.json';
 const ATLAS_MANIFEST_FILENAME = 'spum-runtime-atlases.generated.json';
 const ATLAS_ASSETS_FILENAME = 'spum-runtime-atlas-assets.generated.ts';
+const RETIRED_SPUM_GENERATION_MESSAGE =
+  'SPUM runtime generation from the Unity source project is retired in runtaeho_app. Use committed generated assets and npm run assets:verify-spum-runtime.';
 
-function sha256(filePath) {
-  return crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
+function readJsonFile(filePath, mismatched, label) {
+  try {
+    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  } catch (error) {
+    mismatched.push(`${label}: ${error.message}`);
+    return null;
+  }
 }
 
-function listFiles(rootDir) {
-  if (!fs.existsSync(rootDir)) {
-    return [];
+function verifyGeneratedRuntimeManifest(manifest, mismatched) {
+  if (!manifest || typeof manifest !== 'object') {
+    return;
   }
 
-  const files = [];
-  const visit = (dir) => {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      const entryPath = path.join(dir, entry.name);
-      if (entry.isDirectory()) {
-        visit(entryPath);
-      } else {
-        files.push(entryPath);
-      }
-    }
-  };
+  if (manifest.schemaVersion !== 1) {
+    mismatched.push(`${RUNTIME_MANIFEST_FILENAME}#schemaVersion`);
+  }
 
-  visit(rootDir);
-  return files.sort((left, right) => left.localeCompare(right));
+  if (!Array.isArray(manifest.requiredMotions) || manifest.requiredMotions.length === 0) {
+    mismatched.push(`${RUNTIME_MANIFEST_FILENAME}#requiredMotions`);
+    return;
+  }
+
+  for (const motion of manifest.requiredMotions) {
+    if (!manifest.animations || !manifest.animations[motion]) {
+      mismatched.push(`${RUNTIME_MANIFEST_FILENAME}#animations.${motion}`);
+    }
+  }
+
+  for (const key of ['prefabs', 'spriteAssets', 'itemSprites']) {
+    if (!Array.isArray(manifest[key]) || manifest[key].length === 0) {
+      mismatched.push(`${RUNTIME_MANIFEST_FILENAME}#${key}`);
+    }
+  }
 }
 
-function compareGeneratedTrees(expectedRoot, actualRoot) {
-  const missing = [];
-  const mismatched = [];
-  const expectedFiles = listFiles(expectedRoot);
+function verifyGeneratedAtlasManifest(atlasManifest, { assetDir, atlasAssetMapContent, missing, mismatched }) {
+  if (!atlasManifest || typeof atlasManifest !== 'object') {
+    return;
+  }
 
-  for (const expectedFile of expectedFiles) {
-    const relativePath = path.relative(expectedRoot, expectedFile);
-    const actualFile = path.join(actualRoot, relativePath);
-    if (!fs.existsSync(actualFile)) {
-      missing.push(relativePath);
+  if (atlasManifest.schemaVersion !== 1) {
+    mismatched.push(`${ATLAS_MANIFEST_FILENAME}#schemaVersion`);
+  }
+
+  const atlases = Array.isArray(atlasManifest.atlases) ? atlasManifest.atlases : [];
+  if (atlases.length === 0) {
+    mismatched.push(`${ATLAS_MANIFEST_FILENAME}#atlases`);
+    return;
+  }
+
+  if (atlasManifest.metrics?.atlasCount !== atlases.length) {
+    mismatched.push(`${ATLAS_MANIFEST_FILENAME}#metrics.atlasCount`);
+  }
+
+  const packedImageCount = atlases.reduce(
+    (sum, atlas) => sum + (Array.isArray(atlas.sprites) ? atlas.sprites.length : 0),
+    0
+  );
+  if (atlasManifest.metrics?.packedImageCount !== packedImageCount) {
+    mismatched.push(`${ATLAS_MANIFEST_FILENAME}#metrics.packedImageCount`);
+  }
+
+  for (const atlas of atlases) {
+    if (!atlas.bundledPath) {
+      mismatched.push(`${ATLAS_MANIFEST_FILENAME}#atlases.bundledPath`);
       continue;
     }
-    if (sha256(expectedFile) !== sha256(actualFile)) {
-      mismatched.push(relativePath);
+
+    const atlasPath = path.join(assetDir, atlas.bundledPath);
+    if (!fs.existsSync(atlasPath)) {
+      missing.push(path.join('assets', atlas.bundledPath));
+    }
+
+    if (atlas.imageCount !== (Array.isArray(atlas.sprites) ? atlas.sprites.length : 0)) {
+      mismatched.push(`${ATLAS_MANIFEST_FILENAME}#${atlas.bundledPath}.imageCount`);
+    }
+
+    if (!atlasAssetMapContent.includes(atlas.bundledPath)) {
+      mismatched.push(`${ATLAS_ASSETS_FILENAME}#${atlas.bundledPath}`);
     }
   }
-
-  return { missing, mismatched };
 }
 
-function writeAtlasAssetMap({ atlasManifestPath, metadataDir }) {
-  const atlasManifest = JSON.parse(fs.readFileSync(atlasManifestPath, 'utf8'));
-  const outputPath = path.join(metadataDir, ATLAS_ASSETS_FILENAME);
-  const lines = [];
-
-  lines.push('/**');
-  lines.push(' * AUTO-GENERATED FILE. DO NOT EDIT MANUALLY.');
-  lines.push(' * Run: npm run assets:generate-spum-runtime');
-  lines.push(' */');
-  lines.push('');
-  lines.push('export const SPUM_RUNTIME_ATLAS_ASSETS = {');
-  for (const atlas of atlasManifest.atlases) {
-    lines.push(
-      `  '${atlas.bundledPath}': require('#/assets/character/generated/spum/${atlas.bundledPath}'),`
-    );
-  }
-  lines.push('} as const;');
-  lines.push('');
-  lines.push('export type SpumRuntimeAtlasAssetPath = keyof typeof SPUM_RUNTIME_ATLAS_ASSETS;');
-  lines.push('');
-
-  fs.writeFileSync(outputPath, `${lines.join('\n')}\n`);
-  return outputPath;
-}
-
-function generateSpumRuntimeBundle({
-  unityRoot = DEFAULT_UNITY_ROOT,
-  metadataDir = DEFAULT_METADATA_DIR,
-  assetDir = DEFAULT_ASSET_DIR,
-} = {}) {
-  const runtimeManifestPath = writeSpumRuntimeManifest({
-    unityRoot,
-    outDir: metadataDir,
-  });
-  const atlasWriteResult = writeSpumRuntimeAtlases({
-    unityRoot,
-    outDir: assetDir,
-  });
-  const generatedAtlasManifestPath = path.join(assetDir, ATLAS_MANIFEST_FILENAME);
-  const atlasManifestPath = path.join(metadataDir, ATLAS_MANIFEST_FILENAME);
-
-  fs.mkdirSync(metadataDir, { recursive: true });
-  fs.renameSync(generatedAtlasManifestPath, atlasManifestPath);
-  const atlasAssetMapPath = writeAtlasAssetMap({
-    atlasManifestPath,
-    metadataDir,
-  });
-
-  return {
-    metadataDir,
-    assetDir,
-    runtimeManifestPath,
-    atlasManifestPath,
-    atlasAssetMapPath,
-    atlasAssetDir: path.join(assetDir, 'atlases'),
-    metrics: atlasWriteResult.metrics,
-  };
+function generateSpumRuntimeBundle() {
+  throw new Error(RETIRED_SPUM_GENERATION_MESSAGE);
 }
 
 function verifySpumRuntimeBundle({
-  unityRoot = DEFAULT_UNITY_ROOT,
   metadataDir = DEFAULT_METADATA_DIR,
   assetDir = DEFAULT_ASSET_DIR,
 } = {}) {
-  const expectedRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'spum-runtime-bundle-verify-'));
-  const expectedMetadataDir = path.join(expectedRoot, 'metadata');
-  const expectedAssetDir = path.join(expectedRoot, 'assets');
+  const missing = [];
+  const mismatched = [];
+  const runtimeManifestPath = path.join(metadataDir, RUNTIME_MANIFEST_FILENAME);
+  const atlasManifestPath = path.join(metadataDir, ATLAS_MANIFEST_FILENAME);
+  const atlasAssetMapPath = path.join(metadataDir, ATLAS_ASSETS_FILENAME);
 
-  generateSpumRuntimeBundle({
-    unityRoot,
-    metadataDir: expectedMetadataDir,
-    assetDir: expectedAssetDir,
+  for (const [label, filePath] of [
+    [path.join('metadata', RUNTIME_MANIFEST_FILENAME), runtimeManifestPath],
+    [path.join('metadata', ATLAS_MANIFEST_FILENAME), atlasManifestPath],
+    [path.join('metadata', ATLAS_ASSETS_FILENAME), atlasAssetMapPath],
+  ]) {
+    if (!fs.existsSync(filePath)) {
+      missing.push(label);
+    }
+  }
+
+  const runtimeManifest = fs.existsSync(runtimeManifestPath)
+    ? readJsonFile(runtimeManifestPath, mismatched, RUNTIME_MANIFEST_FILENAME)
+    : null;
+  const atlasManifest = fs.existsSync(atlasManifestPath)
+    ? readJsonFile(atlasManifestPath, mismatched, ATLAS_MANIFEST_FILENAME)
+    : null;
+  const atlasAssetMapContent = fs.existsSync(atlasAssetMapPath)
+    ? fs.readFileSync(atlasAssetMapPath, 'utf8')
+    : '';
+
+  verifyGeneratedRuntimeManifest(runtimeManifest, mismatched);
+  verifyGeneratedAtlasManifest(atlasManifest, {
+    assetDir,
+    atlasAssetMapContent,
+    missing,
+    mismatched,
   });
-
-  const metadataComparison = compareGeneratedTrees(expectedMetadataDir, metadataDir);
-  const assetComparison = compareGeneratedTrees(expectedAssetDir, assetDir);
-  const missing = [
-    ...metadataComparison.missing.map((filePath) => path.join('metadata', filePath)),
-    ...assetComparison.missing.map((filePath) => path.join('assets', filePath)),
-  ];
-  const mismatched = [
-    ...metadataComparison.mismatched.map((filePath) => path.join('metadata', filePath)),
-    ...assetComparison.mismatched.map((filePath) => path.join('assets', filePath)),
-  ];
 
   return {
     ok: missing.length === 0 && mismatched.length === 0,
@@ -165,7 +155,6 @@ function verifySpumRuntimeBundle({
 
 function parseArgs(argv) {
   const options = {
-    unityRoot: DEFAULT_UNITY_ROOT,
     metadataDir: DEFAULT_METADATA_DIR,
     assetDir: DEFAULT_ASSET_DIR,
     verify: false,
@@ -173,11 +162,6 @@ function parseArgs(argv) {
 
   for (let index = 2; index < argv.length; index += 1) {
     const arg = argv[index];
-    if (arg === '--unity-root') {
-      options.unityRoot = path.resolve(argv[index + 1]);
-      index += 1;
-      continue;
-    }
     if (arg === '--metadata-dir') {
       options.metadataDir = path.resolve(argv[index + 1]);
       index += 1;
@@ -217,13 +201,8 @@ function main() {
     return;
   }
 
-  const result = generateSpumRuntimeBundle(options);
-  console.log(
-    `[spum-bundle] wrote ${path.relative(APP_ROOT, result.runtimeManifestPath)}, ${path.relative(
-      APP_ROOT,
-      result.atlasManifestPath
-    )}, ${result.metrics.atlasCount} atlases`
-  );
+  console.error(`[spum-bundle] ${RETIRED_SPUM_GENERATION_MESSAGE}`);
+  process.exit(1);
 }
 
 if (require.main === module) {
@@ -233,6 +212,7 @@ if (require.main === module) {
 module.exports = {
   DEFAULT_ASSET_DIR,
   DEFAULT_METADATA_DIR,
+  RETIRED_SPUM_GENERATION_MESSAGE,
   generateSpumRuntimeBundle,
   parseArgs,
   verifySpumRuntimeBundle,

@@ -1,25 +1,18 @@
 import type { CharacterRuntime } from './CharacterRuntime';
-import { createConfiguredCharacterRuntime } from './characterRuntimeFactory';
+import { createCharacterRuntime } from './characterRuntimeFactory';
 
 export interface CharacterRuntimeRegistry {
-  getRuntime(configuredValue?: string): CharacterRuntime;
+  getRuntime(): CharacterRuntime;
   hasJsSkiaRuntime(): boolean;
   registerJsSkiaRuntime(runtime: CharacterRuntime): void;
   clearJsSkiaRuntime(): void;
 }
 
-export const createCharacterRuntimeRegistry = (
-  unityRuntime: CharacterRuntime
-): CharacterRuntimeRegistry => {
+export const createCharacterRuntimeRegistry = (): CharacterRuntimeRegistry => {
   let jsSkiaRuntime: CharacterRuntime | undefined;
 
   return {
-    getRuntime: (configuredValue?: string) =>
-      createConfiguredCharacterRuntime({
-        configuredValue,
-        unityRuntime,
-        jsSkiaRuntime,
-      }),
+    getRuntime: () => createCharacterRuntime({ jsSkiaRuntime }),
     hasJsSkiaRuntime: () => !!jsSkiaRuntime,
     registerJsSkiaRuntime: (runtime: CharacterRuntime) => {
       jsSkiaRuntime = runtime;

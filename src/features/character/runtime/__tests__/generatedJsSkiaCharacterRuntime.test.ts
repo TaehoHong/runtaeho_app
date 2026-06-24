@@ -9,13 +9,10 @@ import {
   getCharacterRuntime,
 } from '../characterRuntimeAccessor';
 import { JsCharacterRuntime } from '../JsCharacterRuntime';
-import type { CharacterMotion } from '~/features/unity/types/UnityTypes';
+import type { CharacterMotion } from '../CharacterMotion';
 
 describe('generated JS Skia character runtime registration', () => {
-  const originalRuntime = process.env.EXPO_PUBLIC_CHARACTER_RUNTIME;
-
   beforeEach(() => {
-    process.env.EXPO_PUBLIC_CHARACTER_RUNTIME = 'js-skia';
     clearJsSkiaCharacterRuntime();
     clearGeneratedJsSkiaCharacterRuntimeForTests();
   });
@@ -23,14 +20,9 @@ describe('generated JS Skia character runtime registration', () => {
   afterEach(() => {
     clearJsSkiaCharacterRuntime();
     clearGeneratedJsSkiaCharacterRuntimeForTests();
-    if (originalRuntime === undefined) {
-      delete process.env.EXPO_PUBLIC_CHARACTER_RUNTIME;
-    } else {
-      process.env.EXPO_PUBLIC_CHARACTER_RUNTIME = originalRuntime;
-    }
   });
 
-  it('auto-registers the generated JS runtime only when js-skia is explicitly configured', () => {
+  it('auto-registers the generated JS runtime for the default JS Skia runtime', () => {
     const runtime = getCharacterRuntime();
 
     expect(runtime).toBeInstanceOf(JsCharacterRuntime);

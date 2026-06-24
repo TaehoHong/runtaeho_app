@@ -1,5 +1,5 @@
 import type { Item } from '~/features/avatar';
-import type { CharacterMotion } from '~/features/unity/types/UnityTypes';
+import type { CharacterMotion } from '../runtime';
 import {
   resolveSpumAvatarSprites,
   type ResolvedSpumAvatarSprite,

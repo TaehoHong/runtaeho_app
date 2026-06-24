@@ -1,12 +1,9 @@
 import type { EvaluatedSpumAnimationPose } from '../animation';
+import { SPUM_RUNTIME_MANIFEST } from '../generated';
 import {
   buildSpumRenderList,
   type SpumPrefabForRender,
 } from './spumRenderList';
-
-const {
-  buildSpumRuntimeManifest,
-} = require('../../../../tools/extract-spum-metadata.cjs');
 
 const prefab: SpumPrefabForRender = {
   source: 'Assets/SPUM/Resources/Units/SPUM_Test.prefab',
@@ -226,11 +223,8 @@ describe('spumRenderList', () => {
     });
   });
 
-  it('builds render parts from the real Unity-derived SPUM manifest shape', () => {
-    const manifest = buildSpumRuntimeManifest({
-      unityRoot: '../unity/RunTaehoUnity',
-    });
-    const firstPrefab = manifest.prefabs[0] as SpumPrefabForRender;
+  it('builds render parts from the generated SPUM manifest shape', () => {
+    const firstPrefab = SPUM_RUNTIME_MANIFEST.prefabs[0] as SpumPrefabForRender;
 
     const renderList = buildSpumRenderList(firstPrefab, {
       sampleTimeSeconds: 0,

@@ -302,19 +302,4 @@ const styles = StyleSheet.create({
     color: GREY.WHITE,
     fontSize: 14, // Figma 기준
   },
-  /** ---------- 디버그/기타 기존 스타일 유지 ---------- */
-  unityTestButton: {
-    width: 240,
-    height: 38,
-    backgroundColor: '#9C27B0',
-    borderRadius: 6,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: 10,
-  },
-  unityTestButtonText: {
-    color: 'white',
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
 });

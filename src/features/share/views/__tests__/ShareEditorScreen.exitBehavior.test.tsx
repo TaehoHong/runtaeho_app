@@ -17,10 +17,9 @@ const mockUseFocusEffect = jest.fn();
 const mockSetActiveViewport = jest.fn();
 const mockClearActiveViewport = jest.fn();
 const mockEndEntryTransition = jest.fn();
-const mockGetConfiguredCharacterRuntimeKind = jest.fn(() => 'unity');
 let mockCurrentUser: { id: number } | null = null;
 let previewMeasureInWindowCalls = 0;
-const mockUnityStoreState = {
+const mockCharacterViewportState = {
   setActiveViewport: mockSetActiveViewport,
   clearActiveViewport: mockClearActiveViewport,
   renderedViewport: null as null | {
@@ -54,22 +53,18 @@ jest.mock('~/stores/user', () => ({
     selector({ currentUser: mockCurrentUser }),
 }));
 
-jest.mock('~/stores/unity/unityStore', () => ({
-  useUnityStore: (
-    selector: (state: {
+jest.mock('~/features/character/viewport/characterViewportStore', () => ({
+  useCharacterViewportStore: Object.assign(
+    (selector: (state: {
       setActiveViewport: typeof mockSetActiveViewport;
       clearActiveViewport: typeof mockClearActiveViewport;
-      renderedViewport: typeof mockUnityStoreState.renderedViewport;
-    }) => unknown
-  ) =>
-    selector(mockUnityStoreState),
+      renderedViewport: typeof mockCharacterViewportState.renderedViewport;
+    }) => unknown) => selector(mockCharacterViewportState),
+    {
+      getState: () => mockCharacterViewportState,
+    }
+  ),
 }));
-
-(useUnityStore => {
-  (useUnityStore as typeof useUnityStore & {
-    getState?: () => typeof mockUnityStoreState;
-  }).getState = () => mockUnityStoreState;
-})(require('~/stores/unity/unityStore').useUnityStore);
 
 jest.mock('~/features/share/stores/shareEntryTransitionStore', () => ({
   useShareEntryTransitionStore: (
@@ -77,10 +72,6 @@ jest.mock('~/features/share/stores/shareEntryTransitionStore', () => ({
   ) => selector({
     endEntryTransition: mockEndEntryTransition,
   }),
-}));
-
-jest.mock('~/features/character/runtime', () => ({
-  getConfiguredCharacterRuntimeKind: () => mockGetConfiguredCharacterRuntimeKind(),
 }));
 
 jest.mock('@expo/vector-icons', () => ({
@@ -141,12 +132,11 @@ describe('ShareEditorScreen exit behavior', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    mockGetConfiguredCharacterRuntimeKind.mockReturnValue('unity');
     mockCurrentUser = null;
     mockCanvasRef = { current: null };
     previewMeasureInWindowCalls = 0;
     alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());
-    mockUnityStoreState.renderedViewport = null;
+    mockCharacterViewportState.renderedViewport = null;
 
     mockResetAll.mockResolvedValue(undefined);
     mockRestoreRunningResultDefaults.mockResolvedValue(undefined);
@@ -158,8 +148,8 @@ describe('ShareEditorScreen exit behavior', () => {
         id: 'bg-default',
         name: '기본',
         source: 'river',
-        type: 'unity',
-        unityBackgroundId: 'river',
+        type: 'scene',
+        sceneBackgroundId: 'river',
       },
       selectedPose: {
         id: 'pose-idle',
@@ -170,7 +160,7 @@ describe('ShareEditorScreen exit behavior', () => {
       statElements: [],
       isLoading: false,
       isCapturing: false,
-      isUnityReady: true,
+      isCharacterReady: true,
       characterTransform: { x: 0.5, y: 0.9, scale: 1 },
       avatarVisible: true,
       animationTime: 0,
@@ -213,7 +203,7 @@ describe('ShareEditorScreen exit behavior', () => {
       expect(mockRestoreRunningResultDefaults).toHaveBeenCalledTimes(1);
     });
 
-    expect(mockResetAll).toHaveBeenCalledWith({ syncUnity: false });
+    expect(mockResetAll).toHaveBeenCalledWith({ syncCharacter: false });
     expect(routerMock.back).toHaveBeenCalledTimes(1);
 
     const restoreCallOrder = mockRestoreRunningResultDefaults.mock.invocationCallOrder[0] ?? 0;
@@ -281,7 +271,7 @@ describe('ShareEditorScreen exit behavior', () => {
         interactive: false,
         containerPadding: false,
         cornerRadius: 0,
-        renderInlineJsCharacterSurface: false,
+        renderInlineJsCharacterSurface: true,
       })
     );
 
@@ -290,12 +280,12 @@ describe('ShareEditorScreen exit behavior', () => {
         layout: { x: 0, y: 0, width: 280, height: 350 },
       },
     });
-    mockUnityStoreState.renderedViewport = {
+    mockCharacterViewportState.renderedViewport = {
       owner: 'share',
       frame: { x: 16, y: 115, width: 280, height: 350 },
     };
     setTimeout(() => {
-      mockUnityStoreState.renderedViewport = {
+      mockCharacterViewportState.renderedViewport = {
         owner: 'share',
         frame: { x: 16, y: 412, width: 280, height: 350 },
       };
@@ -321,7 +311,7 @@ describe('ShareEditorScreen exit behavior', () => {
     });
 
     expect(routerMock.back).toHaveBeenCalledTimes(1);
-    expect(mockResetAll).toHaveBeenCalledWith({ syncUnity: false });
+    expect(mockResetAll).toHaveBeenCalledWith({ syncCharacter: false });
     await waitFor(() => {
       expect(screen.queryByTestId('share-export-surface')).toBeNull();
     });
@@ -335,9 +325,7 @@ describe('ShareEditorScreen exit behavior', () => {
     expect(backCallOrder).toBeGreaterThan(resetCallOrder);
   });
 
-  it('renders the export canvas with an inline JS character surface when js-skia is configured', async () => {
-    mockGetConfiguredCharacterRuntimeKind.mockReturnValue('js-skia');
-
+  it('renders the export canvas with an inline JS character surface', async () => {
     renderWithProviders(<ShareEditorScreen runningData={runningData} />);
 
     fireEvent.press(screen.getByTestId('action-share'));
@@ -374,7 +362,7 @@ describe('ShareEditorScreen exit behavior', () => {
         layout: { x: 0, y: 0, width: 280, height: 350 },
       },
     });
-    mockUnityStoreState.renderedViewport = {
+    mockCharacterViewportState.renderedViewport = {
       owner: 'share',
       frame: { x: 16, y: 412, width: 280, height: 350 },
     };
@@ -432,7 +420,7 @@ describe('ShareEditorScreen exit behavior', () => {
         layout: { x: 0, y: 0, width: 280, height: 350 },
       },
     });
-    mockUnityStoreState.renderedViewport = {
+    mockCharacterViewportState.renderedViewport = {
       owner: 'share',
       frame: { x: 16, y: 412, width: 280, height: 350 },
     };

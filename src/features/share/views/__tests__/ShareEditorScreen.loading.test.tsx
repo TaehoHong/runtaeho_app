@@ -13,6 +13,10 @@ const mockSetActiveViewport = jest.fn();
 const mockClearActiveViewport = jest.fn();
 const mockEndEntryTransition = jest.fn();
 let mockCurrentUser: { id: number } | null = null;
+const mockCharacterViewportState = {
+  setActiveViewport: mockSetActiveViewport,
+  clearActiveViewport: mockClearActiveViewport,
+};
 
 jest.mock('~/features/share/viewmodels/useShareEditor', () => ({
   useShareEditor: (...args: unknown[]) => mockUseShareEditor(...args),
@@ -37,17 +41,14 @@ jest.mock('~/stores/user', () => ({
     selector({ currentUser: mockCurrentUser }),
 }));
 
-jest.mock('~/stores/unity/unityStore', () => ({
-  useUnityStore: (
-    selector: (state: {
-      setActiveViewport: typeof mockSetActiveViewport;
-      clearActiveViewport: typeof mockClearActiveViewport;
-    }) => unknown
-  ) =>
-    selector({
-      setActiveViewport: mockSetActiveViewport,
-      clearActiveViewport: mockClearActiveViewport,
-    }),
+jest.mock('~/features/character/viewport/characterViewportStore', () => ({
+  useCharacterViewportStore: Object.assign(
+    (selector: (state: typeof mockCharacterViewportState) => unknown) =>
+      selector(mockCharacterViewportState),
+    {
+      getState: () => mockCharacterViewportState,
+    }
+  ),
 }));
 
 jest.mock('~/features/share/stores/shareEntryTransitionStore', () => ({
@@ -106,8 +107,8 @@ describe('ShareEditorScreen loading behavior', () => {
         id: 'bg-default',
         name: '기본',
         source: 'river',
-        type: 'unity',
-        unityBackgroundId: 'river',
+        type: 'scene',
+        sceneBackgroundId: 'river',
       },
       selectedPose: {
         id: 'pose-idle',
@@ -118,7 +119,7 @@ describe('ShareEditorScreen loading behavior', () => {
       statElements: [],
       isLoading: true,
       isCapturing: false,
-      isUnityReady: false,
+      isCharacterReady: false,
       characterTransform: { x: 0.5, y: 0.9, scale: 1 },
       avatarVisible: true,
       animationTime: 0,
@@ -188,8 +189,8 @@ describe('ShareEditorScreen loading behavior', () => {
         id: 'bg-default',
         name: '기본',
         source: 'river',
-        type: 'unity',
-        unityBackgroundId: 'river',
+        type: 'scene',
+        sceneBackgroundId: 'river',
       },
       selectedPose: {
         id: 'pose-idle',
@@ -200,7 +201,7 @@ describe('ShareEditorScreen loading behavior', () => {
       statElements: [],
       isLoading: false,
       isCapturing: false,
-      isUnityReady: true,
+      isCharacterReady: true,
       characterTransform: { x: 0.5, y: 0.9, scale: 1 },
       avatarVisible: true,
       animationTime: 0,

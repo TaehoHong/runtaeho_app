@@ -5,9 +5,6 @@
       location = "group:app.xcodeproj">
    </FileRef>
    <FileRef
-      location = "absolute:/Users/hongtaeho/running/unity/RunTaehoUnity/Builds/iOS/Unity-iPhone.xcodeproj">
-   </FileRef>
-   <FileRef
       location = "group:Pods/Pods.xcodeproj">
    </FileRef>
 </Workspace>

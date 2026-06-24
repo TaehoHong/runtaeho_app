@@ -1,5 +1,5 @@
 import type { Item } from '~/features/avatar';
-import { getUnityPartName } from '~/features/avatar/models/avatarConstants';
+import { getSpumPartName } from '~/features/avatar/models/avatarConstants';
 
 export interface SpumVector2 {
   x: number;
@@ -74,8 +74,8 @@ const stripPngExtension = (name: string): string => name.replace(/\.png$/i, '');
 
 const spriteKey = (category: string, name: string): string => `${category}/${name}`;
 
-const extractCategoryFromUnityFilePath = (unityFilePath: string): string | undefined => {
-  const segments = unityFilePath.replace(/\\/g, '/').split('/').filter(Boolean);
+const extractCategoryFromSourceAssetPath = (sourceAssetPath: string): string | undefined => {
+  const segments = sourceAssetPath.replace(/\\/g, '/').split('/').filter(Boolean);
   const resourceRootIndex = segments.findIndex(
     (segment) => segment === UNITY_RESOURCE_ROOT
   );
@@ -115,11 +115,11 @@ export const resolveSpumAvatarSprites = ({
 
   for (const item of items) {
     const itemName = stripPngExtension(item.name);
-    const category = extractCategoryFromUnityFilePath(item.unityFilePath) ?? '';
+    const category = extractCategoryFromSourceAssetPath(item.unityFilePath) ?? '';
     let part: string;
 
     try {
-      part = getUnityPartName(item.itemType.id);
+      part = getSpumPartName(item.itemType.id);
     } catch {
       unresolved.push({
         itemId: item.id,

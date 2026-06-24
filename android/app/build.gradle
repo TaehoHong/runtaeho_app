@@ -91,7 +91,6 @@ android {
 
     namespace 'com.hongtaeho.app'
 
-    // Java 17 compatibility for Unity JNI integration
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
@@ -176,8 +175,6 @@ dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
     implementation("androidx.health.connect:connect-client:1.1.0")
-    implementation project(':unityLibrary')
-    implementation fileTree(dir: new File(project(':unityLibrary').getProjectDir(), 'libs'), include: ['*.jar'])
 
     def isGifEnabled = (findProperty('expo.gif.enabled') ?: "") == "true";
     def isWebpEnabled = (findProperty('expo.webp.enabled') ?: "") == "true";

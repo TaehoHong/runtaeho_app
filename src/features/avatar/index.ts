@@ -32,9 +32,9 @@ export { isItemType } from './models';
 export {
   BUTTON_SIZE, ERROR_MESSAGES, GRID_LAYOUT,
   ITEM_CARD_SIZE, ITEM_CATEGORIES, ITEM_OPACITY, PRICE_DISPLAY, QUERY_KEY_PREFIX,
-  QUERY_OPTIONS, SUCCESS_MESSAGES, UNITY_PREVIEW, getCategoryByType,
+  QUERY_OPTIONS, SUCCESS_MESSAGES, CHARACTER_PREVIEW, getCategoryByType,
   getCategoryDisplayName,
-  getCategoryUnityName,
+  getCategorySpumPartName,
   // Hair Color
   HAIR_COLORS,
   DEFAULT_HAIR_COLOR,

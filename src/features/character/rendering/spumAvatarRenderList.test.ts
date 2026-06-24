@@ -1,15 +1,12 @@
 import type { ResolvedSpumAvatarSprite } from '../avatar';
 import { resolveSpumAvatarSprites } from '../avatar';
+import { SPUM_RUNTIME_MANIFEST } from '../generated';
 import {
   buildSpumRenderList,
   type SpumPrefabForRender,
   type SpumRenderPart,
 } from './spumRenderList';
 import { applySpumAvatarSpritesToRenderList } from './spumAvatarRenderList';
-
-const {
-  buildSpumRuntimeManifest,
-} = require('../../../../tools/extract-spum-metadata.cjs');
 
 const createPart = ({
   path,
@@ -197,11 +194,8 @@ describe('spumAvatarRenderList', () => {
     ]);
   });
 
-  it('applies Hair, Cloth, and Pant items to real Unity-derived SPUM matching slots', () => {
-    const manifest = buildSpumRuntimeManifest({
-      unityRoot: '../unity/RunTaehoUnity',
-    });
-    const prefab = manifest.prefabs[0] as SpumPrefabForRender;
+  it('applies Hair, Cloth, and Pant items to generated SPUM matching slots', () => {
+    const prefab = SPUM_RUNTIME_MANIFEST.prefabs[0] as SpumPrefabForRender;
     const renderList = buildSpumRenderList(prefab, {
       sampleTimeSeconds: 0,
       nodes: {},
@@ -237,7 +231,7 @@ describe('spumAvatarRenderList', () => {
         },
       ],
       hairColor: '#000000',
-      itemSprites: manifest.itemSprites,
+      itemSprites: SPUM_RUNTIME_MANIFEST.itemSprites,
     });
 
     const applied = applySpumAvatarSpritesToRenderList({

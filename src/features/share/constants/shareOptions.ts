@@ -15,19 +15,19 @@ import type {
  * 배경 옵션 목록
  */
 export const BACKGROUND_OPTIONS: BackgroundOption[] = [
-  // Unity 배경 (기본 선택)
+  // 캐릭터 scene 배경 (기본 선택)
   {
     id: 'bg_river',
     name: '강 배경',
     source: 'bg_river',
-    type: 'unity',
-    unityBackgroundId: 'river',
+    type: 'scene',
+    sceneBackgroundId: 'river',
   },
 ];
 
 /**
  * 포즈 옵션 목록
- * Unity Animator trigger와 매핑
+ * 캐릭터 motion과 매핑
  * icon: Ionicons 아이콘 이름 (UI에 표시)
  */
 export const POSE_OPTIONS: PoseOption[] = [
@@ -84,7 +84,7 @@ export const INITIAL_AVATAR_TRANSFORM: ElementTransform = {
 };
 
 /**
- * 초기 Unity 캐릭터 변환 (정규화 좌표계)
+ * 초기 캐릭터 변환 (정규화 좌표계)
  */
 export const INITIAL_CHARACTER_TRANSFORM: CharacterTransform = {
   x: 0.5,

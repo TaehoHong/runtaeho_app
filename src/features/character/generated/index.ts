@@ -1,8 +1,7 @@
 import spumRuntimeAtlasManifest from './spum-runtime-atlases.generated.json';
 import spumRuntimeManifest from './spum-runtime-manifest.generated.json';
-import type { JsCharacterRuntimeManifest } from '../runtime';
+import type { CharacterMotion, JsCharacterRuntimeManifest } from '../runtime';
 import type { SpumFrameAtlasManifest } from '../rendering';
-import type { CharacterMotion } from '~/features/unity/types/UnityTypes';
 
 export { SPUM_RUNTIME_ATLAS_ASSETS } from './spum-runtime-atlas-assets.generated';
 export type { SpumRuntimeAtlasAssetPath } from './spum-runtime-atlas-assets.generated';

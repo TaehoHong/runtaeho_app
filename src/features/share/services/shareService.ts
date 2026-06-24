@@ -3,15 +3,11 @@
  * 공유 이미지 캡처와 공유 sheet 호출을 담당한다.
  */
 
-import { Dimensions, Image, NativeModules, Platform } from 'react-native';
 import type { RefObject } from 'react';
 import type { View } from 'react-native';
-import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import type { ShareResult } from '../models/types';
 import { CANVAS_SIZE } from '../constants/shareOptions';
-import { getConfiguredCharacterRuntimeKind } from '~/features/character/runtime';
 
-let captureScreen: ((options?: object) => Promise<string>) | null = null;
 let captureRef: ((viewRef: RefObject<View | null>, options?: object) => Promise<string>) | null = null;
 let Share: { open: (options: object) => Promise<any> } | null = null;
 
@@ -22,24 +18,11 @@ export interface ViewBounds {
   height: number;
 }
 
-interface NativeCaptureRootBridge {
-  composeShareExportFromUnityAndOverlay?: (
-    overlayUri: string,
-    targetWidth: number,
-    targetHeight: number
-  ) => Promise<{
-    uri: string;
-    width: number;
-    height: number;
-  }>;
-}
-
 const ensureShareDependenciesLoaded = async () => {
-  if (!captureScreen) {
+  if (!captureRef) {
     try {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const viewShot = await import('react-native-view-shot').catch(() => require('react-native-view-shot'));
-      captureScreen = viewShot.captureScreen;
       captureRef = viewShot.captureRef;
     } catch (error) {
       console.warn('[ShareService] react-native-view-shot not available:', error);
@@ -57,157 +40,30 @@ const ensureShareDependenciesLoaded = async () => {
   }
 };
 
-const measureViewInWindow = async (
+const captureStageImage = async (
   viewRef: RefObject<View | null>
-): Promise<ViewBounds> => {
-  if (!viewRef.current) {
-    throw new Error('View ref is not available');
-  }
-
-  return new Promise((resolve, reject) => {
-    viewRef.current?.measureInWindow((x, y, width, height) => {
-      if (width <= 0 || height <= 0) {
-        reject(new Error('View bounds are invalid'));
-        return;
-      }
-
-      resolve({ x, y, width, height });
-    });
-  });
-};
-
-const isViewFullyVisibleInWindow = (bounds: ViewBounds): boolean => {
-  const windowSize = Dimensions.get('window');
-  return (
-    bounds.x >= 0
-    && bounds.y >= 0
-    && bounds.x + bounds.width <= windowSize.width
-    && bounds.y + bounds.height <= windowSize.height
-  );
-};
-
-const getImageSize = async (uri: string): Promise<{ width: number; height: number }> =>
-  new Promise((resolve, reject) => {
-    Image.getSize(
-      uri,
-      (width, height) => resolve({ width, height }),
-      reject
-    );
-  });
-
-const captureOverlaySnapshot = async (
-  viewRef: RefObject<View | null>
-): Promise<{ uri: string; size: { width: number; height: number } }> => {
+): Promise<string> => {
   if (!captureRef) {
     throw new Error('View capture is not available');
   }
 
-  const overlayUri = await captureRef(viewRef, {
+  return captureRef(viewRef, {
     format: 'png',
     quality: 1,
     result: 'tmpfile',
     width: CANVAS_SIZE.width,
     height: CANVAS_SIZE.height,
   });
-
-  return {
-    uri: overlayUri,
-    size: await getImageSize(overlayUri),
-  };
-};
-
-const captureStageImageAndroid = async (
-  viewRef: RefObject<View | null>
-): Promise<string> => {
-  const nativeBridge = NativeModules.RNUnityBridge as NativeCaptureRootBridge | undefined;
-  if (Platform.OS !== 'android' || !nativeBridge?.composeShareExportFromUnityAndOverlay) {
-    throw new Error('Android native share composition is not available');
-  }
-
-  const overlayCapture = await captureOverlaySnapshot(viewRef);
-  const composedImage = await nativeBridge.composeShareExportFromUnityAndOverlay(
-    overlayCapture.uri,
-    overlayCapture.size.width,
-    overlayCapture.size.height
-  );
-
-  return composedImage.uri;
-};
-
-const captureStageImageWithJsRuntime = async (
-  viewRef: RefObject<View | null>
-): Promise<string> => {
-  const stageCapture = await captureOverlaySnapshot(viewRef);
-  return stageCapture.uri;
-};
-
-const captureStageImageIOS = async (
-  viewRef: RefObject<View | null>,
-  boundsOverride?: ViewBounds
-): Promise<string> => {
-  if (!captureScreen) {
-    throw new Error('Screen capture is not available');
-  }
-
-  const bounds = boundsOverride ?? await measureViewInWindow(viewRef);
-  if (!isViewFullyVisibleInWindow(bounds)) {
-    throw new Error('공유 이미지를 캡처하려면 export stage가 화면 안에 완전히 보여야 합니다.');
-  }
-
-  const windowSize = Dimensions.get('window');
-  const screenshotUri = await captureScreen({
-    format: 'png',
-    quality: 1,
-    result: 'tmpfile',
-  });
-  const screenshotSize = await getImageSize(screenshotUri);
-  const scaleX = screenshotSize.width / windowSize.width;
-  const scaleY = screenshotSize.height / windowSize.height;
-  const originX = Math.min(
-    Math.max(0, Math.round(bounds.x * scaleX)),
-    Math.max(0, screenshotSize.width - 1)
-  );
-  const originY = Math.min(
-    Math.max(0, Math.round(bounds.y * scaleY)),
-    Math.max(0, screenshotSize.height - 1)
-  );
-  const width = Math.max(
-    1,
-    Math.min(screenshotSize.width - originX, Math.round(bounds.width * scaleX))
-  );
-  const height = Math.max(
-    1,
-    Math.min(screenshotSize.height - originY, Math.round(bounds.height * scaleY))
-  );
-
-  const exportedImage = await manipulateAsync(
-    screenshotUri,
-    [
-      { crop: { originX, originY, width, height } },
-      { resize: CANVAS_SIZE },
-    ],
-    { compress: 1, format: SaveFormat.PNG }
-  );
-
-  return exportedImage.uri;
 };
 
 export const captureViewAsImage = async (
   viewRef: RefObject<View | null>,
-  boundsOverride?: ViewBounds
+  _boundsOverride?: ViewBounds
 ): Promise<string> => {
   await ensureShareDependenciesLoaded();
 
   try {
-    if (getConfiguredCharacterRuntimeKind() === 'js-skia') {
-      return await captureStageImageWithJsRuntime(viewRef);
-    }
-
-    if (Platform.OS === 'android') {
-      return await captureStageImageAndroid(viewRef);
-    }
-
-    return await captureStageImageIOS(viewRef, boundsOverride);
+    return await captureStageImage(viewRef);
   } catch (error) {
     console.error('[ShareService] Failed to capture view:', error);
     throw error;

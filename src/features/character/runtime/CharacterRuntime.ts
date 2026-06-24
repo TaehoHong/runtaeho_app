@@ -1,5 +1,7 @@
 import type { Item } from '~/features/avatar';
-import type { CharacterMotion } from '~/features/unity/types/UnityTypes';
+import type { CharacterMotion } from './CharacterMotion';
+
+export type { CharacterMotion } from './CharacterMotion';
 
 export interface CharacterRuntimeWaitForReadyOptions {
   waitForAvatar?: boolean;
@@ -42,8 +44,6 @@ export interface CharacterRuntime {
     options?: CharacterRuntimeRecoverConnectionOptions
   ): Promise<{ valid: boolean; recovered: boolean; usedForceReset: boolean }>;
   resetReadyAndResync(): Promise<void>;
-  showUnity(): Promise<void>;
-  hideUnity(): Promise<void>;
   initCharacter(items: Item[], hairColor?: string): Promise<void>;
   setCharacterSpeed(speed: number): Promise<void>;
   stopCharacter(): Promise<void>;

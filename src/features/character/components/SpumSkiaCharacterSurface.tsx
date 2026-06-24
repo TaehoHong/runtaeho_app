@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import {
   Atlas,
   Canvas,
@@ -196,35 +196,47 @@ export const SpumSkiaCharacterSurface: React.FC<SpumSkiaCharacterSurfaceProps> =
   const rotationRadians = (runtimeState.transform.rotation * Math.PI) / 180;
   const frameRevision = `${renderRevision}:${renderTick}`;
 
+  useEffect(() => {
+    canvasRef.current?.redraw();
+  }, [canvasRef, frameRevision]);
+
   return (
-    <Canvas
-      ref={canvasRef}
+    <View
       nativeID="spum-skia-character-surface"
-      style={[styles.canvas, { width, height }]}
+      pointerEvents="none"
+      style={[styles.surface, { width, height }]}
       testID="spum-skia-character-surface"
     >
-      {runtimeState.transform.visible && (
-        <Group
-          key={frameRevision}
-          origin={{
-            x: width * runtimeState.transform.x,
-            y: height * runtimeState.transform.y,
-          }}
-          transform={[{ rotate: rotationRadians }]}
-        >
-          {batches.map((batch) => (
-            <SpumSkiaAtlasBatchView
-              key={batch.bundledPath}
-              batch={batch}
-            />
-          ))}
-        </Group>
-      )}
-    </Canvas>
+      <Canvas
+        ref={canvasRef}
+        style={[styles.canvas, { width, height }]}
+      >
+        {runtimeState.transform.visible && (
+          <Group
+            key={frameRevision}
+            origin={{
+              x: width * runtimeState.transform.x,
+              y: height * runtimeState.transform.y,
+            }}
+            transform={[{ rotate: rotationRadians }]}
+          >
+            {batches.map((batch) => (
+              <SpumSkiaAtlasBatchView
+                key={batch.bundledPath}
+                batch={batch}
+              />
+            ))}
+          </Group>
+        )}
+      </Canvas>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
+  surface: {
+    backgroundColor: 'transparent',
+  },
   canvas: {
     backgroundColor: 'transparent',
   },

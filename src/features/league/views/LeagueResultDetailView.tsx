@@ -46,7 +46,7 @@ export const LeagueResultDetailView = ({ result }: LeagueResultDetailViewProps) 
 
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
-      {/* 상단 캐릭터 영역 (Unity) */}
+      {/* 상단 캐릭터 영역 */}
       <LeagueResultCharacterView resultStatus={result.resultStatus} />
 
       {/* 결과 콘텐츠 */}

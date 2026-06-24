@@ -8,40 +8,29 @@ const mockRuntimeSyncAvatar = jest.fn<
   Promise<'applied' | 'empty' | 'failed'>,
   [Item[], string, { waitForReady?: boolean }?]
 >();
-const mockUnityServiceSyncAvatar = jest.fn<
-  Promise<'applied' | 'empty' | 'failed'>,
-  [Item[], string, { waitForReady?: boolean }?]
->();
 const mockGetCharacterRuntime = jest.fn();
-const mockUseUnityBootstrap = jest.fn();
+const mockUseCharacterBootstrap = jest.fn();
 const mockUseFocusEffect = jest.fn();
 const mockSetActiveViewport = jest.fn();
 const mockClearActiveViewport = jest.fn();
-const mockUnityLoadingState = jest.fn();
+const mockCharacterLoadingState = jest.fn();
 let mockIsSurfaceVisible = true;
 const originalRequestAnimationFrame = global.requestAnimationFrame;
 
-jest.mock('~/features/unity/services/UnityService', () => ({
-  unityService: {
-    syncAvatar: (items: Item[], hairColor: string, options?: { waitForReady?: boolean }) =>
-      mockUnityServiceSyncAvatar(items, hairColor, options),
-  },
-}));
-
-jest.mock('~/features/character', () => ({
+jest.mock('~/features/character/runtime/characterRuntimeAccessor', () => ({
   getCharacterRuntime: (...args: unknown[]) => mockGetCharacterRuntime(...args),
 }));
 
-jest.mock('~/features/unity/hooks', () => ({
-  useUnityBootstrap: (...args: unknown[]) => mockUseUnityBootstrap(...args),
+jest.mock('~/features/character/hooks/useCharacterBootstrap', () => ({
+  useCharacterBootstrap: (...args: unknown[]) => mockUseCharacterBootstrap(...args),
 }));
 
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (...args: unknown[]) => mockUseFocusEffect(...args),
 }));
 
-jest.mock('~/stores/unity/unityStore', () => ({
-  useUnityStore: (
+jest.mock('~/features/character/viewport/characterViewportStore', () => ({
+  useCharacterViewportStore: (
     selector: (state: {
       setActiveViewport: typeof mockSetActiveViewport;
       clearActiveViewport: typeof mockClearActiveViewport;
@@ -55,9 +44,9 @@ jest.mock('~/stores/unity/unityStore', () => ({
     }),
 }));
 
-jest.mock('~/features/unity/components/UnityLoadingState', () => ({
-  UnityLoadingState: (props: { children?: React.ReactNode; isLoading: boolean }) => {
-    mockUnityLoadingState(props);
+jest.mock('~/features/character/components/CharacterLoadingState', () => ({
+  CharacterLoadingState: (props: { children?: React.ReactNode; isLoading: boolean }) => {
+    mockCharacterLoadingState(props);
     const React = require('react');
     const { View } = require('react-native');
     return React.createElement(View, null, props.children);
@@ -89,15 +78,14 @@ describe('AvatarPreview initial sync', () => {
       return 0;
     }) as typeof requestAnimationFrame;
     mockRuntimeSyncAvatar.mockResolvedValue('applied');
-    mockUnityServiceSyncAvatar.mockResolvedValue('applied');
     mockGetCharacterRuntime.mockReturnValue({
       syncAvatar: (items: Item[], hairColor: string, options?: { waitForReady?: boolean }) =>
         mockRuntimeSyncAvatar(items, hairColor, options),
     });
-    mockUseUnityBootstrap.mockReturnValue({
+    mockUseCharacterBootstrap.mockReturnValue({
       canSendMessage: true,
       isInitialAvatarSynced: true,
-      isUnityStarted: true,
+      isCharacterStarted: true,
     });
     mockUseFocusEffect.mockImplementation((callback: () => void | (() => void)) => {
       callback();
@@ -134,10 +122,9 @@ describe('AvatarPreview initial sync', () => {
       '#8B4513',
       { waitForReady: false }
     );
-    expect(mockUnityServiceSyncAvatar).not.toHaveBeenCalled();
   });
 
-  it('keeps the loading placeholder active until the Unity surface is visible', () => {
+  it('keeps the loading placeholder active until the character surface is visible', () => {
     mockIsSurfaceVisible = false;
 
     renderWithProviders(
@@ -145,7 +132,7 @@ describe('AvatarPreview initial sync', () => {
     );
 
     const lastCall =
-      mockUnityLoadingState.mock.calls[mockUnityLoadingState.mock.calls.length - 1]?.[0];
+      mockCharacterLoadingState.mock.calls[mockCharacterLoadingState.mock.calls.length - 1]?.[0];
 
     expect(lastCall?.isLoading).toBe(true);
   });

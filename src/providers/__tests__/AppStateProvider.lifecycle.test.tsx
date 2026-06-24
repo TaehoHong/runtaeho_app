@@ -1,5 +1,7 @@
 import React from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import fs from 'fs';
+import path from 'path';
 import { act, render, waitFor } from '@testing-library/react-native';
 import { AppState, type AppStateStatus, View } from 'react-native';
 import { useAuthStore } from '~/features/auth/stores/authStore';
@@ -12,10 +14,6 @@ const mockRecoverConnection = jest.fn();
 const mockResetReadyAndResync = jest.fn();
 const mockRunWhenReady = jest.fn();
 const mockSyncAvatar = jest.fn();
-const mockUnityServiceRecoverConnection = jest.fn();
-const mockUnityServiceResetReadyAndResync = jest.fn();
-const mockUnityServiceRunWhenReady = jest.fn();
-const mockUnityServiceSyncAvatar = jest.fn();
 const mockGetCharacterRuntime = jest.fn();
 
 jest.mock('~/features', () => {
@@ -26,15 +24,6 @@ jest.mock('~/features', () => {
 jest.mock('~/features/point/services/pointService', () => ({
   pointService: {
     getUserPoint: (...args: unknown[]) => mockGetUserPoint(...args),
-  },
-}));
-
-jest.mock('~/features/unity/services/UnityService', () => ({
-  unityService: {
-    recoverConnection: (...args: unknown[]) => mockUnityServiceRecoverConnection(...args),
-    resetReadyAndResync: (...args: unknown[]) => mockUnityServiceResetReadyAndResync(...args),
-    runWhenReady: (...args: unknown[]) => mockUnityServiceRunWhenReady(...args),
-    syncAvatar: (...args: unknown[]) => mockUnityServiceSyncAvatar(...args),
   },
 }));
 
@@ -110,20 +99,9 @@ describe('AppStateProvider lifecycle', () => {
       recovered: true,
       usedForceReset: false,
     });
-    mockUnityServiceRecoverConnection.mockResolvedValue({
-      valid: true,
-      recovered: true,
-      usedForceReset: false,
-    });
     mockResetReadyAndResync.mockResolvedValue(undefined);
-    mockUnityServiceResetReadyAndResync.mockResolvedValue(undefined);
     mockSyncAvatar.mockResolvedValue('empty');
-    mockUnityServiceSyncAvatar.mockResolvedValue('empty');
     mockRunWhenReady.mockImplementation(async (task: () => Promise<void>) => {
-      await task();
-      return true;
-    });
-    mockUnityServiceRunWhenReady.mockImplementation(async (task: () => Promise<void>) => {
       await task();
       return true;
     });
@@ -179,7 +157,6 @@ describe('AppStateProvider lifecycle', () => {
     await waitFor(() => {
       expect(mockRecoverConnection).toHaveBeenCalledTimes(1);
     });
-    expect(mockUnityServiceRecoverConnection).not.toHaveBeenCalled();
     expect(mockResetReadyAndResync).not.toHaveBeenCalled();
     expect(mockGetUserPoint).not.toHaveBeenCalled();
     expect(asyncStorageMock.removeItem).toHaveBeenCalledWith('backgroundEnterTime');
@@ -206,10 +183,6 @@ describe('AppStateProvider lifecycle', () => {
     expect(mockRunWhenReady).toHaveBeenCalledTimes(1);
     expect(mockSyncAvatar).toHaveBeenCalledTimes(1);
     expect(mockRecoverConnection).toHaveBeenCalledTimes(1);
-    expect(mockUnityServiceResetReadyAndResync).not.toHaveBeenCalled();
-    expect(mockUnityServiceRunWhenReady).not.toHaveBeenCalled();
-    expect(mockUnityServiceSyncAvatar).not.toHaveBeenCalled();
-    expect(mockUnityServiceRecoverConnection).not.toHaveBeenCalled();
     expect(useUserStore.getState().totalPoint).toBe(777);
 
     nowSpy.mockRestore();
@@ -253,5 +226,16 @@ describe('AppStateProvider lifecycle', () => {
     expect(asyncStorageMock.removeItem).not.toHaveBeenCalledWith('backgroundEnterTime');
     expect(mockGetUserPoint).not.toHaveBeenCalled();
     expect(mockRecoverConnection).not.toHaveBeenCalled();
+  });
+});
+
+describe('AppStateProvider character runtime boundary', () => {
+  it('does not keep Unity lifecycle wording in production app-state code', () => {
+    const providerSource = fs.readFileSync(
+      path.resolve(__dirname, '../AppStateProvider.tsx'),
+      'utf8'
+    );
+
+    expect(providerSource).not.toContain('Unity');
   });
 });

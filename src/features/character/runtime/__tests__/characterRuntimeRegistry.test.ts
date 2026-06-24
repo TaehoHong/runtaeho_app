@@ -19,8 +19,6 @@ const createRuntime = (): CharacterRuntime => ({
     usedForceReset: false,
   }),
   resetReadyAndResync: async () => undefined,
-  showUnity: async () => undefined,
-  hideUnity: async () => undefined,
   initCharacter: async () => undefined,
   setCharacterSpeed: async () => undefined,
   stopCharacter: async () => undefined,
@@ -39,39 +37,21 @@ const createRuntime = (): CharacterRuntime => ({
 });
 
 describe('characterRuntimeRegistry', () => {
-  it('returns the Unity runtime by default', () => {
-    const unityRuntime = createRuntime();
-    const registry = createCharacterRuntimeRegistry(unityRuntime);
+  it('throws by default when JS Skia is not registered', () => {
+    const registry = createCharacterRuntimeRegistry();
 
-    expect(registry.getRuntime()).toBe(unityRuntime);
-  });
-
-  it('returns a registered JS Skia runtime when explicitly requested', () => {
-    const unityRuntime = createRuntime();
-    const jsSkiaRuntime = createRuntime();
-    const registry = createCharacterRuntimeRegistry(unityRuntime);
-
-    registry.registerJsSkiaRuntime(jsSkiaRuntime);
-
-    expect(registry.getRuntime('js-skia')).toBe(jsSkiaRuntime);
-  });
-
-  it('falls back to Unity when an invalid configured value is provided', () => {
-    const unityRuntime = createRuntime();
-    const jsSkiaRuntime = createRuntime();
-    const registry = createCharacterRuntimeRegistry(unityRuntime);
-
-    registry.registerJsSkiaRuntime(jsSkiaRuntime);
-
-    expect(registry.getRuntime('canvas')).toBe(unityRuntime);
-  });
-
-  it('throws when JS Skia is requested before that runtime is registered', () => {
-    const unityRuntime = createRuntime();
-    const registry = createCharacterRuntimeRegistry(unityRuntime);
-
-    expect(() => registry.getRuntime('js-skia')).toThrow(
+    expect(() => registry.getRuntime()).toThrow(
       'JS Skia character runtime is not registered'
     );
   });
+
+  it('returns a registered JS Skia runtime by default', () => {
+    const jsSkiaRuntime = createRuntime();
+    const registry = createCharacterRuntimeRegistry();
+
+    registry.registerJsSkiaRuntime(jsSkiaRuntime);
+
+    expect(registry.getRuntime()).toBe(jsSkiaRuntime);
+  });
+
 });

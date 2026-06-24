@@ -1,8 +1,5 @@
 import type { CharacterRuntime } from '../CharacterRuntime';
-import {
-  createCharacterRuntime,
-  createConfiguredCharacterRuntime,
-} from '../characterRuntimeFactory';
+import { createCharacterRuntime } from '../characterRuntimeFactory';
 
 const createRuntime = (): CharacterRuntime => ({
   isReady: () => true,
@@ -22,8 +19,6 @@ const createRuntime = (): CharacterRuntime => ({
     usedForceReset: false,
   }),
   resetReadyAndResync: async () => undefined,
-  showUnity: async () => undefined,
-  hideUnity: async () => undefined,
   initCharacter: async () => undefined,
   setCharacterSpeed: async () => undefined,
   stopCharacter: async () => undefined,
@@ -42,53 +37,21 @@ const createRuntime = (): CharacterRuntime => ({
 });
 
 describe('characterRuntimeFactory', () => {
-  it('uses the Unity runtime when the resolved runtime kind is unity', () => {
-    const unityRuntime = createRuntime();
+  it('uses the JS Skia runtime when the resolved runtime kind is js-skia', () => {
     const jsSkiaRuntime = createRuntime();
 
     expect(
       createCharacterRuntime({
-        kind: 'unity',
-        unityRuntime,
-        jsSkiaRuntime,
-      })
-    ).toBe(unityRuntime);
-  });
-
-  it('uses the JS Skia runtime only when the flag explicitly resolves to js-skia', () => {
-    const unityRuntime = createRuntime();
-    const jsSkiaRuntime = createRuntime();
-
-    expect(
-      createCharacterRuntime({
-        kind: 'js-skia',
-        unityRuntime,
         jsSkiaRuntime,
       })
     ).toBe(jsSkiaRuntime);
   });
 
   it('throws instead of silently falling back when js-skia is requested but not registered', () => {
-    const unityRuntime = createRuntime();
-
     expect(() =>
       createCharacterRuntime({
-        kind: 'js-skia',
-        unityRuntime,
       })
     ).toThrow('JS Skia character runtime is not registered');
   });
 
-  it('resolves invalid configured flags to the Unity runtime', () => {
-    const unityRuntime = createRuntime();
-    const jsSkiaRuntime = createRuntime();
-
-    expect(
-      createConfiguredCharacterRuntime({
-        configuredValue: 'canvas',
-        unityRuntime,
-        jsSkiaRuntime,
-      })
-    ).toBe(unityRuntime);
-  });
 });

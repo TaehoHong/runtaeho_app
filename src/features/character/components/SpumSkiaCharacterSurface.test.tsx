@@ -4,8 +4,10 @@ import type { JsCharacterRuntime } from '../runtime';
 import { SpumSkiaCharacterSurface } from './SpumSkiaCharacterSurface';
 
 const mockMakeImageSnapshotAsync = jest.fn();
+const mockRedraw = jest.fn();
 const mockSetGeneratedJsSkiaCaptureProvider = jest.fn();
 const mockAtlas = jest.fn();
+const mockCanvas = jest.fn();
 
 jest.mock('@shopify/react-native-skia', () => {
   const React = require('react');
@@ -23,9 +25,12 @@ jest.mock('@shopify/react-native-skia', () => {
     }: {
       children?: React.ReactNode;
       ref?: unknown;
-    }) => (
-      <View {...props}>{children}</View>
-    ),
+    }) => {
+      mockCanvas(props);
+      return (
+        <View {...props}>{children}</View>
+      );
+    },
     FilterMode: {
       Nearest: 0,
     },
@@ -54,6 +59,7 @@ jest.mock('@shopify/react-native-skia', () => {
     useCanvasRef: () => ({
       current: {
         makeImageSnapshotAsync: mockMakeImageSnapshotAsync,
+        redraw: mockRedraw,
       },
     }),
     useImage: () => ({}),
@@ -101,7 +107,7 @@ describe('SpumSkiaCharacterSurface', () => {
     });
   });
 
-  it('exposes a stable native identifier for device surface verification', () => {
+  it('exposes a stable wrapper identifier without overriding the Skia canvas native id', () => {
     render(
       <SpumSkiaCharacterSurface
         width={120}
@@ -110,8 +116,27 @@ describe('SpumSkiaCharacterSurface', () => {
       />
     );
 
-    expect(screen.getByTestId('spum-skia-character-surface').props.nativeID)
+    const surface = screen.getByTestId('spum-skia-character-surface');
+
+    expect(surface.props.nativeID)
       .toBe('spum-skia-character-surface');
+    expect(mockCanvas).toHaveBeenCalledWith(
+      expect.not.objectContaining({
+        nativeID: expect.any(String),
+      })
+    );
+    expect(mockCanvas).toHaveBeenCalledWith(
+      expect.not.objectContaining({
+        testID: 'spum-skia-character-surface',
+      })
+    );
+    expect(surface.props.style).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          backgroundColor: 'transparent',
+        }),
+      ])
+    );
   });
 
   it('registers a JS capture provider backed by the Skia canvas snapshot', async () => {
@@ -148,6 +173,36 @@ describe('SpumSkiaCharacterSurface', () => {
     );
 
     expect(mockSetGeneratedJsSkiaCaptureProvider).not.toHaveBeenCalled();
+  });
+
+  it('requests a native Skia redraw when the render revision changes', async () => {
+    const { rerender } = render(
+      <SpumSkiaCharacterSurface
+        autoAdvanceAnimation={false}
+        width={120}
+        height={160}
+        runtime={createRuntime()}
+        renderRevision={1}
+      />
+    );
+
+    await waitFor(() => {
+      expect(mockRedraw).toHaveBeenCalledTimes(1);
+    });
+
+    rerender(
+      <SpumSkiaCharacterSurface
+        autoAdvanceAnimation={false}
+        width={120}
+        height={160}
+        runtime={createRuntime()}
+        renderRevision={2}
+      />
+    );
+
+    await waitFor(() => {
+      expect(mockRedraw).toHaveBeenCalledTimes(2);
+    });
   });
 
   it('passes hair tint colors to Skia atlas drawing', async () => {

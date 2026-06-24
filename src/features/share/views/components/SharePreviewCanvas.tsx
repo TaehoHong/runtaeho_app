@@ -2,7 +2,7 @@
  * SharePreviewCanvas Component
  * 캡처 대상 미리보기 캔버스
  *
- * 전역 Unity host가 이 캔버스 위치에 라이브 scene을 표시하고,
+ * 전역 캐릭터 host가 이 캔버스 위치에 라이브 scene을 표시하고,
  * RN 오버레이로 기록 항목을 합성한다.
  */
 
@@ -386,7 +386,7 @@ export const SharePreviewCanvas = forwardRef<View, SharePreviewCanvasProps>(
           style={[styles.canvas, { borderRadius: cornerRadius }]}
           collapsable={false}
         >
-          <View pointerEvents="none" style={styles.unityViewport} />
+          <View pointerEvents="none" style={styles.characterViewport} />
 
           {renderInlineJsCharacterSurface && avatarVisible && (
             <View
@@ -473,7 +473,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: 'transparent',
   },
-  unityViewport: {
+  characterViewport: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'transparent',
   },

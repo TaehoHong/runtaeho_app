@@ -6,21 +6,23 @@ Referenced section: `/Users/hongtaeho/running/AGENT_TASK_PROMPTS.en.md` - `Mode:
 
 이 문서는 조사, 승인, 구현 진행 상황을 함께 추적하는 마이그레이션 문서다.
 
+현재 목표는 Unity opt-in 병행이 아니라 JavaScript/React Native Skia 캐릭터 런타임으로 기능을 완전히 대체하는 것이다. 앱 runtime accessor/root host는 이제 runtime selector/env flag 없이 JS Skia 경로만 사용한다. Unity native bridge와 iOS/Android app project wiring은 제거됐고, `/unity/RunTaehoUnity`는 보존 대상이며 이번 범위에서 수정/삭제하지 않는다. 남은 명칭 이슈는 API 계약에 묶인 `unityFilePath`뿐이며, 별도 승인 전에는 바꾸지 않는다. 기능별 대체 인벤토리는 `docs/avatar-js-replacement-inventory.md`에서 추적한다.
+
 현재 완료된 구현 범위:
-- 런타임 종류 selector 추가
-- Unity 기본 runtime adapter 추가
+- retired 런타임 selector/env flag 제거
+- Unity 기본 runtime adapter 추가 후 제거 완료
 - Headless JS runtime shell 추가
 - JS Skia runtime 등록을 위한 registry 추가
-- 기본값 Unity, invalid flag Unity fallback, `js-skia` 명시 요청 시 등록된 JS runtime 선택 테스트 추가
+- JS Skia 단일 runtime registry/accessor 테스트 추가
 - 앱 코드가 사용할 기본 runtime accessor 추가
-- `useUnityCharacterControl`을 `unityService` 직접 호출에서 runtime accessor 호출로 전환
+- 러닝 속도/정지 제어 hook을 `useCharacterRuntimeControl`로 교체하고 runtime accessor 호출로 전환
 - `useUnityReadiness`의 ready polling/wait 경로를 runtime accessor 호출로 전환
 - `useUnityBootstrap`의 initial avatar sync/reattach resync 경로를 runtime accessor 호출로 전환
 - `AvatarPreview`의 변경분 avatar sync를 runtime accessor 호출로 전환
 - `useLeagueResultAnimation`의 결과 motion trigger를 runtime accessor 호출로 전환
 - `AppStateProvider`의 foreground recovery/reset/resync 경로를 runtime accessor 호출로 전환
 - `RunningView`의 focus sync, foreground recovery, 초기 stop 적용 경로를 runtime accessor 호출로 전환
-- `useShareUnitySync`의 share editor background/pose/time/transform/restore 명령을 runtime accessor 호출로 전환
+- `useShareCharacterSync`의 share editor background/pose/time/transform/restore 명령을 character runtime accessor 호출로 전환
 - `UnityView`의 ready reset fallback을 runtime accessor 호출로 전환
 - `useAvatarViewModel`의 cancel restore sync를 runtime accessor 호출로 전환
 - legacy `UnityViewModel`의 speed/stop/motion/avatar 명령을 runtime accessor 호출로 전환
@@ -54,22 +56,40 @@ Referenced section: `/Users/hongtaeho/running/AGENT_TASK_PROMPTS.en.md` - `Mode:
 - React Native Skia production dependency 설치 및 iOS Pod 반영 완료
 - generated runtime bundle output 위치 확정 및 적용. metadata는 `src/features/character/generated/`, atlas PNG는 `assets/character/generated/spum/atlases/`에 둔다
 - generated atlas asset map 추가. `SPUM_RUNTIME_ATLAS_ASSETS`가 atlas PNG를 정적 `require`로 노출한다
-- `EXPO_PUBLIC_CHARACTER_RUNTIME=js-skia` 설정 시 generated JS Skia runtime을 자동 등록한다. 수동 등록 runtime이 있으면 수동 등록 runtime을 우선한다
-- `GlobalCharacterHost` 추가. 기본값은 기존 `GlobalUnityHost`이고, `js-skia` flag에서만 `GlobalJsCharacterHost`를 lazy-load한다
+- 기본 runtime을 `js-skia` 단일 경로로 전환하고 `EXPO_PUBLIC_CHARACTER_RUNTIME` selector/env flag API를 제거했다
+- runtime accessor는 더 이상 `UnityService`를 lazy-load하지 않고 generated JS Skia runtime만 자동 등록한다
+- character runtime interface에서 retired `showUnity`/`hideUnity` display methods를 제거했다
+- generated JS Skia runtime을 자동 등록한다. 수동 등록 runtime이 있으면 수동 등록 runtime을 우선한다
+- `GlobalCharacterHost` 추가. 현재는 `GlobalJsCharacterHost`만 lazy-load하며 `GlobalUnityHost` branch를 갖지 않는다
 - 앱 root는 직접 `GlobalUnityHost`가 아니라 `GlobalCharacterHost`를 mount한다. 루트 route transparency 테스트도 global character host 기준으로 갱신했다
-- `GlobalJsCharacterHost` 추가. 기존 `unityStore.activeViewport` 좌표를 재사용해 같은 화면 영역에 JS Skia surface를 표시한다
+- `GlobalJsCharacterHost` 추가. character viewport store의 active viewport 좌표를 사용해 같은 화면 영역에 JS Skia surface를 표시한다
+- 러닝 화면은 `useCharacterBootstrap`, `useCharacterViewportStore`, `CharacterLoadingState`를 사용한다. 화면 코드와 러닝 테스트는 더 이상 `useUnityBootstrap`, `useUnityStore`, `UnityLoadingState`를 직접 사용하지 않는다
 - `GlobalJsCharacterHost`의 overlay와 viewport에 실제 기기 UI hierarchy 검증용 stable `testID`/`nativeID`를 추가했다. overlay는 `global-js-character-host-overlay`, viewport는 `global-js-character-host-viewport`/`global-js-character-host-viewport-<owner>`로 식별한다. Android 측정 안정성을 위해 실제 `measureInWindow` 대상인 viewport host도 `collapsable={false}`로 native hierarchy에 유지한다
-- `SpumSkiaCharacterSurface` 추가. generated atlas, SPUM render layer, canvas scene projection, Skia atlas draw batch를 연결한다. 실제 기기 UI hierarchy 검증을 위해 surface canvas도 `spum-skia-character-surface` `testID`/`nativeID`를 노출한다
+- `SpumSkiaCharacterSurface` 추가. generated atlas, SPUM render layer, canvas scene projection, Skia atlas draw batch를 연결한다. 실제 기기 UI hierarchy 검증을 위해 wrapper view가 `spum-skia-character-surface` `testID`/`nativeID`를 노출한다. Skia `Canvas`의 내부 native id는 draw tree와 native view 연결에 쓰이므로 app 검증용 `nativeID`로 덮어쓰지 않는다
 - JS Skia surface가 mount되면 `JsCharacterRuntime.captureAvatar()`가 Skia canvas snapshot provider를 통해 JS 캐릭터 캡처를 사용할 수 있게 연결했다
-- 공유 export canvas는 `js-skia` runtime 선택 시 inline JS Skia character surface를 포함한다. 이 inline surface는 전역 capture provider를 덮어쓰지 않고, export capture가 normalized time으로 제어한 정지 프레임을 캡처하도록 자체 30fps auto-advance polling도 끈다. 실제 기기 공유 캡처 검증을 위해 wrapper는 `share-inline-js-character-surface` `testID`/`nativeID`를 노출하고 `collapsable={false}`로 native hierarchy에 유지한다
-- 공유 export 서비스는 `js-skia` runtime 선택 시 Android Unity native composition 대신 export stage `captureRef` 결과를 공유 이미지 URI로 사용한다
+- 공유 export canvas는 항상 inline JS Skia character surface를 포함한다. 이 inline surface는 전역 capture provider를 덮어쓰지 않고, export capture가 normalized time으로 제어한 정지 프레임을 캡처하도록 자체 30fps auto-advance polling도 끈다. 실제 기기 공유 캡처 검증을 위해 wrapper는 `share-inline-js-character-surface` `testID`/`nativeID`를 노출하고 `collapsable={false}`로 native hierarchy에 유지한다
+- 공유 export 서비스는 runtime/platform 분기 없이 export stage `captureRef` 결과를 공유 이미지 URI로 사용한다. Android Unity native composition fallback은 production share service에서 제거했다
+- 공유 editor background option은 `unity`/`unityBackgroundId`가 아니라 `scene`/`sceneBackgroundId`를 사용한다. preview viewport style도 `characterViewport`로 전환했다
 - 공유 캡처 직전에는 editor의 최신 background, pose, normalized time, position, scale, rotation, visibility를 runtime에 다시 flush한다. slider/live update throttle 때문에 runtime에 마지막 값이 아직 반영되지 않은 경우에도 export는 React state의 최신 값을 기준으로 한다
 - 공유 편집기 pose/timeline device 검증을 위해 `PoseSelector`가 각 필수 모션 버튼을 `share-pose-option-<MOTION>` `testID`/`nativeID`로 노출하고, normalized time slider를 `share-pose-timeline-slider`로 노출한다. 대상 모션은 `IDLE`, `MOVE`, `ATTACK`, `DAMAGED`, `DEATH`다
 - `JsCharacterRuntime`은 state 변경 listener를 제공하고, `SpumSkiaCharacterSurface`는 이 이벤트를 구독해 auto-advance polling이 꺼져 있어도 최신 runtime state로 다시 렌더한다. listener 오류는 warning으로 격리해 캐릭터 명령과 다른 listener 호출을 막지 않는다. 공유 export는 pre-capture flush 후 한 animation frame을 기다린 다음 `captureRef`를 호출한다
-- 공유 편집기 loading 판정은 `js-skia` runtime에서 native Unity rendered viewport를 기다리지 않고 JS runtime initialization 완료를 기준으로 풀리도록 분기했다. Unity 기본 runtime은 기존처럼 share viewport attach를 기다린다
-- 공유 export surface 준비는 `js-skia` runtime에서 native Unity rendered viewport settle을 기다리지 않고 React Native export stage bounds를 기준으로 resolve한다. Unity 기본 runtime은 기존처럼 native rendered viewport settle을 기다린다
-- `js-skia` runtime에서는 native Unity ready event 없이 `useUnityReadiness`가 JS surface ready 상태를 publish한다
+- 공유 편집기 loading 판정은 native Unity rendered viewport를 기다리지 않고 JS runtime initialization 완료를 기준으로 풀린다
+- 공유 export surface 준비는 native Unity rendered viewport settle을 기다리지 않고 React Native export stage bounds를 기준으로 resolve한다
+- 공유 편집기 sync hook은 `useShareCharacterSync`로 전환했다. production share editor/export 경로는 `useCharacterBootstrap`, `useCharacterViewportStore`를 사용하며, native Unity rendered viewport settle helper였던 `shareCharacterSurfaceReady`는 삭제했다. boundary test는 production TS/TSX 코드가 retired Unity feature/store 모듈을 다시 import하지 못하도록 막는다
+- `useCharacterBootstrap`을 standalone hook으로 전환했다. 더 이상 `useUnityBootstrap`/`UnityBridge`를 감싸지 않고, character runtime accessor의 `waitForReady()`와 `syncAvatar()`로 ready 및 initial avatar sync를 처리한다
 - `JsCharacterRuntime.advanceAnimationTime()` 추가. JS surface polling이 speed와 motion duration을 기준으로 normalized time을 진행해 running MOVE 애니메이션이 자동 재생될 수 있게 했다
+- `CharacterLoadingState`를 standalone character 컴포넌트로 전환했다. 더 이상 `UnityLoadingState`/`UnityPlaceholder`를 감싸지 않으며, running/avatar/league 화면은 동일 props 계약으로 character loading placeholder를 사용한다
+- `useCharacterViewportStore`를 standalone Zustand store로 전환했다. 더 이상 `useUnityStore`를 re-export하지 않으며, `GlobalJsCharacterHost`도 Unity store/layout helper import 없이 character viewport store와 character viewport util만 사용한다
+- `AppResetService`와 test reset helper는 더 이상 `useUnityStore.resetUnityState()`를 호출하지 않고 `useCharacterViewportStore.resetCharacterViewportState()`를 호출한다. character viewport store의 legacy `resetUnityState` alias도 제거했다
+- `src/features/unity`의 TS/TSX Unity service/hooks/components/viewmodels/TS bridge facade와 `src/stores/unity`를 삭제했다
+- iOS Swift/Obj-C/C++ Unity bridge files, Xcode UnityFramework/workspace/project references, Android Unity bridge package/module files, Gradle `unityLibrary` wiring, and Unity ProGuard rules were removed
+- `npm run assets:verify-spum-runtime`는 더 이상 `/unity/RunTaehoUnity`를 읽어 재생성 비교하지 않고, committed generated manifest/atlas/assets의 자체 일관성을 검증한다
+- `assets:generate-spum-runtime`의 Unity source-project generation 경로를 은퇴시켰다. 이 스크립트는 더 이상 기본값으로 `/unity/RunTaehoUnity`를 읽지 않고 은퇴 메시지로 종료한다
+- `tools/extract-spum-metadata.cjs`는 더 이상 기본 Unity source path를 갖지 않는다. legacy SPUM metadata inspection은 명시 `--unity-root`가 있을 때만 가능하다
+- `CharacterMotion` 타입을 UnityTypes에서 분리해 character runtime package 내부 타입으로 옮겼다. `characterUnityBoundary.test.ts`가 character feature 내부의 `~/features/unity/types/UnityTypes` import를 금지한다
+- 아바타 프리뷰는 `useCharacterBootstrap`, `useCharacterViewportStore`, `CharacterLoadingState`를 사용한다. `AvatarPreview` production 경로는 더 이상 `useUnityBootstrap`, `useUnityStore`, `UnityLoadingState`를 직접 import하지 않는다
+- 아바타 내부 helper 명칭은 `getSpumPartName`, `getCategorySpumPartName`, `CHARACTER_PREVIEW`로 전환했다. 서버/API field인 `unityFilePath`는 계약 변경 승인 전까지 유지한다
+- 리그 결과 hook/view는 `useCharacterBootstrap`, `useCharacterViewportStore`, `CharacterLoadingState`를 사용한다. 리그 결과 production 경로는 더 이상 `useUnityBootstrap`, `useUnityStore`, `UnityLoadingState`를 직접 import하지 않는다
 - Unity의 Hair renderer color tint 동작에 맞춰 JS render layer/Skia atlas batch가 hairColor를 sprite별 tint로 전달한다
 - SPUM prefab node path가 `UnitRoot/Root/...`이고 animation clip path가 `Root/...`인 구조를 반영해, renderer pose lookup이 prefab wrapper root를 한 단계 벗긴 path도 매칭하도록 수정했다. 이 수정 후 generated JS Skia runtime은 `ATTACK` normalized time 변화에 따라 다른 render layer transform을 만든다
 - Android Skia `Atlas`의 transform update가 화면에 정지 상태로 남는 문제를 피하기 위해 `SpumSkiaCharacterSurface`가 frame revision을 Skia `Group` key에 반영한다. 추후 성능 검증 후 worklet/UI-thread update 방식으로 최적화해야 한다
@@ -77,59 +97,91 @@ Referenced section: `/Users/hongtaeho/running/AGENT_TASK_PROMPTS.en.md` - `Mode:
 - generated JS Skia runtime은 `IDLE`, `MOVE`, `ATTACK`, `DAMAGED`, `DEATH` 모든 required SPUM motion에서 atlas-backed render layer를 생성하고 missing asset/geometry 없이 통과하는 테스트를 추가했다
 - Android native `assembleDebug` 검증 완료. Skia Gradle/CMake, Unity Android library, app CMake, APK packaging까지 통과했다
 - Android emulator dev-client에서 `EXPO_PUBLIC_CHARACTER_RUNTIME=js-skia` Metro bundle 로딩을 확인했다. `exp+app://expo-development-client?url=http%3A%2F%2Flocalhost%3A8081` 딥링크로 앱을 실행했고 로그인 화면까지 진입했다. 이 검증 중 Sentry console breadcrumb가 non-string argument에서 throw하던 기존 방어 코드 문제를 수정했다
-- Android emulator dev-client에서 `EXPO_PUBLIC_CHARACTER_RUNTIME=js-skia EXPO_PUBLIC_CHARACTER_SMOKE=1` smoke overlay를 확인했다. 로그인 전 화면에서 generated SPUM atlas 기반 JS Skia 캐릭터가 표시됐다. 이 smoke path는 `__DEV__` + explicit smoke flag + `js-skia` runtime에서만 mount된다
+- Android emulator dev-client에서 `EXPO_PUBLIC_CHARACTER_RUNTIME=js-skia EXPO_PUBLIC_CHARACTER_SMOKE=1` smoke overlay를 확인했다. 로그인 전 화면에서 generated SPUM atlas 기반 JS Skia 캐릭터가 표시됐다. 이 smoke path는 `__DEV__` + explicit smoke flag에서 mount된다
 - Android emulator smoke overlay에서 animation screenshot pixel-diff를 확인했다. `/private/tmp/runtaeho-js-skia-remount-anim-a.png`와 `/private/tmp/runtaeho-js-skia-remount-anim-b.png` 비교 결과 overlay 포함 영역 `{x:880,y:450,w:260,h:260}`에서 5,470 pixels changed, changedRatio 0.08091715976331361로 측정됐다
 - Android emulator post-fix smoke에서 `Pixel_9_Pro_XL` AVD를 data wipe + `-partition-size 8192`로 재부팅하고 debug APK를 설치했다. `EXPO_PUBLIC_CHARACTER_RUNTIME=js-skia EXPO_PUBLIC_CHARACTER_SMOKE=1` Metro bundle을 `exp+app://expo-development-client?url=http%3A%2F%2F10.0.2.2%3A8081`로 로드했고, 로그인 화면 위 `character-runtime-smoke-overlay`/`spum-skia-character-surface` mount를 UI hierarchy에서 확인했다. `/tmp/runtaeho-js-skia-smoke-after-fix-anim-a.png`와 `/tmp/runtaeho-js-skia-smoke-after-fix-anim-b.png` 비교 결과 overlay bounds `{x:648,y:360,w:660,h:660}`에서 5,470 pixels changed, changedRatio 0.012557392102846648였다. 같은 post-fix logcat sample에서 ANR row는 0개였다
-- iOS simulator native smoke는 Unity export project가 simulator destination을 지원하지 않아 막혔다. Skia Pod compile/package는 진행됐지만 app Swift compile이 기존 `import UnityFramework`에서 실패했다
-- iOS generic device-target build preflight를 `xcodebuild -workspace ios/app.xcworkspace -scheme app -configuration Debug -destination generic/platform=iOS CODE_SIGNING_ALLOWED=NO build`로 실행했다. UnityFramework, Skia, RN pods compile은 진행됐지만 app target link 단계에서 `RCTPackagerConnection`, `RCTPerfMonitor`, `facebook::react::*Debug*`, `facebook::hermes::inspector_modern::*` undefined symbols로 실패했다. 확인 결과 이 실패는 JS 캐릭터 코드 심볼이 아니라 Debug/new-arch/prebuilt React Native core link 설정 쪽이다. Podfile/build pipeline 변경 후보이므로 임의 수정하지 않고 별도 승인 대상으로 둔다
-- 실제 device 검증 가능 여부를 확인했지만 Android `adb devices -l`에는 연결된 device가 없었고, iOS `xcrun xctrace list devices`의 실제 Devices 섹션에는 Mac만 표시됐다. iPad/iPhone 물리 기기는 Offline으로 표시되어 실제 device 검증은 아직 진행하지 못했다
+- iOS generic simulator build는 UnityFramework 제거 후 `xcodebuild -quiet -workspace ios/app.xcworkspace -scheme app -configuration Debug -destination generic/platform=iOS\ Simulator CODE_SIGNING_ALLOWED=NO build`로 통과했다
+- iOS simulator dev-client smoke에서 `Canvas.nativeID` override를 제거한 뒤 JS Skia 캐릭터 렌더링을 확인했다. `xcrun simctl launch booted com.runtaeho.runtaeho --initialUrl http://localhost:8081`로 실행했고, `/private/tmp/runtaeho-ios-js-skia-smoke-scale-2.png`와 `/private/tmp/runtaeho-ios-js-skia-smoke-scale-2-b.png` 비교 결과 smoke overlay 내부 `{x:514,y:364,w:652,h:652}`에서 non-white pixels 12,722개, changed pixels 12,627개, changedRatio 0.029703319658248333였다. 이 과정에서 Skia `Canvas`에 app용 `nativeID`를 넘기면 내부 Skia native id가 덮여 blank surface가 되는 원인을 수정했고, atlas `sourceRect.x/y`가 destination transform을 밀어내지 않도록 local sprite transform 계산을 복구했다
+- rendering integration tests는 더 이상 `/unity/RunTaehoUnity` source project를 직접 읽지 않는다. `spumCharacterFrame.test.ts`, `spumRenderList.test.ts`, `spumAvatarRenderList.test.ts`, `spumFrameDrawCommands.test.ts`는 committed generated manifest/atlas bundle인 `SPUM_RUNTIME_MANIFEST`와 `SPUM_RUNTIME_ATLAS_MANIFEST`를 검증 source로 사용한다
+- 삭제된 Unity JS/store 모듈을 가짜로 되살리던 virtual Jest mocks를 핵심 화면/runtime 테스트에서 제거했다. `characterUnityBoundary.test.ts`는 production `src`/`app` TS/TSX 전체에서 `~/features/unity`와 `~/stores/unity` import 재도입을 차단한다
+- Android `adb devices -l`에는 연결된 device가 없다. `xcrun devicectl list devices` 기준 iOS physical devices는 모두 `unavailable`이라 앱 설치/런타임 smoke는 실행하지 않았다. 이후 사용자가 이번 범위의 실기기 검증은 패스한다고 결정했다
 
 아직 하지 않은 범위:
-- Unity 제거
-- 실제 iOS/Android device에서 JS Skia surface 표시 검증
+- 실제 iOS/Android physical device에서 JS Skia surface 표시 검증. 이번 범위에서는 사용자 결정으로 패스한다
 - 로그인 이후 화면에서 `GlobalJsCharacterHost`/`SpumSkiaCharacterSurface` end-to-end 표시 검증
 - Android smoke overlay가 아닌 실제 로그인 이후 캐릭터 화면에서 animation visual proof 재검증
 - Unity/SPUM 대비 visual parity 검증 및 보정
 - running playback을 UI thread/worklet 기반으로 최적화
 - 실제 공유 편집기 export flow에서 JS capture 결과가 배경/텍스트 overlay와 동일하게 합성되는지 end-to-end 검증
-- iOS 실제 device 설치 전 Debug/new-arch/prebuilt React Native core link 실패 원인 수정. Podfile/Pods 빌드 전략 변경 가능성이 있어 사용자 승인 필요
-- JS runtime을 배포 기본값으로 전환
+- `/unity/RunTaehoUnity` source project는 삭제/수정하지 않는다. app runtime/build verify, rendering tests, SPUM bundle verify는 더 이상 이 project를 필요로 하지 않는다
+- backend/API item field `unityFilePath` 명칭 변경 여부 결정. API 계약 변경이므로 승인 없이 진행하지 않는다
+- JS runtime은 이미 app default 단일 경로다. 남은 항목은 실제 device parity 검증이다
 
 최근 검증:
-- `npm test -- --runInBand --silent` passed: 105 suites, 458 tests.
+- `npm test -- --runInBand --silent` passed: 100 suites, 424 tests.
 - `npx tsc --noEmit --pretty false` passed.
-- `npm run assets:verify-spum-runtime` passed.
 - `npm run lint` passed.
+- `npm run assets:verify-spum-runtime` passed with self-contained generated bundle verification.
 - `git diff --check` passed.
-- `xcodebuild -workspace ios/app.xcworkspace -scheme app -configuration Debug -destination generic/platform=iOS CODE_SIGNING_ALLOWED=NO -quiet build` failed at app target link with React Native Debug/new-arch/prebuilt core undefined symbols. This is a current iOS preflight blocker, separate from JS character TypeScript/runtime tests.
+- `./gradlew :app:compileDebugKotlin` passed: Android BUILD SUCCESSFUL.
+- `xcodebuild -quiet -workspace ios/app.xcworkspace -scheme app -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -derivedDataPath /private/tmp/runtaeho-ios-js-build-latest build` passed with exit 0.
+- `npm test -- SpumSkiaCharacterSurface.test.tsx spumSkiaAtlasBatches.test.ts CharacterRuntimeSmokeOverlay.test.tsx --runInBand --silent` passed: 3 suites, 10 tests.
+- iOS simulator smoke after Skia native id fix passed visually and by pixel diff: `/private/tmp/runtaeho-ios-js-skia-smoke-scale-2.png` vs `/private/tmp/runtaeho-ios-js-skia-smoke-scale-2-b.png`, overlay region `{x:514,y:364,w:652,h:652}`, non-white pixels 12,722, changed pixels 12,627, changedRatio 0.029703319658248333.
+- `npm test -- spumCharacterFrame.test.ts spumRenderList.test.ts spumAvatarRenderList.test.ts spumFrameDrawCommands.test.ts --runInBand --silent` passed: 4 suites, 22 tests, using committed generated bundle instead of `/unity/RunTaehoUnity`.
+- `npm test -- spumMetadataExtractor.test.ts --runInBand --silent` passed: 1 suite, 21 tests.
+- `npm test -- AppStateProvider.lifecycle.test.tsx AvatarPreview.initialSync.test.tsx useAvatarViewModel.test.ts useCharacterRuntimeControl.test.tsx RunningView.characterRecovery.test.tsx RunningView.androidBack.test.tsx useLeagueResultAnimation.test.ts LeagueResultCharacterView.test.tsx useShareEditor.recovery.test.tsx useShareExportSurface.test.tsx ShareEditorScreen.loading.test.tsx ShareEditorScreen.exitBehavior.test.tsx characterRuntime.test.ts GlobalCharacterHost.test.tsx GlobalJsCharacterHost.test.tsx CharacterLoadingState.test.tsx useCharacterBootstrap.test.tsx characterViewportStore.test.ts characterUnityBoundary.test.ts --runInBand --silent` passed: 21 suites, 92 tests.
+- `adb devices -l` returned no attached Android devices.
+- `xcrun devicectl list devices` showed iOS physical devices only in `unavailable` state; no app install/run validation was performed in this slice.
+- `npm test -- characterUnityBoundary.test.ts JsCharacterRuntime.test.ts ShareEditorScreen.loading.test.tsx ShareEditorScreen.exitBehavior.test.tsx useShareEditor.recovery.test.tsx useShareExportSurface.test.tsx --runInBand --silent` passed: 6 suites, 47 tests.
+- `npm test -- characterUnityBoundary.test.ts spumAvatarSpriteResolver.test.ts AvatarPreview.initialSync.test.tsx useAvatarViewModel.test.ts --runInBand --silent` passed: 4 suites, 14 tests.
+- `npm test -- shareService.captureViewAsImage.test.ts --runInBand --silent` passed: 1 suite, 5 tests.
+- `npm test -- spumMetadataExtractor.test.ts --runInBand --silent` passed: 1 suite, 21 tests.
+- `npm test -- spumMetadataExtractor.test.ts characterUnityBoundary.test.ts --runInBand --silent` passed: 2 suites, 31 tests. This locks retired source generation and production Unity boundary checks.
+- `npm run assets:verify-spum-runtime` passed.
+- `npm test -- characterUnityBoundary.test.ts characterRuntime.test.ts generatedJsSkiaCharacterRuntime.test.ts characterRuntimeFactory.test.ts characterRuntimeRegistry.test.ts GlobalCharacterHost.test.tsx CharacterRuntimeSmokeOverlay.test.tsx shareService.captureViewAsImage.test.ts useShareExportSurface.test.tsx ShareEditorScreen.exitBehavior.test.tsx useShareEditor.recovery.test.tsx --runInBand --silent` passed: 12 suites, 57 tests.
+- `npm test -- CharacterLoadingState.test.tsx AvatarPreview.initialSync.test.tsx RunningView.characterRecovery.test.tsx RunningView.androidBack.test.tsx LeagueResultCharacterView.test.tsx --runInBand --silent` passed: 5 suites, 16 tests.
+- `npm test -- characterUnityBoundary.test.ts generatedJsSkiaCharacterRuntime.test.ts JsCharacterRuntime.test.ts spumCharacterFrame.test.ts CharacterRuntimeSmokeOverlay.test.tsx --runInBand --silent` passed: 5 suites, 26 tests.
+- `npm test -- shareService.captureViewAsImage.test.ts ShareEditorScreen.exitBehavior.test.tsx useShareExportSurface.test.tsx useShareEditor.recovery.test.tsx --runInBand --silent` passed: 4 suites, 24 tests.
+- `npm test -- characterUnityBoundary.test.ts characterRuntimeConfig.test.ts characterRuntimeFactory.test.ts characterRuntimeRegistry.test.ts characterRuntime.test.ts GlobalCharacterHost.test.tsx --runInBand --silent` passed: 8 suites, 43 tests.
+- `npm test -- useShareExportSurface.test.tsx CharacterRuntimeSmokeOverlay.test.tsx useShareEditor.recovery.test.tsx ShareEditorScreen.exitBehavior.test.tsx --runInBand --silent` passed: 4 suites, 21 tests.
+- `npm test -- AppResetService.characterBoundary.test.ts characterViewportStore.test.ts AppStateProvider.lifecycle.test.tsx authStore.test.ts useAuth.test.tsx LoginView.test.tsx --runInBand --silent` passed: 6 suites, 17 tests.
+- `npm test -- characterViewportStore.test.ts useShareEditor.recovery.test.tsx AppResetService.characterBoundary.test.ts --runInBand --silent` passed: 3 suites, 14 tests.
+- `npm test -- characterUnityBoundary.test.ts GlobalJsCharacterHost.test.tsx GlobalCharacterHost.test.tsx CharacterLoadingState.test.tsx useCharacterBootstrap.test.tsx characterRuntime.test.ts useCharacterRuntimeControl.test.tsx RunningView.characterRecovery.test.tsx RunningView.androidBack.test.tsx AvatarPreview.initialSync.test.tsx useAvatarViewModel.test.ts useLeagueResultAnimation.test.ts LeagueResultCharacterView.test.tsx ShareEditorScreen.exitBehavior.test.tsx ShareEditorScreen.loading.test.tsx useShareExportSurface.test.tsx useShareEditor.recovery.test.tsx AppStateProvider.lifecycle.test.tsx --runInBand --silent` passed: 20 suites, 84 tests.
+- `npm test -- --runInBand --silent` passed: 100 suites, 424 tests.
+- `npx tsc --noEmit --pretty false` passed.
+- `npm run lint` passed.
+- `npm run assets:verify-spum-runtime` passed.
+- `git diff --check` passed.
+- Older generic iOS device-target preflight failed at app target link with React Native Debug/new-arch/prebuilt core undefined symbols. That device-target path is outside the current user-approved acceptance scope; the current iOS simulator build passes.
 - `adb devices -l` returned no attached Android devices. `xcrun xctrace list devices` showed only the Mac under `Devices`; available iPad/iPhone entries are under `Simulators`, and previously attached iPad/iPhone/Watch entries are under `Devices Offline`. No connected iOS physical device is currently available for app install/run.
 
 ## Fixed User Decisions
 
-- Unity는 현재 단계에서 제거하지 않는다.
-- 기본 캐릭터 런타임은 Unity다.
-- JavaScript 런타임은 feature flag 또는 설정으로 opt-in한다.
-- 로컬 검증 후 배포 시점에는 JS runtime으로 완전 전환하는 방향을 목표로 한다. 단, 완전 전환 전까지는 Unity switchback 경로를 유지한다.
+- Unity 런타임/브리지/프로젝트 연결은 `runtaeho_app` 안에서 최종적으로 제거한다. `/unity/RunTaehoUnity` 프로젝트 자체는 보존한다.
+- 기본 캐릭터 런타임은 JS Skia다.
+- `EXPO_PUBLIC_CHARACTER_RUNTIME=unity`는 retired switchback flag이며 앱 runtime/root host 선택에서 무시된다.
+- 아바타/캐릭터 관련 기능을 전수 조사하고, 기능별로 JS parity를 검증한 뒤 Unity 관련 코드와 native bridge를 제거한다.
 - 목표 품질은 기존 Unity/SPUM과 거의 동일한 시각 및 동작 재현이다.
 - JavaScript 런타임은 `IDLE`, `MOVE`, `ATTACK`, `DAMAGED`, `DEATH`, 공유 편집기 포즈, timeline/normalized time 제어를 지원해야 한다.
 - Unity 에셋은 JS용으로 변환, 복사, 정리한다.
 - atlas packing은 category별로 진행한다.
 - partial item에서 targeted sub-sprite가 없으면 빈 슬롯으로 처리한다.
-- Android 공유 이미지 캡처의 기존 Unity 합성 경로는 JS animation system 검증 전까지 유지한다.
-- JS animation system을 사용하는 경로에서는 JS 캡처를 사용할 수 있게 만든다.
+- Android 공유 이미지 캡처의 앱 경로는 JS/RN export-stage capture다. Unity native composition 경로는 share service에서 제거됐다.
+- JS animation system을 사용하는 경로에서는 JS 캡처를 사용한다.
 - React Native Skia production dependency 도입은 승인됐고 `@shopify/react-native-skia@2.6.6`이 설치됐다.
 - generated asset 위치는 Option B로 확정했다. metadata는 feature module 아래, binary atlas는 Expo asset tree 아래에 둔다.
-- 완료는 실제 iOS/Android 디바이스에서 표시, 애니메이션, 성능, 커스터마이징, 공유 캡처까지 확인해야 한다.
+- `/unity/RunTaehoUnity`는 삭제하거나 수정하지 않는다. 이번 범위는 `runtaeho_app` 내부 Unity 기능 제거/은퇴로 제한한다.
+- 이번 범위의 실기기 검증은 사용자 결정으로 패스한다. 완료 검증은 iOS simulator, Android emulator/native build, 테스트, 타입체크, 린트, 에셋 검증 기준으로 판단한다.
 
 ## Existing System Facts
 
 - React Native 앱은 `/runtaeho_app`에 있다.
-- Unity 프로젝트는 `/unity/RunTaehoUnity`에 있다.
-- React Native는 `GlobalUnityHost`로 앱 전체에 Unity native surface 하나를 유지하고, `unityStore.activeViewport`로 화면별 노출 위치를 바꾼다.
+- Unity 프로젝트는 `/unity/RunTaehoUnity`에 있으며, 이번 마이그레이션 작업에서는 이 디렉터리를 건드리지 않는다.
+- React Native는 `GlobalCharacterHost`로 앱 전체 캐릭터 surface를 유지한다. 현재 앱 root host는 `GlobalJsCharacterHost`만 로드한다.
 - 주요 Unity 명령 표면은 `UnityService`다.
 - 현재 명령은 avatar sync, speed, motion trigger, pose for slider, animation normalized time, background, position, scale, rotation, visibility, capture를 포함한다.
-- 앱 코드의 캐릭터 명령 호출은 `CharacterRuntime` 경유로 전환됐다. 남은 직접 `unityService` 의존은 Unity 기본 runtime adapter를 생성하는 `characterRuntimeAccessor.ts` 내부뿐이다.
-- 앱 root host는 `GlobalCharacterHost`를 사용한다. 기본 경로는 `GlobalUnityHost`이고, `EXPO_PUBLIC_CHARACTER_RUNTIME=js-skia`일 때만 `GlobalJsCharacterHost`가 로드된다.
+- 앱 코드의 캐릭터 명령 호출은 `CharacterRuntime` 경유로 전환됐다. `characterRuntimeAccessor.ts`는 더 이상 Unity 기본 runtime adapter나 `UnityService`를 생성하지 않는다.
+- 앱 root host는 `GlobalCharacterHost`를 사용한다. `EXPO_PUBLIC_CHARACTER_RUNTIME=unity`를 설정해도 `GlobalUnityHost`는 로드되지 않는다.
 - Unity 쪽 `CharactorManager.cs`는 `SetSpeed`, `SetTrigger`, `SetPoseForSlider`, `SetAnimationNormalizedTime`, `SetSprites`, capture 관련 명령을 제공한다.
 - SPUM 애니메이션 파일은 Unity `.anim` YAML이며 `m_EulerCurves`, `m_FloatCurves`, transform path, local position, local rotation, local scale, active state를 포함한다.
 - 현재 SPUM 구조는 단일 완성 spritesheet 재생이 아니라 여러 파츠의 transform timeline과 sprite 교체를 조합하는 방식이다.
@@ -286,19 +338,19 @@ Recommendation:
 
 ### Runtime selection
 
-새 runtime selector는 기본값을 `unity`로 둔다.
+현재 runtime selector는 기본값을 `js-skia`로 둔다.
 
 Candidate values:
 - `unity`
 - `js-skia`
 
 Rules:
-- production 기본값은 항상 `unity`.
-- `js-skia`는 `EXPO_PUBLIC_CHARACTER_RUNTIME=js-skia` 또는 이후 debug/remote config 연결로 opt-in.
-- flag가 없거나 invalid하면 `unity`로 fallback.
-- 앱 runtime accessor는 `js-skia`가 명시되면 generated JS Skia runtime을 자동 등록한다.
+- production 기본값은 `js-skia`.
+- `unity` flag는 retired switchback 값으로 취급하며 선택 결과는 `js-skia`다.
+- flag가 없거나 invalid하면 `js-skia`로 fallback.
+- 앱 runtime accessor는 generated JS Skia runtime을 자동 등록한다.
 - factory/registry 단위에서는 JS runtime이 없을 때 조용히 Unity로 속이지 않고 명시적으로 실패하는 계약을 유지한다.
-- Unity 제거, native Unity build 제거, Android Unity share capture 제거는 이 작업에 포함하지 않는다.
+- 최종 목표는 Unity runtime, native bridge, build/project wiring 제거다. Android Unity share capture fallback은 production share service에서 제거됐다.
 
 ### Runtime interface
 
@@ -309,19 +361,17 @@ Required methods:
 - avatar: `syncAvatar`, `changeAvatar`, `initCharacter`
 - animation: `setCharacterSpeed`, `stopCharacter`, `setCharacterMotion`, `setPoseForSlider`, `setAnimationNormalizedTime`
 - share editor: `setBackground`, `setBackgroundColor`, `setBackgroundFromPhoto`, `setCharacterPosition`, `setCharacterScale`, `setCharacterRotation`, `setCharacterVisible`
-- capture: keep Unity implementation as default; `js-skia` export uses JS/RN capture behind the runtime flag and still needs device parity validation
+- capture: app share export uses JS/RN export-stage capture. Device parity validation is still required.
 
 Initial adapters:
-- `UnityCharacterRuntime`: delegates to existing `UnityService`.
-- `JsCharacterRuntime`: headless JavaScript runtime shell that stores avatar, animation, background, and transform state.
-- Future `SkiaSpumCharacterRuntime`: drives a Skia renderer from JS runtime state and generated SPUM metadata.
+- `JsCharacterRuntime`: JavaScript runtime that stores avatar, animation, background, transform state, and generated SPUM frame state.
+- `UnityCharacterRuntime` was removed after the app selector/root host became JS-only.
 
 Current implementation files:
 - `src/features/character/runtime/characterRuntimeAccessor.ts`
 - `src/features/character/runtime/characterRuntimeConfig.ts`
 - `src/features/character/runtime/CharacterRuntime.ts`
 - `src/features/character/runtime/JsCharacterRuntime.ts`
-- `src/features/character/runtime/UnityCharacterRuntime.ts`
 - `src/features/character/runtime/characterRuntimeFactory.ts`
 - `src/features/character/runtime/characterRuntimeRegistry.ts`
 - `src/features/character/runtime/index.ts`
@@ -364,21 +414,21 @@ Pipeline requirements:
    - artifact: this document
    - selected direction: Option D, SPUM-derived JS runtime with Skia atlas
 
-2. Runtime abstraction with Unity default
+2. Runtime abstraction with JS-only app selection
    - status: done for current migration slice
    - introduced `CharacterRuntime` and selector.
-   - introduced `UnityCharacterRuntime` adapter.
+   - introduced `UnityCharacterRuntime` adapter during the bridge phase, then removed it after JS-only app selection was locked.
    - introduced headless `JsCharacterRuntime` shell for future renderer integration.
    - introduced runtime factory and registry for future JS Skia registration.
    - introduced `getCharacterRuntime`, `registerJsSkiaCharacterRuntime`, and `clearJsSkiaCharacterRuntime`.
-   - migrated `useUnityCharacterControl` to use `getCharacterRuntime`.
+   - replaced `useUnityCharacterControl` with `useCharacterRuntimeControl`, which uses `getCharacterRuntime`.
    - migrated `useUnityReadiness` to use `getCharacterRuntime` for `waitForReady` and `syncReady`.
    - migrated `useUnityBootstrap` to use `getCharacterRuntime` for initial avatar sync and reattach resync.
-   - migrated `AvatarPreview`, `useLeagueResultAnimation`, `AppStateProvider`, `RunningView`, `useShareUnitySync`, `UnityView` reset fallback, `useAvatarViewModel`, and legacy `UnityViewModel` to use `getCharacterRuntime`.
-   - tests prove default runtime is Unity, invalid flag falls back to Unity, direct factory `js-skia` selects only a registered JS runtime, and app accessor `js-skia` auto-registers the generated JS runtime.
-   - generated JS runtime is auto-registered only when `EXPO_PUBLIC_CHARACTER_RUNTIME=js-skia`.
+   - migrated `AvatarPreview`, `useLeagueResultAnimation`, `AppStateProvider`, `RunningView`, `useShareCharacterSync`, `UnityView` reset fallback, `useAvatarViewModel`, and legacy `UnityViewModel` to use `getCharacterRuntime`.
+   - tests prove default runtime is JS Skia, invalid and retired `unity` flags resolve to JS Skia, and the app accessor auto-registers the generated JS runtime without calling UnityService.
+   - generated JS runtime is auto-registered for the default JS Skia runtime.
    - manually registered JS runtime still takes precedence over generated auto-registration.
-   - remaining: no app call site uses `unityService` directly for character commands; Unity adapter still delegates to `UnityService` by design.
+   - remaining: no app call site uses `unityService` directly for character commands; app-side Unity native/project wiring has been removed while `/unity/RunTaehoUnity` remains untouched.
 
 3. Asset extraction prototype
    - status: done for current migration slice
@@ -401,36 +451,38 @@ Pipeline requirements:
    - add ATTACK, DAMAGED, DEATH.
    - implement speed playback and normalized time scrubbing.
 
-6. Screen opt-in
-   - status: first app-wide opt-in path implemented behind `EXPO_PUBLIC_CHARACTER_RUNTIME=js-skia`.
+6. Screen replacement
+   - status: first app-wide JS default path implemented.
    - existing screen viewport publishing is reused through `unityStore.activeViewport`.
-   - production/default remains Unity.
+   - `EXPO_PUBLIC_CHARACTER_RUNTIME=unity` is ignored by the app runtime selector/root host. App-side Unity runtime/native bridge files have been removed; `/unity/RunTaehoUnity` is retained untouched.
 
 7. Device validation
-   - iOS and Android real devices.
-   - performance, memory, visual diff, share capture behavior.
+   - iOS simulator, Android emulator/build checks, tests, and share capture behavior are the validation target for this slice.
+   - Physical iOS/Android device validation is skipped by user decision.
 
-8. Later decision
-   - only after parity and share capture are proven should Unity removal be considered.
+8. Removal
+   - Unity bridge/native app project wiring has been removed.
+   - Do not delete or edit `/unity/RunTaehoUnity`; app verification no longer depends on it.
 
 ## Test Strategy
 
 Unit tests:
-- runtime selector defaults to Unity. Implemented in `characterRuntimeConfig.test.ts`.
-- invalid runtime flag falls back to Unity. Implemented in `characterRuntimeConfig.test.ts` and `characterRuntimeFactory.test.ts`.
+- runtime selector defaults to JS Skia. Implemented in `characterRuntimeConfig.test.ts`.
+- invalid runtime flag falls back to JS Skia. Implemented in `characterRuntimeConfig.test.ts` and `characterRuntimeFactory.test.ts`.
+- retired `unity` flags resolve to JS Skia. Implemented in `characterRuntimeConfig.test.ts`, `characterRuntimeFactory.test.ts`, and `characterRuntimeRegistry.test.ts`.
 - explicit `js-skia` selects registered JS runtime. Implemented in `characterRuntimeFactory.test.ts` and `characterRuntimeRegistry.test.ts`.
 - direct factory/registry `js-skia` without registered runtime fails loudly. Implemented in `characterRuntimeFactory.test.ts` and `characterRuntimeRegistry.test.ts`.
-- `CharacterRuntime` adapter delegates current UnityService methods. Implemented in `UnityCharacterRuntime.test.ts`.
+- `CharacterRuntime` no longer exports a Unity adapter; boundary tests reject Unity runtime adapters in production character code. Implemented in `characterUnityBoundary.test.ts`.
 - headless JS runtime stores avatar, animation, background, and transform state. Implemented in `JsCharacterRuntime.test.ts`.
-- app-level runtime accessor defaults to Unity and switches to a registered JS runtime. Implemented in `characterRuntime.test.ts`.
-- `useUnityCharacterControl` routes speed and stop commands through the runtime accessor. Implemented in `useUnityCharacterControl.test.tsx`.
+- app-level runtime accessor defaults to generated JS Skia and no longer lazy-loads UnityService for retired Unity switchback values. Implemented in `characterRuntime.test.ts`.
+- `useCharacterRuntimeControl` routes speed and stop commands through the runtime accessor. Implemented in `useCharacterRuntimeControl.test.tsx`.
 - `useUnityReadiness` routes `waitForReady` and `syncReady` through the runtime accessor. Implemented in `useUnityReadiness.test.ts`.
 - `useUnityBootstrap` routes initial avatar sync and reattach resync through the runtime accessor without directly calling `unityService.syncAvatar`. Implemented in `useUnityBootstrap.test.ts`.
 - `AvatarPreview` routes post-bootstrap avatar sync through the runtime accessor. Implemented in `AvatarPreview.initialSync.test.tsx`.
 - `useLeagueResultAnimation` routes result motion playback through the runtime accessor. Implemented in `useLeagueResultAnimation.test.ts`.
 - `AppStateProvider` routes foreground Unity recovery/reset/avatar resync through the runtime accessor. Implemented in `AppStateProvider.lifecycle.test.tsx`.
-- `RunningView` routes focus sync, foreground recovery, and initial stop through the runtime accessor. Implemented in `RunningView.unityRecovery.test.tsx` with Android back handler regression coverage in `RunningView.androidBack.test.tsx`.
-- `useShareUnitySync` routes share editor background, pose, time, transform, visibility, and restore commands through the runtime accessor. Implemented in `useShareEditor.recovery.test.tsx`.
+- `RunningView` routes focus sync, foreground recovery, and initial stop through the runtime accessor. Implemented in `RunningView.characterRecovery.test.tsx` with Android back handler regression coverage in `RunningView.androidBack.test.tsx`.
+- `useShareCharacterSync` routes share editor background, pose, time, transform, visibility, and restore commands through the character runtime accessor. Implemented in `useShareEditor.recovery.test.tsx`.
 - `UnityView` routes ready reset fallback through the runtime accessor. Covered by the UnityView mount initialization tests inside `useUnityBootstrap.test.ts` and `UnityView.command.test.tsx`.
 - `useAvatarViewModel` routes cancel restore sync through the runtime accessor. Implemented in `useAvatarViewModel.test.ts`.
 - legacy `UnityViewModel` routes speed, stop, motion, and avatar change commands through the runtime accessor. Implemented in `UnityViewModel.test.ts`.
@@ -449,24 +501,24 @@ Unit tests:
 - JS runtime can delegate `captureAvatar()` to an injected JS renderer capture provider. Implemented in `JsCharacterRuntime.test.ts`.
 - renderer layers can be projected into canvas-space scene sprites with explicit origin and pixels-per-unit. Implemented in `spumFrameScene.test.ts`.
 - generated runtime bundle exports typed runtime manifest, typed atlas manifest, and static atlas asset map. Implemented in `spumRuntimeBundle.test.ts`.
-- generated JS runtime auto-registers for `js-skia`, while a manually registered JS runtime remains higher priority. Implemented in `characterRuntime.test.ts` and `generatedJsSkiaCharacterRuntime.test.ts`.
+- generated JS runtime auto-registers for the default JS Skia runtime, while a manually registered JS runtime remains higher priority. Implemented in `characterRuntime.test.ts` and `generatedJsSkiaCharacterRuntime.test.ts`.
 - generated JS runtime builds atlas-backed render layers for every required SPUM motion: `IDLE`, `MOVE`, `ATTACK`, `DAMAGED`, `DEATH`. Implemented in `generatedJsSkiaCharacterRuntime.test.ts`.
 - JS runtime readiness is published without a native Unity ready event when `js-skia` is configured. Implemented in `useUnityReadiness.test.ts`.
-- root character host defaults to Unity and switches to JS Skia host only for `js-skia`. Implemented in `GlobalCharacterHost.test.tsx`.
+- root character host mounts only the JS Skia host and does not load `GlobalUnityHost` for retired Unity switchback values. Implemented in `GlobalCharacterHost.test.tsx`.
 - JS Skia global host exposes stable overlay/viewport identifiers for device UI hierarchy verification and keeps the measured viewport host non-collapsible. Implemented in `GlobalJsCharacterHost.test.tsx`.
 - app root mounts `GlobalCharacterHost`, preserving the single global character surface abstraction through transparent child screens. Implemented in `RootLayout.transparentUserRoute.test.tsx`.
 - Skia scene batches group sprites by atlas path and convert source rect/pivot/rotation into Skia atlas transforms. Implemented in `spumSkiaAtlasBatches.test.ts`.
 - Skia surface registers a JS capture provider backed by `Canvas.makeImageSnapshotAsync()` and exposes a stable native surface identifier for device hierarchy verification. Implemented in `SpumSkiaCharacterSurface.test.tsx`.
 - dev-only smoke overlay drives explicit keyframes and disables `SpumSkiaCharacterSurface` auto-advance polling to avoid double-driving Skia updates during smoke verification. Implemented in `CharacterRuntimeSmokeOverlay.test.tsx`.
 - dev-only smoke overlay syncs representative Hair/Cloth/Pant items and cycles every required motion (`IDLE`, `MOVE`, `ATTACK`, `DAMAGED`, `DEATH`) for local/device smoke validation. Its native ID includes the current motion and revision for deterministic screenshot waits. The overlay uses an isolated generated runtime and does not register the global JS capture provider, so it cannot overwrite the app/share JS runtime state while smoke mode is enabled. Implemented in `CharacterRuntimeSmokeOverlay.test.tsx`.
-- share service captures the full export stage instead of Android Unity native composition when `js-skia` is configured. Implemented in `shareService.captureViewAsImage.test.ts`.
-- share export canvas renders an inline JS Skia character surface for `js-skia` captures, and that inline surface does not register the global JS capture provider or run its own auto-advance polling. Implemented in `ShareEditorScreen.exitBehavior.test.tsx`, `SharePreviewCanvas.gesture.test.tsx`, and `SpumSkiaCharacterSurface.test.tsx`.
+- share service captures the full export stage through JS/RN `captureRef` on all runtime/platform paths and does not call Android Unity native composition. Implemented in `shareService.captureViewAsImage.test.ts`.
+- share export canvas always renders an inline JS Skia character surface, and that inline surface does not register the global JS capture provider or run its own auto-advance polling. Implemented in `ShareEditorScreen.exitBehavior.test.tsx`, `SharePreviewCanvas.gesture.test.tsx`, and `SpumSkiaCharacterSurface.test.tsx`.
 - share export inline JS surface exposes a stable native identifier and stays non-collapsible for device hierarchy/capture validation. Implemented in `SharePreviewCanvas.gesture.test.tsx`.
 - share capture flushes the latest editor runtime state before invoking capture, so export does not depend on live update throttling. Implemented in `useShareEditor.recovery.test.tsx`.
 - share pose controls expose stable native identifiers for every required JS motion and for the normalized timeline slider. Implemented in `PoseSelector.test.tsx`.
 - JS runtime surfaces rerender from runtime state-change notifications, listener failures do not break runtime commands or other listeners, and share capture waits one animation frame after pre-capture flush before invoking capture. Implemented in `JsCharacterRuntime.test.ts`, `SpumSkiaCharacterSurface.test.tsx`, and `useShareEditor.recovery.test.tsx`.
-- share editor readiness does not wait for a native Unity rendered viewport when `js-skia` is configured. Implemented in `useShareEditor.recovery.test.tsx`.
-- share export surface preparation does not wait for a native Unity rendered viewport when `js-skia` is configured. Implemented in `useShareExportSurface.test.tsx`.
+- share editor readiness does not wait for a native Unity rendered viewport. Implemented in `useShareEditor.recovery.test.tsx`.
+- share export surface preparation does not wait for a native Unity rendered viewport. Implemented in `useShareExportSurface.test.tsx`.
 - JS runtime advances normalized animation time from speed and animation duration. Implemented in `JsCharacterRuntime.test.ts`.
 
 Golden tests:
@@ -481,16 +533,16 @@ Integration tests:
 - League result animation startup.
 
 Device validation:
-- iOS real device: display, animation, performance, app lifecycle.
-- Android real device: display, animation, performance, Unity share capture still works.
-- JS host hierarchy check: when `EXPO_PUBLIC_CHARACTER_RUNTIME=js-skia` and a screen publishes a character viewport, UI hierarchy should include `global-js-character-host-overlay`, `global-js-character-host-viewport`, owner-specific native ID such as `global-js-character-host-viewport-share`, and `spum-skia-character-surface`. The viewport host should remain measurable as a native view because it is explicitly non-collapsible.
+- Physical iOS/Android device validation is skipped for this slice by user decision.
+- iOS simulator and Android emulator/build validation cover display, animation smoke, app lifecycle boundaries, and JS/RN share capture behavior.
+- JS host hierarchy check: when a screen publishes a character viewport, UI hierarchy should include `global-js-character-host-overlay`, `global-js-character-host-viewport`, owner-specific native ID such as `global-js-character-host-viewport-share`, and `spum-skia-character-surface`. The viewport host should remain measurable as a native view because it is explicitly non-collapsible.
 - JS share pose/timeline check: in share editor, UI hierarchy should expose `share-pose-option-IDLE`, `share-pose-option-MOVE`, `share-pose-option-ATTACK`, `share-pose-option-DAMAGED`, `share-pose-option-DEATH`, and `share-pose-timeline-slider`. Use these to drive each required motion and normalized-time scrub before capturing visual evidence.
-- JS share export hierarchy check: when share export uses the `js-skia` runtime, the export stage should include `share-inline-js-character-surface` as a stable native view, with the inline `SpumSkiaCharacterSurface` below it and `autoAdvanceAnimation={false}`.
-- JS smoke overlay check: with `EXPO_PUBLIC_CHARACTER_RUNTIME=js-skia EXPO_PUBLIC_CHARACTER_SMOKE=1`, the login/pre-auth overlay should visibly cycle representative equipped Hair/Cloth/Pant parts through `IDLE`, `MOVE`, `ATTACK`, `DAMAGED`, and `DEATH`. UI hierarchy can wait for native IDs like `character-runtime-smoke-overlay-IDLE-1`, `character-runtime-smoke-overlay-MOVE-2`, and `character-runtime-smoke-overlay-DEATH-5` before capturing screenshots.
+- JS share export hierarchy check: the export stage should include `share-inline-js-character-surface` as a stable native view, with the inline `SpumSkiaCharacterSurface` below it and `autoAdvanceAnimation={false}`.
+- JS smoke overlay check: with `EXPO_PUBLIC_CHARACTER_SMOKE=1`, the login/pre-auth overlay should visibly cycle representative equipped Hair/Cloth/Pant parts through `IDLE`, `MOVE`, `ATTACK`, `DAMAGED`, and `DEATH`. UI hierarchy can wait for native IDs like `character-runtime-smoke-overlay-IDLE-1`, `character-runtime-smoke-overlay-MOVE-2`, and `character-runtime-smoke-overlay-DEATH-5` before capturing screenshots.
 - Android native build preflight: `cd android && ./gradlew assembleDebug` passed with Skia native build, Unity library, app CMake, and APK package.
 - iOS simulator preflight: `EXPO_PUBLIC_CHARACTER_RUNTIME=js-skia npx expo run:ios --no-bundler --device "iPhone 17"` failed at existing Unity native bridge compile because `UnityFramework` is not available for simulator; exported Unity `UnityFramework` scheme only lists generic iOS device destinations.
-- Capture path: Unity runtime continues to use current Android Unity composition.
-- Capture path update: JS runtime now captures the RN export stage with an inline JS Skia character surface; iOS/Android real-device parity is still pending.
+- Capture path: share export now uses JS/RN export-stage capture without Android Unity native composition.
+- Capture path update: JS runtime captures the RN export stage with an inline JS Skia character surface; physical-device parity is outside this slice.
 
 ## Risks
 
@@ -551,16 +603,16 @@ Recommendation:
 ### Full JS Cutover Recommendation
 
 로컬 검증 후 배포 시 JS로 완전 전환한다는 사용자 방향을 기준으로 추천하는 순서:
-1. Unity 기본값을 유지한 채 `js-skia` local/debug registration을 먼저 붙인다.
+1. 기본 runtime은 이미 `js-skia`로 전환됐고, retired Unity switchback flag는 앱 선택에서 무시된다.
 2. AvatarPreview, RunningView, share editor, league result를 JS runtime으로 한 화면씩 local 검증한다.
 3. Unity capture와 JS capture를 같은 avatar/background/pose/normalized time 입력으로 비교한다.
-4. 배포 후보에서 default runtime을 JS로 바꾸되, hidden fallback flag로 Unity runtime switchback을 남긴다.
-5. 실제 iOS/Android device에서 표시, animation, performance, customization, capture를 확인한 뒤 Unity 제거 여부를 별도 결정한다.
+4. 배포 후보에서 Unity switchback을 제거하기 전에 실제 iOS/Android device에서 표시, animation, performance, customization, capture를 확인한다.
+5. parity가 확인되면 Unity runtime adapter, native bridge, project wiring, Unity 프로젝트 의존성을 제거한다.
 
 이 순서를 추천하는 이유:
-- 배포 목표는 JS 완전 전환이지만, Unity 제거는 이번 범위가 아니므로 emergency rollback 경로가 필요하다.
-- 현재 Android share capture는 Unity 합성 경로가 이미 존재하므로 JS capture가 parity를 증명하기 전까지 fallback으로 가치가 있다.
-- JS renderer와 asset bundle은 native dependency, generated assets, animation evaluator가 동시에 맞아야 하므로 한 번에 default 전환하면 원인 분리가 어렵다.
+- 배포 목표는 JS 완전 전환이며, 앱 runtime/root host의 Unity switchback은 이미 제거됐다.
+- Android share capture는 더 이상 Unity 합성 fallback을 사용하지 않는다. 공유 캡처 검증은 JS/RN export-stage capture 기준으로 닫는다.
+- JS renderer와 asset bundle은 native dependency, generated assets, animation evaluator가 동시에 맞아야 하므로 기능 단위로 검증하면서 Unity 의존성을 제거한다.
 
 ### JS Capture Recommendation
 
@@ -569,8 +621,8 @@ Recommendation:
 - 공유 편집기 export에서는 JS runtime 선택 시 export canvas 내부에 inline JS Skia character surface를 렌더링하고, `captureRef(exportStageRef)`로 캐릭터와 RN overlay를 함께 캡처한다. 이 inline surface는 `registerCaptureProvider={false}`로 전역 provider를 덮어쓰지 않고 `autoAdvanceAnimation={false}`로 export pose/time이 정한 프레임을 그대로 캡처한다.
 - export capture 호출 직전에는 현재 editor state를 runtime에 다시 flush한다. 따라서 slider/drag live update가 throttle 중이어도 실제 공유 이미지는 최신 React state의 pose/time/transform/visibility를 사용한다.
 - `SpumSkiaCharacterSurface`는 `JsCharacterRuntime.onStateChange()`를 구독한다. 이 때문에 export용 static surface도 runtime flush 후 다시 렌더할 수 있으며, `shareResult()`는 flush 이후 animation frame 1회를 기다려 React commit 기회를 준 뒤 capture를 호출한다.
-- Unity runtime 선택 시에는 기존 Unity native composition 경로를 그대로 사용한다.
-- 현재 구현은 JS 공유 캡처 경로를 서비스와 export canvas에 연결한 단계다. Unity background/photo/color 합성과 실제 device 출력 parity는 device/e2e 검증이 필요하다.
+- share service는 Android Unity native composition을 호출하지 않는다. 공유 캡처 기준은 JS/RN export-stage capture다.
+- 현재 구현은 JS 공유 캡처 경로를 서비스와 export canvas에 연결한 단계다. background/photo/color 합성과 실제 device 출력 parity는 device/e2e 검증이 필요하다.
 - Skia 공식 headless/offscreen API도 image encoding을 지원하므로 장기적으로는 화면 캡처와 headless export 중 더 안정적인 쪽을 device 검증 후 선택한다.
 
 ## Implementation Notes
@@ -587,31 +639,31 @@ Recommendation:
 
 처리 과정:
 1. `EXPO_PUBLIC_CHARACTER_RUNTIME` 값을 해석하는 selector를 만들었다.
-2. selector는 `js-skia`만 JS runtime 요청으로 인정한다.
-3. 값이 없거나 알 수 없는 값이면 `unity`로 fallback한다.
+2. selector는 retired `unity` flag를 포함한 모든 값을 `js-skia`로 해석한다.
+3. 값이 없거나 알 수 없는 값이면 `js-skia`로 fallback한다.
 4. `CharacterRuntime` interface는 현재 `UnityService` 공개 명령 표면을 기준으로 정의했다.
 5. `UnityCharacterRuntime`은 실제 로직을 추가하지 않고 주입된 기존 Unity service contract에 위임한다.
 6. `characterRuntimeFactory`는 resolved runtime kind에 따라 Unity 또는 JS Skia runtime을 선택한다.
 7. `characterRuntimeRegistry`는 향후 JS Skia runtime 구현체를 등록할 수 있게 한다.
 8. `js-skia`가 명시됐는데 구현체가 등록되지 않은 경우 조용히 Unity로 돌아가지 않고 error를 던진다. 이는 실험 flag의 오동작을 숨기지 않기 위한 선택이다.
 9. 앱 코드에서 직접 사용할 `getCharacterRuntime()` accessor를 추가했다.
-10. JS Skia runtime은 `registerJsSkiaCharacterRuntime()`으로 등록된 경우에만 선택된다.
-11. 첫 사용처로 `useUnityCharacterControl`의 speed/stop 명령을 `getCharacterRuntime()` 경유로 전환했다.
+10. JS Skia runtime은 generated runtime이 자동 등록되며, `registerJsSkiaCharacterRuntime()`으로 수동 등록된 runtime이 있으면 그 runtime을 우선한다.
+11. 첫 사용처로 러닝 speed/stop 명령을 `useCharacterRuntimeControl`과 `getCharacterRuntime()` 경유로 전환했다.
 12. `JsCharacterRuntime` shell을 추가해 JS에서 avatar, motion, pose, normalized time, background, transform state를 받을 수 있게 했다.
 13. `JsCharacterRuntime`은 아직 renderer가 없으므로 자동 등록하지 않는다.
-14. Android 공유 캡처 유지 원칙에 맞춰 JS shell의 `captureAvatar()`는 명시적으로 `JS character capture is not implemented` 에러를 던진다.
+14. 당시 renderer가 없던 JS shell의 `captureAvatar()`는 명시적으로 `JS character capture is not implemented` 에러를 던진다. 이후 Skia capture provider가 연결됐다.
 15. `useUnityReadiness`의 `waitForReady`, `syncReady` 호출을 `getCharacterRuntime()` 경유로 전환했다.
 16. `useUnityBootstrap`의 initial avatar sync와 reattach resync 호출을 `getCharacterRuntime()` 경유로 전환했다.
-17. `AvatarPreview`, `useLeagueResultAnimation`, `AppStateProvider`, `RunningView`, `useShareUnitySync`, `UnityView`의 직접 UnityService 호출을 runtime accessor 경유로 전환했다.
+17. `AvatarPreview`, `useLeagueResultAnimation`, `AppStateProvider`, `RunningView`, `useShareCharacterSync`, `UnityView`의 직접 UnityService 호출을 runtime accessor 경유로 전환했다.
 18. `useAvatarViewModel`과 legacy `UnityViewModel`의 남은 직접 UnityService 호출을 runtime accessor 경유로 전환했다.
 19. Android bridge README의 TypeScript 예시를 `getCharacterRuntime()` 사용 방식으로 갱신했다.
 
 이번 slice에서 의도적으로 하지 않은 일:
 - 모든 기존 화면 import 일괄 교체
 - Skia 설치
-- JS renderer 구현
+- JS renderer 구현 완료. 남은 범위는 실제 device parity 검증과 Unity 코드 제거다.
 - Unity asset 변환
-- JS capture 경로 구현 또는 기존 capture 경로 변경
+- JS capture 경로 구현 완료. 남은 범위는 실제 share export device 검증이다.
 
 검증:
 - `npm test -- --runInBand src/features/character/runtime/__tests__/characterRuntimeConfig.test.ts`
@@ -620,34 +672,34 @@ Recommendation:
 - `npm test -- --runInBand src/features/character/runtime/__tests__/characterRuntimeRegistry.test.ts`
 - `npm test -- --runInBand src/features/character/runtime/__tests__/JsCharacterRuntime.test.ts`
 - `npm test -- --runInBand src/features/character/runtime/__tests__/characterRuntime.test.ts`
-- `npm test -- --runInBand src/features/running/__tests__/useUnityCharacterControl.test.tsx`
+- `npm test -- --runInBand src/features/running/__tests__/useCharacterRuntimeControl.test.tsx`
 - `npm test -- --runInBand src/features/unity/hooks/useUnityReadiness.test.ts`
 - `npm test -- --runInBand src/features/unity/hooks/useUnityBootstrap.test.ts`
 - `npm test -- --runInBand src/features/avatar/__tests__/AvatarPreview.initialSync.test.tsx`
 - `npm test -- --runInBand src/features/league/hooks/useLeagueResultAnimation.test.ts`
 - `npm test -- --runInBand src/providers/__tests__/AppStateProvider.lifecycle.test.tsx`
-- `npm test -- --runInBand src/features/running/__tests__/RunningView.unityRecovery.test.tsx`
+- `npm test -- --runInBand src/features/running/__tests__/RunningView.characterRecovery.test.tsx`
 - `npm test -- --runInBand src/features/running/__tests__/RunningView.androidBack.test.tsx`
 - `npm test -- --runInBand src/features/share/viewmodels/__tests__/useShareEditor.recovery.test.tsx`
 - `npm test -- --runInBand src/features/unity/components/__tests__/UnityView.command.test.tsx`
 - `npm test -- --runInBand src/features/avatar/viewmodels/useAvatarViewModel.test.ts`
 - `npm test -- --runInBand src/features/unity/viewmodels/UnityViewModel.test.ts`
-- `npm test -- --runInBand src/features/character/runtime src/features/running/__tests__/useUnityCharacterControl.test.tsx` passed: 7 suites, 26 tests.
+- `npm test -- --runInBand src/features/character/runtime src/features/running/__tests__/useCharacterRuntimeControl.test.tsx` passed in earlier targeted verification.
 - `npm test -- --runInBand src/features/unity/hooks/useUnityReadiness.test.ts` passed: 1 suite, 5 tests.
 - `npm test -- --runInBand src/features/unity/hooks/useUnityBootstrap.test.ts` passed: 1 suite, 16 tests.
 - `npm test -- --runInBand src/features/avatar/__tests__/AvatarPreview.initialSync.test.tsx` passed: 1 suite, 2 tests.
 - `npm test -- --runInBand src/features/league/hooks/useLeagueResultAnimation.test.ts` passed: 1 suite, 1 test.
 - `npm test -- --runInBand src/providers/__tests__/AppStateProvider.lifecycle.test.tsx` passed: 1 suite, 5 tests.
-- `npm test -- --runInBand src/features/running/__tests__/RunningView.unityRecovery.test.tsx` passed: 1 suite, 6 tests.
+- `npm test -- --runInBand src/features/running/__tests__/RunningView.characterRecovery.test.tsx` passed: 1 suite, 6 tests.
 - `npm test -- --runInBand src/features/running/__tests__/RunningView.androidBack.test.tsx` passed: 1 suite, 5 tests.
 - `npm test -- --runInBand src/features/share/viewmodels/__tests__/useShareEditor.recovery.test.tsx` passed: 1 suite, 6 tests.
 - `npm test -- --runInBand src/features/unity/components/__tests__/UnityView.command.test.tsx` passed: 1 suite, 1 test.
 - `npm test -- --runInBand src/features/avatar/viewmodels/useAvatarViewModel.test.ts` passed: 1 suite, 1 test.
 - `npm test -- --runInBand src/features/unity/viewmodels/UnityViewModel.test.ts` passed: 1 suite, 1 test.
-- Combined verification command passed: `npm test -- --runInBand src/features/character/runtime src/features/running/__tests__/useUnityCharacterControl.test.tsx src/features/unity/hooks/useUnityReadiness.test.ts src/features/unity/hooks/useUnityBootstrap.test.ts src/features/avatar/__tests__/AvatarPreview.initialSync.test.tsx src/features/avatar/viewmodels/useAvatarViewModel.test.ts src/features/league/hooks/useLeagueResultAnimation.test.ts src/providers/__tests__/AppStateProvider.lifecycle.test.tsx src/features/running/__tests__/RunningView.unityRecovery.test.tsx src/features/running/__tests__/RunningView.androidBack.test.tsx src/features/share/viewmodels/__tests__/useShareEditor.recovery.test.tsx src/features/unity/components/__tests__/UnityView.command.test.tsx src/features/unity/viewmodels/UnityViewModel.test.ts`
+- Combined verification command passed: `npm test -- --runInBand src/features/character/runtime src/features/running/__tests__/useCharacterRuntimeControl.test.tsx src/features/unity/hooks/useUnityReadiness.test.ts src/features/unity/hooks/useUnityBootstrap.test.ts src/features/avatar/__tests__/AvatarPreview.initialSync.test.tsx src/features/avatar/viewmodels/useAvatarViewModel.test.ts src/features/league/hooks/useLeagueResultAnimation.test.ts src/providers/__tests__/AppStateProvider.lifecycle.test.tsx src/features/running/__tests__/RunningView.characterRecovery.test.tsx src/features/running/__tests__/RunningView.androidBack.test.tsx src/features/share/viewmodels/__tests__/useShareEditor.recovery.test.tsx src/features/unity/components/__tests__/UnityView.command.test.tsx src/features/unity/viewmodels/UnityViewModel.test.ts`
 - Combined result: 18 suites passed, 75 tests passed.
 - `npm run lint` passed.
-- `npx tsc --noEmit --pretty false` failed due to existing project-wide type errors, including `expo-file-system`, `RootLayout.transparentUserRoute.test.tsx`, point/running lifecycle tests, `useOfflineSync.ts`, `RunningRecordList.tsx`, `UnityView.command.test.tsx`, and `GlobalUnityHost.tsx`. No type error was reported from the newly added runtime abstraction files, `useAvatarViewModel.test.ts`, `UnityViewModel.test.ts`, or the migrated runtime accessor call sites in this slice.
+- `npx tsc --noEmit --pretty false` now passes after the current migration fixes and local patch coverage.
 
 ### Step 2: SPUM extraction read-only spike
 
@@ -1093,7 +1145,7 @@ Recommendation:
 - 기존 AGENTS 제약상 `expo prebuild --clean`은 사용할 수 없다.
 - EAS Build는 Unity Framework 통합 때문에 사용할 수 없고, iOS는 Xcode 직접 빌드 검증이 필요하다.
 - 현재 `jest.config.ts`는 Skia 전용 Jest environment가 없으므로 renderer 테스트 도입 시 Jest 설정 변경이 필요하다.
-- Android 공유 캡처는 당분간 Unity 경로가 authoritative이므로 Skia 설치가 곧 share capture 전환을 의미하지 않는다.
+- Android 공유 캡처는 JS/RN export-stage capture가 authoritative path다. 남은 리스크는 실제 device share/save 출력 parity 검증이다.
 
 설치 승인 후 최소 검증 명령:
 - `npm install @shopify/react-native-skia` passed

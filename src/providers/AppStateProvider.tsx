@@ -120,17 +120,17 @@ export const AppStateProvider: React.FC<AppStateProviderProps> = ({ children }) 
   }, []);
 
   /**
-   * Unity 연동 상태 확인
-   * 앱 업데이트 후 stale Unity 상태 감지 및 복구
+   * 캐릭터 런타임 상태 확인
+   * 앱 업데이트 후 stale 캐릭터 상태 감지 및 복구
    */
-  const checkUnityConnection = useCallback(async () => {
-    console.log('🎮 [AppStateProvider] Checking Unity connection...');
+  const checkCharacterRuntimeConnection = useCallback(async () => {
+    console.log('🎮 [AppStateProvider] Checking character runtime connection...');
 
     try {
       const result = await getCharacterRuntime().recoverConnection();
-      console.log('✅ [AppStateProvider] Unity connection checked:', result);
+      console.log('✅ [AppStateProvider] Character runtime connection checked:', result);
     } catch (error) {
-      console.error('❌ [AppStateProvider] Unity check failed:', error);
+      console.error('❌ [AppStateProvider] Character runtime check failed:', error);
     }
   }, []);
 
@@ -145,9 +145,9 @@ export const AppStateProvider: React.FC<AppStateProviderProps> = ({ children }) 
   const performForegroundTasks = useCallback(async (backgroundDuration: number) => {
     console.log('📋 [AppStateProvider] Handling pending background tasks');
 
-    // ★ 5분 이상 백그라운드 시 Unity 상태 강제 리셋 + 아바타 재적용
+    // ★ 5분 이상 백그라운드 시 캐릭터 상태 강제 리셋 + 아바타 재적용
     if (backgroundDuration > BACKGROUND_SYNC_THRESHOLD_SECONDS) {
-      console.log('🎮 [AppStateProvider] 5분 이상 백그라운드 - Unity 상태 리셋');
+      console.log('🎮 [AppStateProvider] 5분 이상 백그라운드 - 캐릭터 상태 리셋');
       const characterRuntime = getCharacterRuntime();
 
       // 1. Store 상태 리셋 + Native 동기화
@@ -156,7 +156,7 @@ export const AppStateProvider: React.FC<AppStateProviderProps> = ({ children }) 
       // 2. 사용자 데이터 동기화
       await syncUserDataFromServer();
 
-      // 3. Unity 재초기화 완료 후 아바타 재적용
+      // 3. 캐릭터 런타임 준비 완료 후 아바타 재적용
       await characterRuntime.runWhenReady(async () => {
         try {
           const currentState = useUserStore.getState();
@@ -178,12 +178,17 @@ export const AppStateProvider: React.FC<AppStateProviderProps> = ({ children }) 
     // 2. 시스템 권한 상태 재확인
     await checkSystemPermissions();
 
-    // 3. Unity 연동 상태 확인 (앱 업데이트 후 stale 상태 감지/복구)
-    await checkUnityConnection();
+    // 3. 캐릭터 런타임 상태 확인 (앱 업데이트 후 stale 상태 감지/복구)
+    await checkCharacterRuntimeConnection();
 
     // 4. 네트워크 상태 확인 및 대기중인 작업 처리
     await handlePendingTasks();
-  }, [checkSystemPermissions, checkUnityConnection, handlePendingTasks, syncUserDataFromServer]);
+  }, [
+    checkCharacterRuntimeConnection,
+    checkSystemPermissions,
+    handlePendingTasks,
+    syncUserDataFromServer,
+  ]);
 
   /**
    * 앱이 Foreground로 진입할 때 처리

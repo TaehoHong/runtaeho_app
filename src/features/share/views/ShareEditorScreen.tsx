@@ -32,7 +32,6 @@ import { useShareStore } from '../stores/shareStore';
 import { generateDummyShareRunningData } from '../utils/dummyGpsData';
 import { useShareEditor } from '../viewmodels/useShareEditor';
 import { useShareExportSurface } from './hooks/useShareExportSurface';
-import { getConfiguredCharacterRuntimeKind } from '~/features/character/runtime';
 import {
   BackgroundSelector,
   PoseSelector,
@@ -90,8 +89,6 @@ export const ShareEditorScreen: React.FC<ShareEditorScreenProps> = ({ runningDat
   const currentUser = useUserStore((state) => state.currentUser);
   const setShareData = useShareStore((state) => state.setShareData);
   const isDummyDataUser = currentUser?.id === 1;
-  const shouldRenderInlineJsCharacterSurface =
-    getConfiguredCharacterRuntimeKind() === 'js-skia';
 
   const handleAddDummyData = useCallback(() => {
     const dummyShareData = generateDummyShareRunningData(runningData);
@@ -102,7 +99,7 @@ export const ShareEditorScreen: React.FC<ShareEditorScreenProps> = ({ runningDat
   const closeEditor = useCallback(async (reason: 'close' | 'share-success') => {
     try {
       await restoreRunningResultDefaults();
-      await resetAll({ syncUnity: false });
+      await resetAll({ syncCharacter: false });
       router.back();
       return true;
     } catch (error) {
@@ -232,7 +229,7 @@ export const ShareEditorScreen: React.FC<ShareEditorScreenProps> = ({ runningDat
                 onScroll={handlePreviewScroll}
                 scrollEventThrottle={16}
               >
-                {/* 미리보기 캔버스 (전역 Unity host + RN 오버레이) */}
+                {/* 미리보기 캔버스 (전역 캐릭터 host + RN 오버레이) */}
                 <View style={styles.previewContainer} onLayout={syncPreviewViewport}>
                   <SharePreviewCanvas
                     ref={canvasRef}
@@ -325,7 +322,7 @@ export const ShareEditorScreen: React.FC<ShareEditorScreenProps> = ({ runningDat
                     interactive={false}
                     containerPadding={false}
                     cornerRadius={EXPORT_CORNER_RADIUS}
-                    renderInlineJsCharacterSurface={shouldRenderInlineJsCharacterSurface}
+                    renderInlineJsCharacterSurface
                   />
                 </View>
                 <View style={styles.exportSideMask} />

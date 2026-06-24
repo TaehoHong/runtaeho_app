@@ -4,7 +4,7 @@
 
 import React, { useCallback } from 'react';
 import { View, ScrollView, StyleSheet } from 'react-native';
-import { UNITY_PREVIEW } from '../models/avatarConstants';
+import { CHARACTER_PREVIEW } from '../models/avatarConstants';
 import { useAvatarViewModel } from '../viewmodels/useAvatarViewModel';
 import { AvatarHeader } from './components/AvatarHeader';
 import { AvatarPreview } from './components/AvatarPreview';
@@ -40,7 +40,7 @@ const AvatarViewContent: React.FC<AvatarViewProps> = ({ onClose }) => {
   const insets = useSafeAreaInsets();
   const { cancelChanges } = viewModel;
 
-  // 뒤로가기 버튼 핸들러: Unity에 원래 상태 복원 후 화면 닫기
+  // 뒤로가기 버튼 핸들러: 캐릭터에 원래 상태 복원 후 화면 닫기
   const handleClose = useCallback(() => {
     cancelChanges();
     onClose();
@@ -51,7 +51,7 @@ const AvatarViewContent: React.FC<AvatarViewProps> = ({ onClose }) => {
       <View style={[styles.safeAreaInset, { height: insets.top }]} />
       {/* Header */}
       <AvatarHeader onClose={handleClose} points={viewModel.totalPoint} />
-      {/* Unity Character Preview */}
+      {/* Character Preview */}
       <View style={styles.previewRow}>
         <View style={styles.previewSideMask} />
         <AvatarPreview equippedItems={viewModel.previewItems} hairColor={viewModel.pendingHairColor} />
@@ -137,7 +137,7 @@ const styles = StyleSheet.create({
   previewRow: {
     flexDirection: 'row',
     alignItems: 'stretch',
-    height: UNITY_PREVIEW.HEIGHT,
+    height: CHARACTER_PREVIEW.HEIGHT,
     backgroundColor: 'transparent',
   },
   previewSideMask: {

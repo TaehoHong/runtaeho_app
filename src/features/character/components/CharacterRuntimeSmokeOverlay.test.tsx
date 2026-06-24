@@ -1,15 +1,11 @@
 import React from 'react';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
+import { Modal } from 'react-native';
 import { CharacterRuntimeSmokeOverlay } from './CharacterRuntimeSmokeOverlay';
 
-const mockGetConfiguredCharacterRuntimeKind = jest.fn();
 const mockGetGeneratedJsSkiaCharacterRuntime = jest.fn();
 const mockCreateGeneratedJsSkiaCharacterRuntime = jest.fn();
 const mockSpumSkiaCharacterSurface = jest.fn();
-
-jest.mock('../runtime/characterRuntimeConfig', () => ({
-  getConfiguredCharacterRuntimeKind: () => mockGetConfiguredCharacterRuntimeKind(),
-}));
 
 jest.mock('../runtime/generatedJsSkiaCharacterRuntime', () => ({
   getGeneratedJsSkiaCharacterRuntime: () => mockGetGeneratedJsSkiaCharacterRuntime(),
@@ -42,7 +38,6 @@ describe('CharacterRuntimeSmokeOverlay', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     delete process.env.EXPO_PUBLIC_CHARACTER_SMOKE;
-    mockGetConfiguredCharacterRuntimeKind.mockReturnValue('unity');
     mockGetGeneratedJsSkiaCharacterRuntime.mockReturnValue(createRuntime());
     mockCreateGeneratedJsSkiaCharacterRuntime.mockReturnValue(createRuntime());
   });
@@ -63,15 +58,21 @@ describe('CharacterRuntimeSmokeOverlay', () => {
   it('renders a JS Skia surface and starts animation when explicitly enabled', async () => {
     jest.useFakeTimers();
     process.env.EXPO_PUBLIC_CHARACTER_SMOKE = '1';
-    mockGetConfiguredCharacterRuntimeKind.mockReturnValue('js-skia');
     const runtime = createRuntime();
     mockCreateGeneratedJsSkiaCharacterRuntime.mockReturnValue(runtime);
 
-    render(<CharacterRuntimeSmokeOverlay />);
+    const { UNSAFE_queryByType } = render(<CharacterRuntimeSmokeOverlay />);
 
     expect(mockGetGeneratedJsSkiaCharacterRuntime).not.toHaveBeenCalled();
     expect(mockCreateGeneratedJsSkiaCharacterRuntime).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('character-runtime-smoke-overlay')).toBeTruthy();
+    expect(UNSAFE_queryByType(Modal)).toBeNull();
+    expect(screen.getByTestId('character-runtime-smoke-overlay').props.style)
+      .toEqual(expect.objectContaining({
+        backgroundColor: '#FFFFFF',
+        borderColor: '#FF00FF',
+        borderWidth: 2,
+      }));
     expect(screen.getByTestId('mock-spum-skia-character-surface')).toBeTruthy();
     expect(mockSpumSkiaCharacterSurface).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -103,7 +104,7 @@ describe('CharacterRuntimeSmokeOverlay', () => {
       expect(runtime.setCharacterMotion).toHaveBeenCalledWith('IDLE');
       expect(runtime.setCharacterSpeed).toHaveBeenCalledWith(3);
       expect(runtime.setCharacterPosition).toHaveBeenCalledWith(0.5, 0.5);
-      expect(runtime.setCharacterScale).toHaveBeenCalledWith(4);
+      expect(runtime.setCharacterScale).toHaveBeenCalledWith(2);
       expect(runtime.setCharacterVisible).toHaveBeenCalledWith(true);
       expect(runtime.setAnimationNormalizedTime).toHaveBeenCalledWith(0);
       expect(runtime.setCharacterRotation).toHaveBeenCalledWith(-18);

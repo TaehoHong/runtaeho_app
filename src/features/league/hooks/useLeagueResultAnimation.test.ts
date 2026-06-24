@@ -3,23 +3,16 @@ import { useLeagueResultAnimation } from './useLeagueResultAnimation';
 import { LeagueResultStatus } from '../models';
 
 const mockRuntimeSetCharacterMotion = jest.fn();
-const mockUnityServiceSetCharacterMotion = jest.fn();
 const mockGetCharacterRuntime = jest.fn();
-const mockUseUnityBootstrap = jest.fn();
-const mockHandleUnityReady = jest.fn();
+const mockUseCharacterBootstrap = jest.fn();
+const mockHandleCharacterReady = jest.fn();
 
-jest.mock('~/features/character', () => ({
+jest.mock('~/features/character/runtime/characterRuntimeAccessor', () => ({
   getCharacterRuntime: (...args: unknown[]) => mockGetCharacterRuntime(...args),
 }));
 
-jest.mock('~/features/unity/services/UnityService', () => ({
-  unityService: {
-    setCharacterMotion: (...args: unknown[]) => mockUnityServiceSetCharacterMotion(...args),
-  },
-}));
-
-jest.mock('~/features/unity/hooks', () => ({
-  useUnityBootstrap: (...args: unknown[]) => mockUseUnityBootstrap(...args),
+jest.mock('~/features/character/hooks/useCharacterBootstrap', () => ({
+  useCharacterBootstrap: (...args: unknown[]) => mockUseCharacterBootstrap(...args),
 }));
 
 jest.mock('~/stores/user/userStore', () => ({
@@ -37,14 +30,13 @@ describe('useLeagueResultAnimation', () => {
     jest.useFakeTimers();
     jest.clearAllMocks();
     mockRuntimeSetCharacterMotion.mockResolvedValue(undefined);
-    mockUnityServiceSetCharacterMotion.mockResolvedValue(undefined);
     mockGetCharacterRuntime.mockReturnValue({
       setCharacterMotion: (...args: unknown[]) => mockRuntimeSetCharacterMotion(...args),
     });
-    mockUseUnityBootstrap.mockReturnValue({
+    mockUseCharacterBootstrap.mockReturnValue({
       isReady: true,
-      isUnityStarted: true,
-      handleUnityReady: mockHandleUnityReady,
+      isCharacterStarted: true,
+      handleCharacterReady: mockHandleCharacterReady,
       isInitialAvatarSynced: true,
     });
   });
@@ -60,8 +52,8 @@ describe('useLeagueResultAnimation', () => {
       })
     );
 
-    expect(result.current.isUnityReady).toBe(true);
-    expect(result.current.isUnityStarted).toBe(true);
+    expect(result.current.isCharacterReady).toBe(true);
+    expect(result.current.isCharacterStarted).toBe(true);
 
     await act(async () => {
       jest.advanceTimersByTime(501);
@@ -70,6 +62,5 @@ describe('useLeagueResultAnimation', () => {
 
     expect(mockGetCharacterRuntime).toHaveBeenCalled();
     expect(mockRuntimeSetCharacterMotion).toHaveBeenCalledWith('ATTACK');
-    expect(mockUnityServiceSetCharacterMotion).not.toHaveBeenCalled();
   });
 });

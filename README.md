@@ -59,7 +59,7 @@ OTA 업데이트는 EAS 환경 변수를 사용한다. 배포 전 EAS `preview`/
 - `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID`
 - `EXPO_PUBLIC_API_BASE_URL`
 
-이 앱은 Unity 네이티브 뷰를 사용하므로 OTA 스크립트는 web export를 제외하고 iOS/Android 업데이트를 각각 발행한다.
+OTA 스크립트는 web export를 제외하고 iOS/Android 업데이트를 각각 발행한다.
 
 ```bash
 # 스테이징 배포
@@ -84,5 +84,5 @@ eas update:list --branch production
 
 - 새 라이브러리 추가/삭제
 - Expo SDK 업그레이드
-- Unity 변경
+- 네이티브 캐릭터 렌더링 의존성 변경
 - `app.config.js` 네이티브 설정 변경

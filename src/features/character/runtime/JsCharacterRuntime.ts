@@ -1,5 +1,5 @@
 import type { Item } from '~/features/avatar';
-import type { CharacterMotion } from '~/features/unity/types/UnityTypes';
+import type { CharacterMotion } from './CharacterMotion';
 import {
   bindSpumFrameDrawCommandAtlases,
   bindSpumFrameDrawCommandAssets,
@@ -22,7 +22,7 @@ import type {
 } from './CharacterRuntime';
 
 type JsCharacterBackground =
-  | { type: 'unity'; value: string }
+  | { type: 'scene'; value: string }
   | { type: 'color'; value: string }
   | { type: 'photo'; value: string };
 
@@ -264,14 +264,6 @@ export class JsCharacterRuntime implements CharacterRuntime {
     this.emitStateChange();
   }
 
-  async showUnity(): Promise<void> {
-    return undefined;
-  }
-
-  async hideUnity(): Promise<void> {
-    return undefined;
-  }
-
   async initCharacter(items: Item[], hairColor?: string): Promise<void> {
     await this.syncAvatar(items, hairColor);
     await this.stopCharacter();
@@ -333,7 +325,7 @@ export class JsCharacterRuntime implements CharacterRuntime {
   }
 
   async setBackground(backgroundId: string): Promise<void> {
-    this.state.background = { type: 'unity', value: backgroundId };
+    this.state.background = { type: 'scene', value: backgroundId };
     this.emitStateChange();
   }
 

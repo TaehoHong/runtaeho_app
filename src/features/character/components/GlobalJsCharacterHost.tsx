@@ -1,17 +1,22 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useUnityStore, type UnityViewport } from '~/stores/unity/unityStore';
-import { areWindowOriginsEqual, toHostLocalFrame, type WindowOrigin } from '~/features/unity/components/globalUnityHostLayout';
-import { doesViewportMeasurementMatch } from '~/features/unity/components/viewportMeasurementGuard';
+import {
+  areWindowOriginsEqual,
+  doesViewportMeasurementMatch,
+  toHostLocalFrame,
+  useCharacterViewportStore,
+  type CharacterViewport,
+  type WindowOrigin,
+} from '~/features/character/viewport';
 import { SpumSkiaCharacterSurface } from './SpumSkiaCharacterSurface';
 
 const MIN_HOST_SIZE = 1;
 
 export const GlobalJsCharacterHost: React.FC = () => {
-  const activeViewport = useUnityStore((state) => state.activeViewport);
-  const setRenderedViewport = useUnityStore((state) => state.setRenderedViewport);
+  const activeViewport = useCharacterViewportStore((state) => state.activeViewport);
+  const setRenderedViewport = useCharacterViewportStore((state) => state.setRenderedViewport);
   const [hasMountedSurface, setHasMountedSurface] = useState(false);
-  const [lastViewport, setLastViewport] = useState<UnityViewport | null>(null);
+  const [lastViewport, setLastViewport] = useState<CharacterViewport | null>(null);
   const [overlayWindowOrigin, setOverlayWindowOrigin] = useState<WindowOrigin | null>(null);
   const overlayRef = useRef<View>(null);
   const hostRef = useRef<View>(null);
@@ -64,7 +69,7 @@ export const GlobalJsCharacterHost: React.FC = () => {
       }
 
       hostRef.current?.measureInWindow((x, y, width, height) => {
-        const currentViewport = useUnityStore.getState().activeViewport;
+        const currentViewport = useCharacterViewportStore.getState().activeViewport;
         if (
           measureToken !== renderedViewportMeasureTokenRef.current
           || width <= MIN_HOST_SIZE

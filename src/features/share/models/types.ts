@@ -11,13 +11,13 @@ import type { Location } from '~/features/running/models';
 export interface BackgroundOption {
   id: string;
   name: string;
-  /** 로컬 이미지, 색상, 또는 Unity 배경 ID */
+  /** 로컬 이미지, 색상, 또는 캐릭터 scene 배경 ID */
   source: number | string;
-  type: 'image' | 'color' | 'photo' | 'unity';
+  type: 'image' | 'color' | 'photo' | 'scene';
   /** 사용자 사진 URI (type이 'photo'인 경우) */
   photoUri?: string;
-  /** Unity 배경 ID (type이 'unity'인 경우) */
-  unityBackgroundId?: string;
+  /** 캐릭터 scene 배경 ID (type이 'scene'인 경우) */
+  sceneBackgroundId?: string;
 }
 
 /**
@@ -26,7 +26,7 @@ export interface BackgroundOption {
 export interface PoseOption {
   id: string;
   name: string;
-  /** Unity Animator trigger 이름 */
+  /** 캐릭터 motion 이름 */
   trigger: string;
   icon: string;
 }
@@ -112,7 +112,7 @@ export interface ShareResult {
 
 /**
  * 캐릭터 위치/스케일/회전 변환 정보
- * SharePreviewCanvas에서 Unity 캐릭터 조작용
+ * SharePreviewCanvas에서 캐릭터 조작용
  */
 export interface CharacterTransform {
   /** X 좌표 (0~1 정규화, 0=좌측, 1=우측) */

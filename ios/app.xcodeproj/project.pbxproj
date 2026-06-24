@@ -14,32 +14,9 @@
 		BB2F792D24A3F905000567C9 /* Expo.plist in Resources */ = {isa = PBXBuildFile; fileRef = BB2F792C24A3F905000567C9 /* Expo.plist */; };
 		D3ECE5C27DC205CBAEEC4ABE /* ExpoModulesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA6CB44E8987100DFE3237E6 /* ExpoModulesProvider.swift */; };
 		F11748422D0307B40044C1D9 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11748412D0307B40044C1D9 /* AppDelegate.swift */; };
-		F70CE70A2E8A6F280043B98B /* UnityFramework.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = F70CE7082E8A6F280043B98B /* UnityFramework.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		F730CDD52E925BF4002CDFCA /* RNUnityBridge.m in Sources */ = {isa = PBXBuildFile; fileRef = F730CDCE2E925BF4002CDFCA /* RNUnityBridge.m */; };
-		F730CDD62E925BF4002CDFCA /* Unity.swift in Sources */ = {isa = PBXBuildFile; fileRef = F730CDD02E925BF4002CDFCA /* Unity.swift */; };
-		F730CDD72E925BF4002CDFCA /* RNUnityBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = F730CDCF2E925BF4002CDFCA /* RNUnityBridge.swift */; };
-		F730CDD92E925BF4002CDFCA /* UnityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F730CDD22E925BF4002CDFCA /* UnityView.swift */; };
-		F730CDDA2E925BF4002CDFCA /* UnityViewManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F730CDD42E925BF4002CDFCA /* UnityViewManager.swift */; };
-		F730CDDB2E925BF4002CDFCA /* UnityViewManager.m in Sources */ = {isa = PBXBuildFile; fileRef = F730CDD32E925BF4002CDFCA /* UnityViewManager.m */; };
-		F76332C72F29A2D100E4B48E /* UnityNativeBridge.mm in Sources */ = {isa = PBXBuildFile; fileRef = F77F8FC12ED3E49E0077E3A1 /* UnityNativeBridge.mm */; };
-		F7BE22F62F21245100B213D3 /* UnityViewContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7BE22F52F21245100B213D3 /* UnityViewContainer.swift */; };
 		F81200012F3A100100000001 /* RNHealthImportBridge.m in Sources */ = {isa = PBXBuildFile; fileRef = F81200032F3A100100000001 /* RNHealthImportBridge.m */; };
 		F81200022F3A100100000001 /* RNHealthImportBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = F81200042F3A100100000001 /* RNHealthImportBridge.swift */; };
 /* End PBXBuildFile section */
-
-/* Begin PBXCopyFilesBuildPhase section */
-		F70CE70B2E8A6F280043B98B /* Embed Frameworks */ = {
-			isa = PBXCopyFilesBuildPhase;
-			buildActionMask = 2147483647;
-			dstPath = "";
-			dstSubfolderSpec = 10;
-			files = (
-				F70CE70A2E8A6F280043B98B /* UnityFramework.framework in Embed Frameworks */,
-			);
-			name = "Embed Frameworks";
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		13B07F961A680F5B00A75B9A /* RunTaeho.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = RunTaeho.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -53,18 +30,7 @@
 		EA6CB44E8987100DFE3237E6 /* ExpoModulesProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpoModulesProvider.swift; path = "Pods/Target Support Files/Pods-app/ExpoModulesProvider.swift"; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
 		F11748412D0307B40044C1D9 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = app/AppDelegate.swift; sourceTree = "<group>"; };
-		F70CE6EC2E8A0DC20043B98B /* UnityFramework.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = UnityFramework.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		F70CE6FA2E8A18840043B98B /* app-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "app-Bridging-Header.h"; path = "app/app-Bridging-Header.h"; sourceTree = "<group>"; };
-		F70CE7082E8A6F280043B98B /* UnityFramework.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = UnityFramework.framework; sourceTree = BUILT_PRODUCTS_DIR; };
-		F730CDCE2E925BF4002CDFCA /* RNUnityBridge.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = RNUnityBridge.m; path = ../src/features/unity/bridge/iOS/RNUnityBridge.m; sourceTree = SOURCE_ROOT; };
-		F730CDCF2E925BF4002CDFCA /* RNUnityBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RNUnityBridge.swift; path = ../src/features/unity/bridge/iOS/RNUnityBridge.swift; sourceTree = SOURCE_ROOT; };
-		F730CDD02E925BF4002CDFCA /* Unity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Unity.swift; path = ../src/features/unity/bridge/iOS/Unity.swift; sourceTree = SOURCE_ROOT; };
-		F730CDD22E925BF4002CDFCA /* UnityView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = UnityView.swift; path = ../src/features/unity/bridge/iOS/UnityView.swift; sourceTree = SOURCE_ROOT; };
-		F730CDD32E925BF4002CDFCA /* UnityViewManager.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = UnityViewManager.m; path = ../src/features/unity/bridge/iOS/UnityViewManager.m; sourceTree = SOURCE_ROOT; };
-		F730CDD42E925BF4002CDFCA /* UnityViewManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = UnityViewManager.swift; path = ../src/features/unity/bridge/iOS/UnityViewManager.swift; sourceTree = SOURCE_ROOT; };
-		F73BCBDE2E8402E70087982B /* UnityFramework.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = UnityFramework.framework; sourceTree = BUILT_PRODUCTS_DIR; };
-		F77F8FC12ED3E49E0077E3A1 /* UnityNativeBridge.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = UnityNativeBridge.mm; path = app/UnityNativeBridge.mm; sourceTree = "<group>"; };
-		F7BE22F52F21245100B213D3 /* UnityViewContainer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = UnityViewContainer.swift; path = ../src/features/unity/bridge/iOS/UnityViewContainer.swift; sourceTree = SOURCE_ROOT; };
 		F81200032F3A100100000001 /* RNHealthImportBridge.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = RNHealthImportBridge.m; path = ../src/features/healthImport/bridge/iOS/RNHealthImportBridge.m; sourceTree = SOURCE_ROOT; };
 		F81200042F3A100100000001 /* RNHealthImportBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RNHealthImportBridge.swift; path = ../src/features/healthImport/bridge/iOS/RNHealthImportBridge.swift; sourceTree = SOURCE_ROOT; };
 		FCEA5D850C2BAF9F99E234A4 /* Pods-app.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-app.release.xcconfig"; path = "Target Support Files/Pods-app/Pods-app.release.xcconfig"; sourceTree = "<group>"; };
@@ -100,16 +66,8 @@
 				13B07FB61A68108700A75B9A /* Info.plist */,
 				AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */,
 				3EB4D8CB6799DC98CE183608 /* PrivacyInfo.xcprivacy */,
-				F730CDCE2E925BF4002CDFCA /* RNUnityBridge.m */,
-				F730CDCF2E925BF4002CDFCA /* RNUnityBridge.swift */,
 				F81200032F3A100100000001 /* RNHealthImportBridge.m */,
 				F81200042F3A100100000001 /* RNHealthImportBridge.swift */,
-				F7BE22F52F21245100B213D3 /* UnityViewContainer.swift */,
-				F730CDD02E925BF4002CDFCA /* Unity.swift */,
-				F730CDD22E925BF4002CDFCA /* UnityView.swift */,
-				F730CDD32E925BF4002CDFCA /* UnityViewManager.m */,
-				F730CDD42E925BF4002CDFCA /* UnityViewManager.swift */,
-				F77F8FC12ED3E49E0077E3A1 /* UnityNativeBridge.mm */,
 			);
 			name = app;
 			sourceTree = "<group>";
@@ -117,9 +75,6 @@
 		2D16E6871FA4F8E400B85C8A /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
-				F70CE7082E8A6F280043B98B /* UnityFramework.framework */,
-				F70CE6EC2E8A0DC20043B98B /* UnityFramework.framework */,
-				F73BCBDE2E8402E70087982B /* UnityFramework.framework */,
 				ED297162215061F000B7C4FE /* JavaScriptCore.framework */,
 				8D73E90F4DB8D4839B04E9AB /* libPods-app.a */,
 			);
@@ -197,7 +152,6 @@
 				00DD1BFF1BD5951E006B06BC /* Bundle React Native code and images */,
 				800E24972A6A228C8D4807E9 /* [CP] Copy Pods Resources */,
 				1EAB617151155899E9934693 /* [CP] Embed Pods Frameworks */,
-				F70CE70B2E8A6F280043B98B /* Embed Frameworks */,
 				B7518CC071EF45C8B36BE467 /* Upload Debug Symbols to Sentry */,
 			);
 			buildRules = (
@@ -431,16 +385,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				F11748422D0307B40044C1D9 /* AppDelegate.swift in Sources */,
-				F730CDD52E925BF4002CDFCA /* RNUnityBridge.m in Sources */,
-				F7BE22F62F21245100B213D3 /* UnityViewContainer.swift in Sources */,
-				F730CDD62E925BF4002CDFCA /* Unity.swift in Sources */,
-				F730CDD72E925BF4002CDFCA /* RNUnityBridge.swift in Sources */,
 				F81200012F3A100100000001 /* RNHealthImportBridge.m in Sources */,
 				F81200022F3A100100000001 /* RNHealthImportBridge.swift in Sources */,
-				F730CDD92E925BF4002CDFCA /* UnityView.swift in Sources */,
-				F730CDDA2E925BF4002CDFCA /* UnityViewManager.swift in Sources */,
-				F76332C72F29A2D100E4B48E /* UnityNativeBridge.mm in Sources */,
-				F730CDDB2E925BF4002CDFCA /* UnityViewManager.m in Sources */,
 				D3ECE5C27DC205CBAEEC4ABE /* ExpoModulesProvider.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

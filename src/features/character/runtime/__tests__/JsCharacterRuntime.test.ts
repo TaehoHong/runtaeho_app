@@ -403,6 +403,12 @@ describe('JsCharacterRuntime', () => {
   it('tracks share editor visual state but keeps capture explicitly unsupported', async () => {
     const runtime = new JsCharacterRuntime();
 
+    await runtime.setBackground('river');
+    expect(runtime.getState().background).toEqual({
+      type: 'scene',
+      value: 'river',
+    });
+
     await runtime.setBackgroundColor('#45DA31');
     await runtime.setCharacterPosition(0.25, 0.75);
     await runtime.setCharacterScale(1.5);

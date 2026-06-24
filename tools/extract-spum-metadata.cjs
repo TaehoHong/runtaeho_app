@@ -6,8 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const { PNG } = require('pngjs');
 
-const APP_ROOT = path.resolve(__dirname, '..');
-const DEFAULT_UNITY_ROOT = path.resolve(APP_ROOT, '..', 'unity', 'RunTaehoUnity');
+const DEFAULT_UNITY_ROOT = null;
 const REQUIRED_MOTIONS = ['IDLE', 'MOVE', 'ATTACK', 'DAMAGED', 'DEATH'];
 const GENERATED_MANIFEST_FILENAME = 'spum-runtime-manifest.generated.json';
 const GENERATED_ASSET_MANIFEST_FILENAME = 'spum-runtime-assets.generated.json';
@@ -23,6 +22,16 @@ const JS_RUNTIME_MULTI_SPRITE_REQUIREMENTS = {
   Pant: ['Left', 'Right'],
 };
 const MAX_READINESS_ERROR_ITEMS = 5;
+const EXPLICIT_UNITY_ROOT_REQUIRED_MESSAGE =
+  'Unity source extraction is retired for app builds; pass --unity-root explicitly for legacy SPUM metadata inspection.';
+
+function requireExplicitUnityRoot(unityRoot, caller) {
+  if (!unityRoot) {
+    throw new Error(`${caller} requires an explicit unityRoot. ${EXPLICIT_UNITY_ROOT_REQUIRED_MESSAGE}`);
+  }
+
+  return unityRoot;
+}
 
 function parseNumber(value) {
   if (value === 'Infinity') {
@@ -712,6 +721,7 @@ function formatVerificationReport(summary) {
 }
 
 function buildSpumExtractionSummary({ unityRoot = DEFAULT_UNITY_ROOT } = {}) {
+  unityRoot = requireExplicitUnityRoot(unityRoot, 'buildSpumExtractionSummary');
   const assetsRoot = path.join(unityRoot, 'Assets');
   const animationRoot = path.join(assetsRoot, 'SPUM', 'Basic_Resources', 'Animator', 'Unit');
   const prefabRoot = path.join(assetsRoot, 'SPUM', 'Resources', 'Units');
@@ -786,6 +796,7 @@ function parseItemSpriteMeta(metaPath, unityRoot, itemRoot) {
 }
 
 function buildSpumRuntimeManifest({ unityRoot = DEFAULT_UNITY_ROOT } = {}) {
+  unityRoot = requireExplicitUnityRoot(unityRoot, 'buildSpumRuntimeManifest');
   const assetsRoot = path.join(unityRoot, 'Assets');
   const animationRoot = path.join(assetsRoot, 'SPUM', 'Basic_Resources', 'Animator', 'Unit');
   const prefabRoot = path.join(assetsRoot, 'SPUM', 'Resources', 'Units');
@@ -934,6 +945,7 @@ function buildAssetPlanCategories(images) {
 }
 
 function buildSpumRuntimeAssetPlan({ manifest, unityRoot = DEFAULT_UNITY_ROOT } = {}) {
+  unityRoot = requireExplicitUnityRoot(unityRoot, 'buildSpumRuntimeAssetPlan');
   const itemSprites = manifest?.itemSprites ?? [];
   const spriteAssets = manifest?.spriteAssets ?? [];
   const prefabs = manifest?.prefabs ?? [];

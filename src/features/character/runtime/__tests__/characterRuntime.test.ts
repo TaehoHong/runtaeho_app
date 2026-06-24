@@ -8,6 +8,7 @@ import {
   getCharacterRuntime,
   registerJsSkiaCharacterRuntime,
 } from '../characterRuntimeAccessor';
+import { clearGeneratedJsSkiaCharacterRuntimeForTests } from '../generatedJsSkiaCharacterRuntime';
 
 function mockCreateRuntime() {
   return {
@@ -34,8 +35,6 @@ function mockCreateRuntime() {
       usedForceReset: false,
     })),
     resetReadyAndResync: jest.fn(async () => undefined),
-    showUnity: jest.fn(async () => undefined),
-    hideUnity: jest.fn(async () => undefined),
     initCharacter: jest.fn(async (_items: Item[], _hairColor?: string) => undefined),
     setCharacterSpeed: jest.fn(async (_speed: number) => undefined),
     stopCharacter: jest.fn(async () => undefined),
@@ -54,61 +53,36 @@ function mockCreateRuntime() {
   } satisfies CharacterRuntime;
 }
 
-jest.mock('~/features/unity/services/UnityService', () => ({
-  unityService: mockCreateRuntime(),
-}));
-
-const { unityService: mockUnityService } = jest.requireMock(
-  '~/features/unity/services/UnityService'
-) as { unityService: ReturnType<typeof mockCreateRuntime> };
-
 describe('characterRuntime', () => {
-  const originalRuntime = process.env.EXPO_PUBLIC_CHARACTER_RUNTIME;
-
   afterEach(() => {
     clearJsSkiaCharacterRuntime();
+    clearGeneratedJsSkiaCharacterRuntimeForTests();
     jest.clearAllMocks();
-
-    if (typeof originalRuntime === 'undefined') {
-      delete process.env.EXPO_PUBLIC_CHARACTER_RUNTIME;
-      return;
-    }
-
-    process.env.EXPO_PUBLIC_CHARACTER_RUNTIME = originalRuntime;
   });
 
-  it('uses the Unity runtime by default', async () => {
-    delete process.env.EXPO_PUBLIC_CHARACTER_RUNTIME;
+  it('uses the generated JS Skia runtime', async () => {
+    const runtime = getCharacterRuntime();
 
-    await getCharacterRuntime().setCharacterSpeed(4.5);
-
-    expect(mockUnityService.setCharacterSpeed).toHaveBeenCalledWith(4.5);
+    await expect(runtime.waitForReady()).resolves.toEqual({
+      ready: true,
+      timedOut: false,
+    });
+    await expect(runtime.setCharacterSpeed(4.5)).resolves.toBeUndefined();
   });
 
-  it('falls back to Unity for an unknown configured runtime', async () => {
-    process.env.EXPO_PUBLIC_CHARACTER_RUNTIME = 'canvas';
-
-    await getCharacterRuntime().setCharacterMotion('MOVE');
-
-    expect(mockUnityService.setCharacterMotion).toHaveBeenCalledWith('MOVE');
-  });
-
-  it('uses a registered JS Skia runtime when js-skia is configured', async () => {
+  it('uses a registered JS Skia runtime', async () => {
     const jsSkiaRuntime = mockCreateRuntime();
-    process.env.EXPO_PUBLIC_CHARACTER_RUNTIME = 'js-skia';
     registerJsSkiaCharacterRuntime(jsSkiaRuntime);
 
     await getCharacterRuntime().setAnimationNormalizedTime(0.5);
 
     expect(jsSkiaRuntime.setAnimationNormalizedTime).toHaveBeenCalledWith(0.5);
-    expect(mockUnityService.setAnimationNormalizedTime).not.toHaveBeenCalled();
   });
 
-  it('auto-registers the generated JS runtime when js-skia is configured', async () => {
-    process.env.EXPO_PUBLIC_CHARACTER_RUNTIME = 'js-skia';
+  it('auto-registers the generated JS runtime', async () => {
+    const runtime = getCharacterRuntime();
 
-    await getCharacterRuntime().setAnimationNormalizedTime(0.5);
-
-    expect(mockUnityService.setAnimationNormalizedTime).not.toHaveBeenCalled();
+    await expect(runtime.setAnimationNormalizedTime(0.5)).resolves.toBeUndefined();
+    expect(runtime.isReady()).toBe(true);
   });
 });

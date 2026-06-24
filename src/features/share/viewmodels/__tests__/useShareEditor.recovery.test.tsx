@@ -2,7 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { View } from 'react-native';
 import type { BackgroundOption, PoseOption, ShareRunningData } from '~/features/share/models/types';
 import { useShareEditor } from '~/features/share/viewmodels/useShareEditor';
-import { useUnityStore } from '~/stores/unity/unityStore';
+import { useCharacterViewportStore } from '~/features/character/viewport/characterViewportStore';
 
 const mockCaptureAndShare = jest.fn();
 const mockSetBackground = jest.fn();
@@ -16,21 +16,9 @@ const mockSetCharacterRotation = jest.fn();
 const mockSetCharacterVisible = jest.fn();
 const mockStopCharacter = jest.fn();
 const mockRunWhenReady = jest.fn();
-const mockUnityServiceSetBackground = jest.fn();
-const mockUnityServiceSetBackgroundColor = jest.fn();
-const mockUnityServiceSetBackgroundFromPhoto = jest.fn();
-const mockUnityServiceSetPoseForSlider = jest.fn();
-const mockUnityServiceSetAnimationNormalizedTime = jest.fn();
-const mockUnityServiceSetCharacterPosition = jest.fn();
-const mockUnityServiceSetCharacterScale = jest.fn();
-const mockUnityServiceSetCharacterRotation = jest.fn();
-const mockUnityServiceSetCharacterVisible = jest.fn();
-const mockUnityServiceStopCharacter = jest.fn();
-const mockUnityServiceRunWhenReady = jest.fn();
 const mockGetCharacterRuntime = jest.fn();
-const mockGetConfiguredCharacterRuntimeKind = jest.fn();
-const mockUseUnityBootstrap = jest.fn();
-const mockStartUnity = jest.fn();
+const mockUseCharacterBootstrap = jest.fn();
+const mockStartCharacterRuntime = jest.fn();
 
 jest.mock('expo-file-system/legacy', () => ({
   readAsStringAsync: jest.fn().mockResolvedValue('photo-base64'),
@@ -51,29 +39,12 @@ jest.mock('~/features/share/services/shareService', () => ({
   captureAndShare: (...args: unknown[]) => mockCaptureAndShare(...args),
 }));
 
-jest.mock('~/features/unity/services/UnityService', () => ({
-  unityService: {
-    setBackground: (...args: unknown[]) => mockUnityServiceSetBackground(...args),
-    setBackgroundColor: (...args: unknown[]) => mockUnityServiceSetBackgroundColor(...args),
-    setBackgroundFromPhoto: (...args: unknown[]) => mockUnityServiceSetBackgroundFromPhoto(...args),
-    setPoseForSlider: (...args: unknown[]) => mockUnityServiceSetPoseForSlider(...args),
-    setAnimationNormalizedTime: (...args: unknown[]) => mockUnityServiceSetAnimationNormalizedTime(...args),
-    setCharacterPosition: (...args: unknown[]) => mockUnityServiceSetCharacterPosition(...args),
-    setCharacterScale: (...args: unknown[]) => mockUnityServiceSetCharacterScale(...args),
-    setCharacterRotation: (...args: unknown[]) => mockUnityServiceSetCharacterRotation(...args),
-    setCharacterVisible: (...args: unknown[]) => mockUnityServiceSetCharacterVisible(...args),
-    stopCharacter: (...args: unknown[]) => mockUnityServiceStopCharacter(...args),
-    runWhenReady: (...args: unknown[]) => mockUnityServiceRunWhenReady(...args),
-  },
-}));
-
-jest.mock('~/features/character', () => ({
+jest.mock('~/features/character/runtime/characterRuntimeAccessor', () => ({
   getCharacterRuntime: (...args: unknown[]) => mockGetCharacterRuntime(...args),
-  getConfiguredCharacterRuntimeKind: () => mockGetConfiguredCharacterRuntimeKind(),
 }));
 
-jest.mock('~/features/unity/hooks', () => ({
-  useUnityBootstrap: (...args: unknown[]) => mockUseUnityBootstrap(...args),
+jest.mock('~/features/character/hooks/useCharacterBootstrap', () => ({
+  useCharacterBootstrap: (...args: unknown[]) => mockUseCharacterBootstrap(...args),
 }));
 
 const createRunningData = (): ShareRunningData => ({
@@ -90,8 +61,8 @@ describe('useShareEditor recovery', () => {
     isReady: false,
     canSendMessage: false,
     isInitialAvatarSynced: false,
-    handleUnityReady: jest.fn(),
-    startUnity: mockStartUnity,
+    handleCharacterReady: jest.fn(),
+    startCharacterRuntime: mockStartCharacterRuntime,
   };
 
   const customBackground: BackgroundOption = {
@@ -111,14 +82,13 @@ describe('useShareEditor recovery', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     act(() => {
-      useUnityStore.getState().resetUnityState();
+      useCharacterViewportStore.getState().resetCharacterViewportState();
     });
 
     readinessState.isReady = false;
     readinessState.canSendMessage = false;
     readinessState.isInitialAvatarSynced = false;
-    readinessState.handleUnityReady = jest.fn();
-    mockGetConfiguredCharacterRuntimeKind.mockReturnValue('unity');
+    readinessState.handleCharacterReady = jest.fn();
 
     mockCaptureAndShare.mockResolvedValue({ success: true });
     mockSetBackground.mockResolvedValue(undefined);
@@ -132,24 +102,6 @@ describe('useShareEditor recovery', () => {
     mockSetCharacterVisible.mockResolvedValue(undefined);
     mockStopCharacter.mockResolvedValue(undefined);
     mockRunWhenReady.mockImplementation(async (task: () => void | Promise<void>) => {
-      try {
-        await task();
-        return true;
-      } catch {
-        return false;
-      }
-    });
-    mockUnityServiceSetBackground.mockResolvedValue(undefined);
-    mockUnityServiceSetBackgroundColor.mockResolvedValue(undefined);
-    mockUnityServiceSetBackgroundFromPhoto.mockResolvedValue(undefined);
-    mockUnityServiceSetPoseForSlider.mockResolvedValue(undefined);
-    mockUnityServiceSetAnimationNormalizedTime.mockResolvedValue(undefined);
-    mockUnityServiceSetCharacterPosition.mockResolvedValue(undefined);
-    mockUnityServiceSetCharacterScale.mockResolvedValue(undefined);
-    mockUnityServiceSetCharacterRotation.mockResolvedValue(undefined);
-    mockUnityServiceSetCharacterVisible.mockResolvedValue(undefined);
-    mockUnityServiceStopCharacter.mockResolvedValue(undefined);
-    mockUnityServiceRunWhenReady.mockImplementation(async (task: () => void | Promise<void>) => {
       try {
         await task();
         return true;
@@ -171,23 +123,23 @@ describe('useShareEditor recovery', () => {
       runWhenReady: (...args: unknown[]) => mockRunWhenReady(...args),
     });
 
-    mockUseUnityBootstrap.mockImplementation(() => ({
+    mockUseCharacterBootstrap.mockImplementation(() => ({
       ...readinessState,
     }));
   });
 
   afterEach(() => {
     act(() => {
-      useUnityStore.getState().resetUnityState();
+      useCharacterViewportStore.getState().resetCharacterViewportState();
     });
   });
 
-  it('replays the latest live Unity state when canSendMessage recovers', async () => {
+  it('replays the latest live character state when canSendMessage recovers', async () => {
     const { result, rerender } = renderHook(() =>
       useShareEditor({ runningData: createRunningData() })
     );
 
-    expect(mockStartUnity).toHaveBeenCalledTimes(1);
+    expect(mockStartCharacterRuntime).toHaveBeenCalledTimes(1);
 
     await act(async () => {
       await result.current.setSelectedBackground(customBackground);
@@ -226,11 +178,9 @@ describe('useShareEditor recovery', () => {
     expect(mockSetCharacterScale).toHaveBeenCalledWith(1.8);
     expect(mockSetCharacterRotation).toHaveBeenCalledWith(30);
     expect(mockSetCharacterVisible).toHaveBeenCalledWith(true);
-    expect(mockUnityServiceRunWhenReady).not.toHaveBeenCalled();
-    expect(mockUnityServiceSetBackgroundColor).not.toHaveBeenCalled();
   });
 
-  it('updates the live Unity scene immediately while connected', async () => {
+  it('updates the live character scene immediately while connected', async () => {
     readinessState.isReady = true;
     readinessState.canSendMessage = true;
     readinessState.isInitialAvatarSynced = true;
@@ -285,7 +235,7 @@ describe('useShareEditor recovery', () => {
     expect(mockSetCharacterVisible).toHaveBeenNthCalledWith(2, true);
   });
 
-  it('keeps the editor ready during share viewport drift and returns to loading on real detach', async () => {
+  it('keeps the editor ready during share viewport drift and detach after JS initialization', async () => {
     readinessState.isReady = true;
     readinessState.canSendMessage = true;
     readinessState.isInitialAvatarSynced = true;
@@ -296,13 +246,13 @@ describe('useShareEditor recovery', () => {
     );
 
     act(() => {
-      useUnityStore.getState().setSurfaceVisible(true);
-      useUnityStore.getState().setActiveViewport({
+      useCharacterViewportStore.getState().setSurfaceVisible(true);
+      useCharacterViewportStore.getState().setActiveViewport({
         owner: 'share',
         frame: shareFrame,
         borderRadius: 16,
       });
-      useUnityStore.getState().setRenderedViewport({
+      useCharacterViewportStore.getState().setRenderedViewport({
         owner: 'share',
         frame: shareFrame,
       });
@@ -313,7 +263,7 @@ describe('useShareEditor recovery', () => {
     });
 
     act(() => {
-      useUnityStore.getState().setActiveViewport({
+      useCharacterViewportStore.getState().setActiveViewport({
         owner: 'share',
         frame: {
           ...shareFrame,
@@ -326,12 +276,10 @@ describe('useShareEditor recovery', () => {
     expect(result.current.isLoading).toBe(false);
 
     act(() => {
-      useUnityStore.getState().clearActiveViewport('share');
+      useCharacterViewportStore.getState().clearActiveViewport('share');
     });
 
-    await waitFor(() => {
-      expect(result.current.isLoading).toBe(true);
-    });
+    expect(result.current.isLoading).toBe(false);
 
     await act(async () => {
       unmount();
@@ -339,8 +287,7 @@ describe('useShareEditor recovery', () => {
     });
   });
 
-  it('does not wait for a native Unity rendered viewport when JS Skia runtime is configured', async () => {
-    mockGetConfiguredCharacterRuntimeKind.mockReturnValue('js-skia');
+  it('does not wait for a native rendered viewport in the JS-only character runtime', async () => {
     readinessState.isReady = true;
     readinessState.canSendMessage = true;
     readinessState.isInitialAvatarSynced = true;
@@ -353,7 +300,7 @@ describe('useShareEditor recovery', () => {
       expect(mockRunWhenReady).toHaveBeenCalledTimes(1);
     });
 
-    expect(useUnityStore.getState().renderedViewport).toBeNull();
+    expect(useCharacterViewportStore.getState().renderedViewport).toBeNull();
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false);
     });

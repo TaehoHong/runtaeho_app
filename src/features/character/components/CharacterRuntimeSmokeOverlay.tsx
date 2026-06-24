@@ -1,8 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { Item } from '~/features/avatar';
-import type { CharacterMotion } from '~/features/unity/types/UnityTypes';
-import { getConfiguredCharacterRuntimeKind } from '../runtime/characterRuntimeConfig';
+import type { CharacterMotion } from '../runtime';
 import { createGeneratedJsSkiaCharacterRuntime } from '../runtime/generatedJsSkiaCharacterRuntime';
 import { SpumSkiaCharacterSurface } from './SpumSkiaCharacterSurface';
 
@@ -51,8 +50,7 @@ const SMOKE_KEYFRAMES = [
 
 const isSmokeEnabled = (): boolean =>
   __DEV__
-  && process.env.EXPO_PUBLIC_CHARACTER_SMOKE === '1'
-  && getConfiguredCharacterRuntimeKind() === 'js-skia';
+  && process.env.EXPO_PUBLIC_CHARACTER_SMOKE === '1';
 
 export const CharacterRuntimeSmokeOverlay: React.FC = () => {
   const enabled = isSmokeEnabled();
@@ -76,7 +74,7 @@ export const CharacterRuntimeSmokeOverlay: React.FC = () => {
     void runtime.syncAvatar(SMOKE_AVATAR_ITEMS, '#2B1A12');
     void runtime.setCharacterSpeed(3);
     void runtime.setCharacterPosition(0.5, 0.5);
-    void runtime.setCharacterScale(4);
+    void runtime.setCharacterScale(2);
     void runtime.setCharacterVisible(true);
 
     let keyframeIndex = 0;
@@ -132,6 +130,9 @@ const styles = StyleSheet.create({
     right: 12,
     width: SMOKE_SURFACE_SIZE,
     height: SMOKE_SURFACE_SIZE,
+    backgroundColor: '#FFFFFF',
+    borderColor: '#FF00FF',
+    borderWidth: 2,
     zIndex: 99,
   },
 });

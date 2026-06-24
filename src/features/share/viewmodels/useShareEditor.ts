@@ -16,10 +16,10 @@ import type {
   StatType,
 } from '../models/types';
 import type { ViewBounds } from '../services/shareService';
-import type { UnityReadyEvent } from '~/features/unity/bridge/UnityBridge';
+import type { CharacterReadyEvent } from '~/features/character/hooks/useCharacterBootstrap';
 import { useShareCaptureActions } from './useShareCaptureActions';
 import { useShareEditorState } from './useShareEditorState';
-import { useShareUnitySync } from './useShareUnitySync';
+import { useShareCharacterSync } from './useShareCharacterSync';
 import { hasRenderableRoute } from '../utils/routeLocations';
 
 interface UseShareEditorProps {
@@ -27,7 +27,7 @@ interface UseShareEditorProps {
 }
 
 interface ResetAllOptions {
-  syncUnity?: boolean;
+  syncCharacter?: boolean;
 }
 
 interface UseShareEditorReturn {
@@ -36,7 +36,7 @@ interface UseShareEditorReturn {
   statElements: StatElementConfig[];
   isLoading: boolean;
   isCapturing: boolean;
-  isUnityReady: boolean;
+  isCharacterReady: boolean;
   characterTransform: CharacterTransform;
   avatarVisible: boolean;
   animationTime: number;
@@ -52,7 +52,7 @@ interface UseShareEditorReturn {
   ) => Promise<ShareResult>;
   resetAll: (options?: ResetAllOptions) => Promise<void>;
   restoreRunningResultDefaults: () => Promise<void>;
-  handleUnityReady: (event: UnityReadyEvent) => void;
+  handleCharacterReady: (event: CharacterReadyEvent) => void;
   updateCharacterPosition: (x: number, y: number) => void;
   updateCharacterScale: (scale: number) => void;
   updateCharacterRotation: (rotation: number) => void;
@@ -88,8 +88,8 @@ export const useShareEditor = ({ runningData }: UseShareEditorProps): UseShareEd
   } = useShareEditorState({ includeMap });
   const {
     isLoading,
-    isUnityReady,
-    handleUnityReady,
+    isCharacterReady,
+    handleCharacterReady,
     syncBackground,
     syncPose,
     syncCharacterPosition,
@@ -98,9 +98,9 @@ export const useShareEditor = ({ runningData }: UseShareEditorProps): UseShareEd
     syncCharacterVisibility,
     syncAnimationTime,
     syncCurrentEditorState,
-    resetShareEditorUnityState,
+    resetShareEditorCharacterState,
     restoreRunningResultDefaults,
-  } = useShareUnitySync({
+  } = useShareCharacterSync({
     selectedBackground,
     selectedPose,
     characterTransform,
@@ -171,15 +171,15 @@ export const useShareEditor = ({ runningData }: UseShareEditorProps): UseShareEd
   }, [captureAndShareResult, syncCurrentEditorState]);
 
   const resetAll = useCallback(async (options: ResetAllOptions = {}) => {
-    const { syncUnity = true } = options;
+    const { syncCharacter = true } = options;
     resetState();
 
-    if (!syncUnity) {
+    if (!syncCharacter) {
       return;
     }
 
-    await resetShareEditorUnityState();
-  }, [resetShareEditorUnityState, resetState]);
+    await resetShareEditorCharacterState();
+  }, [resetShareEditorCharacterState, resetState]);
 
   return {
     selectedBackground,
@@ -187,7 +187,7 @@ export const useShareEditor = ({ runningData }: UseShareEditorProps): UseShareEd
     statElements,
     isLoading,
     isCapturing,
-    isUnityReady,
+    isCharacterReady,
     characterTransform,
     avatarVisible,
     animationTime,
@@ -200,7 +200,7 @@ export const useShareEditor = ({ runningData }: UseShareEditorProps): UseShareEd
     shareResult,
     resetAll,
     restoreRunningResultDefaults,
-    handleUnityReady,
+    handleCharacterReady,
     updateCharacterPosition,
     updateCharacterScale,
     updateCharacterRotation,

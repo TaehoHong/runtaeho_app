@@ -140,8 +140,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         useAppStore.getState().setViewState(ViewState.Loaded);
         console.log('✅ [AuthProvider] 네비게이션 성공: /(tabs)/running - Loaded 상태로 전환');
 
-        // ⚠️ 권한 요청은 RunningView에서 Unity 로딩 완료 후 실행
-        // (권한 팝업이 앱을 inactive 상태로 만들어 Unity 초기화 실패 방지)
+        // ⚠️ 권한 요청은 RunningView에서 캐릭터 초기화 완료 후 실행
+        // (권한 팝업이 앱을 inactive 상태로 만들어 초기화 실패 방지)
       } else {
         console.log('❌ [AuthProvider] 로그아웃 상태 - 로그인 화면으로 이동');
         router.replace('/auth/login');

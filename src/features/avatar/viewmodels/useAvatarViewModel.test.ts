@@ -3,7 +3,6 @@ import type { Item } from '~/features/avatar';
 import { useAvatarViewModel } from './useAvatarViewModel';
 
 const mockRuntimeSyncAvatar = jest.fn();
-const mockUnityServiceSyncAvatar = jest.fn();
 const mockGetCharacterRuntime = jest.fn();
 const mockSetEquippedItems = jest.fn();
 const mockSetHairColor = jest.fn();
@@ -79,12 +78,6 @@ jest.mock('~/stores/user/userStore', () => ({
     }),
 }));
 
-jest.mock('~/features/unity/services/UnityService', () => ({
-  unityService: {
-    syncAvatar: (...args: unknown[]) => mockUnityServiceSyncAvatar(...args),
-  },
-}));
-
 jest.mock('~/features/character', () => ({
   getCharacterRuntime: (...args: unknown[]) => mockGetCharacterRuntime(...args),
 }));
@@ -93,7 +86,6 @@ describe('useAvatarViewModel', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockRuntimeSyncAvatar.mockResolvedValue('applied');
-    mockUnityServiceSyncAvatar.mockResolvedValue('applied');
     mockGetCharacterRuntime.mockReturnValue({
       syncAvatar: (...args: unknown[]) => mockRuntimeSyncAvatar(...args),
     });
@@ -112,6 +104,5 @@ describe('useAvatarViewModel', () => {
       '#123456',
       { waitForReady: true }
     );
-    expect(mockUnityServiceSyncAvatar).not.toHaveBeenCalled();
   });
 });
