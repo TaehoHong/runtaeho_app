@@ -156,6 +156,36 @@ describe('spumRenderList', () => {
     });
   });
 
+  it('inherits prefab inactive state when animation does not override m_IsActive', () => {
+    const inactivePrefab: SpumPrefabForRender = {
+      ...prefab,
+      nodes: prefab.nodes.map((node) =>
+        node.path === 'Root/Body'
+          ? {
+              ...node,
+              isActive: false,
+            }
+          : node
+      ),
+    };
+
+    const renderList = buildSpumRenderList(inactivePrefab, {
+      sampleTimeSeconds: 0,
+      nodes: {},
+    });
+    const body = renderList.find((part) => part.path === 'Root/Body');
+    const eye = renderList.find((part) => part.path === 'Root/Body/Eye');
+
+    expect(body).toMatchObject({
+      visible: false,
+      inheritedVisible: true,
+    });
+    expect(eye).toMatchObject({
+      visible: false,
+      inheritedVisible: false,
+    });
+  });
+
   it('matches animation pose paths relative to a prefab wrapper root', () => {
     const prefixedPrefab: SpumPrefabForRender = {
       source: 'Assets/SPUM/Resources/Units/SPUM_Test.prefab',

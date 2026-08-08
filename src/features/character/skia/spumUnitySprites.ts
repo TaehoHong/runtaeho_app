@@ -1,0 +1,181 @@
+/**
+ * 유니티 충실 스프라이트 빌더 — Skia 렌더용 (아바타 스튜디오 renderCharacterUnity의
+ * 앱 포트, avatar_studio/docs/unity-composition-spec.md §3·§7).
+ *
+ * 기존 spumSkiaAtlasBatches의 RSXform(회전+균일 스케일)은 미러·비균일 스케일을
+ * 표현하지 못한다 (명세 G2·G3). 이 빌더는 스프라이트마다 완전한 3×3 행렬
+ * (아틀라스 텍셀 좌표 → 캔버스 좌표)과 renderer color(G7)를 산출한다 —
+ * SpumUnityCharacterSurface가 Group(matrix+clip)으로 소비한다. 기존 경로는
+ * 수정하지 않는다.
+ */
+
+import { evaluateSpumAnimationClip } from '../animation';
+import {
+  composeUnityNodeMatrices,
+  multiplyMat,
+  type Mat2x3,
+} from '../rendering/spumUnityMatrices';
+import type { SpumFrameRenderLayer } from '../rendering';
+import type { JsCharacterRuntime, JsCharacterRuntimeManifest } from '../runtime';
+
+export interface SpumUnitySpriteColor {
+  r: number;
+  g: number;
+  b: number;
+  a: number;
+}
+
+export interface SpumUnitySprite {
+  key: string;
+  path: string;
+  sortingOrder: number;
+  bundledPath: string;
+  /** 아틀라스 내 스프라이트 영역 — 이 영역만 클립해서 그린다 */
+  clipRect: { x: number; y: number; width: number; height: number };
+  /** 아틀라스 텍셀 좌표 → 캔버스 좌표 완전 아핀 (row-major 3×3, Skia.Matrix 입력) */
+  matrix: [number, number, number, number, number, number, number, number, number];
+  /** 곱연산 착색 (renderer color, 기능 틴트가 rgb 우선). 흰색이면 null */
+  color: SpumUnitySpriteColor | null;
+}
+
+export interface BuildSpumUnitySpritesOptions {
+  runtime: Pick<JsCharacterRuntime, 'getCurrentFrame' | 'getCurrentRenderLayers' | 'getState'>;
+  /** 런타임에 주입한 것과 동일한 매니페스트 (프리팹·애니메이션 접근용) */
+  manifest: JsCharacterRuntimeManifest;
+  canvasSize: { width: number; height: number };
+}
+
+const DEFAULT_PIXELS_PER_UNIT_RATIO = 0.25;
+
+const parseHexRgb = (hex: string): { r: number; g: number; b: number } | null => {
+  const match = hex.trim().match(/^#?([0-9a-fA-F]{6})$/);
+  if (!match) {
+    return null;
+  }
+  const value = Number.parseInt(match[1]!, 16);
+  return {
+    r: ((value >> 16) & 0xff) / 255,
+    g: ((value >> 8) & 0xff) / 255,
+    b: (value & 0xff) / 255,
+  };
+};
+
+/** 텍셀 (u,v) [top-left] → 유니티 로컬 좌표 (피벗 원점, y 반전, PPU 나눔) */
+const texelToLocalMat = (layer: SpumFrameRenderLayer): Mat2x3 | null => {
+  const rect = layer.sourceRect;
+  const pivot = layer.pivot;
+  if (!rect || !pivot || layer.pixelsToUnits <= 0) {
+    return null;
+  }
+  const pivotPxX = pivot.x * rect.width;
+  const pivotPxY = pivot.y * rect.height;
+  const inversePpu = 1 / layer.pixelsToUnits;
+  return {
+    a: inversePpu,
+    b: 0,
+    c: 0,
+    d: -inversePpu,
+    e: -pivotPxX * inversePpu,
+    f: (rect.height - pivotPxY) * inversePpu,
+  };
+};
+
+const resolveColor = (
+  layer: SpumFrameRenderLayer,
+  rendererColor: SpumUnitySpriteColor | undefined
+): SpumUnitySpriteColor | null => {
+  // 착색 우선순위: 기능 틴트(hairColor/eyeColor — 유니티에서 렌더러 컬러를 바꾸는
+  // 조작에 해당) > 프리팹 renderer color. 알파는 항상 renderer color를 따른다.
+  const featureRgb = layer.tintColor ? parseHexRgb(layer.tintColor) : null;
+  if (featureRgb) {
+    return { ...featureRgb, a: rendererColor?.a ?? 1 };
+  }
+  if (rendererColor) {
+    return rendererColor;
+  }
+  return null;
+};
+
+export const buildSpumUnitySprites = (
+  options: BuildSpumUnitySpritesOptions
+): SpumUnitySprite[] => {
+  const { runtime, manifest, canvasSize } = options;
+
+  const state = runtime.getState();
+  if (!state.transform.visible) {
+    return [];
+  }
+  const frame = runtime.getCurrentFrame();
+  const renderLayers = runtime.getCurrentRenderLayers();
+  if (!frame || !renderLayers) {
+    return [];
+  }
+  const prefab = manifest.prefabs.find((candidate) => candidate.source === frame.prefabSource);
+  const clip = manifest.animations[frame.motion];
+  if (!prefab || !clip) {
+    return [];
+  }
+
+  const pose = evaluateSpumAnimationClip(clip, state.normalizedTime);
+  const matrixByPath = composeUnityNodeMatrices(prefab, pose);
+  const rendererColorByPath = new Map<string, SpumUnitySpriteColor>(
+    prefab.nodes
+      .filter((node) => node.spriteRenderer?.color)
+      .map((node) => [node.path, node.spriteRenderer!.color!])
+  );
+
+  const pixelsPerUnit =
+    Math.min(canvasSize.width, canvasSize.height) *
+    DEFAULT_PIXELS_PER_UNIT_RATIO *
+    state.transform.scale;
+  const screenMat: Mat2x3 = {
+    a: pixelsPerUnit,
+    b: 0,
+    c: 0,
+    d: -pixelsPerUnit,
+    e: canvasSize.width * state.transform.x,
+    f: canvasSize.height * state.transform.y,
+  };
+
+  const sprites: SpumUnitySprite[] = [];
+  for (const layer of renderLayers.layers) {
+    const nodeMat = matrixByPath.get(layer.path);
+    const localMat = texelToLocalMat(layer);
+    const rect = layer.sourceRect;
+    if (!nodeMat || !localMat || !rect) {
+      continue;
+    }
+    // 텍셀 원점을 아틀라스 절대좌표로 — 컴포넌트는 아틀라스 이미지를 통째로
+    // 이 행렬로 그리고 clipRect로 잘라낸다
+    const spriteToScreen = multiplyMat(screenMat, multiplyMat(nodeMat, localMat));
+    const atlasToScreen = multiplyMat(spriteToScreen, {
+      a: 1,
+      b: 0,
+      c: 0,
+      d: 1,
+      e: -rect.x,
+      f: -rect.y,
+    });
+    sprites.push({
+      key: layer.key,
+      path: layer.path,
+      sortingOrder: layer.sortingOrder,
+      bundledPath: layer.bundledPath,
+      clipRect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+      matrix: [
+        atlasToScreen.a,
+        atlasToScreen.c,
+        atlasToScreen.e,
+        atlasToScreen.b,
+        atlasToScreen.d,
+        atlasToScreen.f,
+        0,
+        0,
+        1,
+      ],
+      color: resolveColor(layer, rendererColorByPath.get(layer.path)),
+    });
+  }
+
+  return sprites;
+};

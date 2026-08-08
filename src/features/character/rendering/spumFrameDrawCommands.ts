@@ -275,6 +275,32 @@ const getSourceSize = ({
   return avatarSprite?.imageSize ?? spriteAsset?.imageSize;
 };
 
+const toPngTopLeftSourceRect = (
+  sourceRect:
+    | {
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+      }
+    | undefined,
+  sourceImageSize:
+    | {
+        width: number;
+        height: number;
+      }
+    | undefined
+) => {
+  if (!sourceRect || !sourceImageSize) {
+    return sourceRect;
+  }
+
+  return {
+    ...sourceRect,
+    y: sourceImageSize.height - sourceRect.y - sourceRect.height,
+  };
+};
+
 export const buildSpumFrameDrawCommands = (
   frame: SpumCharacterFrame,
   options: BuildSpumFrameDrawCommandsOptions = {}
@@ -331,7 +357,9 @@ export const buildSpumFrameDrawCommands = (
 
     const spriteAsset = part.sprite.guid ? spriteAssetsByGuid.get(part.sprite.guid) : undefined;
     const assetSubSprite = findAssetSubSprite(spriteAsset, part.sprite);
-    const sourceRect = part.avatarSprite?.subSprite?.rect ?? assetSubSprite?.rect;
+    const rawSourceRect = part.avatarSprite?.subSprite?.rect ?? assetSubSprite?.rect;
+    const sourceImageSize = part.avatarSprite?.imageSize ?? spriteAsset?.imageSize;
+    const sourceRect = toPngTopLeftSourceRect(rawSourceRect, sourceImageSize);
     const pivot = part.avatarSprite?.subSprite?.pivot ?? assetSubSprite?.pivot ?? spriteAsset?.pivot;
     const sourceSize = getSourceSize({
       sourceRect,

@@ -122,12 +122,12 @@ jest.mock('../DraggableRouteMap', () => ({
   DraggableRouteMap: () => null,
 }));
 
-jest.mock('~/features/character/components/SpumSkiaCharacterSurface', () => {
+jest.mock('~/features/character/components/SpumUnityCharacterSurface', () => {
   const React = require('react');
   const { View } = require('react-native');
 
   return {
-    SpumSkiaCharacterSurface: (props: unknown) => {
+    SpumUnityCharacterSurface: (props: unknown) => {
       mockSpumSkiaCharacterSurface(props);
       return React.createElement(View, { testID: 'mock-spum-skia-character-surface' });
     },

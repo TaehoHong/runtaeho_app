@@ -400,6 +400,40 @@ describe('JsCharacterRuntime', () => {
     expect(runtime.getState().normalizedTime).toBe(0.25);
   });
 
+  it('matches Unity speed-driven MOVE bool behavior for RunningView control', async () => {
+    const runtime = new JsCharacterRuntime({ spumManifest });
+
+    await runtime.setCharacterSpeed(5.2);
+
+    expect(runtime.getState()).toMatchObject({
+      motion: 'MOVE',
+      speed: 5.2,
+    });
+    expect(runtime.getCurrentFrame()).toMatchObject({
+      motion: 'MOVE',
+    });
+
+    await runtime.stopCharacter();
+
+    expect(runtime.getState()).toMatchObject({
+      motion: 'IDLE',
+      speed: 0,
+    });
+    expect(runtime.getCurrentFrame()).toMatchObject({
+      motion: 'IDLE',
+    });
+
+    await runtime.setCharacterSpeed(0);
+
+    expect(runtime.getState()).toMatchObject({
+      motion: 'IDLE',
+      speed: 0,
+    });
+    expect(runtime.getCurrentFrame()).toMatchObject({
+      motion: 'IDLE',
+    });
+  });
+
   it('tracks share editor visual state but keeps capture explicitly unsupported', async () => {
     const runtime = new JsCharacterRuntime();
 

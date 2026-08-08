@@ -122,7 +122,13 @@ TextureImporter:
   spritePixelsToUnits: 32
 `
   );
-  writeFixtureFile(unityRoot, 'Assets/SPUM/Basic_Resources/Base/UnitBase.png', 'unit-base-png');
+  writePngFixtureFile(
+    unityRoot,
+    'Assets/SPUM/Basic_Resources/Base/UnitBase.png',
+    4,
+    5,
+    [0, 255, 0, 255]
+  );
 
   writeFixtureFile(
     unityRoot,
@@ -134,7 +140,13 @@ TextureImporter:
   spritePixelsToUnits: 32
 `
   );
-  writeFixtureFile(unityRoot, 'Assets/05.Resource/Hair/New_Hair_01.png', 'hair-png');
+  writePngFixtureFile(
+    unityRoot,
+    'Assets/05.Resource/Hair/New_Hair_01.png',
+    6,
+    7,
+    [255, 0, 0, 255]
+  );
   writeFixtureFile(
     unityRoot,
     'Assets/05.Resource/Pant/New_Pant_01.png.meta',
@@ -145,7 +157,13 @@ TextureImporter:
   spritePixelsToUnits: 32
 `
   );
-  writeFixtureFile(unityRoot, 'Assets/05.Resource/Pant/New_Pant_01.png', 'pant-png');
+  writePngFixtureFile(
+    unityRoot,
+    'Assets/05.Resource/Pant/New_Pant_01.png',
+    8,
+    9,
+    [0, 0, 255, 255]
+  );
 
   return unityRoot;
 }
@@ -547,6 +565,53 @@ Transform:
     });
   });
 
+  it('does not duplicate externally parented prefab children when child documents appear first', () => {
+    const prefab = parseUnityPrefab(
+      `%YAML 1.1
+--- !u!1 &101
+GameObject:
+  m_Component:
+  - component: {fileID: 201}
+  - component: {fileID: 301}
+  m_Name: Child
+  m_IsActive: 1
+--- !u!4 &201
+Transform:
+  m_GameObject: {fileID: 101}
+  m_LocalPosition: {x: 0, y: -0.5, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 200}
+--- !u!212 &301
+SpriteRenderer:
+  m_GameObject: {fileID: 101}
+  m_SortingOrder: 1
+  m_Sprite: {fileID: 12345, guid: child-sprite-guid, type: 3}
+--- !u!1 &100
+GameObject:
+  m_Component:
+  - component: {fileID: 200}
+  m_Name: Root
+  m_IsActive: 1
+--- !u!4 &200
+Transform:
+  m_GameObject: {fileID: 100}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 201}
+  m_Father: {fileID: 999}
+`,
+      'Assets/SPUM/Resources/Units/SPUM_ExternallyParented.prefab'
+    );
+
+    expect(prefab.nodes.map((node: { path: string }) => node.path)).toEqual([
+      'Root',
+      'Root/Child',
+    ]);
+    expect(prefab.spriteRendererCount).toBe(1);
+  });
+
   it('formats verify-mode output as a concise report', () => {
     expect(
       formatVerificationReport({
@@ -933,18 +998,21 @@ AnimationClip:
           image: 'Assets/05.Resource/Hair/New_Hair_01.png',
           name: 'New_Hair_01',
           guid: 'hairguid',
+          imageSize: { width: 6, height: 7 },
         },
         {
           source: 'Assets/05.Resource/Pant/New_Pant_01.png.meta',
           image: 'Assets/05.Resource/Pant/New_Pant_01.png',
           name: 'New_Pant_01',
           guid: 'pantguid',
+          imageSize: { width: 8, height: 9 },
         },
         {
           source: 'Assets/SPUM/Basic_Resources/Base/UnitBase.png.meta',
           image: 'Assets/SPUM/Basic_Resources/Base/UnitBase.png',
           name: 'UnitBase',
           guid: 'abcdef0123456789',
+          imageSize: { width: 4, height: 5 },
         },
       ],
       itemSprites: [
@@ -959,6 +1027,7 @@ AnimationClip:
             y: 0.53125,
           },
           pixelsToUnits: 32,
+          imageSize: { width: 6, height: 7 },
         },
         {
           source: 'Assets/05.Resource/Pant/New_Pant_01.png.meta',
@@ -966,6 +1035,7 @@ AnimationClip:
           category: 'Pant',
           name: 'New_Pant_01',
           guid: 'pantguid',
+          imageSize: { width: 8, height: 9 },
         },
       ],
     });
@@ -1029,8 +1099,14 @@ AnimationClip:
         images: ['Assets/05.Resource/Pant/New_Pant_01.png'],
       },
     ]);
-    expect(fs.readFileSync(path.join(outDir, result.assets[0].bundledPath), 'utf8')).toBe('hair-png');
-    expect(fs.readFileSync(path.join(outDir, result.assets[2].bundledPath), 'utf8')).toBe('unit-base-png');
+    expect(readPngFixtureFile(path.join(outDir, result.assets[0].bundledPath))).toMatchObject({
+      width: 6,
+      height: 7,
+    });
+    expect(readPngFixtureFile(path.join(outDir, result.assets[2].bundledPath))).toMatchObject({
+      width: 4,
+      height: 5,
+    });
     expect(JSON.parse(fs.readFileSync(result.manifestPath, 'utf8'))).toMatchObject({
       schemaVersion: 1,
       categories: [

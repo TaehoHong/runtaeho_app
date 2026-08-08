@@ -25,7 +25,7 @@ import { DEFAULT_GESTURE_HIT_SLOP, SCALE_RANGES } from '../../constants/shareOpt
 import { DraggableStat } from './DraggableStat';
 import { DraggableRouteMap } from './DraggableRouteMap';
 import { PRIMARY } from '~/shared/styles';
-import { SpumSkiaCharacterSurface } from '~/features/character/components/SpumSkiaCharacterSurface';
+import { SpumUnityCharacterSurface } from '~/features/character/components/SpumUnityCharacterSurface';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CANVAS_PADDING = 16;
@@ -396,7 +396,7 @@ export const SharePreviewCanvas = forwardRef<View, SharePreviewCanvasProps>(
               style={styles.inlineJsCharacterSurface}
               testID="share-inline-js-character-surface"
             >
-              <SpumSkiaCharacterSurface
+              <SpumUnityCharacterSurface
                 width={PREVIEW_WIDTH}
                 height={PREVIEW_HEIGHT}
                 autoAdvanceAnimation={false}

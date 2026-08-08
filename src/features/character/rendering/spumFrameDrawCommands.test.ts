@@ -50,6 +50,7 @@ const createFrame = (): SpumCharacterFrame => ({
         image: 'Assets/05.Resource/Cloth/New_Cloth_10.png',
         guid: 'cloth-guid',
         pixelsToUnits: 32,
+        imageSize: { width: 24, height: 48 },
         structure: 'Body',
         subSprite: {
           name: 'Body',
@@ -156,7 +157,7 @@ describe('spumFrameDrawCommands', () => {
           fileID: 'body-file-id',
           type: 3,
         },
-        sourceRect: { x: 10, y: 12, width: 18, height: 20 },
+        sourceRect: { x: 10, y: 16, width: 18, height: 20 },
         sourceSize: { width: 18, height: 20 },
         pivot: { x: 0.5, y: 0.6 },
         pixelsToUnits: 32,
@@ -376,7 +377,7 @@ describe('spumFrameDrawCommands', () => {
       expect.objectContaining({
         image: 'Assets/05.Resource/Cloth/New_Cloth_10.png',
         bundledPath: 'atlases/cloth.png',
-        sourceRect: { x: 110, y: 32, width: 18, height: 20 },
+        sourceRect: { x: 110, y: 36, width: 18, height: 20 },
         sourceSize: { width: 18, height: 20 },
       }),
     ]);

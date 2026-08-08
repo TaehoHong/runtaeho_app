@@ -270,12 +270,24 @@ export class JsCharacterRuntime implements CharacterRuntime {
   }
 
   async setCharacterSpeed(speed: number): Promise<void> {
+    if (speed <= 0) {
+      this.state.speed = 0;
+      this.state.motion = 'IDLE';
+      this.frameMotion = 'IDLE';
+      this.emitStateChange();
+      return;
+    }
+
     this.state.speed = clamp(speed, MIN_UNITY_SPEED, MAX_UNITY_SPEED);
+    this.state.motion = 'MOVE';
+    this.frameMotion = 'MOVE';
     this.emitStateChange();
   }
 
   async stopCharacter(): Promise<void> {
     this.state.speed = 0;
+    this.state.motion = 'IDLE';
+    this.frameMotion = 'IDLE';
     this.emitStateChange();
   }
 

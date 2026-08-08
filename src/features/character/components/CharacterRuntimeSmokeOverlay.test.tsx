@@ -12,8 +12,8 @@ jest.mock('../runtime/generatedJsSkiaCharacterRuntime', () => ({
   createGeneratedJsSkiaCharacterRuntime: () => mockCreateGeneratedJsSkiaCharacterRuntime(),
 }));
 
-jest.mock('./SpumSkiaCharacterSurface', () => ({
-  SpumSkiaCharacterSurface: (props: unknown) => {
+jest.mock('./SpumUnityCharacterSurface', () => ({
+  SpumUnityCharacterSurface: (props: unknown) => {
     const React = require('react');
     const { View } = require('react-native');
     mockSpumSkiaCharacterSurface(props);

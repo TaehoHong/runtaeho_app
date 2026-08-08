@@ -507,11 +507,20 @@ function buildPrefabPaths(nodesByTransformID, transformID, stack = new Set()) {
 
 function preorderNodes(nodesByTransformID) {
   const result = [];
+  const visitedTransformIDs = new Set();
+  const isRoot = (node) =>
+    !node.parentTransformFileID ||
+    node.parentTransformFileID === '0' ||
+    !nodesByTransformID.has(node.parentTransformFileID);
   const visit = (transformID) => {
+    if (visitedTransformIDs.has(transformID)) {
+      return;
+    }
     const node = nodesByTransformID.get(transformID);
     if (!node) {
       return;
     }
+    visitedTransformIDs.add(transformID);
     result.push(node);
     for (const childTransformID of node.childrenTransformFileIDs) {
       visit(childTransformID);
@@ -519,13 +528,13 @@ function preorderNodes(nodesByTransformID) {
   };
 
   for (const [transformID, node] of nodesByTransformID.entries()) {
-    if (!node.parentTransformFileID || node.parentTransformFileID === '0') {
+    if (isRoot(node)) {
       visit(transformID);
     }
   }
 
   for (const [transformID, node] of nodesByTransformID.entries()) {
-    if (!result.includes(node)) {
+    if (!visitedTransformIDs.has(transformID)) {
       visit(transformID);
     }
   }
@@ -777,11 +786,14 @@ function buildSpumExtractionSummary({ unityRoot = DEFAULT_UNITY_ROOT } = {}) {
 function parseSpriteAssetMeta(metaPath, unityRoot) {
   const source = relativeUnityPath(unityRoot, metaPath);
   const sprite = parseUnitySpriteMeta(fs.readFileSync(metaPath, 'utf8'), source);
+  const imagePath = metaPath.replace(/\.meta$/i, '');
+  const imageSize = readPngImageSize(imagePath);
 
   return {
     ...sprite,
     image: source.replace(/\.meta$/, ''),
     name: path.basename(metaPath, '.png.meta'),
+    ...(imageSize ? { imageSize } : {}),
   };
 }
 
@@ -792,6 +804,18 @@ function parseItemSpriteMeta(metaPath, unityRoot, itemRoot) {
   return {
     ...sprite,
     category: relativeItemPath[0] ?? 'unknown',
+  };
+}
+
+function readPngImageSize(imagePath) {
+  if (!fs.existsSync(imagePath)) {
+    return undefined;
+  }
+
+  const png = PNG.sync.read(fs.readFileSync(imagePath));
+  return {
+    width: png.width,
+    height: png.height,
   };
 }
 

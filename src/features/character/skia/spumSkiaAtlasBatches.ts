@@ -61,14 +61,22 @@ const buildTransform = (
 export const buildSpumSkiaAtlasBatches = (
   scene: SpumSkiaAtlasScene
 ): SpumSkiaAtlasBatch[] => {
-  const batches = new Map<string, SpumSkiaAtlasBatch>();
+  const batches: SpumSkiaAtlasBatch[] = [];
 
   for (const sprite of scene.sprites) {
     const sourceRect = getSourceRect(sprite);
-    const batch = batches.get(sprite.bundledPath) ?? {
-      bundledPath: sprite.bundledPath,
-      sprites: [],
-    };
+    const lastBatch = batches[batches.length - 1];
+    const batch =
+      lastBatch?.bundledPath === sprite.bundledPath
+        ? lastBatch
+        : {
+            bundledPath: sprite.bundledPath,
+            sprites: [],
+          };
+
+    if (batch !== lastBatch) {
+      batches.push(batch);
+    }
 
     batch.sprites.push({
       key: sprite.key,
@@ -76,8 +84,7 @@ export const buildSpumSkiaAtlasBatches = (
       ...(sprite.tintColor ? { tintColor: sprite.tintColor } : {}),
       transform: buildTransform(sprite, sourceRect),
     });
-    batches.set(sprite.bundledPath, batch);
   }
 
-  return Array.from(batches.values());
+  return batches;
 };

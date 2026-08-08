@@ -73,3 +73,6 @@ prepare-native-build.sh
 
 /android/app/release
 .gstack/
+
+# local visual parity captures and reports
+artifacts/avatar-js-parity/

@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import type { Item } from '~/features/avatar';
 import type { CharacterMotion } from '../runtime';
 import { createGeneratedJsSkiaCharacterRuntime } from '../runtime/generatedJsSkiaCharacterRuntime';
-import { SpumSkiaCharacterSurface } from './SpumSkiaCharacterSurface';
+import { SpumUnityCharacterSurface } from './SpumUnityCharacterSurface';
 
 const SMOKE_SURFACE_SIZE = 220;
 const SMOKE_KEYFRAME_INTERVAL_MS = 450;
@@ -111,7 +111,7 @@ export const CharacterRuntimeSmokeOverlay: React.FC = () => {
       style={styles.overlay}
       testID="character-runtime-smoke-overlay"
     >
-      <SpumSkiaCharacterSurface
+      <SpumUnityCharacterSurface
         autoAdvanceAnimation={false}
         registerCaptureProvider={false}
         width={SMOKE_SURFACE_SIZE}

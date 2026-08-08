@@ -104,4 +104,39 @@ describe('spumSkiaAtlasBatches', () => {
       batch.sprites.map((sprite) => sprite.transform)
     ));
   });
+
+  it('preserves global draw order when the same atlas appears in non-consecutive layers', () => {
+    const baseSprites = createScene().sprites;
+    const scene: SpumSkiaAtlasScene = {
+      sprites: [
+        {
+          ...baseSprites[0]!,
+          key: 'back-arm',
+          bundledPath: 'atlases/body.png',
+          sortingOrder: -20,
+        },
+        {
+          ...baseSprites[1]!,
+          key: 'cloth',
+          bundledPath: 'atlases/cloth.png',
+          sortingOrder: 1,
+        },
+        {
+          ...baseSprites[0]!,
+          key: 'front-arm',
+          bundledPath: 'atlases/body.png',
+          sortingOrder: 20,
+        },
+      ],
+    };
+
+    expect(buildSpumSkiaAtlasBatches(scene).map((batch) => ({
+      bundledPath: batch.bundledPath,
+      spriteKeys: batch.sprites.map((sprite) => sprite.key),
+    }))).toEqual([
+      { bundledPath: 'atlases/body.png', spriteKeys: ['back-arm'] },
+      { bundledPath: 'atlases/cloth.png', spriteKeys: ['cloth'] },
+      { bundledPath: 'atlases/body.png', spriteKeys: ['front-arm'] },
+    ]);
+  });
 });

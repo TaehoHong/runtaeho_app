@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "description": "Unity/SPUM to JS avatar visual parity frame matrix.",
+  "sourceAssets": [
+    {
+      "name": "2D Pixel Unit Maker - SPUM",
+      "assetStoreUrl": "https://assetstore.unity.com/packages/2d/characters/2d-pixel-unit-maker-spum-188715",
+      "publisher": "soonsoon",
+      "usage": "When the old in-app Unity avatar reference is unavailable, use this Asset Store package/gallery as the visual reference family. Current executable parity scope is the default un-equipped SPUM avatar only; equipped Hair/Cloth/Pant parts are deferred."
+    }
+  ],
+  "appFacingScope": [
+    "CharacterRuntime.syncAvatar",
+    "CharacterRuntime.setCharacterSpeed",
+    "CharacterRuntime.stopCharacter",
+    "CharacterRuntime.setCharacterMotion",
+    "CharacterRuntime.setPoseForSlider",
+    "CharacterRuntime.setAnimationNormalizedTime",
+    "CharacterRuntime.setCharacterPosition",
+    "CharacterRuntime.setCharacterScale",
+    "CharacterRuntime.setCharacterRotation",
+    "CharacterRuntime.setCharacterVisible",
+    "ShareEditor export surface composition"
+  ],
+  "renderConfig": {
+    "canvas": {
+      "width": 512,
+      "height": 512
+    },
+    "backgroundColor": "#FFFFFF",
+    "position": {
+      "x": 0.5,
+      "y": 0.5
+    },
+    "scale": 2,
+    "rotation": 0
+  },
+  "motions": ["IDLE", "MOVE", "ATTACK", "DAMAGED", "DEATH"],
+  "normalizedTimes": [0, 0.25, 0.5, 0.75, 1],
+  "avatars": [
+    {
+      "id": "default",
+      "label": "Default avatar",
+      "hairColor": null,
+      "items": []
+    }
+  ]
+}

@@ -25,6 +25,8 @@ export interface SpumSpriteRendererForRender {
   fileID?: string;
   sortingOrder: number;
   sprite: SpumSpriteReference | null;
+  /** SpriteRenderer.m_Color — 유니티 충실 경로만 소비 (그림자·눈·헤어 착색). 흰색이면 생략 */
+  color?: { r: number; g: number; b: number; a: number };
   matching?: SpumMatchingElementForRender;
 }
 
@@ -33,10 +35,13 @@ export interface SpumPrefabNodeForRender {
   transformFileID: string;
   name: string;
   path: string;
+  isActive?: boolean;
   parentTransformFileID?: string;
   childrenTransformFileIDs: string[];
   localPosition: SpumVector3;
   localScale: SpumVector3;
+  /** 프리팹 기본 회전 (z각 도) — 커브가 덮지 않는 노드(어깨·무기·방패)의 기본값 */
+  localEulerAngles?: SpumVector3;
   spriteRenderer?: SpumSpriteRendererForRender;
 }
 
@@ -119,8 +124,10 @@ const getLocalScale = (
   poseNode: EvaluatedSpumNodePose | undefined
 ): SpumVector3 => poseNode?.localScale ?? node.localScale ?? ONE_VECTOR;
 
-const getLocalRotation = (poseNode: EvaluatedSpumNodePose | undefined): number =>
-  poseNode?.localEulerAngles?.z ?? 0;
+const getLocalRotation = (
+  node: SpumPrefabNodeForRender,
+  poseNode: EvaluatedSpumNodePose | undefined
+): number => poseNode?.localEulerAngles?.z ?? node.localEulerAngles?.z ?? 0;
 
 const getLocalVisible = (
   node: SpumPrefabNodeForRender,
@@ -131,7 +138,7 @@ const getLocalVisible = (
     return activeProperty >= 0.5;
   }
 
-  return true;
+  return node.isActive !== false;
 };
 
 const getPoseNodeForPath = (
@@ -177,7 +184,7 @@ const computeNodeTransform = ({
   const poseNode = getPoseNodeForPath(pose, node.path);
   const localPosition = getLocalPosition(node, poseNode);
   const localScale = getLocalScale(node, poseNode);
-  const localRotation = getLocalRotation(poseNode);
+  const localRotation = getLocalRotation(node, poseNode);
   const localVisible = getLocalVisible(node, poseNode);
   const parentNode = nodesByTransformID.get(node.parentTransformFileID ?? '');
 

@@ -8,7 +8,7 @@ import {
   type CharacterViewport,
   type WindowOrigin,
 } from '~/features/character/viewport';
-import { SpumSkiaCharacterSurface } from './SpumSkiaCharacterSurface';
+import { SpumUnityCharacterSurface } from './SpumUnityCharacterSurface';
 
 const MIN_HOST_SIZE = 1;
 
@@ -149,7 +149,7 @@ export const GlobalJsCharacterHost: React.FC = () => {
         style={[styles.host, hostStyle]}
         testID="global-js-character-host-viewport"
       >
-        <SpumSkiaCharacterSurface
+        <SpumUnityCharacterSurface
           width={surfaceWidth}
           height={surfaceHeight}
         />
