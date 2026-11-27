@@ -1,22 +1,20 @@
 /**
  * useLeagueResultAnimation
- * 리그 결과 화면에서 캐릭터 애니메이션을 관리하는 훅
+ * 리그 결과 화면에서 Unity 캐릭터 애니메이션을 관리하는 훅
  *
- * ★ useCharacterBootstrap Hook 기반으로 리팩토링
+ * ★ useUnityBootstrap Hook 기반으로 리팩토링
  * - 초기 Ready + 첫 avatar sync는 공통 bootstrap에서 처리
  * - 이 훅은 결과 애니메이션 재생에 집중
  */
 
 import { useCallback, useRef, useEffect } from 'react';
 import type { Item } from '~/features/avatar';
-import {
-  useCharacterBootstrap,
-  type CharacterReadyEvent,
-} from '~/features/character/hooks/useCharacterBootstrap';
-import { getCharacterRuntime } from '~/features/character/runtime/characterRuntimeAccessor';
-import type { CharacterMotion } from '~/features/character/runtime/CharacterRuntime';
+import type { UnityReadyEvent } from '~/features/unity/bridge/UnityBridge';
+import { unityService } from '~/features/unity/services/UnityService';
+import { useUnityBootstrap } from '~/features/unity/hooks';
 import { useUserStore } from '~/stores/user/userStore';
 import { LeagueResultStatus } from '../models';
+import type { CharacterMotion } from '~/features/unity/types/UnityTypes';
 
 /**
  * 리그 결과 상태를 CharacterMotion으로 매핑
@@ -45,14 +43,14 @@ interface UseLeagueResultAnimationProps {
 }
 
 interface UseLeagueResultAnimationReturn {
-  isCharacterReady: boolean;
-  isCharacterStarted: boolean;
-  handleCharacterReady: (event: CharacterReadyEvent) => void;
+  isUnityReady: boolean;
+  isUnityStarted: boolean;
+  handleUnityReady: (event: UnityReadyEvent) => void;
 }
 
 /**
  * 리그 결과 애니메이션 훅
- * 캐릭터 아바타 로드 및 결과에 맞는 애니메이션 실행
+ * Unity 캐릭터의 아바타 로드 및 결과에 맞는 애니메이션 실행
  */
 export const useLeagueResultAnimation = ({
   resultStatus,
@@ -75,11 +73,11 @@ export const useLeagueResultAnimation = ({
 
   const {
     isReady,
-    isCharacterStarted,
-    handleCharacterReady,
+    isUnityStarted,
+    handleUnityReady,
     isInitialAvatarSynced,
-  } = useCharacterBootstrap({
-    waitForAvatar: true,
+  } = useUnityBootstrap({
+    waitForAvatar: true, // ★ isGameObjectReady && isAvatarReady 모두 체크 (아바타 완성 후 표시)
     timeout: 3000, // 3초 타임아웃 (아바타 로딩 고려)
     startDelay: 0, // LeagueResult는 이미 앱이 실행 중이므로 지연 불필요
     getInitialAvatarPayload,
@@ -92,7 +90,7 @@ export const useLeagueResultAnimation = ({
 
     try {
       const motion = getMotionForResult(resultStatus);
-      await getCharacterRuntime().setCharacterMotion(motion);
+      await unityService.setCharacterMotion(motion);
       console.log(`[LeagueResultAnimation] Playing motion: ${motion} for status: ${resultStatus}`);
     } catch (error) {
       console.error('[LeagueResultAnimation] Failed to play animation:', error);
@@ -127,8 +125,8 @@ export const useLeagueResultAnimation = ({
   }, []);
 
   return {
-    isCharacterReady: isReady,
-    isCharacterStarted,
-    handleCharacterReady,
+    isUnityReady: isReady,
+    isUnityStarted,
+    handleUnityReady,
   };
 };

@@ -37,7 +37,7 @@ const DEFAULT_VALIDATION_COMMANDS = [
       'src/features/character/__tests__/avatarUnityReferenceManifestTool.test.ts',
       'src/features/character/__tests__/avatarUnityReferenceVerifyTool.test.ts',
       'src/features/character/runtime/__tests__/JsCharacterRuntime.test.ts',
-      'src/features/running/__tests__/useCharacterRuntimeControl.test.tsx',
+      'src/features/running/__tests__/useUnityCharacterControl.test.tsx',
       'src/features/character/skia/spumSkiaAtlasBatches.test.ts',
     ],
     required: true,

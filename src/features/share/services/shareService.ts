@@ -1,3 +1,4 @@
+import { t } from '~/i18n';
 /**
  * Share Service
  * 공유 이미지 캡처와 공유 sheet 호출을 담당한다.
@@ -5,9 +6,12 @@
 
 import type { RefObject } from 'react';
 import type { View } from 'react-native';
+import { getGeneratedJsSkiaCharacterRuntime } from '~/features/character/runtime/generatedJsSkiaCharacterRuntime';
+import { composeShareImage } from './composeShareImage';
 import type { ShareResult } from '../models/types';
 import { CANVAS_SIZE } from '../constants/shareOptions';
 
+let releaseCapture: ((uri: string) => void) | null = null;
 let captureRef: ((viewRef: RefObject<View | null>, options?: object) => Promise<string>) | null = null;
 let Share: { open: (options: object) => Promise<any> } | null = null;
 
@@ -24,6 +28,7 @@ const ensureShareDependenciesLoaded = async () => {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const viewShot = await import('react-native-view-shot').catch(() => require('react-native-view-shot'));
       captureRef = viewShot.captureRef;
+      releaseCapture = viewShot.releaseCapture;
     } catch (error) {
       console.warn('[ShareService] react-native-view-shot not available:', error);
     }
@@ -40,20 +45,12 @@ const ensureShareDependenciesLoaded = async () => {
   }
 };
 
-const captureStageImage = async (
-  viewRef: RefObject<View | null>
-): Promise<string> => {
-  if (!captureRef) {
-    throw new Error('View capture is not available');
+const releaseIntermediateCapture = (uri: string): void => {
+  try {
+    releaseCapture?.(uri);
+  } catch {
+    console.warn('[ShareService] Failed to release intermediate capture');
   }
-
-  return captureRef(viewRef, {
-    format: 'png',
-    quality: 1,
-    result: 'tmpfile',
-    width: CANVAS_SIZE.width,
-    height: CANVAS_SIZE.height,
-  });
 };
 
 export const captureViewAsImage = async (
@@ -61,19 +58,29 @@ export const captureViewAsImage = async (
   _boundsOverride?: ViewBounds
 ): Promise<string> => {
   await ensureShareDependenciesLoaded();
+  if (!viewRef.current || !captureRef) {
+    throw new Error('Share export stage is unavailable');
+  }
 
+  // The SPUM surface sits behind the navigation stack, outside the RN overlay.
+  const scene = await getGeneratedJsSkiaCharacterRuntime().captureAvatar();
+  const overlay = await captureRef(viewRef, {
+    format: 'png',
+    quality: 1,
+    result: 'tmpfile',
+    ...CANVAS_SIZE,
+  });
   try {
-    return await captureStageImage(viewRef);
-  } catch (error) {
-    console.error('[ShareService] Failed to capture view:', error);
-    throw error;
+    return await composeShareImage(scene, overlay);
+  } finally {
+    releaseIntermediateCapture(overlay);
   }
 };
 
 export const shareImage = async (
   imageUri: string,
-  title: string = 'RunTaeho 러닝 기록',
-  message: string = '오늘도 달렸어요!'
+  title: string = t("RunTaeho 러닝 기록"),
+  message: string = t("오늘도 달렸어요!")
 ): Promise<ShareResult> => {
   await ensureShareDependenciesLoaded();
 
@@ -93,7 +100,7 @@ export const shareImage = async (
     if (result.dismissedAction) {
       return {
         success: false,
-        message: '공유가 취소되었습니다.',
+        message: t("공유가 취소되었습니다."),
       };
     }
 
@@ -105,14 +112,14 @@ export const shareImage = async (
     if (error.message?.includes('User did not share')) {
       return {
         success: false,
-        message: '공유가 취소되었습니다.',
+        message: t("공유가 취소되었습니다."),
       };
     }
 
     console.error('[ShareService] Failed to share:', error);
     return {
       success: false,
-      message: error.message || '공유에 실패했습니다.',
+      message: error.message || t("공유에 실패했습니다."),
     };
   }
 };
@@ -130,7 +137,7 @@ export const captureAndShare = async (
     console.error('[ShareService] captureAndShare failed:', error);
     return {
       success: false,
-      message: error.message || '캡처 및 공유에 실패했습니다.',
+      message: error.message || t("캡처 및 공유에 실패했습니다."),
     };
   }
 };

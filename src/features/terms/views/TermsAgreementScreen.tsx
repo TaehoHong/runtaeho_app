@@ -1,7 +1,9 @@
+import { t, useAppTranslation } from '~/i18n';
 /**
  * 약관 동의 화면
  */
 
+import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
 import {
   View,
@@ -19,6 +21,7 @@ import { Colors } from '~/shared/styles';
 import { TermsDetailModal } from './TermsDetailModal';
 
 export const TermsAgreementScreen: React.FC = () => {
+  const translate = useAppTranslation();
   const {
     termsData,
     isLoading,
@@ -71,7 +74,7 @@ export const TermsAgreementScreen: React.FC = () => {
           <View style={styles.loadingContainer}>
             <ActivityIndicator size="large" color={Colors.PRIMARY[600]} />
             <Text style={styles.loadingText}>
-              {isSubmitting ? '약관 동의 처리 중...' : '약관을 불러오는 중...'}
+              {isSubmitting ? translate("약관 동의 처리 중...") : translate("약관을 불러오는 중...")}
             </Text>
           </View>
         </SafeAreaView>
@@ -85,9 +88,9 @@ export const TermsAgreementScreen: React.FC = () => {
       <SafeAreaProvider>
         <SafeAreaView style={styles.container}>
         <View style={styles.errorContainer}>
-          <Text style={styles.errorText}>{error || '약관을 불러올 수 없습니다.'}</Text>
+          <Text style={styles.errorText}>{error || translate("약관을 불러올 수 없습니다.")}</Text>
           <TouchableOpacity style={styles.retryButton} onPress={fetchTermsContent}>
-            <Text style={styles.retryButtonText}>다시 시도</Text>
+            <Text style={styles.retryButtonText}>{translate("다시 시도")}</Text>
           </TouchableOpacity>
         </View>
         </SafeAreaView>
@@ -106,8 +109,8 @@ export const TermsAgreementScreen: React.FC = () => {
       <ScrollView style={styles.scrollView} contentContainerStyle={styles.contentContainer}>
         {/* 헤더 */}
         <View style={styles.header}>
-          <Text style={styles.title}>RunTaeho 시작하기</Text>
-          <Text style={styles.subtitle}>아래 약관에 동의해주세요</Text>
+          <Text style={styles.title}>{translate("RunTaeho 시작하기")}</Text>
+          <Text style={styles.subtitle}>{translate("아래 약관에 동의해주세요")}</Text>
         </View>
 
         {/* 전체 동의 */}
@@ -120,7 +123,7 @@ export const TermsAgreementScreen: React.FC = () => {
             <View style={[styles.checkbox, isAllAgreed && styles.checkboxChecked]}>
               {isAllAgreed && <Text style={styles.checkmark}>✓</Text>}
             </View>
-            <Text style={styles.allAgreeText}>전체 동의</Text>
+            <Text style={styles.allAgreeText}>{translate("전체 동의")}</Text>
           </View>
         </TouchableOpacity>
 
@@ -138,14 +141,16 @@ export const TermsAgreementScreen: React.FC = () => {
                 {agreements.terms && <Text style={styles.checkmark}>✓</Text>}
               </View>
               <Text style={styles.termsLabel}>
-                <Text style={styles.required}>(필수)</Text> 서비스 이용약관
-              </Text>
+                <Text style={styles.required}>{translate("(필수)")}</Text>{translate(" 서비스 이용약관")}</Text>
             </TouchableOpacity>
             <TouchableOpacity
-              onPress={() => openTermsModal(serviceTerm.link, '서비스 이용약관')}
+              style={styles.viewDetail}
+              accessibilityRole="button"
+              accessibilityLabel={translate("서비스 이용약관 자세히 보기")}
+              onPress={() => openTermsModal(serviceTerm.link, t("서비스 이용약관"))}
               activeOpacity={0.7}
             >
-              <Text style={styles.viewDetail}>자세히 보기 &gt;</Text>
+              <Ionicons name="chevron-forward" size={20} color={Colors.GREY[500]} />
             </TouchableOpacity>
           </View>
         )}
@@ -162,14 +167,16 @@ export const TermsAgreementScreen: React.FC = () => {
                 {agreements.privacy && <Text style={styles.checkmark}>✓</Text>}
               </View>
               <Text style={styles.termsLabel}>
-                <Text style={styles.required}>(필수)</Text> 개인정보 처리방침
-              </Text>
+                <Text style={styles.required}>{translate("(필수)")}</Text>{translate(" 개인정보 처리방침")}</Text>
             </TouchableOpacity>
             <TouchableOpacity
-              onPress={() => openTermsModal(privateTerm.link, '개인정보 처리방침')}
+              style={styles.viewDetail}
+              accessibilityRole="button"
+              accessibilityLabel={translate("개인정보 처리방침 자세히 보기")}
+              onPress={() => openTermsModal(privateTerm.link, t("개인정보 처리방침"))}
               activeOpacity={0.7}
             >
-              <Text style={styles.viewDetail}>자세히 보기 &gt;</Text>
+              <Ionicons name="chevron-forward" size={20} color={Colors.GREY[500]} />
             </TouchableOpacity>
           </View>
         )}
@@ -186,14 +193,16 @@ export const TermsAgreementScreen: React.FC = () => {
                 {agreements.location && <Text style={styles.checkmark}>✓</Text>}
               </View>
               <Text style={styles.termsLabel}>
-                <Text style={styles.required}>(필수)</Text> 위치기반서비스 이용약관
-              </Text>
+                <Text style={styles.required}>{translate("(필수)")}</Text>{translate(" 위치기반서비스 이용약관")}</Text>
             </TouchableOpacity>
             <TouchableOpacity
-              onPress={() => openTermsModal(locationTerm.link, '위치기반서비스 이용약관')}
+              style={styles.viewDetail}
+              accessibilityRole="button"
+              accessibilityLabel={translate("위치기반서비스 이용약관 자세히 보기")}
+              onPress={() => openTermsModal(locationTerm.link, t("위치기반서비스 이용약관"))}
               activeOpacity={0.7}
             >
-              <Text style={styles.viewDetail}>자세히 보기 &gt;</Text>
+              <Ionicons name="chevron-forward" size={20} color={Colors.GREY[500]} />
             </TouchableOpacity>
           </View>
         )}
@@ -221,7 +230,7 @@ export const TermsAgreementScreen: React.FC = () => {
           {isSubmitting ? (
             <ActivityIndicator color="#FFFFFF" />
           ) : (
-            <Text style={styles.submitButtonText}>동의하고 시작하기</Text>
+            <Text style={styles.submitButtonText}>{translate("동의하고 시작하기")}</Text>
           )}
         </TouchableOpacity>
       </View>
@@ -342,6 +351,7 @@ const styles = StyleSheet.create({
     color: Colors.GREY[900],
   },
   termsLabel: {
+    flexShrink: 1,
     fontSize: 16,
     color: Colors.GREY[900],
   },
@@ -350,8 +360,10 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   viewDetail: {
-    fontSize: 14,
-    color: Colors.GREY[500],
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   footer: {
     padding: 20,

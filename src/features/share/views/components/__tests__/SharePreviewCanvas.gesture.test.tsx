@@ -49,7 +49,6 @@ class MockGestureBuilder {
 const mockPanGestures: MockGestureBuilder[] = [];
 const mockPinchGestures: MockGestureBuilder[] = [];
 const mockRotationGestures: MockGestureBuilder[] = [];
-const mockSpumSkiaCharacterSurface = jest.fn();
 
 jest.mock('react-native-worklets', () => ({
   createSerializable: <T,>(value: T) => value,
@@ -122,18 +121,6 @@ jest.mock('../DraggableRouteMap', () => ({
   DraggableRouteMap: () => null,
 }));
 
-jest.mock('~/features/character/components/SpumUnityCharacterSurface', () => {
-  const React = require('react');
-  const { View } = require('react-native');
-
-  return {
-    SpumUnityCharacterSurface: (props: unknown) => {
-      mockSpumSkiaCharacterSurface(props);
-      return React.createElement(View, { testID: 'mock-spum-skia-character-surface' });
-    },
-  };
-});
-
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const PREVIEW_WIDTH = SCREEN_WIDTH - 32;
 const PREVIEW_HEIGHT = PREVIEW_WIDTH * 1.25;
@@ -141,7 +128,7 @@ const PREVIEW_HEIGHT = PREVIEW_WIDTH * 1.25;
 const runningData: ShareRunningData = {
   distance: 5000,
   durationSec: 1500,
-  pace: '5:00',
+  pace: '5\'00"/km',
   startTimestamp: '2026-02-24T00:00:00.000Z',
   earnedPoints: 50,
   locations: [],
@@ -293,7 +280,8 @@ describe('SharePreviewCanvas gesture sync', () => {
     );
 
     const canvas = UNSAFE_getAllByProps({ collapsable: false })[0];
-    const style = StyleSheet.flatten(canvas.props.style);
+    expect(canvas).toBeDefined();
+    const style = StyleSheet.flatten(canvas!.props.style);
 
     expect(style.shadowColor).toBeUndefined();
     expect(style.shadowOffset).toBeUndefined();
@@ -349,49 +337,5 @@ describe('SharePreviewCanvas gesture sync', () => {
     });
 
     expect(onCharacterRotationChange).toHaveBeenLastCalledWith(55);
-  });
-
-  it('renders an inline JS character surface for export captures when requested', () => {
-    const { getByTestId } = render(
-      <SharePreviewCanvas
-        statElements={[]}
-        onStatTransformChange={jest.fn()}
-        runningData={runningData}
-        characterTransform={{ x: 0.5, y: 0.5, scale: 1 }}
-        avatarVisible
-        interactive={false}
-        renderInlineJsCharacterSurface
-      />
-    );
-
-    const inlineSurface = getByTestId('share-inline-js-character-surface');
-    expect(inlineSurface).toBeTruthy();
-    expect(inlineSurface.props.nativeID).toBe('share-inline-js-character-surface');
-    expect(inlineSurface.props.collapsable).toBe(false);
-    expect(mockSpumSkiaCharacterSurface).toHaveBeenCalledWith(
-      expect.objectContaining({
-        width: PREVIEW_WIDTH,
-        height: PREVIEW_HEIGHT,
-        autoAdvanceAnimation: false,
-        registerCaptureProvider: false,
-      })
-    );
-  });
-
-  it('does not render an inline JS character surface when the avatar is hidden', () => {
-    const { queryByTestId } = render(
-      <SharePreviewCanvas
-        statElements={[]}
-        onStatTransformChange={jest.fn()}
-        runningData={runningData}
-        characterTransform={{ x: 0.5, y: 0.5, scale: 1 }}
-        avatarVisible={false}
-        interactive={false}
-        renderInlineJsCharacterSurface
-      />
-    );
-
-    expect(queryByTestId('share-inline-js-character-surface')).toBeNull();
-    expect(mockSpumSkiaCharacterSurface).not.toHaveBeenCalled();
   });
 });

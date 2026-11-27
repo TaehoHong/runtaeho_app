@@ -33,7 +33,7 @@ const APP_SURFACE_CONTRACTS = [
     testEvidence: [
       {
         path: 'src/features/avatar/__tests__/AvatarPreview.initialSync.test.tsx',
-        snippets: ['#8B4513', 'waitForReady: false'],
+        snippets: ['#8B4513', 'expect(mockSyncAvatar).toHaveBeenCalledTimes(1)'],
       },
     ],
     remainingEvidence: [
@@ -45,13 +45,13 @@ const APP_SURFACE_CONTRACTS = [
     requiredBehavior: 'Running state drives MOVE playback through speed changes and stopCharacter.',
     sourceEvidence: [
       {
-        path: 'src/features/running/viewmodels/hooks/useCharacterRuntimeControl.ts',
+        path: 'src/features/running/viewmodels/hooks/useUnityCharacterControl.ts',
         snippets: ['setCharacterSpeed(speed)', 'stopCharacter()'],
       },
     ],
     testEvidence: [
       {
-        path: 'src/features/running/__tests__/useCharacterRuntimeControl.test.tsx',
+        path: 'src/features/running/__tests__/useUnityCharacterControl.test.tsx',
         snippets: ['setCharacterSpeed', 'stopCharacter', '6.7', '5.2'],
       },
       {
@@ -69,14 +69,14 @@ const APP_SURFACE_CONTRACTS = [
       'Pose buttons, timeline slider, transform controls, and visibility update the JS avatar runtime state.',
     sourceEvidence: [
       {
-        path: 'src/features/share/viewmodels/useShareCharacterSync.ts',
+        path: 'src/features/share/viewmodels/useShareUnitySync.ts',
         snippets: [
           'setPoseForSlider(toCharacterMotion',
-          'setAnimationNormalizedTime(animationTime)',
+          'setAnimationNormalizedTime(nextAnimationTime)',
           'setCharacterPosition(',
-          'setCharacterScale(characterTransform.scale)',
-          'setCharacterRotation(characterTransform.rotation',
-          'setCharacterVisible(avatarVisible)',
+          'setCharacterScale(scale)',
+          'setCharacterRotation(rotation)',
+          'setCharacterVisible(visible)',
         ],
       },
     ],
@@ -100,44 +100,28 @@ const APP_SURFACE_CONTRACTS = [
   {
     screen: 'Share export',
     requiredBehavior:
-      'Inline JS character surface is captured with background, text, and map overlays in the export stage.',
+      'The export combines the rendered avatar scene with the React Native overlay at the share canvas size.',
     sourceEvidence: [
       {
         path: 'src/features/share/views/ShareEditorScreen.tsx',
         snippets: [
           'prepareExportSurface()',
           'shareResult(exportStageRef, exportStageBounds)',
-          'renderInlineJsCharacterSurface',
-        ],
-      },
-      {
-        path: 'src/features/share/views/components/SharePreviewCanvas.tsx',
-        snippets: [
-          'testID="share-inline-js-character-surface"',
-          'registerCaptureProvider={false}',
         ],
       },
       {
         path: 'src/features/share/services/shareService.ts',
-        snippets: ['captureRef(viewRef', "format: 'png'", 'width: CANVAS_SIZE.width'],
+        snippets: ['captureRef(viewRef', "format: 'png'", 'composeShareImage('],
+      },
+      {
+        path: 'src/features/share/services/composeShareImage.ts',
+        snippets: ['const { width, height } = CANVAS_SIZE', 'for (const image of [scene, overlay])', 'ImageFormat.PNG'],
       },
     ],
     testEvidence: [
       {
-        path: 'src/features/share/views/components/__tests__/SharePreviewCanvas.gesture.test.tsx',
-        snippets: [
-          'renders an inline JS character surface for export captures when requested',
-          'share-inline-js-character-surface',
-          'registerCaptureProvider: false',
-        ],
-      },
-      {
         path: 'src/features/share/services/__tests__/shareService.captureViewAsImage.test.ts',
-        snippets: ['captures the export stage directly on iOS', 'captures the export stage directly on Android'],
-      },
-      {
-        path: 'src/features/share/viewmodels/__tests__/useShareEditor.recovery.test.tsx',
-        snippets: ['flushes the latest editor runtime state before capture', 'waits one animation frame'],
+        snippets: ['captureViewAsImage', 'expect.objectContaining(CANVAS_SIZE)', 'expect(mockCompose)'],
       },
     ],
     remainingEvidence: [
@@ -156,8 +140,8 @@ const APP_SURFACE_CONTRACTS = [
     ],
     testEvidence: [
       {
-        path: 'src/features/league/hooks/useLeagueResultAnimation.test.ts',
-        snippets: ['LeagueResultStatus.PROMOTED', "toHaveBeenCalledWith('ATTACK')"],
+        path: 'src/features/league/views/components/__tests__/LeagueResultCharacterView.test.tsx',
+        snippets: ['LeagueResultStatus.PROMOTED', "getByTestId('league-result-viewport')"],
       },
     ],
     remainingEvidence: [

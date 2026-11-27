@@ -1,9 +1,14 @@
+import { getRunningRejectionMessage } from '~/features/running/services/runningRejection';
+import { SessionSupersededError } from '~/utils/storage/errors';
+import { t, useAppLanguage, useAppTranslation } from '~/i18n';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, AppState, Platform, StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
+import { Alert, AppState, Platform, ScrollView, StyleSheet, Switch, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { healthImportBridge } from '~/features/healthImport/native/HealthImportBridge';
-import { healthImportService } from '~/features/healthImport/services/healthImportService';
+import { healthImportService, HealthImportPartialSyncError } from '~/features/healthImport/services/healthImportService';
+import { showHealthImportRejections } from '~/features/healthImport/services/showHealthImportRejections';
 import type { HealthPermissionStatus } from '~/features/healthImport/types';
 import { permissionManager } from '~/services/PermissionManager';
 import { TopScreenSafeAreaView } from '~/shared/components';
@@ -18,26 +23,28 @@ type PermissionState = {
 
 type StatusVariant = 'enabled' | 'disabled' | 'warning';
 
-const getHealthPermissionStatusView = (status: HealthPermissionStatus): {
+const getHealthPermissionStatusView = (status: HealthPermissionStatus, translate: typeof t): {
   label: string;
   variant: StatusVariant;
 } => {
   if (status === 'unavailable') {
-    return { label: '지원 안 함', variant: 'disabled' };
+    return { label: translate("지원 안 함"), variant: 'disabled' };
   }
 
   if (Platform.OS === 'ios') {
-    return { label: '건강 앱에서 확인', variant: 'disabled' };
+    return { label: translate("건강 앱에서 확인"), variant: 'disabled' };
   }
 
   if (status === 'granted') {
-    return { label: '허용됨', variant: 'enabled' };
+    return { label: translate("허용됨"), variant: 'enabled' };
   }
 
-  return { label: '권한 필요', variant: 'warning' };
+  return { label: translate("권한 필요"), variant: 'warning' };
 };
 
 export const PermissionSettingsView: React.FC = () => {
+  useAppLanguage();
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const [permissions, setPermissions] = useState<PermissionState>({
     locationGranted: false,
@@ -56,7 +63,7 @@ export const PermissionSettingsView: React.FC = () => {
         : 'unavailable';
 
       setPermissions({
-        locationGranted: Boolean(locationPermission?.location && locationPermission.locationBackground),
+        locationGranted: Boolean(locationPermission?.location),
         healthImportEnabled: configuration.healthImportEnabled,
         healthPermissionStatus,
       });
@@ -90,7 +97,7 @@ export const PermissionSettingsView: React.FC = () => {
     try {
       const available = await healthImportBridge.isAvailable();
       if (!available) {
-        Alert.alert('Health 사용 불가', '이 기기에서는 Health 권한 설정을 사용할 수 없습니다.');
+        Alert.alert(t("Health 사용 불가"), t("이 기기에서는 Health 권한 설정을 사용할 수 없습니다."));
         return;
       }
 
@@ -101,14 +108,22 @@ export const PermissionSettingsView: React.FC = () => {
 
       if (Platform.OS === 'ios') {
         Alert.alert(
-          'Health 권한 확인',
-          '건강 앱 또는 설정 > Health > 데이터 접근 및 기기에서 달려라 태호군의 접근 권한을 확인해주세요.'
+          t("Health 권한 확인"),
+          t("건강 앱 또는 설정 > Health > 데이터 접근 및 기기에서 달려라 태호군의 접근 권한을 확인해주세요.")
         );
       }
 
-      await healthImportService.sync();
-    } catch {
-      Alert.alert('Health 권한 설정 실패', '기기 Health 설정에서 권한을 직접 변경해주세요.');
+      const result = await healthImportService.sync();
+      showHealthImportRejections(result);
+    } catch (error) {
+      if (error instanceof SessionSupersededError) return;
+      if (error instanceof HealthImportPartialSyncError) {
+        if (error.originalError instanceof SessionSupersededError) return;
+        showHealthImportRejections(error);
+      }
+      const syncError = error instanceof HealthImportPartialSyncError ? error.originalError : error;
+      const rejectionMessage = getRunningRejectionMessage(syncError);
+      Alert.alert(t(rejectionMessage ? "저장 실패" : "Health 권한 설정 실패"), rejectionMessage ?? t("기기 Health 설정에서 권한을 직접 변경해주세요."));
     } finally {
       void refreshPermissions();
     }
@@ -118,21 +133,21 @@ export const PermissionSettingsView: React.FC = () => {
     try {
       const available = await healthImportBridge.isAvailable();
       if (!available) {
-        Alert.alert('Health 사용 불가', '이 기기에서는 Health 권한 설정을 사용할 수 없습니다.');
+        Alert.alert(t("Health 사용 불가"), t("이 기기에서는 Health 권한 설정을 사용할 수 없습니다."));
         return;
       }
 
       if (Platform.OS === 'ios') {
         Alert.alert(
-          'Health 권한 확인',
-          '건강 앱 또는 설정 > Health > 데이터 접근 및 기기에서 달려라 태호군의 접근 권한을 확인해주세요.'
+          t("Health 권한 확인"),
+          t("건강 앱 또는 설정 > Health > 데이터 접근 및 기기에서 달려라 태호군의 접근 권한을 확인해주세요.")
         );
         return;
       }
 
       await healthImportBridge.openHealthSettings();
     } catch {
-      Alert.alert('Health 권한 설정 실패', '기기 Health 설정에서 권한을 직접 변경해주세요.');
+      Alert.alert(t("Health 권한 설정 실패"), t("기기 Health 설정에서 권한을 직접 변경해주세요."));
     } finally {
       void refreshPermissions();
     }
@@ -153,7 +168,7 @@ export const PermissionSettingsView: React.FC = () => {
         await refreshPermissions();
       }
     } catch {
-      Alert.alert('설정 변경 실패', 'Health 앱 사용 설정을 변경할 수 없습니다.');
+      Alert.alert(t("설정 변경 실패"), t("Health 앱 사용 설정을 변경할 수 없습니다."));
     } finally {
       setIsUpdatingHealthImportEnabled(false);
     }
@@ -165,23 +180,20 @@ export const PermissionSettingsView: React.FC = () => {
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
           <Ionicons name="chevron-back" size={24} color={GREY[900]} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>권한 설정</Text>
+        <Text style={styles.headerTitle}>{t("권한 설정")}</Text>
         <View style={styles.headerRight} />
       </View>
 
-      <View style={styles.content}>
-        <View style={styles.infoSection}>
-          <Text style={styles.infoTitle}>기기 권한 상태</Text>
-          <Text style={styles.infoDescription}>
-            OS 설정에서 허용된 권한을 기준으로 표시돼요
-          </Text>
-        </View>
-
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={[styles.content, { paddingBottom: Platform.OS === 'ios' ? Math.max(insets.bottom, 16) : 16 }]}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.section}>
           <PermissionRow
-            title="위치 권한"
-            description="러닝 경로 측정에 사용"
-            statusLabel={permissions.locationGranted ? '활성화' : '비활성화'}
+            title={t("위치 권한")}
+            description={t("러닝 경로 측정에 사용")}
+            statusLabel={permissions.locationGranted ? t("활성화") : t("비활성화")}
             statusVariant={permissions.locationGranted ? 'enabled' : 'disabled'}
             onPress={openLocationSettings}
           />
@@ -195,8 +207,7 @@ export const PermissionSettingsView: React.FC = () => {
           />
         </View>
 
-        <Text style={styles.note}>위치 권한과 Health OS 권한 상태를 눌러 기기 설정을 확인할 수 있습니다.</Text>
-      </View>
+      </ScrollView>
     </TopScreenSafeAreaView>
   );
 };
@@ -215,9 +226,9 @@ const PermissionRow: React.FC<PermissionRowProps> = ({
   statusLabel,
   statusVariant,
   onPress,
-}) => (
-  <TouchableOpacity style={styles.permissionRow} onPress={onPress} activeOpacity={0.7}>
-    <View style={styles.permissionText}>
+}) => { useAppLanguage(); const { fontScale } = useWindowDimensions(); const stacked = fontScale > 1.3; return (
+  <TouchableOpacity style={[styles.permissionRow, stacked && styles.permissionRowStacked]} onPress={onPress} activeOpacity={0.7}>
+    <View style={[styles.permissionText, stacked && styles.permissionTextStacked]}>
       <Text style={styles.permissionTitle}>{title}</Text>
       <Text style={styles.permissionDescription}>{description}</Text>
     </View>
@@ -226,7 +237,7 @@ const PermissionRow: React.FC<PermissionRowProps> = ({
       <Ionicons name="chevron-forward" size={18} color={GREY[300]} />
     </View>
   </TouchableOpacity>
-);
+); };
 
 type HealthPermissionSectionProps = {
   appEnabled: boolean;
@@ -243,19 +254,28 @@ const HealthPermissionSection: React.FC<HealthPermissionSectionProps> = ({
   onToggleAppEnabled,
   onPressPermission,
 }) => {
-  const statusView = getHealthPermissionStatusView(permissionStatus);
+  const t = useAppTranslation();
+  const { fontScale } = useWindowDimensions();
+  const stacked = fontScale > 1.3;
+  const statusView = getHealthPermissionStatusView(permissionStatus, t);
 
   return (
     <View style={styles.healthSection}>
-      <Text style={styles.permissionTitle}>Health 권한</Text>
+      <Text style={styles.permissionTitle}>{Platform.OS === 'ios' ? t("Apple 건강 연동") : t("Health 권한")}</Text>
+      {Platform.OS === 'ios' && (
+        <View>
+          <Text style={styles.permissionDescription}>{t("Apple 건강에 저장된 러닝 기록을 가져와 기록과 통계에 표시합니다.")}</Text>
+          <Text style={styles.permissionDescription}>{t("거리, 운동 시간, 심박수, 걸음 수, 칼로리, 경로를 읽습니다.")}</Text>
+        </View>
+      )}
 
       <View style={styles.healthAppRow}>
         <View style={styles.permissionText}>
-          <Text style={styles.healthSubTitle}>앱 사용 설정</Text>
-          <Text style={styles.permissionDescription}>Health 러닝 기록 가져오기 사용</Text>
+          <Text style={styles.healthSubTitle}>{t("러닝 기록 가져오기")}</Text>
         </View>
         <Switch
           testID="health-import-enabled-switch"
+          accessibilityLabel={t("러닝 기록 가져오기")}
           value={appEnabled}
           disabled={isUpdating}
           onValueChange={onToggleAppEnabled}
@@ -269,13 +289,12 @@ const HealthPermissionSection: React.FC<HealthPermissionSectionProps> = ({
 
       <TouchableOpacity
         testID="health-os-permission-row"
-        style={styles.healthStatusRow}
+        style={[styles.healthStatusRow, stacked && styles.permissionRowStacked]}
         onPress={onPressPermission}
         activeOpacity={0.7}
       >
-        <View style={styles.permissionText}>
-          <Text style={styles.healthSubTitle}>OS 권한 상태</Text>
-          <Text style={styles.permissionDescription}>건강 앱 권한 기준</Text>
+        <View style={[styles.permissionText, stacked && styles.permissionTextStacked]}>
+          <Text style={styles.healthSubTitle}>{t("접근 권한")}</Text>
         </View>
         <View style={styles.permissionAction}>
           <StatusBadge label={statusView.label} variant={statusView.variant} />
@@ -291,11 +310,11 @@ type StatusBadgeProps = {
   variant: StatusVariant;
 };
 
-const StatusBadge: React.FC<StatusBadgeProps> = ({ label, variant }) => (
+const StatusBadge: React.FC<StatusBadgeProps> = ({ label, variant }) => { useAppLanguage(); return (
   <View style={[styles.statusBadge, getStatusBadgeStyle(variant)]}>
-    <Text style={[styles.statusText, getStatusTextStyle(variant)]}>{label}</Text>
+    <Text style={[styles.statusText, getStatusTextStyle(variant)]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{label}</Text>
   </View>
-);
+); };
 
 function getStatusBadgeStyle(variant: StatusVariant) {
   if (variant === 'enabled') return styles.enabledBadge;
@@ -334,29 +353,14 @@ const styles = StyleSheet.create({
   headerRight: {
     width: 32,
   },
-  content: {
+  scroll: {
     flex: 1,
+  },
+  content: {
+    flexGrow: 1,
     paddingTop: 16,
     paddingHorizontal: 20,
     gap: 16,
-  },
-  infoSection: {
-    backgroundColor: GREY.WHITE,
-    borderRadius: 16,
-    padding: 16,
-    gap: 8,
-  },
-  infoTitle: {
-    fontSize: 15,
-    fontWeight: '600',
-    fontFamily: 'Pretendard',
-    color: GREY[900],
-  },
-  infoDescription: {
-    fontSize: 13,
-    fontWeight: '500',
-    fontFamily: 'Pretendard',
-    color: GREY[500],
   },
   section: {
     backgroundColor: GREY.WHITE,
@@ -373,6 +377,14 @@ const styles = StyleSheet.create({
   permissionText: {
     flex: 1,
     gap: 6,
+  },
+  permissionRowStacked: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    paddingVertical: 16,
+  },
+  permissionTextStacked: {
+    flex: 0,
   },
   permissionTitle: {
     fontSize: 15,
@@ -395,6 +407,7 @@ const styles = StyleSheet.create({
   permissionAction: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'flex-end',
     gap: 8,
   },
   healthSection: {
@@ -416,8 +429,10 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   statusBadge: {
+    flexShrink: 1,
     minWidth: 64,
-    height: 28,
+    minHeight: 28,
+    paddingVertical: 6,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 14,
@@ -433,6 +448,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFF3F2',
   },
   statusText: {
+    maxWidth: '100%',
     fontSize: 12,
     fontWeight: '600',
     fontFamily: 'Pretendard',
@@ -449,12 +465,5 @@ const styles = StyleSheet.create({
   separator: {
     height: 1,
     backgroundColor: GREY[100],
-  },
-  note: {
-    paddingHorizontal: 16,
-    fontSize: 12,
-    fontWeight: '500',
-    fontFamily: 'Pretendard',
-    color: GREY[500],
   },
 });

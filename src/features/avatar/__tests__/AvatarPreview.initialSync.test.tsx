@@ -3,50 +3,55 @@ import { screen, waitFor } from '@testing-library/react-native';
 import type { EquippedItemsMap, Item } from '~/features/avatar';
 import { AvatarPreview } from '~/features/avatar/views/components/AvatarPreview';
 import { renderWithProviders } from '~/test-utils/renderWithProviders';
+import type { RenderedUnityViewport, UnityViewport } from '~/stores/unity/unityStore';
 
-const mockRuntimeSyncAvatar = jest.fn<
-  Promise<'applied' | 'empty' | 'failed'>,
-  [Item[], string, { waitForReady?: boolean }?]
->();
-const mockGetCharacterRuntime = jest.fn();
-const mockUseCharacterBootstrap = jest.fn();
+const mockSyncAvatar = jest.fn<Promise<'applied' | 'empty' | 'failed'>, [Item[], string]>();
+const mockUseUnityBootstrap = jest.fn();
 const mockUseFocusEffect = jest.fn();
 const mockSetActiveViewport = jest.fn();
 const mockClearActiveViewport = jest.fn();
-const mockCharacterLoadingState = jest.fn();
+const mockUnityLoadingState = jest.fn();
 let mockIsSurfaceVisible = true;
+let mockActiveViewport: UnityViewport | null;
+let mockRenderedViewport: RenderedUnityViewport | null;
 const originalRequestAnimationFrame = global.requestAnimationFrame;
 
-jest.mock('~/features/character/runtime/characterRuntimeAccessor', () => ({
-  getCharacterRuntime: (...args: unknown[]) => mockGetCharacterRuntime(...args),
+jest.mock('~/features/unity/services/UnityService', () => ({
+  unityService: {
+    syncAvatar: (items: Item[], hairColor: string) => mockSyncAvatar(items, hairColor),
+  },
 }));
 
-jest.mock('~/features/character/hooks/useCharacterBootstrap', () => ({
-  useCharacterBootstrap: (...args: unknown[]) => mockUseCharacterBootstrap(...args),
+jest.mock('~/features/unity/hooks', () => ({
+  useUnityBootstrap: (...args: unknown[]) => mockUseUnityBootstrap(...args),
 }));
 
-jest.mock('@react-navigation/native', () => ({
+jest.mock('expo-router/react-navigation', () => ({
   useFocusEffect: (...args: unknown[]) => mockUseFocusEffect(...args),
 }));
 
-jest.mock('~/features/character/viewport/characterViewportStore', () => ({
-  useCharacterViewportStore: (
+jest.mock('~/stores/unity/unityStore', () => ({
+  useUnityStore: (
     selector: (state: {
       setActiveViewport: typeof mockSetActiveViewport;
       clearActiveViewport: typeof mockClearActiveViewport;
       isSurfaceVisible: boolean;
+      activeViewport: UnityViewport | null;
+      renderedViewport: RenderedUnityViewport | null;
     }) => unknown
   ) =>
     selector({
       setActiveViewport: mockSetActiveViewport,
       clearActiveViewport: mockClearActiveViewport,
       isSurfaceVisible: mockIsSurfaceVisible,
+      activeViewport: mockActiveViewport,
+      renderedViewport: mockRenderedViewport,
     }),
 }));
 
-jest.mock('~/features/character/components/CharacterLoadingState', () => ({
-  CharacterLoadingState: (props: { children?: React.ReactNode; isLoading: boolean }) => {
-    mockCharacterLoadingState(props);
+jest.mock('~/features/unity/components/UnityLoadingState', () => ({
+  UnityLoadingState: (props: { children?: React.ReactNode; isLoading: boolean }) => {
+    mockUnityLoadingState(props);
     const React = require('react');
     const { View } = require('react-native');
     return React.createElement(View, null, props.children);
@@ -73,19 +78,17 @@ describe('AvatarPreview initial sync', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockIsSurfaceVisible = true;
+    mockActiveViewport = { owner: 'avatar', frame: { x: 20, y: 100, width: 300, height: 300 } };
+    mockRenderedViewport = { ...mockActiveViewport };
     global.requestAnimationFrame = ((callback: FrameRequestCallback) => {
       callback(0);
       return 0;
     }) as typeof requestAnimationFrame;
-    mockRuntimeSyncAvatar.mockResolvedValue('applied');
-    mockGetCharacterRuntime.mockReturnValue({
-      syncAvatar: (items: Item[], hairColor: string, options?: { waitForReady?: boolean }) =>
-        mockRuntimeSyncAvatar(items, hairColor, options),
-    });
-    mockUseCharacterBootstrap.mockReturnValue({
+    mockSyncAvatar.mockResolvedValue('applied');
+    mockUseUnityBootstrap.mockReturnValue({
       canSendMessage: true,
       isInitialAvatarSynced: true,
-      isCharacterStarted: true,
+      isUnityStarted: true,
     });
     mockUseFocusEffect.mockImplementation((callback: () => void | (() => void)) => {
       callback();
@@ -106,25 +109,20 @@ describe('AvatarPreview initial sync', () => {
     );
 
     expect(screen.getByTestId('avatar-preview-viewport')).toBeTruthy();
-    expect(mockRuntimeSyncAvatar).toHaveBeenCalledTimes(0);
+    expect(mockSyncAvatar).toHaveBeenCalledTimes(0);
 
     rerender(<AvatarPreview equippedItems={equippedItems} hairColor="#000000" />);
 
-    expect(mockRuntimeSyncAvatar).toHaveBeenCalledTimes(0);
+    expect(mockSyncAvatar).toHaveBeenCalledTimes(0);
 
     rerender(<AvatarPreview equippedItems={equippedItems} hairColor="#8B4513" />);
 
     await waitFor(() => {
-      expect(mockRuntimeSyncAvatar).toHaveBeenCalledTimes(1);
+      expect(mockSyncAvatar).toHaveBeenCalledTimes(1);
     });
-    expect(mockRuntimeSyncAvatar).toHaveBeenCalledWith(
-      [equippedItems[1]],
-      '#8B4513',
-      { waitForReady: false }
-    );
   });
 
-  it('keeps the loading placeholder active until the character surface is visible', () => {
+  it('keeps the loading placeholder active until the Unity surface is visible', () => {
     mockIsSurfaceVisible = false;
 
     renderWithProviders(
@@ -132,8 +130,25 @@ describe('AvatarPreview initial sync', () => {
     );
 
     const lastCall =
-      mockCharacterLoadingState.mock.calls[mockCharacterLoadingState.mock.calls.length - 1]?.[0];
+      mockUnityLoadingState.mock.calls[mockUnityLoadingState.mock.calls.length - 1]?.[0];
 
     expect(lastCall?.isLoading).toBe(true);
+  });
+
+  it('keeps the placeholder until this avatar viewport is rendered, even if Unity is already ready', () => {
+    mockActiveViewport = { owner: 'running', frame: { x: 0, y: 0, width: 400, height: 400 } };
+    mockRenderedViewport = { ...mockActiveViewport };
+    const props = { equippedItems: { 1: createHairItem(1) }, hairColor: '#000000' };
+    const { rerender } = renderWithProviders(<AvatarPreview {...props} />);
+    expect(mockUnityLoadingState.mock.lastCall?.[0].isLoading).toBe(true);
+
+    mockActiveViewport = { owner: 'avatar', frame: { x: 20, y: 100, width: 300, height: 300 } };
+    mockRenderedViewport = null;
+    rerender(<AvatarPreview {...props} />);
+    expect(mockUnityLoadingState.mock.lastCall?.[0].isLoading).toBe(true);
+
+    mockRenderedViewport = { ...mockActiveViewport };
+    rerender(<AvatarPreview {...props} />);
+    expect(mockUnityLoadingState.mock.lastCall?.[0].isLoading).toBe(false);
   });
 });

@@ -1,5 +1,7 @@
+import { routerMock } from '~/test-utils/mocks/native';
+import { LeagueResultStatus, LeagueTierType } from '~/features/league/models';
 import React from 'react';
-import { screen } from '@testing-library/react-native';
+import { act, screen } from '@testing-library/react-native';
 import { LeagueView } from '~/features/league/views/LeagueView';
 import { renderWithProviders } from '~/test-utils/renderWithProviders';
 import { resetAllStores } from '~/test-utils/resetState';
@@ -12,6 +14,8 @@ const mockLeagueNotJoinedView = jest.fn();
 const mockLeagueHeader = jest.fn();
 const mockMyRankCard = jest.fn();
 const mockRankingSection = jest.fn();
+
+jest.mock('expo-router/react-navigation', () => ({ useIsFocused: () => true }));
 
 jest.mock('~/features/league/hooks', () => ({
   useLeagueCheck: () => ({
@@ -53,11 +57,11 @@ jest.mock('~/features/league/views/components/MyRankCard', () => ({
 }));
 
 jest.mock('~/features/league/views/components/RankingSection', () => ({
-  RankingSection: (props: unknown) => {
+  RankingSection: (props: { pageHeader?: React.ReactNode }) => {
     mockRankingSection(props);
     const React = require('react');
-    const { Text } = require('react-native');
-    return React.createElement(Text, null, 'ranking-section');
+    const { Text, View } = require('react-native');
+    return React.createElement(View, null, props.pageHeader, React.createElement(Text, null, 'ranking-section'));
   },
 }));
 
@@ -76,6 +80,21 @@ describe('LeagueView', () => {
       error: null,
       handleRefresh: mockHandleRefresh,
     });
+  });
+
+  it('routes an unchecked result arriving after the initial empty render only once', () => {
+    renderWithProviders(<LeagueView />);
+    const pending = {
+      previousTier: LeagueTierType.BRONZE, currentTier: LeagueTierType.BRONZE,
+      resultStatus: LeagueResultStatus.MAINTAINED, finalRank: 3,
+      totalParticipants: 12, totalDistance: 1000, rewardPoints: null, participants: [],
+    };
+    const operation = useLeagueCheckStore.getState().startCheck()!;
+    act(() => useLeagueCheckStore.getState().setChecked(pending, operation));
+    expect(routerMock.push).toHaveBeenCalledTimes(1);
+    expect(useLeagueCheckStore.getState().pendingResult).toBeNull();
+    act(() => useLeagueCheckStore.getState().setChecked(pending, operation));
+    expect(routerMock.push).toHaveBeenCalledTimes(1);
   });
 
   it('LEAGUE-SCREEN-001 renders not-joined state when user has no league data', () => {
@@ -138,7 +157,7 @@ describe('LeagueView', () => {
         tierType: 'GOLD',
         myRank: 2,
         totalParticipants: 10,
-        myDistanceFormatted: '2.5 km',
+        myDistanceFormatted: '2.50 km',
         promotionCutRank: 3,
         relegationCutRank: 8,
         promotionStatus: 'PROMOTION',
@@ -181,7 +200,7 @@ describe('LeagueView', () => {
     expect(rankCardProps).toMatchObject({
       myRank: 2,
       totalParticipants: 10,
-      myDistanceFormatted: '2.5 km',
+      myDistanceFormatted: '2.50 km',
       promotionCutRank: 3,
       relegationCutRank: 8,
       promotionStatus: 'PROMOTION',

@@ -58,6 +58,30 @@ describe('characterViewportStore', () => {
     expect(useCharacterViewportStore.getState().isSurfaceVisible).toBe(false);
   });
 
+  it('marks a measured JS surface visible and hides it when its owner exits', () => {
+    const viewport = { owner: 'avatar' as const, frame: { x: 24, y: 116, width: 354, height: 300 } };
+    useCharacterViewportStore.getState().setActiveViewport(viewport);
+    expect(useCharacterViewportStore.getState().isSurfaceVisible).toBe(false);
+
+    useCharacterViewportStore.getState().setRenderedViewport(viewport);
+    expect(useCharacterViewportStore.getState().isSurfaceVisible).toBe(true);
+
+    useCharacterViewportStore.getState().clearActiveViewport('running');
+    expect(useCharacterViewportStore.getState().isSurfaceVisible).toBe(true);
+
+    useCharacterViewportStore.getState().clearActiveViewport('avatar');
+    expect(useCharacterViewportStore.getState().isSurfaceVisible).toBe(false);
+  });
+
+  it('hides the surface when the rendered viewport is removed', () => {
+    useCharacterViewportStore.getState().setRenderedViewport({
+      owner: 'avatar', frame: { x: 24, y: 116, width: 354, height: 300 },
+    });
+    expect(useCharacterViewportStore.getState().isSurfaceVisible).toBe(true);
+    useCharacterViewportStore.getState().setRenderedViewport(null);
+    expect(useCharacterViewportStore.getState().isSurfaceVisible).toBe(false);
+  });
+
   it('does not expose the legacy Unity reset alias', () => {
     expect('resetUnityState' in useCharacterViewportStore.getState()).toBe(false);
   });

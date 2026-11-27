@@ -1,3 +1,4 @@
+import { pedometerService } from '../services/sensors/PedometerService';
 /**
  * Running ViewModel (Orchestrator)
  *
@@ -8,7 +9,7 @@
  * - useRunningStats: 통계 계산 및 포맷팅
  * - useRunningSegments: 10m 세그먼트 관리
  * - useGpsTracking: GPS 추적 (포그라운드/백그라운드)
- * - useCharacterRuntimeControl: 캐릭터 런타임 속도 제어
+ * - useUnityCharacterControl: Unity 캐릭터 속도 제어
  * - useRunningLifecycle: 러닝 라이프사이클 (시작/일시정지/재개/종료)
  *
  * NOTE: 기존 API 100% 호환 유지
@@ -23,15 +24,16 @@ import {
   useRunningStats,
   useRunningSegments,
   useGpsTracking,
-  useCharacterRuntimeControl,
+  useUnityCharacterControl,
   useRunningLifecycle,
+  useRunningLiveStatus,
 } from './hooks';
 
 /**
  * Running ViewModel Hook
- * @param isCharacterReady 캐릭터 런타임 준비 상태
+ * @param isUnityReady Unity 준비 상태
  */
-export const useRunningViewModel = (isCharacterReady: boolean = false) => {
+export const useRunningViewModel = (isUnityReady: boolean = false) => {
   const autoPauseHandlerRef = useRef<(() => void) | null>(null);
 
   // ============================================
@@ -43,6 +45,7 @@ export const useRunningViewModel = (isCharacterReady: boolean = false) => {
     statsRef,
     paceSnapshotsRef,
     updateStats,
+    resetInstantPace,
     resetStats,
     setElapsedTime,
     setStats,
@@ -50,6 +53,10 @@ export const useRunningViewModel = (isCharacterReady: boolean = false) => {
     formatBpm,
     formatPace,
   } = useRunningStats();
+
+  const activeElapsedRef = useRef<() => number>(() => 0);
+  const readActiveElapsedMs = useCallback(() => activeElapsedRef.current(), []);
+  const readStepCount = useCallback(() => pedometerService.getCurrentSteps(), []);
 
   // ============================================
   // 2. Segments Hook - 10m 세그먼트 관리
@@ -64,7 +71,7 @@ export const useRunningViewModel = (isCharacterReady: boolean = false) => {
     resetSegments,
     setSegmentDistance,
     setSegmentLocations,
-  } = useRunningSegments({ statsRef });
+  } = useRunningSegments({ statsRef, getActiveElapsedMs: readActiveElapsedMs, getStepCount: readStepCount });
 
   // ============================================
   // 3. GPS Tracking Hook - GPS 추적
@@ -79,7 +86,7 @@ export const useRunningViewModel = (isCharacterReady: boolean = false) => {
     locations,
     trackingData,
     useBackgroundMode,
-    latestPaceSignal,
+    paceStateRef,
     startGpsTracking,
     stopGpsTracking,
     pauseGpsTracking,
@@ -104,6 +111,7 @@ export const useRunningViewModel = (isCharacterReady: boolean = false) => {
     currentRecord,
     startTime,
     pausedDuration,
+    getActiveElapsedMs,
     sensorHeartRate,
     sensorCadence,
     isStarting,
@@ -135,13 +143,39 @@ export const useRunningViewModel = (isCharacterReady: boolean = false) => {
     currentSegmentItems,
   });
 
+  activeElapsedRef.current = getActiveElapsedMs;
+  const {
+    startRunning: startRunningWithLiveStatus,
+    pauseRunning: pauseRunningWithLiveStatus,
+    resumeRunning: resumeRunningWithLiveStatus,
+    endRunning: endRunningWithLiveStatus,
+    resetRunning: resetLiveStatus,
+  } = useRunningLiveStatus({
+    runningState,
+    currentRecord,
+    startTime,
+    pausedDuration,
+    distance,
+    elapsedTime,
+    stats,
+    startRunning,
+    pauseRunning,
+    resumeRunning,
+    endRunning,
+    resetRunning: resetLifecycle,
+  });
+
   autoPauseHandlerRef.current = applyAutoPause;
 
+  useEffect(() => {
+    resetInstantPace();
+  }, [runningState, resetInstantPace]);
+
   // ============================================
-  // 5. Character runtime control hook
+  // 5. Unity Character Control Hook
   // ============================================
-  useCharacterRuntimeControl({
-    isCharacterReady,
+  useUnityCharacterControl({
+    isUnityReady,
     runningState,
     speed: stats.speed,
   });
@@ -150,7 +184,6 @@ export const useRunningViewModel = (isCharacterReady: boolean = false) => {
     distance,
     sensorHeartRate,
     sensorCadence,
-    latestPaceSignal: latestPaceSignal ?? undefined,
   });
 
   useEffect(() => {
@@ -158,9 +191,8 @@ export const useRunningViewModel = (isCharacterReady: boolean = false) => {
       distance,
       sensorHeartRate,
       sensorCadence,
-      latestPaceSignal: latestPaceSignal ?? undefined,
     };
-  }, [distance, sensorHeartRate, sensorCadence, latestPaceSignal]);
+  }, [distance, sensorHeartRate, sensorCadence]);
 
   // ============================================
   // Timer Effect - 실시간 시간/통계 업데이트
@@ -182,13 +214,10 @@ export const useRunningViewModel = (isCharacterReady: boolean = false) => {
 
     const runTick = () => {
       const now = Date.now();
-      const totalElapsed = Math.floor((now - startTime) / 1000);
-      const actualElapsed = Math.max(0, totalElapsed - pausedDuration);
+      const actualElapsed = Math.floor(readActiveElapsedMs() / 1000);
       const {
         distance: currentDistance,
         sensorHeartRate: currentHeartRate,
-        sensorCadence: currentCadence,
-        latestPaceSignal: currentPaceSignal,
       } = liveStatsInputsRef.current;
 
       setElapsedTime(actualElapsed);
@@ -196,8 +225,8 @@ export const useRunningViewModel = (isCharacterReady: boolean = false) => {
         currentDistance,
         actualElapsed,
         currentHeartRate,
-        currentCadence,
-        currentPaceSignal
+        pedometerService.getCadenceSnapshot().cadence,
+        paceStateRef.current
       );
 
       scheduleNextTick(now);
@@ -210,15 +239,15 @@ export const useRunningViewModel = (isCharacterReady: boolean = false) => {
         clearTimeout(timeout);
       }
     };
-  }, [runningState, startTime, pausedDuration, updateStats, setElapsedTime]);
+  }, [runningState, startTime, pausedDuration, updateStats, setElapsedTime, readActiveElapsedMs, paceStateRef]);
 
   // ============================================
   // Combined Reset
   // ============================================
   const resetRunning = useCallback(() => {
-    resetLifecycle();
+    resetLiveStatus();
     resetGpsTracking();
-  }, [resetLifecycle, resetGpsTracking]);
+  }, [resetLiveStatus, resetGpsTracking]);
 
   // ============================================
   // Return
@@ -240,10 +269,10 @@ export const useRunningViewModel = (isCharacterReady: boolean = false) => {
     isEnding,
 
     // Actions
-    startRunning,
-    pauseRunning,
-    resumeRunning,
-    endRunning,
+    startRunning: startRunningWithLiveStatus,
+    pauseRunning: pauseRunningWithLiveStatus,
+    resumeRunning: resumeRunningWithLiveStatus,
+    endRunning: endRunningWithLiveStatus,
     updateCurrentRecord,
     resetRunning,
 

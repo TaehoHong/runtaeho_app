@@ -108,22 +108,28 @@ export const useCharacterViewportStore = create<CharacterViewportState>((set) =>
         return {
           activeViewport: null,
           renderedViewport: null,
+          isSurfaceVisible: false,
           lastInteraction: new Date().toISOString(),
         };
       }),
 
     setRenderedViewport: (renderedViewport) =>
       set((state) => {
-        if (renderedViewport && areRenderedViewportsEqual(state.renderedViewport, renderedViewport)) {
+        if (
+          renderedViewport
+          && state.isSurfaceVisible
+          && areRenderedViewportsEqual(state.renderedViewport, renderedViewport)
+        ) {
           return state;
         }
 
-        if (!renderedViewport && !state.renderedViewport) {
+        if (!renderedViewport && !state.renderedViewport && !state.isSurfaceVisible) {
           return state;
         }
 
         return {
           renderedViewport,
+          isSurfaceVisible: !!renderedViewport,
           lastInteraction: new Date().toISOString(),
         };
       }),

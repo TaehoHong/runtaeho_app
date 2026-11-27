@@ -1,3 +1,4 @@
+import { useAppTranslation } from '~/i18n';
 /**
  * 아바타 헤더 컴포넌트
  * SRP: 헤더 UI만 담당
@@ -8,6 +9,7 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Icon } from '~/shared/components/ui';
 import { GREY } from '~/shared/styles';
+import { getNumberFontStyle } from '~/shared/components/typography/fontUtils';
 
 interface Props {
   onClose: (() => void)
@@ -15,15 +17,18 @@ interface Props {
 }
 
 export const AvatarHeader: React.FC<Props> = ({ onClose, points }) => {
+  const t = useAppTranslation();
 
   return (
     <View style={styles.container}>
-      <TouchableOpacity onPress={onClose} style={styles.backButton}>
+      <TouchableOpacity onPress={onClose} style={styles.backButton} accessibilityRole="button" accessibilityLabel={t('이전 화면으로')}>
         <Ionicons name="chevron-back" size={24} color={GREY[900]} />
       </TouchableOpacity>
 
       {/* Title */}
-      <Text style={styles.title}>아바타</Text>
+      <View pointerEvents="none" style={styles.titleContainer}>
+        <Text style={styles.title}>{t("아바타")}</Text>
+      </View>
 
       {/* Points */}
       <View style={styles.pointsContainer}>
@@ -44,8 +49,9 @@ const styles = StyleSheet.create({
     backgroundColor: GREY[50],
   },
   backButton: {
-    width: 40,
-    height: 40,
+    width: 48,
+    height: 48,
+    marginLeft: -4,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -53,11 +59,12 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '500',
     color: GREY[900],
+    textAlign: 'center',
+  },
+  titleContainer: {
     position: 'absolute',
     left: 0,
     right: 0,
-    textAlign: 'center',
-    pointerEvents: 'none',
   },
   pointsContainer: {
     flexDirection: 'row',
@@ -66,7 +73,7 @@ const styles = StyleSheet.create({
   },
   pointsText: {
     fontSize: 14,
-    fontWeight: '600',
+    ...getNumberFontStyle('600'),
     color: GREY[900],
   },
 });

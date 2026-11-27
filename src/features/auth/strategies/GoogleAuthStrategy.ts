@@ -1,3 +1,4 @@
+import { t } from '~/i18n';
 import {
   GoogleSignin,
   statusCodes
@@ -36,7 +37,7 @@ export class GoogleAuthStrategy implements AuthProviderStrategy {
 
     if (!googleServerClientId) {
       throw AuthError.unavailable(
-        'Google 로그인 설정이 누락되었습니다. 앱을 최신 상태로 업데이트한 뒤 다시 시도해주세요.'
+        t("Google 로그인 설정이 누락되었습니다. 앱을 최신 상태로 업데이트한 뒤 다시 시도해주세요.")
       );
     }
 
@@ -51,6 +52,10 @@ export class GoogleAuthStrategy implements AuthProviderStrategy {
     try {
       await GoogleSignin.hasPlayServices();
       const userInfo = await GoogleSignin.signIn();
+
+      if (userInfo.type === 'cancelled') {
+        throw AuthError.cancelled();
+      }
 
       if (userInfo.data?.serverAuthCode) {
         console.log('Google Sign-In 성공');
@@ -75,7 +80,7 @@ export class GoogleAuthStrategy implements AuthProviderStrategy {
       } else if (error.code === statusCodes.IN_PROGRESS) {
         throw AuthError.inProgress();
       } else {
-        console.error('Google Sign-In Error:', error);
+        console.error('Google Sign-In Error:');
         throw AuthError.unknown(error.message || 'Unknown error');
       }
     }
@@ -89,8 +94,8 @@ export class GoogleAuthStrategy implements AuthProviderStrategy {
     try {
       await GoogleSignin.signOut();
       console.log('✅ [GoogleAuthStrategy] Google Sign-Out 완료');
-    } catch (error) {
-      console.error('❌ [GoogleAuthStrategy] Google Sign-Out 실패:', error);
+    } catch {
+      console.error('❌ [GoogleAuthStrategy] Google Sign-Out 실패:');
       // 실패해도 앱 로그아웃은 진행되어야 하므로 에러를 throw하지 않음
     }
   }

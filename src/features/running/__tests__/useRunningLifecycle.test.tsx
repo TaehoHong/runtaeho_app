@@ -1,14 +1,13 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { offlineStorageService } from '../services/OfflineStorageService';
 import { act, renderHook } from '@testing-library/react-native';
 import type { MutableRefObject } from 'react';
 import { RunningState, useAppStore } from '~/stores/app/appStore';
 import { resetAllStores } from '~/test-utils/resetState';
 import { useRunningLifecycle } from '~/features/running/viewmodels/hooks/useRunningLifecycle';
-import {
-  DEFAULT_RUNNING_STATS,
-  type RunningStats,
-  type UseRunningLifecycleProps,
-} from '~/features/running/viewmodels/hooks/types';
+import { DEFAULT_RUNNING_STATS, type RunningStats, type UseRunningLifecycleProps } from '~/features/running/viewmodels/hooks/types';
 import type { RunningRecord, RunningRecordItem } from '~/features/running/models';
+import { useUserStore } from '~/stores/user/userStore';
 
 const mockCheckRequiredPermissions = jest.fn();
 const mockStartRunningMutation = jest.fn();
@@ -20,8 +19,6 @@ const mockPedometerGetCurrentSteps = jest.fn();
 const mockPedometerGetCurrentCadence = jest.fn();
 const mockPedometerGetCadenceSnapshot = jest.fn();
 const mockPedometerGetFinalCadence = jest.fn();
-const mockOfflineAddPendingUpload = jest.fn();
-const mockOfflineAddPendingSegmentUpload = jest.fn();
 const mockBackgroundClearData = jest.fn();
 const mockBackgroundStopTracking = jest.fn();
 const mockBackgroundPauseTracking = jest.fn();
@@ -34,7 +31,7 @@ const mockSaveRunningRecordItems = jest.fn();
 jest.mock('~/services/PermissionManager', () => ({
   permissionManager: {
     checkRequiredPermissions: (...args: unknown[]) => mockCheckRequiredPermissions(...args),
-    getMissingPermissionsMessage: () => 'missing permissions',
+    getMissingPermissionsMessage: () => 'Required permissions missing',
   },
 }));
 
@@ -63,17 +60,12 @@ jest.mock('~/features/running/services/sensors/PedometerService', () => ({
   pedometerService: {
     startTracking: (...args: unknown[]) => mockPedometerStartTracking(...args),
     stopTracking: (...args: unknown[]) => mockPedometerStopTracking(...args),
+    pauseTracking: jest.fn(),
+    resumeTracking: jest.fn(),
     getCurrentSteps: (...args: unknown[]) => mockPedometerGetCurrentSteps(...args),
     getCurrentCadence: (...args: unknown[]) => mockPedometerGetCurrentCadence(...args),
     getCadenceSnapshot: (...args: unknown[]) => mockPedometerGetCadenceSnapshot(...args),
     getFinalCadence: (...args: unknown[]) => mockPedometerGetFinalCadence(...args),
-  },
-}));
-
-jest.mock('~/features/running/services/OfflineStorageService', () => ({
-  offlineStorageService: {
-    addPendingUpload: (...args: unknown[]) => mockOfflineAddPendingUpload(...args),
-    addPendingSegmentUpload: (...args: unknown[]) => mockOfflineAddPendingSegmentUpload(...args),
   },
 }));
 
@@ -119,14 +111,15 @@ const buildHookProps = (overrides?: {
   stopGpsDistance?: number;
   segmentItems?: RunningRecordItem[];
   paceSnapshots?: { timestamp: number; distance: number }[];
-  useBackgroundMode?: boolean;
+  pauseGpsTracking?: () => void;
+  resumeGpsTracking?: () => void;
 }) => {
   const startGpsTracking = jest.fn().mockResolvedValue(undefined);
   const stopGpsTracking = jest
     .fn()
     .mockResolvedValue({ distance: overrides?.stopGpsDistance ?? 5, locations: [] as never[] });
-  const pauseGpsTracking = jest.fn();
-  const resumeGpsTracking = jest.fn();
+  const pauseGpsTracking = overrides?.pauseGpsTracking ?? jest.fn();
+  const resumeGpsTracking = overrides?.resumeGpsTracking ?? jest.fn();
   const resetGpsTracking = jest.fn();
   const resetStats = jest.fn();
   const setStats = jest.fn();
@@ -178,9 +171,11 @@ const buildHookProps = (overrides?: {
 };
 
 describe('useRunningLifecycle', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await AsyncStorage.clear();
     jest.clearAllMocks();
     resetAllStores();
+    useUserStore.setState({ currentUser: { id: 7, nickname: 'runner', userAccounts: [], level: 1, createdAt: new Date(0) } });
     useAppStore.getState().setRunningState(RunningState.Stopped);
     mockPedometerGetCurrentSteps.mockReturnValue(0);
     mockPedometerGetCurrentCadence.mockReturnValue(0);
@@ -203,7 +198,6 @@ describe('useRunningLifecycle', () => {
       canStartRunning: true,
       hasAllPermissions: true,
       location: true,
-      locationBackground: true,
       motion: true,
     });
     mockStartRunningMutation.mockResolvedValue(record);
@@ -211,12 +205,10 @@ describe('useRunningLifecycle', () => {
     const { props, mocks } = buildHookProps();
     const { result } = renderHook(() => useRunningLifecycle(props));
 
-    let startedRecord: RunningRecord | null = null;
     await act(async () => {
-      startedRecord = await result.current.startRunning();
+      const startedRecord = await result.current.startRunning();
+      expect(startedRecord.id).toBe(101);
     });
-
-    expect((startedRecord as RunningRecord | null)?.id).toBe(101);
     expect(mocks.startGpsTracking).toHaveBeenCalledWith(101);
     expect(mocks.resetStats).toHaveBeenCalledTimes(1);
     expect(mocks.initializeSegmentTracking).toHaveBeenCalledTimes(1);
@@ -224,14 +216,13 @@ describe('useRunningLifecycle', () => {
     expect(mockLocationStopTracking).not.toHaveBeenCalled();
   });
 
-  it('starts when permission manager allows start and handles unavailable pedometer', async () => {
+  it('rejects missing motion permission without starting GPS', async () => {
     const record = createRunningRecord(102);
     mockCheckRequiredPermissions.mockResolvedValue({
-      canStartRunning: true,
+      canStartRunning: false,
       hasAllPermissions: false,
       location: true,
-      locationBackground: false,
-      motion: true,
+      motion: false,
     });
     mockStartRunningMutation.mockResolvedValue(record);
     mockPedometerStartTracking.mockRejectedValue(new Error('pedometer-unavailable'));
@@ -239,35 +230,48 @@ describe('useRunningLifecycle', () => {
     const { props, mocks } = buildHookProps();
     const { result } = renderHook(() => useRunningLifecycle(props));
 
-    let startError: unknown;
     await act(async () => {
-      try {
-        await result.current.startRunning();
-      } catch (error) {
-        startError = error;
-      }
+      await expect(result.current.startRunning()).rejects.toThrow('Required permissions missing');
     });
 
-    expect(startError).toEqual(new Error('pedometer-unavailable'));
-    expect(mocks.startGpsTracking).toHaveBeenCalledWith(102);
+    expect(mocks.startGpsTracking).not.toHaveBeenCalled();
+    expect(mocks.resetStats).not.toHaveBeenCalled();
     expect(mocks.resetGpsTracking).toHaveBeenCalledTimes(1);
     expect(mockPedometerStopTracking).toHaveBeenCalledTimes(1);
     expect(useAppStore.getState().runningState).toBe(RunningState.Stopped);
   });
 
-  it('throws and performs cleanup when permission check blocks start', async () => {
+  it('rejects sensor startup failure and returns to Stopped after GPS cleanup', async () => {
+    mockCheckRequiredPermissions.mockResolvedValue({ canStartRunning: true, hasAllPermissions: true });
+    mockStartRunningMutation.mockResolvedValue(createRunningRecord(102));
+    mockPedometerStartTracking.mockRejectedValue(new Error('pedometer-unavailable'));
+    const { props, mocks } = buildHookProps();
+    const { result } = renderHook(() => useRunningLifecycle(props));
+    await act(async () => {
+      await expect(result.current.startRunning()).rejects.toThrow('pedometer-unavailable');
+    });
+    expect(mocks.startGpsTracking).toHaveBeenCalledWith(102);
+    expect(mocks.resetGpsTracking).toHaveBeenCalledTimes(1);
+    expect(mockPedometerStopTracking).toHaveBeenCalledTimes(1);
+    expect(mocks.resetStats).not.toHaveBeenCalled();
+    expect(useAppStore.getState().runningState).toBe(RunningState.Stopped);
+    expect(result.current.currentRecord).toBeNull();
+  });
+
+  it('rejects denied location permission and performs cleanup when start fails', async () => {
     mockCheckRequiredPermissions.mockResolvedValue({
       canStartRunning: false,
       hasAllPermissions: false,
       location: false,
-      locationBackground: false,
       motion: true,
     });
 
     const { props, mocks } = buildHookProps();
     const { result } = renderHook(() => useRunningLifecycle(props));
 
-    await expect(result.current.startRunning()).rejects.toThrow('missing permissions');
+    await act(async () => {
+      await expect(result.current.startRunning()).rejects.toThrow('Required permissions missing');
+    });
     expect(mockStartRunningMutation).not.toHaveBeenCalled();
     expect(mocks.startGpsTracking).not.toHaveBeenCalled();
     expect(mocks.resetGpsTracking).toHaveBeenCalledTimes(1);
@@ -301,13 +305,16 @@ describe('useRunningLifecycle', () => {
     dateNowSpy.mockRestore();
   });
 
-  it('pauses and resumes through injected GPS tracking actions', () => {
+  it('delegates to injected background tracking pause and resume callbacks', () => {
     const dateNowSpy = jest
       .spyOn(Date, 'now')
       .mockReturnValueOnce(1000)
       .mockReturnValueOnce(5000);
 
-    const { props, mocks } = buildHookProps({ useBackgroundMode: true });
+    const { props, mocks } = buildHookProps({
+      pauseGpsTracking: mockBackgroundPauseTracking,
+      resumeGpsTracking: mockBackgroundResumeTracking,
+    });
     const { result } = renderHook(() => useRunningLifecycle(props));
 
     act(() => {
@@ -315,7 +322,6 @@ describe('useRunningLifecycle', () => {
     });
 
     expect(mocks.pauseGpsTracking).toHaveBeenCalledTimes(1);
-    expect(mockBackgroundPauseTracking).not.toHaveBeenCalled();
     expect(mockLocationPauseTracking).not.toHaveBeenCalled();
     expect(useAppStore.getState().runningState).toBe(RunningState.Paused);
 
@@ -324,7 +330,6 @@ describe('useRunningLifecycle', () => {
     });
 
     expect(mocks.resumeGpsTracking).toHaveBeenCalledTimes(1);
-    expect(mockBackgroundResumeTracking).not.toHaveBeenCalled();
     expect(mockLocationResumeTracking).not.toHaveBeenCalled();
     expect(useAppStore.getState().runningState).toBe(RunningState.Running);
 
@@ -337,7 +342,6 @@ describe('useRunningLifecycle', () => {
       canStartRunning: true,
       hasAllPermissions: true,
       location: true,
-      locationBackground: true,
       motion: true,
     });
     mockStartRunningMutation.mockResolvedValue(record);
@@ -359,7 +363,7 @@ describe('useRunningLifecycle', () => {
     expect(mocks.stopGpsTracking).toHaveBeenCalledTimes(1);
     expect(mockEndRunningMutation).not.toHaveBeenCalled();
     expect(mockSaveRunningRecordItems).not.toHaveBeenCalled();
-    expect(mockOfflineAddPendingUpload).not.toHaveBeenCalled();
+    expect(await offlineStorageService.getPendingCount()).toBe(0);
     expect(mockBackgroundClearData).toHaveBeenCalledTimes(1);
     expect(useAppStore.getState().runningState).toBe(RunningState.Finished);
   });
@@ -392,7 +396,6 @@ describe('useRunningLifecycle', () => {
       canStartRunning: true,
       hasAllPermissions: true,
       location: true,
-      locationBackground: true,
       motion: true,
     });
     mockStartRunningMutation.mockResolvedValue(record);
@@ -424,7 +427,7 @@ describe('useRunningLifecycle', () => {
     expect((endResult as { id: number }).id).toBe(303);
     expect(mockEndRunningMutation).toHaveBeenCalledTimes(1);
     expect(mockSaveRunningRecordItems).toHaveBeenCalledTimes(1);
-    expect(mockOfflineAddPendingUpload).not.toHaveBeenCalled();
+    expect(await offlineStorageService.getPendingCount()).toBe(0);
     expect(mockBackgroundClearData).toHaveBeenCalledTimes(1);
     expect(useAppStore.getState().runningState).toBe(RunningState.Finished);
     expect(mocks.finalizeCurrentSegment).toHaveBeenCalledTimes(1);
@@ -436,7 +439,6 @@ describe('useRunningLifecycle', () => {
       canStartRunning: true,
       hasAllPermissions: true,
       location: true,
-      locationBackground: true,
       motion: true,
     });
     mockStartRunningMutation.mockResolvedValue(record);
@@ -454,7 +456,7 @@ describe('useRunningLifecycle', () => {
       expect(endResult).toBeNull();
     });
 
-    expect(mockOfflineAddPendingUpload).toHaveBeenCalledTimes(1);
+    expect(await offlineStorageService.getPendingCount()).toBe(1);
     expect(useAppStore.getState().runningState).toBe(RunningState.Finished);
     expect(mockSaveRunningRecordItems).not.toHaveBeenCalled();
   });
@@ -465,7 +467,6 @@ describe('useRunningLifecycle', () => {
       canStartRunning: true,
       hasAllPermissions: true,
       location: true,
-      locationBackground: true,
       motion: true,
     });
     mockStartRunningMutation.mockResolvedValue(record);
@@ -500,7 +501,8 @@ describe('useRunningLifecycle', () => {
     expect(mockEndRunningMutation).toHaveBeenCalledWith(
       expect.objectContaining({
         cadence: 0,
-      })
+      }),
+      expect.objectContaining({ generation: expect.any(Number), userId: 7 })
     );
   });
 
@@ -510,7 +512,6 @@ describe('useRunningLifecycle', () => {
       canStartRunning: true,
       hasAllPermissions: true,
       location: true,
-      locationBackground: true,
       motion: true,
     });
     mockStartRunningMutation.mockResolvedValue(record);
@@ -545,7 +546,8 @@ describe('useRunningLifecycle', () => {
     expect(mockEndRunningMutation).toHaveBeenCalledWith(
       expect.objectContaining({
         cadence: 172,
-      })
+      }),
+      expect.objectContaining({ generation: expect.any(Number), userId: 7 })
     );
   });
 
@@ -555,7 +557,6 @@ describe('useRunningLifecycle', () => {
       canStartRunning: true,
       hasAllPermissions: true,
       location: true,
-      locationBackground: true,
       motion: true,
     });
     mockStartRunningMutation.mockResolvedValue(record);
@@ -568,8 +569,11 @@ describe('useRunningLifecycle', () => {
       await result.current.startRunning();
     });
 
-    await expect(result.current.endRunning()).rejects.toThrow('stop-gps-failed');
-    expect(mocks.resetGpsTracking).toHaveBeenCalled();
+    await act(async () => {
+      await expect(result.current.endRunning()).rejects.toThrow('stop-gps-failed');
+    });
+    expect(mocks.pauseGpsTracking).toHaveBeenCalledTimes(1);
+    expect(useAppStore.getState().runningState).toBe(RunningState.Paused);
     expect(mockPedometerStopTracking).toHaveBeenCalled();
   });
 
@@ -579,7 +583,6 @@ describe('useRunningLifecycle', () => {
       canStartRunning: true,
       hasAllPermissions: true,
       location: true,
-      locationBackground: true,
       motion: true,
     });
     mockStartRunningMutation.mockResolvedValue(record);
@@ -612,7 +615,6 @@ describe('useRunningLifecycle', () => {
       canStartRunning: true,
       hasAllPermissions: true,
       location: true,
-      locationBackground: true,
       motion: true,
     });
     mockStartRunningMutation.mockResolvedValue(record);
@@ -643,7 +645,6 @@ describe('useRunningLifecycle', () => {
       canStartRunning: true,
       hasAllPermissions: true,
       location: true,
-      locationBackground: true,
       motion: true,
     });
     mockStartRunningMutation.mockResolvedValue(record);

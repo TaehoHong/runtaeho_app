@@ -6,11 +6,19 @@
 import { apiClient } from '../../../services/api/client';
 import { API_ENDPOINTS } from '../../../services/api/config';
 import type { CurrentLeague, LeagueResult } from '../models';
+import type { SessionSnapshot } from '~/features/auth/stores/authStore';
 
 /**
  * League API Service
  */
 export const leagueService = {
+  getResult: async (participantId: number): Promise<LeagueResult> => {
+    const { data } = await apiClient.get<LeagueResult>(`/league/results/${participantId}`);
+    return data;
+  },
+  confirmResultById: async (participantId: number): Promise<void> => {
+    await apiClient.post(`/league/results/${participantId}/confirm`);
+  },
   /**
    * 현재 리그 정보 조회
    * GET /api/v1/league/current
@@ -35,9 +43,10 @@ export const leagueService = {
    * GET /api/v1/league/result
    * @returns 미확인 결과가 없으면 null
    */
-  getUncheckedResult: async (): Promise<LeagueResult | null> => {
+  getUncheckedResult: async (sessionSnapshot?: SessionSnapshot): Promise<LeagueResult | null> => {
     const { data } = await apiClient.get<LeagueResult | null>(
-      API_ENDPOINTS.LEAGUE.RESULT
+      API_ENDPOINTS.LEAGUE.RESULT,
+      sessionSnapshot ? { sessionSnapshot } : undefined
     );
     return data;
   },

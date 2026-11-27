@@ -1,3 +1,4 @@
+import { useAppTranslation } from '~/i18n';
 /**
  * League Main Screen
  * 리그 메인 화면
@@ -10,14 +11,16 @@
  * - 미확인 결과 체크 후 결과 화면으로 리다이렉트
  */
 
-import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect } from 'react';
+import { ActivityIndicator, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { NativeText as Text } from '~/shared/components/typography';
 import { TopScreenSafeAreaView } from '~/shared/components';
 import { GREY, PRIMARY } from '~/shared/styles';
 import { useLeagueCheckStore } from '~/stores';
 import { useAppStore } from '~/stores/app/appStore';
 import { useLeagueCheck } from '../hooks';
+import { useLeagueResultNavigation } from '../hooks/useLeagueResultNavigation';
 import { useLeagueViewModel } from '../viewmodels';
 import { LeagueHeader } from './components/LeagueHeader';
 import { LeagueNotJoinedView } from './components/LeagueNotJoinedView';
@@ -25,33 +28,17 @@ import { MyRankCard } from './components/MyRankCard';
 import { RankingSection } from './components/RankingSection';
 
 export const LeagueView = () => {
-  const router = useRouter();
-  const [hasCheckedResult, setHasCheckedResult] = useState(false);
+  const t = useAppTranslation();
+  const { fontScale } = useWindowDimensions();
+  const expanded = fontScale > 1.3;
+  useLeagueResultNavigation();
 
   // 이전 리그 순위 (애니메이션용) - running-finished에서 설정됨
   const previousLeagueRank = useAppStore((state) => state.previousLeagueRank);
   const setPreviousLeagueRank = useAppStore((state) => state.setPreviousLeagueRank);
 
-  // 미확인 결과 (Single Point of Truth: AuthProvider에서 API 호출, Store에서 상태 참조)
-  const pendingResult = useLeagueCheckStore((state) => state.pendingResult);
-  const clearPendingResult = useLeagueCheckStore((state) => state.clearPendingResult);
-
   // 리그 결과 체크 함수
   const { checkUncheckedLeagueResult } = useLeagueCheck();
-
-  // 미확인 결과가 있으면 결과 화면으로 리다이렉트
-  useEffect(() => {
-    if (pendingResult && !hasCheckedResult) {
-      setHasCheckedResult(true);
-      router.push({
-        pathname: '/league/result' as const,
-        params: { resultData: JSON.stringify(pendingResult) },
-      } as any);
-      clearPendingResult();
-    } else if (!pendingResult && !hasCheckedResult) {
-      setHasCheckedResult(true);
-    }
-  }, [pendingResult, hasCheckedResult, router, clearPendingResult]);
 
   const {
     formattedData,
@@ -95,7 +82,7 @@ export const LeagueView = () => {
       return (
         <View style={styles.centerContainer}>
           <ActivityIndicator size="large" color={PRIMARY[600]} />
-          <Text style={styles.loadingText}>리그 정보를 불러오는 중...</Text>
+          <Text style={styles.loadingText}>{t("리그 정보를 불러오는 중...")}</Text>
         </View>
       );
     }
@@ -104,9 +91,9 @@ export const LeagueView = () => {
     if (hasError && !hasValidData) {
       return (
         <View style={styles.centerContainer}>
-          <Text style={styles.errorText}>데이터를 불러올 수 없습니다</Text>
+          <Text style={styles.errorText}>{t("데이터를 불러올 수 없습니다")}</Text>
           <Text style={styles.errorSubText}>
-            {error?.message || '네트워크를 확인해주세요'}
+            {error?.message || t("네트워크를 확인해주세요")}
           </Text>
         </View>
       );
@@ -119,10 +106,10 @@ export const LeagueView = () => {
 
     // 정상 데이터
     if (formattedData) {
-      return (
+      const summary = (
         <>
           {/* 상단: 티어 정보 */}
-          <LeagueHeader tierType={formattedData.tierType} />
+          <LeagueHeader tierType={formattedData.tierType} expanded={expanded} />
 
           {/* 내 순위 카드 */}
           <MyRankCard
@@ -133,14 +120,21 @@ export const LeagueView = () => {
             relegationCutRank={formattedData.relegationCutRank}
             promotionStatus={formattedData.promotionStatus}
             progressPosition={formattedData.progressPosition}
+            expanded={expanded}
           />
+        </>
+      );
 
+      return (
+        <>
+          {!expanded && summary}
           {/* 순위표 (스크롤 가능 영역) */}
           <RankingSection
             participants={formattedData.participants}
             previousRank={previousLeagueRank ?? undefined}
             isRefreshing={isRefreshing}
             onRefresh={handleRefresh}
+            pageHeader={expanded ? summary : undefined}
           />
         </>
       );

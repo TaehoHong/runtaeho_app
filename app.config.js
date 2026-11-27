@@ -1,69 +1,73 @@
 // Environment-specific configuration
-// .env.local (로컬 개발), .env.dev (개발 서버), .env.prod (운영)
+// 앱 프로파일은 app-profiles.json, 서버 값은 app-profile.cjs에서 선택한다.
 const ENV = process.env.EXPO_PUBLIC_ENV || 'local';
+const { getProfile } = require('./scripts/app-profile.cjs');
+const profile = getProfile(ENV);
 
-// Version configuration from local package.json
+// Platform app versions and OTA compatibility are independent of the npm package version.
 const packageJson = require('./package.json');
-const appVersion = packageJson.version;
-const runtimeVersion = packageJson.config.runtimeVersion;
+const appVersions = require('./scripts/app-versions.json');
+const targetPlatform = process.env.RUNTAEHO_PLATFORM;
+if (targetPlatform && !['ios', 'android'].includes(targetPlatform)) {
+  throw new Error('RUNTAEHO_PLATFORM은 ios 또는 android여야 한다.');
+}
+const appVersion = targetPlatform ? appVersions[targetPlatform].version : packageJson.version;
 const googleMapsAndroidApiKey =
   process.env.EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_API_KEY ||
   process.env.GOOGLE_MAPS_ANDROID_API_KEY;
 
 export default {
   expo: {
-    name: ENV === 'production' ? 'RunTaeho' : `RunTaeho (${ENV})`,
+    name: profile.name,
     slug: "runtaeho",
     version: appVersion,
     orientation: "portrait",
     icon: "./assets/images/icon.png",
-    scheme: "runtaeho",
+    scheme: profile.scheme,
     userInterfaceStyle: "automatic",
-    newArchEnabled: true,
     assetBundlePatterns: ["**/*"],
     // EAS Update 설정
     updates: {
-      enabled: true,
+      enabled: ENV !== 'local',
       checkAutomatically: "ON_LOAD",
       fallbackToCacheTimeout: 0,
       url: "https://u.expo.dev/daaffe2d-52cf-427d-ad87-2b05cde55f58",
+      requestHeaders: { 'expo-channel-name': profile.channel },
     },
-    runtimeVersion: runtimeVersion,
     ios: {
+      version: appVersions.ios.version,
+      runtimeVersion: appVersions.ios.runtimeVersion,
       icon: "./assets/images/icon.png",
       supportsTablet: true,
-      bundleIdentifier: ENV === 'production'
-        ? "com.runtaeho.runtaeho"
-        : `com.runtaeho.runtaeho.${ENV}`,
+      bundleIdentifier: profile.applicationId,
       usesAppleSignIn: true,
       appleTeamId: "3F893P33SC",
       infoPlist: {
+        CFBundleLocalizations: ["ko", "ja"],
         NSLocationWhenInUseUsageDescription: "RunTaeho는 러닝 중 실시간으로 GPS 경로를 추적하고, 이동 거리와 페이스를 계산합니다.",
-        NSLocationAlwaysAndWhenInUseUsageDescription: "RunTaeho는 백그라운드에서도 러닝을 중단 없이 기록하기 위해 위치 접근이 필요합니다. 앱이 백그라운드 상태에서도 러닝 경로, 이동 거리, 페이스가 정확하게 기록됩니다.",
-        NSLocationAlwaysUsageDescription: "RunTaeho는 백그라운드에서도 러닝을 중단 없이 기록하기 위해 위치 접근이 필요합니다. 앱이 백그라운드 상태에서도 러닝 경로, 이동 거리, 페이스가 정확하게 기록됩니다.",
         NSMotionUsageDescription: "걸음 수 측정 및 러닝 페이스 분석을 위해 동작 및 피트니스 데이터를 사용합니다.",
+        NSSupportsLiveActivities: true,
         UIBackgroundModes: ["location"],
-        GIDClientID: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID
+        GIDClientID: profile.iosClientId
       }
     },
     android: {
+      version: appVersions.android.version,
+      runtimeVersion: appVersions.android.runtimeVersion,
       adaptiveIcon: {
         foregroundImage: "./assets/images/icon.png"
       },
-      edgeToEdgeEnabled: true,
       predictiveBackGestureEnabled: false,
-      // 개발 환경에서 HTTP (localhost) 요청 허용
-      usesCleartextTraffic: ENV !== 'production',
-      package: ENV === 'production'
-        ? "com.runtaeho.runtaeho"
-        : `com.runtaeho.runtaeho`,
+      package: profile.applicationId,
+      googleServicesFile: './android/app/google-services.json',
       permissions: [
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION",
-        "ACCESS_BACKGROUND_LOCATION", // 백그라운드 위치 추적
         "ACTIVITY_RECOGNITION", // 동작 및 피트니스 (걸음 수)
         "FOREGROUND_SERVICE",
-        "FOREGROUND_SERVICE_LOCATION" // Foreground Service (위치)
+        "FOREGROUND_SERVICE_LOCATION", // Foreground Service (위치)
+        "POST_NOTIFICATIONS",
+        "POST_PROMOTED_NOTIFICATIONS"
       ],
       ...(googleMapsAndroidApiKey
         ? {
@@ -80,6 +84,7 @@ export default {
       favicon: "./assets/images/favicon.png"
     },
     plugins: [
+      "expo-notifications",
       "expo-router",
       [
         "expo-image-picker",
@@ -91,11 +96,11 @@ export default {
       [
         "expo-location",
         {
-          locationAlwaysAndWhenInUsePermission: "RunTaeho는 백그라운드에서도 러닝을 중단 없이 기록하기 위해 위치 접근이 필요합니다. 앱이 백그라운드 상태에서도 러닝 경로, 이동 거리, 페이스가 정확하게 기록됩니다.",
-          locationAlwaysPermission: "RunTaeho는 백그라운드에서도 러닝을 중단 없이 기록하기 위해 위치 접근이 필요합니다. 앱이 백그라운드 상태에서도 러닝 경로, 이동 거리, 페이스가 정확하게 기록됩니다.",
+          locationAlwaysAndWhenInUsePermission: false,
+          locationAlwaysPermission: false,
           locationWhenInUsePermission: "RunTaeho는 러닝 중 실시간으로 GPS 경로를 추적하고, 이동 거리와 페이스를 계산합니다. 예를 들어, 5km 러닝 시 정확한 경로와 거리, 평균 페이스가 기록됩니다.",
           isIosBackgroundLocationEnabled: true,
-          isAndroidBackgroundLocationEnabled: true,
+          isAndroidBackgroundLocationEnabled: false,
           isAndroidForegroundServiceEnabled: true
         }
       ],
@@ -110,21 +115,37 @@ export default {
         {
           image: "./assets/images/splash.png",
           resizeMode: "cover",
-          backgroundColor: "#F5F5F5"
+          backgroundColor: "#F5F5F5",
+          android: {
+            image: "./assets/images/splash-android.png",
+            imageWidth: 160,
+            resizeMode: "contain",
+            backgroundColor: "#00AF1F",
+            dark: { backgroundColor: "#00AF1F" }
+          }
         }
       ],
       [
         "@react-native-google-signin/google-signin",
         {
-          iosUrlScheme: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ?
-            `com.googleusercontent.apps.${process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID.split('-')[0]}-${process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID.split('-')[1]}` :
-            "com.googleusercontent.apps.322350985432-ilfhl51v50rtvgn0hho7tiui5e8km5en"
+          iosUrlScheme: profile.iosClientId.split('.').reverse().join('.')
         }
       ],
       [
-        "expo-asset",
+        "expo-font",
         {
-          "assets": ["./assets/fonts"]
+          fonts: [
+            "./assets/fonts/Cafe24PROUP.ttf",
+            "./assets/fonts/Pretendard-Black.ttf",
+            "./assets/fonts/Pretendard-Bold.ttf",
+            "./assets/fonts/Pretendard-ExtraBold.ttf",
+            "./assets/fonts/Pretendard-ExtraLight.ttf",
+            "./assets/fonts/Pretendard-Light.ttf",
+            "./assets/fonts/Pretendard-Medium.ttf",
+            "./assets/fonts/Pretendard-Regular.ttf",
+            "./assets/fonts/Pretendard-SemiBold.ttf",
+            "./assets/fonts/Pretendard-Thin.ttf"
+          ]
         }
       ],
       [
@@ -132,7 +153,7 @@ export default {
         {
           "url": "https://sentry.io/",
           "project": "runtaeho",
-          "organization": "runtaeho"
+          "organization": "runtaeho-i9"
         }
       ]
     ],
@@ -144,9 +165,9 @@ export default {
       // 앱에서 접근 가능한 환경변수
       env: ENV,
       apiBaseUrl: process.env.EXPO_PUBLIC_API_BASE_URL,
-      googleIosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID,
+      googleIosClientId: profile.iosClientId,
       googleServerClientId: process.env.EXPO_PUBLIC_GOOGLE_SERVER_CLIENT_ID,
-      googleAndroidClientId: process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID,
+      googleAndroidClientId: profile.androidClientId,
       enableDebug: process.env.EXPO_PUBLIC_ENABLE_DEBUG === 'true',
       enableLogging: process.env.EXPO_PUBLIC_ENABLE_LOGGING === 'true',
       eas: {

@@ -1,3 +1,4 @@
+import { t, useAppLanguage } from '~/i18n';
 /**
  * Statistics Main Screen
  * Figma 디자인: #2_메인페이지_기존유저_월단위화면 기반
@@ -11,7 +12,7 @@
  */
 
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { Period, PeriodDirection, calculateNextReferenceDate } from '../models';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,12 +24,18 @@ import { StatisticsSummaryCard } from './components/StatisticsSummaryCard';
 import { StatisticsErrorBoundary } from './components/StatisticsErrorBoundary';
 import { PRIMARY, GREY } from '~/shared/styles';
 import { getMainTabBarScrollContentPaddingBottom } from '~/shared/utils/safeAreaPolicy';
-import { healthImportService } from '~/features/healthImport/services/healthImportService';
+import { healthImportService, HealthImportPartialSyncError } from '~/features/healthImport/services/healthImportService';
+import { showHealthImportRejections } from '~/features/healthImport/services/showHealthImportRejections';
+import { SessionSupersededError } from '~/utils/storage/errors';
+import { getRunningRejectionCode } from '~/features/running/services/runningRejection';
 
 export const StatisticsView = () => {
+  useAppLanguage();
   const [selectedPeriod, setSelectedPeriod] = useState<Period>(Period.MONTH);
   const [referenceDate, setReferenceDate] = useState<Date>(new Date());
+  const [isTrendComparisonEnabled, setIsTrendComparisonEnabled] = useState(true);
   const insets = useSafeAreaInsets();
+  const { fontScale } = useWindowDimensions();
 
   const {
     summary,
@@ -59,9 +66,18 @@ export const StatisticsView = () => {
 
   const refreshWithHealthImport = useCallback(async () => {
     try {
-      await healthImportService.sync();
+      const result = await healthImportService.sync();
+      showHealthImportRejections(result);
     } catch (error) {
-      console.warn('⚠️ [STATISTICS_VIEW] Health 기록 동기화 실패', error);
+      if (error instanceof SessionSupersededError) return;
+      if (error instanceof HealthImportPartialSyncError) {
+        if (error.originalError instanceof SessionSupersededError) return;
+        showHealthImportRejections(error);
+      }
+      const syncError = error instanceof HealthImportPartialSyncError ? error.originalError : error;
+      console.warn('⚠️ [STATISTICS_VIEW] Health 기록 동기화 실패', {
+        errorCode: getRunningRejectionCode(syncError) ?? 'health_import_failed',
+      });
     } finally {
       await handleRefresh();
     }
@@ -107,7 +123,7 @@ export const StatisticsView = () => {
       return (
         <View style={styles.centerContainer}>
           <ActivityIndicator size="large" color={PRIMARY[600]} />
-          <Text style={styles.loadingText}>통계를 불러오는 중...</Text>
+          <Text style={styles.loadingText}>{t("통계를 불러오는 중...")}</Text>
         </View>
       );
     }
@@ -116,9 +132,9 @@ export const StatisticsView = () => {
     if (hasError && !hasValidData) {
       return (
         <View style={styles.centerContainer}>
-          <Text style={styles.errorText}>데이터를 불러올 수 없습니다</Text>
+          <Text style={styles.errorText}>{t("데이터를 불러올 수 없습니다")}</Text>
           <Text style={styles.errorSubText}>
-            {error?.message || '네트워크를 확인해주세요'}
+            {error?.message || t("네트워크를 확인해주세요")}
           </Text>
         </View>
       );
@@ -130,25 +146,7 @@ export const StatisticsView = () => {
         {/* 상단: 날짜 필터 탭 */}
         <DateFilterTabs selected={selectedPeriod} onSelect={onPeriodChange} />
 
-        {/* 기간별 차트 (스와이프 가능) */}
-        <SwipeablePeriodChart
-          data={isEmpty ? [] : (formattedChartData || chartData || [])}
-          period={selectedPeriod}
-          isEmpty={isEmpty}
-          referenceDate={referenceDate}
-          onSwipePeriodChange={handleSwipePeriodChange}
-          isInitialLoading={isInitialLoading}
-          isBackgroundFetching={isBackgroundFetching}
-          // 프리페치 데이터 전달
-          prevData={prevChartData}
-          prevReferenceDate={prevReferenceDate}
-          prevIsEmpty={prevIsEmpty}
-          nextData={nextChartData}
-          nextReferenceDate={nextReferenceDate}
-          nextIsEmpty={nextIsEmpty}
-        />
-
-        {/* 통계 요약 카드 */}
+        {/* 선택 기간 총 거리 요약 */}
         {isEmpty ? (
           <StatisticsSummaryCard
             runCount={0}
@@ -165,11 +163,32 @@ export const StatisticsView = () => {
           )
         )}
 
+        {/* 기간별 차트 (스와이프 가능) */}
+        <SwipeablePeriodChart
+          data={isEmpty ? [] : (formattedChartData || chartData || [])}
+          comparisonData={prevChartData}
+          period={selectedPeriod}
+          isEmpty={isEmpty}
+          referenceDate={referenceDate}
+          onSwipePeriodChange={handleSwipePeriodChange}
+          isInitialLoading={isInitialLoading}
+          isBackgroundFetching={isBackgroundFetching}
+          isTrendComparisonEnabled={isTrendComparisonEnabled}
+          onTrendComparisonToggle={setIsTrendComparisonEnabled}
+          // 프리페치 데이터 전달
+          prevData={prevChartData}
+          prevReferenceDate={prevReferenceDate}
+          prevIsEmpty={prevIsEmpty}
+          nextData={nextChartData}
+          nextReferenceDate={nextReferenceDate}
+          nextIsEmpty={nextIsEmpty}
+        />
+
         {/* Empty State 또는 러닝 기록 리스트 */}
         <RunningRecordList
           startDate={currentPeriodRange.startDate}
           endDate={currentPeriodRange.endDate}
-          emptyMessage="선택한 기간에 러닝 기록이 없어요."
+          emptyMessage={t("선택한 기간에 러닝 기록이 없어요.")}
         />
       </>
     );
@@ -182,7 +201,7 @@ export const StatisticsView = () => {
           style={styles.container}
           contentContainerStyle={[
             styles.scrollContent,
-            { paddingBottom: getMainTabBarScrollContentPaddingBottom(insets.bottom) },
+            { paddingBottom: getMainTabBarScrollContentPaddingBottom(insets.bottom, fontScale) },
           ]}
           refreshControl={
             <RefreshControl refreshing={isManualRefreshing} onRefresh={onManualRefresh} />

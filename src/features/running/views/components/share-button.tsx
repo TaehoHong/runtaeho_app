@@ -1,10 +1,12 @@
+import { useAppTranslation } from '~/i18n';
 /**
  * ShareButton Component
  * 러닝 기록 공유 버튼
  */
 
 import React from 'react';
-import { StyleSheet, TouchableOpacity, Text, Platform } from 'react-native';
+import { StyleSheet, TouchableOpacity, Platform } from 'react-native';
+import { NativeText as Text } from '~/shared/components/typography';
 import { Ionicons } from '@expo/vector-icons';
 import { PRIMARY, GREY } from '~/shared/styles';
 
@@ -16,6 +18,7 @@ interface ShareButtonProps {
 }
 
 export const ShareButton: React.FC<ShareButtonProps> = ({ onPress, disabled = false }) => {
+  const t = useAppTranslation();
   return (
     <TouchableOpacity
       style={[styles.button, disabled && styles.buttonDisabled]}
@@ -28,9 +31,7 @@ export const ShareButton: React.FC<ShareButtonProps> = ({ onPress, disabled = fa
         size={18}
         color={disabled ? GREY[400] : PRIMARY[600]}
       />
-      <Text style={[styles.buttonText, disabled && styles.buttonTextDisabled]}>
-        공유하기
-      </Text>
+      <Text style={[styles.buttonText, disabled && styles.buttonTextDisabled]}>{t("공유하기")}</Text>
     </TouchableOpacity>
   );
 };

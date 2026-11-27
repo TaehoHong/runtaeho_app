@@ -1,4 +1,4 @@
-project 'app.xcodeproj'
+project 'app.xcodeproj', 'Debug' => :debug, 'Development' => :release, 'Release' => :release
 
 require File.join(File.dirname(`node --print "require.resolve('expo/package.json')"`), "scripts/autolinking")
 require File.join(File.dirname(`node --print "require.resolve('react-native/package.json')"`), "scripts/react_native_pods")
@@ -6,11 +6,12 @@ require File.join(File.dirname(`node --print "require.resolve('react-native/pack
 require 'json'
 podfile_properties = JSON.parse(File.read(File.join(__dir__, 'Podfile.properties.json'))) rescue {}
 
-ENV['RCT_NEW_ARCH_ENABLED'] ||= '0' if podfile_properties['newArchEnabled'] == 'false'
 ENV['EX_DEV_CLIENT_NETWORK_INSPECTOR'] ||= podfile_properties['EX_DEV_CLIENT_NETWORK_INSPECTOR']
-ENV['RCT_USE_RN_DEP'] ||= '1' if podfile_properties['ios.buildReactNativeFromSource'] != 'true' && podfile_properties['newArchEnabled'] != 'false'
-ENV['RCT_USE_PREBUILT_RNCORE'] ||= '1' if podfile_properties['ios.buildReactNativeFromSource'] != 'true' && podfile_properties['newArchEnabled'] != 'false'
-platform :ios, podfile_properties['ios.deploymentTarget'] || '15.1'
+ENV['RCT_USE_RN_DEP'] = '0'
+ENV['RCT_USE_PREBUILT_RNCORE'] = '0'
+ENV['RCT_HERMES_V1_ENABLED'] = '0'
+ENV['EXPO_USE_PRECOMPILED_MODULES'] = '0'
+platform :ios, podfile_properties['ios.deploymentTarget'] || '16.4'
 
 prepare_react_native_project!
 
@@ -50,5 +51,32 @@ target 'app' do
       :mac_catalyst_enabled => false,
       :ccache_enabled => podfile_properties['apple.ccacheEnabled'] == 'true',
     )
+  end
+end
+
+# Expo recreates this phase during pod install; keep direct Xcode builds on the selected profile.
+post_integrate do |installer|
+  installer.aggregate_targets.map(&:user_project).uniq.each do |project|
+    target = project.targets.find { |item| item.name == 'app' }
+    phase = target&.shell_script_build_phases&.find { |item| item.name == '[Expo] Configure project' }
+    raise 'Expo configure phase is missing for app profile setup' unless phase
+    profile_source = "source \"$PROJECT_DIR/../scripts/xcode-profile.sh\"\n"
+    phase.shell_script = profile_source + phase.shell_script unless phase.shell_script.include?(profile_source)
+    # Archive products live in TARGET_BUILD_DIR; declare the real plist dependency before modifying it.
+    ads_phase = target.shell_script_build_phases.find { |item| item.name == '[CP-User] [RNGoogleMobileAds] Configuration' }
+    raise 'Google Mobile Ads configuration phase is missing' unless ads_phase
+    ads_phase.input_paths = ads_phase.input_paths.map do |path|
+      path.sub('$(BUILT_PRODUCTS_DIR)/$(INFOPLIST_PATH)', '$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)')
+    end
+    ads_phase.shell_script = ads_phase.shell_script.gsub('${BUILT_PRODUCTS_DIR}/${INFOPLIST_PATH}', '${TARGET_BUILD_DIR}/${INFOPLIST_PATH}')
+    # Xcode reads embedded bundles when generating the app plist consumed by the ads phase.
+    target.copy_files_build_phases.each do |phase|
+      next unless ['Embed Watch Content', 'Embed App Extensions'].include?(phase.name)
+      next unless target.build_phases.index(phase) > target.build_phases.index(ads_phase)
+
+      target.build_phases.delete(phase)
+      target.build_phases.insert(target.build_phases.index(ads_phase), phase)
+    end
+    project.save
   end
 end

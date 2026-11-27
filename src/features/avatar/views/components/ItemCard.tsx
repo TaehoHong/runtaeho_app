@@ -4,12 +4,15 @@
  */
 
 import React from 'react';
-import { Dimensions, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import type { Item } from '~/features/avatar';
-import { GRID_LAYOUT, ITEM_OPACITY, ItemStatus } from '~/features/avatar';
+import { GRID_LAYOUT, ItemStatus } from '~/features/avatar';
 import { resolveAvatarItemImage } from '~/features/avatar/utils/avatarItemImageResolver';
+import { BLUE, GREY, PRIMARY } from '~/shared/styles';
+import { useAppTranslation } from '~/i18n';
+import { getNumberFontStyle } from '~/shared/components/typography/fontUtils';
 import { Icon } from '~/shared/components/ui';
-import { GREY, PRIMARY } from '~/shared/styles';
+import { SelectionCheck } from './SelectionCheck';
 
 interface Props {
   item: Item;
@@ -18,54 +21,46 @@ interface Props {
   onPress: () => void;
 }
 
-const screenWidth = Dimensions.get('window').width;
 const totalHorizontalPadding = GRID_LAYOUT.HORIZONTAL_PADDING * 2;
 const totalColumnSpacing = GRID_LAYOUT.ITEM_SPACING * (GRID_LAYOUT.NUM_COLUMNS - 1);
-const cardWidth = (screenWidth - totalHorizontalPadding - totalColumnSpacing) / GRID_LAYOUT.NUM_COLUMNS;
 
 export const AvatarItemCard: React.FC<Props> = ({ item, hairColor, isSelected, onPress }) => {
+  const t = useAppTranslation();
+  const { width } = useWindowDimensions();
+  const cardWidth = (width - totalHorizontalPadding - totalColumnSpacing) / GRID_LAYOUT.NUM_COLUMNS;
   const itemImage = resolveAvatarItemImage(item, hairColor);
-  // 테두리 색상 결정
-  const borderColor = isSelected? PRIMARY[500] : GREY[250];
-
-  // 투명도 결정
-  const opacity = item.status === ItemStatus.NOT_OWNED
-    ? ITEM_OPACITY.NOT_OWNED
-    : ITEM_OPACITY.OWNED;
-
-  const borderWidth = isSelected ? 2 : 1;
-
-  const backgroundColor = isSelected ? PRIMARY[50] : GREY.WHITE;
+  const isEquipped = item.status === ItemStatus.EQUIPPED;
+  const isOwned = isEquipped || item.isOwned;
+  const isPaid = !isOwned && item.point > 0;
+  const borderColor = isEquipped ? BLUE.SECONDARY : isSelected ? PRIMARY[500] : GREY[250];
+  const backgroundColor = !isEquipped && isSelected ? PRIMARY[50] : GREY.WHITE;
+  const label = isEquipped ? t('착용 중')
+    : isOwned ? t('보유') : item.point === 0 ? t('무료') : `${item.point.toLocaleString()} P`;
 
   return (
     <TouchableOpacity
       style={[styles.container, { width: cardWidth }]}
       onPress={onPress}
       activeOpacity={0.7}
+      accessibilityRole="button"
+      accessibilityLabel={`${item.name}, ${label}`}
+      accessibilityState={{ selected: isSelected }}
     >
       <View
-        style={[
-          styles.card,
-          {
-            borderColor,
-            borderWidth,
-            backgroundColor,
-            opacity,
-          },
-        ]}
+        style={[styles.card, { backgroundColor }]}
       >
+        {isEquipped && <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.equippedTint]} />}
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.outline, { borderColor, borderWidth: isEquipped || isSelected ? 2 : 1 }]} />
         {itemImage && (
           <Image source={itemImage} style={styles.image} />
         )}
-
-        {/* 가격 배지 (선택된 미보유 아이템만) */}
-        {isSelected && !item.isOwned && item.point && (
-          <View style={styles.priceBadge}>
-            <Icon name='point' size={14}/>
-            {/* <View style={styles.priceIcon} /> */}
-            <Text style={styles.priceText}>{item.point}</Text>
-          </View>
-        )}
+        {isSelected && <SelectionCheck />}
+      </View>
+      <View style={styles.caption}>
+        {isPaid && <Icon name="point" size={14} />}
+        <Text style={[styles.captionText, (isPaid || isEquipped) && styles.boldText]}>
+          {label}
+        </Text>
       </View>
     </TouchableOpacity>
   );
@@ -73,7 +68,15 @@ export const AvatarItemCard: React.FC<Props> = ({ item, hairColor, isSelected, o
 
 const styles = StyleSheet.create({
   container: {
-    marginBottom: GRID_LAYOUT.ITEM_SPACING,
+    minWidth: 0,
+  },
+  outline: {
+    borderRadius: 14,
+  },
+  equippedTint: {
+    borderRadius: 14,
+    backgroundColor: BLUE.SECONDARY,
+    opacity: 0.1,
   },
   card: {
     aspectRatio: 1,
@@ -87,25 +90,25 @@ const styles = StyleSheet.create({
     height: '60%',
     resizeMode: 'contain',
   },
-  priceBadge: {
-    position: 'absolute',
-    // width:43,
-    height:20,
-    top: 6,
-    right: 5,
+  caption: {
+    alignSelf: 'center',
+    maxWidth: '100%',
+    minHeight: 24,
+    marginTop: 6,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
-    paddingHorizontal: 4,
-    paddingVertical: 1,
-    borderRadius: 24,
-    borderColor: PRIMARY[300],
-    borderWidth: 1,
-    gap: 2,
+    justifyContent: 'center',
+    gap: 3,
   },
-  priceText: {
-    fontSize: 12,
-    fontWeight: '600',
+  captionText: {
+    flexShrink: 1,
+    fontSize: 13,
+    lineHeight: 18,
     color: GREY[900],
+    ...getNumberFontStyle('600'),
+    textAlign: 'center',
+  },
+  boldText: {
+    ...getNumberFontStyle('700'),
   },
 });

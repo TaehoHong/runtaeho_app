@@ -1,3 +1,4 @@
+import { useAppTranslation } from '~/i18n';
 import React from 'react';
 import {
   TouchableOpacity,
@@ -9,13 +10,16 @@ import { PRIMARY } from '~/shared/styles';
 
 interface StartButtonProps {
   onPress: () => void;
+  disabled?: boolean;
   haveRunningRecord: boolean;
 }
 
 export const StartButton: React.FC<StartButtonProps> = ({
   onPress,
-  haveRunningRecord
+  haveRunningRecord,
+  disabled = false
 }) => {
+  const t = useAppTranslation();
   return (
     <LinearGradient
       colors={[PRIMARY[600], '#77FFAD', '#C4FF84']}
@@ -24,11 +28,11 @@ export const StartButton: React.FC<StartButtonProps> = ({
       end={{ x: 1, y: 0.5 }}
       style={styles.gradientBorder}
     >
-      <TouchableOpacity style={styles.button} onPress={onPress}>
-        <Text style={styles.subText}>
-          {haveRunningRecord ? '다시 달려볼까요?' : '한번 달려볼까요?'}
+      <TouchableOpacity style={styles.button} onPress={onPress} disabled={disabled} accessibilityState={{ disabled }}>
+        <Text style={styles.subText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>
+          {haveRunningRecord ? t("다시 달려볼까요?") : t("한번 달려볼까요?")}
         </Text>
-        <Text style={styles.mainText}>START !</Text>
+        <Text style={styles.mainText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>{t("START !")}</Text>
       </TouchableOpacity>
     </LinearGradient>
   );
@@ -37,7 +41,8 @@ export const StartButton: React.FC<StartButtonProps> = ({
 const styles = StyleSheet.create({
   gradientBorder: {
     width: 335,
-    height: 102,
+    maxWidth: '100%',
+    minHeight: 102,
     borderRadius: 8,
     padding: 2,
   },
@@ -48,6 +53,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     gap: 8,
+    paddingVertical: 12,
   },
   subText: {
     fontFamily: 'Pretendard',

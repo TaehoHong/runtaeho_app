@@ -1,19 +1,20 @@
-import { useFocusEffect } from '@react-navigation/native';
+import { doViewportFramesMatch as matchViewportFrames } from '~/features/unity/utils/viewportFrames';
+import { useFocusEffect } from 'expo-router/react-navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import type { View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ViewBounds } from '../../services/shareService';
-import {
-  useCharacterViewportStore,
-  type CharacterViewport,
-  type CharacterViewportFrame,
-} from '~/features/character/viewport/characterViewportStore';
+import { isShareExportViewportSettled } from '../../viewmodels/shareUnitySurfaceReady';
+import type { UnityViewport, UnityViewportFrame } from '~/stores/unity/unityStore';
+import { useUnityStore } from '~/stores/unity/unityStore';
 
 const PREVIEW_CORNER_RADIUS = 16;
 const EXPORT_CORNER_RADIUS = 0;
 const VIEWPORT_MATCH_EPSILON = 2;
 const PREVIEW_VIEWPORT_MAX_STABILIZE_ATTEMPTS = 4;
 const VIEW_MEASUREMENT_TIMEOUT_MS = 120;
+const UNITY_EXPORT_VIEWPORT_TIMEOUT_MS = 1200;
 
 const waitForAnimationFrames = async (frameCount: number = 1): Promise<void> => {
   for (let frame = 0; frame < frameCount; frame += 1) {
@@ -24,10 +25,7 @@ const waitForAnimationFrames = async (frameCount: number = 1): Promise<void> => 
 };
 
 const doViewportFramesMatch = (expected: ViewBounds, actual: ViewBounds): boolean =>
-  Math.abs(expected.x - actual.x) <= VIEWPORT_MATCH_EPSILON
-  && Math.abs(expected.y - actual.y) <= VIEWPORT_MATCH_EPSILON
-  && Math.abs(expected.width - actual.width) <= VIEWPORT_MATCH_EPSILON
-  && Math.abs(expected.height - actual.height) <= VIEWPORT_MATCH_EPSILON;
+  matchViewportFrames(expected, actual, VIEWPORT_MATCH_EPSILON);
 
 interface UseShareExportSurfaceOptions {
   previewRef: RefObject<View | null>;
@@ -45,17 +43,14 @@ interface UseShareExportSurfaceValue {
 }
 
 const doViewportFramesEqual = (
-  left: CharacterViewportFrame,
-  right: CharacterViewportFrame
+  left: UnityViewportFrame,
+  right: UnityViewportFrame
 ): boolean =>
-  Math.abs(left.x - right.x) <= VIEWPORT_MATCH_EPSILON
-  && Math.abs(left.y - right.y) <= VIEWPORT_MATCH_EPSILON
-  && Math.abs(left.width - right.width) <= VIEWPORT_MATCH_EPSILON
-  && Math.abs(left.height - right.height) <= VIEWPORT_MATCH_EPSILON;
+  matchViewportFrames(left, right, VIEWPORT_MATCH_EPSILON);
 
 const doViewportsEqual = (
-  left: CharacterViewport | null,
-  right: CharacterViewport
+  left: UnityViewport | null,
+  right: UnityViewport
 ): boolean =>
   !!left
   && left.owner === right.owner
@@ -66,8 +61,9 @@ export const useShareExportSurface = ({
   previewRef,
   isLoading,
 }: UseShareExportSurfaceOptions): UseShareExportSurfaceValue => {
-  const setActiveViewport = useCharacterViewportStore((state) => state.setActiveViewport);
-  const clearActiveViewport = useCharacterViewportStore((state) => state.clearActiveViewport);
+  const insets = useSafeAreaInsets();
+  const setActiveViewport = useUnityStore((state) => state.setActiveViewport);
+  const clearActiveViewport = useUnityStore((state) => state.clearActiveViewport);
 
   const exportStageRef = useRef<View>(null);
   const exportStageBoundsRef = useRef<ViewBounds | null>(null);
@@ -76,13 +72,13 @@ export const useShareExportSurface = ({
   const currentPreviewScrollYRef = useRef(0);
   const previewMeasuredScrollYRef = useRef(0);
   const previewMeasuredFrameRef = useRef<ViewBounds | null>(null);
-  const lastPublishedViewportRef = useRef<CharacterViewport | null>(null);
+  const lastPublishedViewportRef = useRef<UnityViewport | null>(null);
   const pendingPreviewScrollFrameRef = useRef<number | null>(null);
   const previewViewportSyncTokenRef = useRef(0);
   const [isExportSurfaceVisible, setIsExportSurfaceVisible] = useState(false);
 
   const publishViewport = useCallback((frame: ViewBounds, borderRadius: number) => {
-    const viewport: CharacterViewport = {
+    const viewport: UnityViewport = {
       owner: 'share',
       frame,
       borderRadius,
@@ -244,22 +240,36 @@ export const useShareExportSurface = ({
     });
   }, [syncViewport]);
 
-  const measureExportStageViewport = useCallback(async (): Promise<ViewBounds> => {
-    const frame = await measureViewAsync(exportStageRef);
-    if (!frame) {
-      throw new Error('Export stage bounds are not ready');
-    }
-
-    exportStageBoundsRef.current = frame;
-    publishViewport(frame, EXPORT_CORNER_RADIUS);
-    return frame;
-  }, [measureViewAsync, publishViewport]);
-
   const handleExportStageLayout = useCallback(() => {
     syncExportStageViewport();
     exportStageLayoutResolverRef.current?.();
     exportStageLayoutResolverRef.current = null;
   }, [syncExportStageViewport]);
+
+  const waitForExportViewportRender = useCallback(async () => {
+    const expectedBounds = exportStageBoundsRef.current;
+    if (!expectedBounds) {
+      throw new Error('Export stage bounds are not ready');
+    }
+
+    const startedAt = Date.now();
+
+    while (Date.now() - startedAt < UNITY_EXPORT_VIEWPORT_TIMEOUT_MS) {
+      const renderedViewport = useUnityStore.getState().renderedViewport;
+      if (renderedViewport && isShareExportViewportSettled(expectedBounds, renderedViewport)) {
+        exportStageBoundsRef.current = renderedViewport.frame;
+        return renderedViewport.frame;
+      }
+
+      await waitForAnimationFrames(1);
+    }
+
+    console.warn('[useShareExportSurface] Unity export viewport did not settle before capture', {
+      expectedBounds,
+      renderedViewport: useUnityStore.getState().renderedViewport,
+    });
+    throw new Error('Unity export viewport did not settle before capture');
+  }, []);
 
   const prepareExportSurface = useCallback(async (): Promise<ViewBounds> => {
     isExportSurfaceActiveRef.current = true;
@@ -277,8 +287,9 @@ export const useShareExportSurface = ({
     setIsExportSurfaceVisible(true);
     await layoutReady;
     await waitForAnimationFrames(2);
-    return await measureExportStageViewport();
-  }, [measureExportStageViewport]);
+    syncExportStageViewport();
+    return await waitForExportViewportRender();
+  }, [syncExportStageViewport, waitForExportViewportRender]);
 
   const restorePreviewSurface = useCallback(async () => {
     exportStageLayoutResolverRef.current = null;
@@ -306,7 +317,7 @@ export const useShareExportSurface = ({
 
   useEffect(() => {
     syncPreviewViewport();
-  }, [isLoading, syncPreviewViewport]);
+  }, [isLoading, syncPreviewViewport, insets.top, insets.bottom, insets.left, insets.right]);
 
   useEffect(() => () => {
     previewViewportSyncTokenRef.current += 1;

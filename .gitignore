@@ -72,7 +72,17 @@ app-example
 prepare-native-build.sh
 
 /android/app/release
+/android/app/src/main/assets/modules.json
 .gstack/
 
-# local visual parity captures and reports
+# 로컬 스토어 빌드 산출물 (scripts/deploy-store.sh)
+/build/
+/ios/app-simulator.xcodeproj/
+/ios/app-simulator.xcworkspace/
+/fastlane/report.xml
+/fastlane/README.md
+/firebase-debug.log*
+
+# 로컬 도구 산출물
 artifacts/avatar-js-parity/
+.superpowers/

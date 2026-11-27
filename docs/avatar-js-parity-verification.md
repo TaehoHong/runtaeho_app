@@ -1,5 +1,7 @@
 # Avatar JS Parity Verification
 
+For a screen comparison, use the current `main` UI and the same device and fixture on both builds. The reference frame matrix below measures the SPUM character separately from screen layout. Earlier recordings from the Expo 54 branch use the previous UI. The [replacement inventory](avatar-js-replacement-inventory.md) lists the current engine and screen boundaries.
+
 Referenced section: `/Users/hongtaeho/running/AGENT_TASK_PROMPTS.en.md` - `Mode: Bug Fixing`.
 
 ## Goal

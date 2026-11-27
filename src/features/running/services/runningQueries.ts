@@ -1,3 +1,4 @@
+import { getSessionSnapshot, isSessionCurrent, type SessionSnapshot } from '~/features/auth/stores/authStore';
 /**
  * Running React Query Hooks
  * 기존 runningApi.ts의 RTK Query hooks를 React Query로 마이그레이션
@@ -12,7 +13,8 @@ import {
   type RunningRecordItemResponse,
   type UpdateRunningRecordShoeParams,
 } from './runningService';
-import { useUserStore } from '~/stores/user/userStore';
+import { pointService } from '~/features/point/services/pointService';
+import { completeRunningRecord } from './runningCompletion';
 
 /**
  * 러닝 시작
@@ -21,7 +23,7 @@ export const useStartRunning = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: () => runningService.startRunning(),
+    mutationFn: (session: SessionSnapshot = getSessionSnapshot()) => runningService.startRunning(session),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.running.all });
     },
@@ -32,24 +34,25 @@ export const useStartRunning = () => {
  * 러닝 종료
  * 기존: useEndRunningMutation()
  *
- * 서버 응답의 point는 러닝 완료 후 총 포인트이므로
- * setTotalPoint로 전역 상태를 동기화합니다.
+ * 완료 시점의 포인트와 관련 query를 공통 완료 소유자를 통해 동기화합니다.
  */
 export const useEndRunning = () => {
   const queryClient = useQueryClient();
-  const setTotalPoint = useUserStore((state) => state.setTotalPoint);
 
-  return useMutation({
-    mutationFn: (runningRecord: RunningRecord) => runningService.endRunning(runningRecord),
-    onSuccess: (endRecord) => {
-      // 서버 응답의 총 포인트로 전역 상태 동기화
-      if (endRecord.point !== undefined) {
-        setTotalPoint(endRecord.point);
-        console.log(`💰 [useEndRunning] 포인트 동기화: ${endRecord.point}`);
-      }
-      queryClient.invalidateQueries({ queryKey: queryKeys.running.all });
+  const mutation = useMutation({
+    mutationFn: ({ record, session }: { record: RunningRecord; session: SessionSnapshot }) => runningService.endRunning(record, session),
+    onMutate: () => pointService.captureUserPointRevision(),
+    onSuccess: (endRecord, { session }, pointRevision) => {
+      // The lifecycle awaits this mutation inside the replay lock. Reconciliation
+      // must not keep uploads locked while a point GET or query refetch is pending.
+      void completeRunningRecord(endRecord, session, pointRevision!, queryClient);
     },
   });
+  return {
+    ...mutation,
+    mutateAsync: (record: RunningRecord, session: SessionSnapshot = getSessionSnapshot()) =>
+      mutation.mutateAsync({ record, session }),
+  };
 };
 
 /**
@@ -59,13 +62,19 @@ export const useEndRunning = () => {
 export const useUpdateRunningRecord = () => {
   const queryClient = useQueryClient();
 
-  return useMutation({
-    mutationFn: (runningRecord: RunningRecord) =>
-      runningService.updateRunningRecord(runningRecord),
-    onSuccess: (_, runningRecord) => {
+  const mutation = useMutation({
+    mutationFn: ({ record, session }: { record: RunningRecord; session: SessionSnapshot }) =>
+      runningService.updateRunningRecord(record, session),
+    onSuccess: (_, { record: runningRecord, session }) => {
+      if (!isSessionCurrent(session)) return;
       queryClient.invalidateQueries({ queryKey: [...queryKeys.running.all, runningRecord.id] });
     },
   });
+  return {
+    ...mutation,
+    mutateAsync: (record: RunningRecord, session: SessionSnapshot = getSessionSnapshot()) =>
+      mutation.mutateAsync({ record, session }),
+  };
 };
 
 /**
@@ -143,9 +152,11 @@ export const useInfiniteRunningRecords = (
   return useInfiniteQuery<CursorResult<RunningRecord>>({
     queryKey: queryKeys.running.infinite(params),
     queryFn: ({ pageParam }) =>
-      runningService.loadMoreRecords({
+      runningService.getRunningRecords({
         ...(pageParam !== undefined && { cursor: pageParam as number }),
         size: params.size,
+        ...(params.startDate && { startDate: params.startDate }),
+        ...(params.endDate && { endDate: params.endDate }),
       }),
     initialPageParam: undefined as number | undefined,
     getNextPageParam: (lastPage) => (lastPage.hasNext ? lastPage.cursor : undefined),

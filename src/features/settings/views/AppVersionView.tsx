@@ -1,6 +1,6 @@
+import { useAppTranslation } from '~/i18n';
 import { Ionicons } from '@expo/vector-icons';
 import * as Application from 'expo-application';
-import Constants from 'expo-constants';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import React from 'react';
@@ -8,6 +8,7 @@ import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { TopScreenSafeAreaView } from '~/shared/components';
 import { Text } from '~/shared/components/typography';
 import { GREY } from '~/shared/styles';
+import { systemInfoManager } from '~/shared/utils/SystemInfoManager';
 
 // 앱 아이콘 이미지
 const APP_ICON = require('../../../../assets/images/icon.png');
@@ -16,11 +17,12 @@ const APP_ICON = require('../../../../assets/images/icon.png');
  * 앱 버전 정보 화면
  */
 export const AppVersionView: React.FC = () => {
+  const t = useAppTranslation();
   const router = useRouter();
 
   // 앱 버전 정보
   // OTA 업데이트된 버전 (JS 버전)
-  const appVersion = Constants.expoConfig?.version ?? '1.0.0';
+  const appVersion = systemInfoManager.getAppVersion();
   // 네이티브 빌드 버전 (스토어 버전)
   const nativeVersion = Application.nativeApplicationVersion ?? '1.0.0';
   const buildNumber = Application.nativeBuildVersion ?? '1';
@@ -37,7 +39,7 @@ export const AppVersionView: React.FC = () => {
         <TouchableOpacity onPress={handleBack} style={styles.backButton}>
           <Ionicons name="chevron-back" size={24} color={GREY[900]} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>버전 정보</Text>
+        <Text style={styles.headerTitle}>{t("버전 정보")}</Text>
         <View style={styles.headerRight} />
       </View>
 
@@ -54,8 +56,8 @@ export const AppVersionView: React.FC = () => {
         </View>
 
         {/* 버전 정보 */}
-        <Text style={styles.versionText}>{appVersion} 버전</Text>
-        <Text style={styles.buildText}>스토어 빌드: {nativeVersion} ({buildNumber})</Text>
+        <Text style={styles.versionText}>{appVersion}{t(" 버전")}</Text>
+        <Text style={styles.buildText}>{t("스토어 빌드: ")}{nativeVersion} ({buildNumber})</Text>
 
         {/* 저작권 */}
         <View style={styles.copyrightContainer}>

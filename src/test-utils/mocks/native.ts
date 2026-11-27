@@ -95,7 +95,6 @@ jest.mock('@sentry/react-native', () => ({
   captureException: jest.fn(),
   setUser: jest.fn(),
   addBreadcrumb: jest.fn(),
-  reactNavigationIntegration: jest.fn(() => ({})),
 }));
 
 jest.mock('@react-native-google-signin/google-signin', () => ({
@@ -111,6 +110,8 @@ jest.mock('@react-native-google-signin/google-signin', () => ({
     PLAY_SERVICES_NOT_AVAILABLE: 'PLAY_SERVICES_NOT_AVAILABLE',
   },
 }));
+
+jest.mock('react-native-worklets', () => require('react-native-worklets/src/mock'));
 
 jest.mock('react-native-reanimated', () => {
   const Reanimated = require('react-native-reanimated/mock');

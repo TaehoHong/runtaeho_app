@@ -1,0 +1,129 @@
+import React from 'react';
+import { act, render, screen, waitFor } from '@testing-library/react-native';
+import { JsCharacterRuntime } from '../runtime/JsCharacterRuntime';
+import { SPUM_RUNTIME_MANIFEST, SPUM_RUNTIME_ATLAS_MANIFEST } from '../generated';
+import { SpumUnityCharacterSurface } from './SpumUnityCharacterSurface';
+
+const mockImageLoads = jest.fn();
+const mockGroup = jest.fn();
+const mockImage = { width: () => 1024, height: () => 1024 };
+const mockCanvasRef = { current: { redraw: jest.fn() } };
+
+jest.mock('@shopify/react-native-skia', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  return {
+    Canvas: ({ children }: { children?: React.ReactNode }) => <View>{children}</View>,
+    Group: (props: { children?: React.ReactNode; origin?: unknown }) => {
+      mockGroup(props);
+      return <View testID={props.origin ? 'canvas-transform' : undefined}>{props.children}</View>;
+    },
+    Image: ({ children }: { children?: React.ReactNode }) => <View>{children}</View>,
+    BlendColor: () => null,
+    FilterMode: { Nearest: 0 },
+    MipmapMode: { None: 0 },
+    ImageFormat: { PNG: 4 },
+    Skia: {
+      Color: (value: unknown) => value,
+      Matrix: () => ({ concat: jest.fn() }),
+      XYWHRect: (x: number, y: number, width: number, height: number) => ({ x, y, width, height }),
+    },
+    useCanvasRef: () => mockCanvasRef,
+    loadData: async (source: number) => {
+      mockImageLoads(source);
+      return mockImage;
+    },
+  };
+});
+
+const makeRuntime = () => new JsCharacterRuntime({
+  spumManifest: SPUM_RUNTIME_MANIFEST,
+  spumAtlasManifest: SPUM_RUNTIME_ATLAS_MANIFEST,
+});
+
+describe('SpumUnityCharacterSurface', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('retains loaded atlas images when only the animation time changes', async () => {
+    const runtime = makeRuntime();
+    render(
+      <SpumUnityCharacterSurface
+        width={256}
+        height={256}
+        runtime={runtime}
+        autoAdvanceAnimation={false}
+        registerCaptureProvider={false}
+      />
+    );
+    await waitFor(() => expect(mockImageLoads).toHaveBeenCalled());
+    const initialLoadCount = mockImageLoads.mock.calls.length;
+    expect(initialLoadCount).toBeGreaterThan(0);
+    await act(async () => { await runtime.setAnimationNormalizedTime(0.2); });
+    expect(mockImageLoads).toHaveBeenCalledTimes(initialLoadCount);
+  });
+
+  it('acknowledges each submitted outfit when the loaded canvas is paused', async () => {
+    const runtime = makeRuntime();
+    const ready = jest.fn();
+    render(
+      <SpumUnityCharacterSurface
+        width={256} height={256} runtime={runtime}
+        autoAdvanceAnimation={false} registerCaptureProvider={false} onFrameReady={ready}
+      />
+    );
+    await waitFor(() => expect(ready).toHaveBeenCalledTimes(1));
+    await act(async () => { await runtime.syncAvatar([], '#ffffff'); });
+    await waitFor(() => expect(ready).toHaveBeenCalledTimes(2));
+    await act(async () => { await runtime.syncAvatar([], '#ffffff'); });
+    await waitFor(() => expect(ready).toHaveBeenCalledTimes(3));
+    expect(ready).toHaveBeenLastCalledWith({ items: [], hairColor: '#ffffff' });
+  });
+
+  it('delivers the first frame after a transient atlas load rejection', async () => {
+    mockImageLoads.mockImplementationOnce(() => { throw new Error('temporary asset read failure'); });
+    const ready = jest.fn();
+    const error = jest.fn();
+    render(
+      <SpumUnityCharacterSurface
+        width={256} height={256} runtime={makeRuntime()}
+        autoAdvanceAnimation={false} registerCaptureProvider={false}
+        onFrameReady={ready} onSurfaceError={error}
+      />
+    );
+    expect(ready).not.toHaveBeenCalled();
+    await waitFor(() => expect(ready).toHaveBeenCalledTimes(1));
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it('updates rotation and visibility with the app React Compiler enabled', async () => {
+    const { transformFileSync } = require('@babel/core');
+    const path = require('path');
+    const result = transformFileSync(path.join(__dirname, 'SpumUnityCharacterSurface.tsx'), {
+      configFile: path.resolve(__dirname, '../../../../babel.config.js'),
+      caller: { name: 'metro', bundler: 'metro', platform: 'ios', isDev: true, supportsReactCompiler: true },
+    });
+    if (!result?.code) throw new Error('Surface compilation failed');
+    const compiledExports = {} as { SpumUnityCharacterSurface: typeof SpumUnityCharacterSurface };
+    new Function('require', 'module', 'exports', result.code)(require, { exports: compiledExports }, compiledExports);
+    const CompiledSurface = compiledExports.SpumUnityCharacterSurface;
+    const runtime = makeRuntime();
+    render(
+      <CompiledSurface
+        width={256}
+        height={256}
+        runtime={runtime}
+        autoAdvanceAnimation={false}
+        registerCaptureProvider={false}
+      />
+    );
+
+    await act(async () => { await runtime.setCharacterRotation(90); });
+    const outerGroups = mockGroup.mock.calls.map(([props]) => props).filter((props) => props.origin);
+    expect(outerGroups[outerGroups.length - 1].transform).toEqual([{ rotate: Math.PI / 2 }]);
+
+    await act(async () => { await runtime.setCharacterVisible(false); });
+    expect(screen.queryByTestId('canvas-transform')).toBeNull();
+  });
+});

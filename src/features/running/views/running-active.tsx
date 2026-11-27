@@ -1,5 +1,8 @@
+import { getRunningRejectionMessage } from '../services/runningRejection';
+import { SessionSupersededError } from '~/utils/storage/errors';
+import { t, useAppLanguage } from '~/i18n';
 import React from 'react';
-import { View, StyleSheet } from 'react-native';
+import { Alert, View, StyleSheet } from 'react-native';
 import { useAppStore, RunningState } from '~/stores/app/appStore';
 import { StatsView } from './stats-view';
 import { PauseButton } from './components/pause-button';
@@ -13,8 +16,9 @@ import { useRunning } from '../contexts';
  * iOS RunningActiveView 대응
  */
 export const RunningActiveView: React.FC = () => {
+  useAppLanguage();
   const setRunningState = useAppStore((state) => state.setRunningState);
-  const { pauseRunning, endRunning } = useRunning();
+  const { pauseRunning, endRunning, isEnding } = useRunning();
   const buttonBottom = useBottomActionOffset(42);
 
   const handlePauseRunning = () => {
@@ -34,12 +38,11 @@ export const RunningActiveView: React.FC = () => {
       // RunningViewModel.endRunning() 호출 (GPS 추적 종료, 데이터 저장)
       await endRunning();
 
-      setRunningState(RunningState.Finished);
       console.log('✅ [RunningActiveView] 러닝 종료 완료');
     } catch (error) {
-      console.error('❌ [RunningActiveView] 러닝 종료 실패:', error);
-      // 에러가 발생해도 UI 상태는 Finished로 전환
-      setRunningState(RunningState.Finished);
+      if (error instanceof SessionSupersededError) return;
+      console.error('❌ [RunningActiveView] 러닝 기록 저장 실패');
+      Alert.alert(t("저장 실패"), getRunningRejectionMessage(error) ?? t("러닝 기록을 저장하지 못했어요. 앱을 닫지 말고 종료 버튼을 눌러 다시 시도해주세요."));
     }
   };
 
@@ -58,15 +61,12 @@ export const RunningActiveView: React.FC = () => {
         testID="running-active-button-container"
         style={[styles.buttonContainer, { bottom: buttonBottom }]}
       >
-        <PauseButton onPress={handlePauseRunning} />
-        <StopButton onPress={handleStopRunning} />
+        <PauseButton disabled={isEnding} onPress={handlePauseRunning} />
+        <StopButton disabled={isEnding} onPress={handleStopRunning} />
       </View>
     </View>
   );
 };
-
-// 역호환성을 위한 export
-export const RunningActive = RunningActiveView;
 
 const styles = StyleSheet.create({
   container: {

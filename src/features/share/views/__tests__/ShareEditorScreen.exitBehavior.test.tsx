@@ -8,7 +8,6 @@ import { routerMock } from '~/test-utils/mocks/native';
 import { renderWithProviders } from '~/test-utils/renderWithProviders';
 
 const mockUseShareEditor = jest.fn();
-const mockSetShareData = jest.fn();
 const mockResetAll = jest.fn();
 const mockRestoreRunningResultDefaults = jest.fn();
 const mockShareResult = jest.fn();
@@ -17,9 +16,8 @@ const mockUseFocusEffect = jest.fn();
 const mockSetActiveViewport = jest.fn();
 const mockClearActiveViewport = jest.fn();
 const mockEndEntryTransition = jest.fn();
-let mockCurrentUser: { id: number } | null = null;
 let previewMeasureInWindowCalls = 0;
-const mockCharacterViewportState = {
+const mockUnityStoreState = {
   setActiveViewport: mockSetActiveViewport,
   clearActiveViewport: mockClearActiveViewport,
   renderedViewport: null as null | {
@@ -34,37 +32,26 @@ jest.mock('~/features/share/viewmodels/useShareEditor', () => ({
   useShareEditor: (...args: unknown[]) => mockUseShareEditor(...args),
 }));
 
-jest.mock('@react-navigation/native', () => ({
+jest.mock('expo-router/react-navigation', () => ({
   useFocusEffect: (...args: unknown[]) => mockUseFocusEffect(...args),
 }));
 
-jest.mock('~/features/share/stores/shareStore', () => ({
-  useShareStore: (
+jest.mock('~/stores/unity/unityStore', () => ({
+  useUnityStore: (
     selector: (state: {
-      setShareData: typeof mockSetShareData;
-    }) => unknown
-  ) => selector({
-    setShareData: mockSetShareData,
-  }),
-}));
-
-jest.mock('~/stores/user', () => ({
-  useUserStore: (selector: (state: { currentUser: typeof mockCurrentUser }) => unknown) =>
-    selector({ currentUser: mockCurrentUser }),
-}));
-
-jest.mock('~/features/character/viewport/characterViewportStore', () => ({
-  useCharacterViewportStore: Object.assign(
-    (selector: (state: {
       setActiveViewport: typeof mockSetActiveViewport;
       clearActiveViewport: typeof mockClearActiveViewport;
-      renderedViewport: typeof mockCharacterViewportState.renderedViewport;
-    }) => unknown) => selector(mockCharacterViewportState),
-    {
-      getState: () => mockCharacterViewportState,
-    }
-  ),
+      renderedViewport: typeof mockUnityStoreState.renderedViewport;
+    }) => unknown
+  ) =>
+    selector(mockUnityStoreState),
 }));
+
+(useUnityStore => {
+  (useUnityStore as typeof useUnityStore & {
+    getState?: () => typeof mockUnityStoreState;
+  }).getState = () => mockUnityStoreState;
+})(require('~/stores/unity/unityStore').useUnityStore);
 
 jest.mock('~/features/share/stores/shareEntryTransitionStore', () => ({
   useShareEntryTransitionStore: (
@@ -107,7 +94,6 @@ jest.mock('~/features/share/views/components', () => {
     PoseSelector: () => React.createElement(View, { testID: 'pose-selector' }),
     StatVisibilityToggle: () => React.createElement(View, { testID: 'stat-visibility-toggle' }),
     BackgroundSelector: () => React.createElement(View, { testID: 'background-selector' }),
-    ShareEditorTestTools: () => React.createElement(View, { testID: 'share-editor-test-tools' }),
     ShareActions: ({ onShare, onCancel }: { onShare: () => void; onCancel: () => void }) =>
       React.createElement(
         View,
@@ -121,7 +107,7 @@ jest.mock('~/features/share/views/components', () => {
 const runningData: ShareRunningData = {
   distance: 5000,
   durationSec: 1500,
-  pace: '5:00',
+  pace: '5\'00"/km',
   startTimestamp: '2026-02-24T00:00:00.000Z',
   earnedPoints: 50,
   locations: [],
@@ -132,11 +118,10 @@ describe('ShareEditorScreen exit behavior', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    mockCurrentUser = null;
     mockCanvasRef = { current: null };
     previewMeasureInWindowCalls = 0;
     alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());
-    mockCharacterViewportState.renderedViewport = null;
+    mockUnityStoreState.renderedViewport = null;
 
     mockResetAll.mockResolvedValue(undefined);
     mockRestoreRunningResultDefaults.mockResolvedValue(undefined);
@@ -148,8 +133,8 @@ describe('ShareEditorScreen exit behavior', () => {
         id: 'bg-default',
         name: '기본',
         source: 'river',
-        type: 'scene',
-        sceneBackgroundId: 'river',
+        type: 'unity',
+        unityBackgroundId: 'river',
       },
       selectedPose: {
         id: 'pose-idle',
@@ -160,7 +145,7 @@ describe('ShareEditorScreen exit behavior', () => {
       statElements: [],
       isLoading: false,
       isCapturing: false,
-      isCharacterReady: true,
+      isUnityReady: true,
       characterTransform: { x: 0.5, y: 0.9, scale: 1 },
       avatarVisible: true,
       animationTime: 0,
@@ -203,7 +188,7 @@ describe('ShareEditorScreen exit behavior', () => {
       expect(mockRestoreRunningResultDefaults).toHaveBeenCalledTimes(1);
     });
 
-    expect(mockResetAll).toHaveBeenCalledWith({ syncCharacter: false });
+    expect(mockResetAll).toHaveBeenCalledWith({ syncUnity: false });
     expect(routerMock.back).toHaveBeenCalledTimes(1);
 
     const restoreCallOrder = mockRestoreRunningResultDefaults.mock.invocationCallOrder[0] ?? 0;
@@ -271,7 +256,6 @@ describe('ShareEditorScreen exit behavior', () => {
         interactive: false,
         containerPadding: false,
         cornerRadius: 0,
-        renderInlineJsCharacterSurface: true,
       })
     );
 
@@ -280,12 +264,12 @@ describe('ShareEditorScreen exit behavior', () => {
         layout: { x: 0, y: 0, width: 280, height: 350 },
       },
     });
-    mockCharacterViewportState.renderedViewport = {
+    mockUnityStoreState.renderedViewport = {
       owner: 'share',
       frame: { x: 16, y: 115, width: 280, height: 350 },
     };
     setTimeout(() => {
-      mockCharacterViewportState.renderedViewport = {
+      mockUnityStoreState.renderedViewport = {
         owner: 'share',
         frame: { x: 16, y: 412, width: 280, height: 350 },
       };
@@ -311,7 +295,7 @@ describe('ShareEditorScreen exit behavior', () => {
     });
 
     expect(routerMock.back).toHaveBeenCalledTimes(1);
-    expect(mockResetAll).toHaveBeenCalledWith({ syncCharacter: false });
+    expect(mockResetAll).toHaveBeenCalledWith({ syncUnity: false });
     await waitFor(() => {
       expect(screen.queryByTestId('share-export-surface')).toBeNull();
     });
@@ -323,24 +307,6 @@ describe('ShareEditorScreen exit behavior', () => {
     expect(restoreCallOrder).toBeGreaterThan(0);
     expect(resetCallOrder).toBeGreaterThan(restoreCallOrder);
     expect(backCallOrder).toBeGreaterThan(resetCallOrder);
-  });
-
-  it('renders the export canvas with an inline JS character surface', async () => {
-    renderWithProviders(<ShareEditorScreen runningData={runningData} />);
-
-    fireEvent.press(screen.getByTestId('action-share'));
-
-    await waitFor(() => {
-      expect(screen.getByTestId('share-export-surface')).toBeTruthy();
-    });
-
-    expect(mockSharePreviewCanvas).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        interactive: false,
-        containerPadding: false,
-        renderInlineJsCharacterSurface: true,
-      })
-    );
   });
 
   it('restores the editor after a canceled share without navigating', async () => {
@@ -362,7 +328,7 @@ describe('ShareEditorScreen exit behavior', () => {
         layout: { x: 0, y: 0, width: 280, height: 350 },
       },
     });
-    mockCharacterViewportState.renderedViewport = {
+    mockUnityStoreState.renderedViewport = {
       owner: 'share',
       frame: { x: 16, y: 412, width: 280, height: 350 },
     };
@@ -420,7 +386,7 @@ describe('ShareEditorScreen exit behavior', () => {
         layout: { x: 0, y: 0, width: 280, height: 350 },
       },
     });
-    mockCharacterViewportState.renderedViewport = {
+    mockUnityStoreState.renderedViewport = {
       owner: 'share',
       frame: { x: 16, y: 412, width: 280, height: 350 },
     };

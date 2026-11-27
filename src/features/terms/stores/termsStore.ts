@@ -1,3 +1,4 @@
+import { t } from '~/i18n';
 /**
  * 약관 동의 Zustand Store
  */
@@ -55,9 +56,9 @@ export const useTermsStore = create<TermsState>((set, get) => ({
         isLoading: false,
       });
     } catch (error: any) {
-      console.error('❌ [TERMS_STORE] 약관 내용 조회 실패:', error);
+      console.error('[Terms] content request failed');
       set({
-        error: error.message || '약관 내용을 불러오는데 실패했습니다.',
+        error: error.message || t("약관 내용을 불러오는데 실패했습니다."),
         isLoading: false,
       });
     }

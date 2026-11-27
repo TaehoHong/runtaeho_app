@@ -1,3 +1,4 @@
+import { t } from '~/i18n';
 /**
  * Share Options
  * 공유 에디터의 선택지와 기본 상태를 정의한다.
@@ -15,49 +16,49 @@ import type {
  * 배경 옵션 목록
  */
 export const BACKGROUND_OPTIONS: BackgroundOption[] = [
-  // 캐릭터 scene 배경 (기본 선택)
+  // Unity 배경 (기본 선택)
   {
     id: 'bg_river',
-    name: '강 배경',
+    get name() { return t("강 배경"); },
     source: 'bg_river',
-    type: 'scene',
-    sceneBackgroundId: 'river',
+    type: 'unity',
+    unityBackgroundId: 'river',
   },
 ];
 
 /**
  * 포즈 옵션 목록
- * 캐릭터 motion과 매핑
+ * Unity Animator trigger와 매핑
  * icon: Ionicons 아이콘 이름 (UI에 표시)
  */
 export const POSE_OPTIONS: PoseOption[] = [
   {
     id: 'idle',
-    name: '기본',
+    get name() { return t("기본"); },
     trigger: 'IDLE',
     icon: 'body-outline',
   },
   {
     id: 'move',
-    name: '달리기',
+    get name() { return t("달리기"); },
     trigger: 'MOVE',
     icon: 'footsteps-outline',
   },
   {
     id: 'jump',
-    name: '점프',
+    get name() { return t("점프"); },
     trigger: 'ATTACK',
     icon: 'flash-outline',
   },
   {
     id: 'tired',
-    name: '지침',
+    get name() { return t("지침"); },
     trigger: 'DAMAGED',
     icon: 'battery-dead-outline',
   },
   {
     id: 'rest',
-    name: '휴식',
+    get name() { return t("휴식"); },
     trigger: 'DEATH',
     icon: 'battery-dead-outline',
   }
@@ -84,7 +85,7 @@ export const INITIAL_AVATAR_TRANSFORM: ElementTransform = {
 };
 
 /**
- * 초기 캐릭터 변환 (정규화 좌표계)
+ * 초기 Unity 캐릭터 변환 (정규화 좌표계)
  */
 export const INITIAL_CHARACTER_TRANSFORM: CharacterTransform = {
   x: 0.5,
@@ -101,22 +102,22 @@ export const INITIAL_STAT_ELEMENTS: StatElementConfig[] = [
   {
     type: 'distance',
     visible: true,
-    transform: { x: 0, y: 45, scale: 1, rotation: 0 },
+    transform: { x: 0, y: -20, scale: 1, rotation: 0 },
   },
   {
     type: 'time',
     visible: true,
-    transform: { x: -60, y: 78, scale: 1, rotation: 0 },
+    transform: { x: -60, y: 53, scale: 1, rotation: 0 },
   },
   {
     type: 'pace',
     visible: true,
-    transform: { x: 60, y: 78, scale: 1, rotation: 0 },
+    transform: { x: 60, y: 53, scale: 1, rotation: 0 },
   },
   {
     type: 'map',
     visible: true,
-    transform: { x: 0, y: 106, scale: 1, rotation: 0 },
+    transform: { x: 0, y: -135, scale: 0.65, rotation: 0 },
   },
 ];
 

@@ -1,128 +1,58 @@
 import type { RefObject } from 'react';
 import type { View } from 'react-native';
-import { Platform } from 'react-native';
-import {
-  captureAndShare,
-  captureViewAsImage,
-} from '~/features/share/services/shareService';
-import { CANVAS_SIZE } from '~/features/share/constants/shareOptions';
+import { captureAndShare, captureViewAsImage } from '../shareService';
+import { CANVAS_SIZE } from '../../constants/shareOptions';
 
-const mockCaptureScreen = jest.fn();
 const mockCaptureRef = jest.fn();
+const mockReleaseCapture = jest.fn();
+const mockCaptureAvatar = jest.fn();
+const mockCompose = jest.fn();
+const mockShareOpen = jest.fn();
 
 jest.mock('react-native-view-shot', () => ({
-  captureScreen: (...args: unknown[]) => mockCaptureScreen(...args),
   captureRef: (...args: unknown[]) => mockCaptureRef(...args),
+  releaseCapture: (...args: unknown[]) => mockReleaseCapture(...args),
 }));
-
 jest.mock('react-native-share', () => ({
   __esModule: true,
-  default: {
-    open: jest.fn(),
-  },
+  default: { open: (...args: unknown[]) => mockShareOpen(...args) },
+}));
+jest.mock('~/features/character/runtime/generatedJsSkiaCharacterRuntime', () => ({
+  getGeneratedJsSkiaCharacterRuntime: () => ({ captureAvatar: mockCaptureAvatar }),
+}));
+jest.mock('../composeShareImage', () => ({
+  composeShareImage: (...args: unknown[]) => mockCompose(...args),
 }));
 
-describe('shareService', () => {
-  const shareOpenMock = jest.requireMock('react-native-share').default.open as jest.Mock;
-  const originalPlatformOS = Platform.OS;
+const stage = { current: {} as View } as RefObject<View | null>;
 
-  const createViewRef = (
-    bounds: { x: number; y: number; width: number; height: number }
-  ): RefObject<View | null> => ({
-    current: {
-      measureInWindow: (callback: (x: number, y: number, width: number, height: number) => void) =>
-        callback(bounds.x, bounds.y, bounds.width, bounds.height),
-    } as unknown as View,
-  });
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockCaptureAvatar.mockResolvedValue('data:image/png;base64,scene');
+  mockCaptureRef.mockResolvedValue('file://overlay.png');
+  mockCompose.mockResolvedValue('file://share.png');
+  mockShareOpen.mockResolvedValue({});
+});
 
-  beforeEach(() => {
-    jest.clearAllMocks();
+it('shares the SPUM scene with the measured export stage overlay at the output resolution', async () => {
+  const result = await captureAndShare(stage, 'Title', 'Message');
+  expect(result.success).toBe(true);
+  expect(mockCaptureRef).toHaveBeenCalledWith(stage, expect.objectContaining(CANVAS_SIZE));
+  expect(mockCompose).toHaveBeenCalledWith('data:image/png;base64,scene', 'file://overlay.png');
+  expect(mockReleaseCapture).toHaveBeenCalledWith('file://overlay.png');
+  expect(mockShareOpen).toHaveBeenCalledWith(expect.objectContaining({ url: 'file://share.png' }));
+});
 
-    mockCaptureScreen.mockResolvedValue('file://captured-screen.png');
-    mockCaptureRef.mockResolvedValue('file://overlay-stage.png');
-    shareOpenMock.mockResolvedValue({ success: true, app: 'com.example.share' });
-  });
+it('releases the intermediate overlay after a failed composition', async () => {
+  mockCompose.mockRejectedValueOnce(new Error('PNG encoding failed'));
+  await expect(captureViewAsImage(stage)).rejects.toThrow('PNG encoding failed');
+  expect(mockReleaseCapture).toHaveBeenCalledWith('file://overlay.png');
+  expect(mockShareOpen).not.toHaveBeenCalled();
+});
 
-  afterEach(() => {
-    Object.defineProperty(Platform, 'OS', { configurable: true, value: originalPlatformOS });
-  });
-
-  it('captures the export stage directly on iOS', async () => {
-    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
-
-    const exportStageRef = createViewRef({ x: 10, y: 20, width: 100, height: 125 });
-
-    const result = await captureViewAsImage(exportStageRef);
-
-    expect(mockCaptureRef).toHaveBeenCalledWith(exportStageRef, {
-      format: 'png',
-      quality: 1,
-      result: 'tmpfile',
-      width: CANVAS_SIZE.width,
-      height: CANVAS_SIZE.height,
-    });
-    expect(mockCaptureScreen).not.toHaveBeenCalled();
-    expect(result).toBe('file://overlay-stage.png');
-  });
-
-  it('captures the export stage directly on Android', async () => {
-    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' });
-
-    const exportStageRef = createViewRef({ x: 10, y: 20, width: 100, height: 125 });
-
-    const result = await captureViewAsImage(exportStageRef);
-
-    expect(mockCaptureRef).toHaveBeenCalledWith(exportStageRef, {
-      format: 'png',
-      quality: 1,
-      result: 'tmpfile',
-      width: CANVAS_SIZE.width,
-      height: CANVAS_SIZE.height,
-    });
-    expect(mockCaptureScreen).not.toHaveBeenCalled();
-    expect(result).toBe('file://overlay-stage.png');
-  });
-
-  it('does not require Android native capture modules to be available', async () => {
-    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' });
-
-    const exportStageRef = createViewRef({ x: 20, y: 54, width: 120, height: 140 });
-
-    await expect(captureViewAsImage(exportStageRef)).resolves.toBe('file://overlay-stage.png');
-  });
-
-  it('shares the directly captured export image on Android', async () => {
-    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' });
-
-    const exportStageRef = createViewRef({ x: 10, y: 20, width: 100, height: 125 });
-
-    const result = await captureAndShare(exportStageRef, 'Title', 'Message');
-
-    expect(shareOpenMock).toHaveBeenCalledWith({
-      title: 'Title',
-      message: 'Message',
-      url: 'file://overlay-stage.png',
-      type: 'image/png',
-      failOnCancel: false,
-    });
-    expect(result).toEqual({
-      success: true,
-      app: 'com.example.share',
-    });
-  });
-
-  it('returns a failed share result when capture throws', async () => {
-    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' });
-    mockCaptureRef.mockRejectedValueOnce(new Error('capture failed'));
-
-    const exportStageRef = createViewRef({ x: 10, y: 20, width: 100, height: 125 });
-
-    const result = await captureAndShare(exportStageRef, 'Title', 'Message');
-
-    expect(result).toEqual({
-      success: false,
-      message: 'capture failed',
-    });
-    expect(shareOpenMock).not.toHaveBeenCalled();
-  });
+it('does not export only the statistics when the character surface has unmounted', async () => {
+  mockCaptureAvatar.mockRejectedValueOnce(new Error('No scene'));
+  expect(await captureAndShare(stage)).toMatchObject({ success: false, message: 'No scene' });
+  expect(mockCaptureRef).not.toHaveBeenCalled();
+  expect(mockShareOpen).not.toHaveBeenCalled();
 });

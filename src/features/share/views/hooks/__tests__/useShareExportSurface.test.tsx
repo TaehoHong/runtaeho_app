@@ -7,23 +7,27 @@ import { useShareExportSurface } from '../useShareExportSurface';
 const mockSetActiveViewport = jest.fn();
 const mockClearActiveViewport = jest.fn();
 const mockUseFocusEffect = jest.fn();
+let mockSafeAreaTop = 0;
 
-const mockCharacterViewportState = {
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: mockSafeAreaTop, bottom: 0, left: 0, right: 0 }),
+}));
+
+const mockUnityStoreState = {
   setActiveViewport: mockSetActiveViewport,
   clearActiveViewport: mockClearActiveViewport,
   renderedViewport: null,
 };
 
-jest.mock('@react-navigation/native', () => ({
+jest.mock('expo-router/react-navigation', () => ({
   useFocusEffect: (...args: unknown[]) => mockUseFocusEffect(...args),
 }));
 
-jest.mock('~/features/character/viewport/characterViewportStore', () => ({
-  useCharacterViewportStore: Object.assign(
-    (selector: (state: typeof mockCharacterViewportState) => unknown) =>
-      selector(mockCharacterViewportState),
+jest.mock('~/stores/unity/unityStore', () => ({
+  useUnityStore: Object.assign(
+    (selector: (state: typeof mockUnityStoreState) => unknown) => selector(mockUnityStoreState),
     {
-      getState: () => mockCharacterViewportState,
+      getState: () => mockUnityStoreState,
     }
   ),
 }));
@@ -83,6 +87,7 @@ describe('useShareExportSurface', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockSafeAreaTop = 0;
     animationFrameQueue = new Map();
     nextAnimationFrameId = 1;
 
@@ -130,6 +135,23 @@ describe('useShareExportSurface', () => {
     });
   });
 
+  it('remeasures an already settled viewport when a later safe-area update moves its ancestor', async () => {
+    let y = 56;
+    const previewRef = { current: {
+      measureInWindow: (callback: (x: number, y: number, width: number, height: number) => void) =>
+        callback(20, y, 353, 300),
+    } as View };
+    const { rerender } = renderHook(() => useShareExportSurface({ previewRef, isLoading: false }));
+    await flushAnimationFrames(6);
+    expect(mockSetActiveViewport.mock.lastCall?.[0].frame.y).toBe(56);
+
+    y = 115;
+    mockSafeAreaTop = 59;
+    rerender({});
+    await flushAnimationFrames(6);
+    expect(mockSetActiveViewport.mock.lastCall?.[0].frame.y).toBe(115);
+  });
+
   it('waits for async measureInWindow callbacks before giving up on the preview viewport', async () => {
     const previewRef = createPreviewRef([
       { x: 16, y: 148, width: 398, height: 497.66668701171875 },
@@ -149,52 +171,5 @@ describe('useShareExportSurface', () => {
       borderRadius: 16,
       frame: { x: 16, y: 148, width: 398, height: 497.66668701171875 },
     });
-  });
-
-  it('prepares the export surface without waiting for a native rendered viewport', async () => {
-    const previewRef = createPreviewRef([
-      { x: 16, y: 148, width: 398, height: 497.66668701171875 },
-    ]);
-    const exportStageView = createPreviewRef([
-      { x: 0, y: 0, width: 1080, height: 1350 },
-    ]).current;
-    const { result } = renderHook(() => useShareExportSurface({ previewRef, isLoading: false }));
-
-    result.current.exportStageRef.current = exportStageView;
-
-    let exportBounds: ViewBounds | null = null;
-    const preparePromiseRef: { current?: Promise<void> } = {};
-    await act(async () => {
-      preparePromiseRef.current = result.current.prepareExportSurface().then((bounds) => {
-        exportBounds = bounds;
-      });
-      await Promise.resolve();
-    });
-
-    const preparePromise = preparePromiseRef.current;
-    if (!preparePromise) {
-      throw new Error('prepareExportSurface promise was not created');
-    }
-
-    const observedPreparePromise = preparePromise.then(() => 'resolved');
-
-    await act(async () => {
-      result.current.handleExportStageLayout();
-      await Promise.resolve();
-    });
-
-    await flushAnimationFrames(5);
-    await expect(Promise.race([
-      observedPreparePromise,
-      Promise.resolve('pending'),
-    ])).resolves.toBe('resolved');
-
-    expect(exportBounds).toEqual({ x: 0, y: 0, width: 1080, height: 1350 });
-    expect(mockSetActiveViewport).toHaveBeenLastCalledWith({
-      owner: 'share',
-      borderRadius: 0,
-      frame: { x: 0, y: 0, width: 1080, height: 1350 },
-    });
-    expect(mockCharacterViewportState.renderedViewport).toBeNull();
   });
 });

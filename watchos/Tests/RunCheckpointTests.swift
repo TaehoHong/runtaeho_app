@@ -1,0 +1,104 @@
+import Foundation
+
+@main
+struct RunCheckpointTests {
+  static func main() throws {
+    let start = Date(timeIntervalSince1970: 1000)
+    var run = RunCheckpoint(ownerUserId: 7, startTimestamp: 1000, activeSince: start)
+    assert(run.elapsed(at: start.addingTimeInterval(10)) == 10)
+    run.pause(at: start.addingTimeInterval(10))
+    assert(run.elapsed(at: start.addingTimeInterval(100)) == 10)
+    run.activeSince = start.addingTimeInterval(100)
+    run.pause(at: start.addingTimeInterval(105))
+    assert(run.durationSec == 15)
+    do {
+      _ = try run.completedData()
+      assertionFailure("Missing distance must not produce an upload payload")
+    } catch RunCheckpoint.CompletionError.distanceUnavailable {}
+    let unmeasured = try JSONDecoder().decode(RunCheckpoint.self, from: JSONEncoder().encode(run))
+    assert(unmeasured.distanceMeasured == nil)
+    do {
+      _ = try unmeasured.completedData()
+      assertionFailure("Restored missing distance must remain ineligible")
+    } catch RunCheckpoint.CompletionError.distanceUnavailable {}
+    run.endTimestamp = 1015
+    run.distanceMeasured = true
+    var invalid = run
+    invalid.endTimestamp = 999
+    assert(!invalid.hasValidCompletedTimeline)
+    do { _ = try invalid.completedData(); assertionFailure("Clock rollback must not enter upload queue") }
+    catch RunCheckpoint.CompletionError.invalidTimeline {}
+    invalid = run
+    invalid.durationSec = 16
+    assert(!invalid.hasValidCompletedTimeline)
+    invalid = run
+    invalid.gpsPoints = [.init(latitude: 37, longitude: 127, timestampMs: 1016000, speed: 1, altitude: 2, accuracy: 5)]
+    assert(!invalid.hasValidCompletedTimeline)
+    invalid.gpsPoints = [.init(latitude: 37, longitude: 127, timestampMs: 1002000, speed: 1, altitude: 2, accuracy: 5), .init(latitude: 37, longitude: 127, timestampMs: 1001000, speed: 1, altitude: 2, accuracy: 5)]
+    assert(!invalid.hasValidCompletedTimeline)
+    assert(run.hasValidCompletedTimeline)
+    let measuredZero = try JSONSerialization.jsonObject(with: run.completedData()) as! [String: Any]
+    assert(measuredZero["distance"] as? Int == 0)
+    run.gpsPoints = [.init(latitude: 37, longitude: 127, timestampMs: 1000000, speed: 1, altitude: 2, accuracy: nil)]
+    assert(!run.accepts(.init(latitude: 37, longitude: 127, timestampMs: 999000, speed: 1, altitude: 2, accuracy: 5), nowMs: 1100000))
+    assert(!run.accepts(run.gpsPoints[0], nowMs: 1100000))
+    assert(!run.accepts(.init(latitude: .nan, longitude: 127, timestampMs: 1001000, speed: 1, altitude: 2, accuracy: 5), nowMs: 1100000))
+    assert(!run.accepts(.init(latitude: 37, longitude: 127, timestampMs: 1200000, speed: 1, altitude: 2, accuracy: 5), nowMs: 1100000))
+    assert(run.accepts(.init(latitude: 37, longitude: 127, timestampMs: 1001000, speed: 1, altitude: 2, accuracy: 5), nowMs: 1100000))
+    let wire = try JSONSerialization.jsonObject(with: run.completedData()) as! [String: Any]
+    assert(Set(wire.keys) == Set(["schemaVersion", "sessionId", "ownerUserId", "source", "startTimestamp", "endTimestamp", "distance", "durationSec", "cadence", "heartRate", "calorie", "gpsPoints"]))
+    let points = wire["gpsPoints"] as! [[String: Any]]
+    assert(points[0]["accuracy"] is NSNull)
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let file = directory.appendingPathComponent("checkpoint.json")
+    try JSONEncoder().encode(run).write(to: file, options: .atomic)
+    let restored = try JSONDecoder().decode(RunCheckpoint.self, from: Data(contentsOf: file))
+    assert(restored.sessionId == run.sessionId && restored.ownerUserId == 7)
+    assert(restored.elapsed(at: start.addingTimeInterval(10000)) == 15)
+    assert(restored.activeSince == nil)
+    print("RunCheckpointTests: pause/resume timing, durable UUID/owner and paused recovery passed")
+    var segmented = RunCheckpoint(ownerUserId: 7, startTimestamp: 1000, activeSince: start)
+    segmented.items = []; segmented.distanceMeasured = true
+    segmented.addSensor(heartRate: 130, cadence: 160, at: start.addingTimeInterval(1))
+    segmented.distance = 500
+    segmented.captureSegment(at: start.addingTimeInterval(150))
+    segmented.addSensor(heartRate: 150, cadence: 180, at: start.addingTimeInterval(151))
+    segmented.distance = 1000
+    segmented.captureSegment(at: start.addingTimeInterval(300), force: true)
+    assert(segmented.items?.map { $0.heartRate } == [130, 150])
+    assert(segmented.items?.map { $0.cadence } == [160, 180])
+    let recovered = try JSONDecoder().decode(RunCheckpoint.self, from: JSONEncoder().encode(segmented))
+    assert(recovered.items?.map { $0.distance } == [500, 500])
+    segmented.pause(at: start.addingTimeInterval(300)); segmented.endTimestamp = 1300
+    let segmentWire = try JSONSerialization.jsonObject(with: segmented.completedData()) as! [String: Any]
+    assert((segmentWire["items"] as? [[String: Any]])?.count == 2)
+    assert(segmentWire["segmentSamples"] == nil && segmentWire["segmentDuration"] == nil)
+
+    var fractional = RunCheckpoint(ownerUserId: 7, startTimestamp: 1000, activeSince: start.addingTimeInterval(0.2))
+    fractional.items = []
+    fractional.distanceMeasured = true
+    fractional.distance = 25
+    fractional.captureSegment(at: start.addingTimeInterval(11.1))
+    fractional.distance = 45
+    fractional.pause(at: start.addingTimeInterval(18.3))
+    fractional.captureSegment(at: start.addingTimeInterval(18.3), force: true)
+    fractional.activeSince = start.addingTimeInterval(30.3)
+    fractional.pause(at: start.addingTimeInterval(34.4))
+    fractional.endTimestamp = 1034
+    fractional.distance = 57
+    fractional.captureSegment(at: start.addingTimeInterval(34.4), force: true)
+    let completed = try JSONSerialization.jsonObject(with: fractional.completedData()) as! [String: Any]
+    let completedItems = completed["items"] as! [[String: Any]]
+    assert(completed["durationSec"] as? Int == 22 && completed["distance"] as? Int == 57)
+    assert(completedItems.map { $0["durationSec"] as? Int } == [10, 8, 4])
+    assert(completedItems.map { $0["endTimestamp"] as? Int } == [1011, 1019, 1034])
+    assert(completedItems.map { $0["startTimestamp"] as? Int } == [1000, 1011, 1019])
+    assert(fractional.items?[1].endTimestamp == 1018)
+    fractional.items?[1].endTimestamp = 1015
+    fractional.items?[2].startTimestamp = 1015
+    do { _ = try fractional.completedData(); assertionFailure("A larger time discrepancy must stay out of the upload queue") }
+    catch RunCheckpoint.CompletionError.invalidTimeline {}
+  }
+}

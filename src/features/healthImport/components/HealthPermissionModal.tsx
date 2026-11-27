@@ -1,50 +1,53 @@
+import { useAppTranslation } from '~/i18n';
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import { Modal, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Modal, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '~/shared/components/typography';
 import { GREY, PRIMARY } from '~/shared/styles';
 
 type HealthPermissionModalProps = {
   visible: boolean;
-  onClose: () => void;
   onRequestPermission: () => void;
 };
 
 export const HealthPermissionModal: React.FC<HealthPermissionModalProps> = ({
   visible,
-  onClose,
   onRequestPermission,
-}) => (
+}) => {
+  const t = useAppTranslation();
+  const insets = useSafeAreaInsets();
+  return (
   <Modal
     visible={visible}
     transparent
     animationType="fade"
     statusBarTranslucent
-    onRequestClose={onClose}
+    onRequestClose={() => undefined}
   >
-    <View style={styles.overlay}>
+    <View style={[styles.overlay, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <View style={styles.card}>
+        <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent} bounces={false}>
         <View style={styles.iconBox}>
           <Ionicons name="fitness-outline" size={22} color={PRIMARY[600]} />
         </View>
-        <Text style={styles.title}>Health 권한 설정</Text>
-        <Text style={styles.message}>
-          Health에 저장된 러닝 기록 접근을 위해 권한이 필요합니다.
-        </Text>
+        <Text style={styles.title}>{Platform.OS === 'ios' ? t("Apple 건강 연동") : t("Health 권한 설정")}</Text>
+        <Text style={styles.message} lineBreakStrategyIOS="hangul-word">{Platform.OS === 'ios'
+          ? `${t("Apple 건강에 저장된 러닝 기록을 가져와 기록과 통계에 표시합니다.")}\n${t("거리, 운동 시간, 심박수, 걸음 수, 칼로리, 경로를 읽습니다.")}`
+          : t("Health에 저장된 러닝 기록 접근을 위해 권한이 필요합니다.")}</Text>
+        </ScrollView>
         <TouchableOpacity
           style={styles.primaryButton}
           onPress={onRequestPermission}
           activeOpacity={0.8}
         >
-          <Text style={styles.primaryText}>권한 설정</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.closeButton} onPress={onClose} activeOpacity={0.8}>
-          <Text style={styles.closeText}>나중에</Text>
+          <Text style={styles.primaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{t("계속")}</Text>
         </TouchableOpacity>
       </View>
     </View>
   </Modal>
-);
+  );
+};
 
 const styles = StyleSheet.create({
   overlay: {
@@ -57,9 +60,18 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     maxWidth: 328,
+    maxHeight: '100%',
     borderRadius: 20,
     backgroundColor: GREY.WHITE,
     padding: 24,
+    alignItems: 'center',
+  },
+  body: {
+    width: '100%',
+    flexGrow: 0,
+    flexShrink: 1,
+  },
+  bodyContent: {
     alignItems: 'center',
   },
   iconBox: {
@@ -89,28 +101,19 @@ const styles = StyleSheet.create({
   },
   primaryButton: {
     width: '100%',
-    height: 48,
+    minHeight: 48,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: PRIMARY[600],
   },
   primaryText: {
+    maxWidth: '100%',
     fontSize: 15,
     fontWeight: '700',
     fontFamily: 'Pretendard',
     color: GREY[900],
-  },
-  closeButton: {
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 4,
-  },
-  closeText: {
-    fontSize: 14,
-    fontWeight: '500',
-    fontFamily: 'Pretendard',
-    color: GREY[500],
   },
 });

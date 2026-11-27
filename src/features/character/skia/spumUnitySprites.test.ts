@@ -8,7 +8,7 @@ import {
   SPUM_RUNTIME_MANIFEST,
 } from '../generated';
 import { JsCharacterRuntime } from '../runtime';
-import { buildSpumUnitySprites } from './spumUnitySprites';
+import { buildSpumUnitySprites, getSpumSceneFrame } from './spumUnitySprites';
 
 const CANVAS = { width: 256, height: 256 };
 
@@ -60,6 +60,11 @@ describe('buildSpumUnitySprites', () => {
     expect(scaleX / scaleY).toBeCloseTo(0.05 / 0.015, 3);
   });
 
+  it('crops the same square scene from the bottom in a wide avatar preview', () => {
+    expect(getSpumSceneFrame(350, 200)).toEqual({ side: 350, x: 0, y: -150 });
+    expect(getSpumSceneFrame(200, 350)).toEqual({ side: 350, x: -75, y: 0 });
+  });
+
   it('G2: 왼눈은 미러 행렬(가로 부호 반전)로 산출된다', async () => {
     const runtime = await makeRuntime();
     const sprites = buildSpumUnitySprites({
@@ -70,10 +75,10 @@ describe('buildSpumUnitySprites', () => {
     const leftEye = sprites.find((sprite) => sprite.path.includes('P_LEye/PivotFront'))!;
     const rightEye = sprites.find((sprite) => sprite.path.includes('P_REye/PivotFront'))!;
 
-    // det<0 = 반사 포함 (미러) — 오른눈은 det>0
+    // The scene parent mirrors the full rig. The eyes retain opposite handedness.
     const det = (m: readonly number[]): number => m[0]! * m[4]! - m[1]! * m[3]!;
-    expect(det(leftEye.matrix)).toBeLessThan(0);
-    expect(det(rightEye.matrix)).toBeGreaterThan(0);
+    expect(det(leftEye.matrix)).toBeGreaterThan(0);
+    expect(det(rightEye.matrix)).toBeLessThan(0);
 
     // 눈 renderer color(어두운 빨강)가 실려 있다 (G7)
     expect(leftEye.color).not.toBeNull();

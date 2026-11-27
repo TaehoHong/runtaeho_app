@@ -1,4 +1,8 @@
-import { useState } from 'react';
+import { t, useAppLanguage } from '~/i18n';
+import { useState, useRef } from 'react';
+import { useAuthStore, isLoginAttemptCurrent, waitForAuthHydration } from '../stores/authStore';
+import { waitForLogout } from '~/shared/services/AppResetService';
+import { SessionSupersededError } from '~/utils/storage/errors';
 import { Alert } from 'react-native';
 import { AuthMessages } from '../constants/AuthMessages';
 import { AuthError, AuthErrorType } from '../models/AuthError';
@@ -16,7 +20,10 @@ import { useAuth } from './useAuth';
  * - React Hook 기반 상태 관리
  */
 export const useAuthSignIn = () => {
-  const [isLoading, setIsLoading] = useState(false);
+  useAppLanguage();
+  const [pendingProvider, setPendingProvider] = useState<AuthProviderType | null>(null);
+  const isLoading = pendingProvider !== null;
+  const inFlight = useRef(false);
   const { completeLogin } = useAuth();
   const authService = AuthenticationService.shared;
 
@@ -32,26 +39,26 @@ export const useAuthSignIn = () => {
 
       case AuthErrorType.IN_PROGRESS:
         // 이미 진행 중
-        Alert.alert('알림', '이미 로그인이 진행 중입니다.');
+        Alert.alert(t("알림"), t("이미 로그인이 진행 중입니다."));
         break;
 
       case AuthErrorType.UNAVAILABLE:
         // 사용 불가능
-        Alert.alert('오류', error.message);
+        Alert.alert(t("오류"), error.message);
         break;
 
       case AuthErrorType.NO_AUTH_CODE:
         // 인증 코드 없음
-        Alert.alert(AuthMessages.LOGIN_FAILED, '인증 코드를 받지 못했습니다.');
+        Alert.alert(AuthMessages.LOGIN_FAILED, t("인증 코드를 받지 못했습니다."));
         break;
 
       case AuthErrorType.NETWORK_ERROR:
         // 네트워크 오류 - 재시도 버튼 제공
         Alert.alert(
-          '네트워크 오류',
-          '인터넷 연결을 확인하고 다시 시도해주세요.',
+          t("네트워크 오류"),
+          t("인터넷 연결을 확인하고 다시 시도해주세요."),
           [
-            { text: '확인', style: 'cancel' }
+            { text: t("확인"), style: 'cancel' }
           ]
         );
         break;
@@ -71,12 +78,16 @@ export const useAuthSignIn = () => {
    * 라우팅은 AuthProvider가 자동 처리 (약관 동의 체크 포함)
    */
   const handleSignIn = async (provider: AuthProviderType): Promise<void> => {
-    if (isLoading) return;
+    if (inFlight.current) return;
+    inFlight.current = true;
 
     console.log(`🔐 [LOGIN] ${provider} 로그인 시도`);
-    setIsLoading(true);
+    setPendingProvider(provider);
 
     try {
+      await waitForLogout();
+      await waitForAuthHydration();
+      const attempt = useAuthStore.getState().beginLoginAttempt();
       // 1. Strategy 패턴으로 OAuth 인증 코드 획득
       const strategy = AuthStrategyFactory.getStrategy(provider);
 
@@ -86,20 +97,27 @@ export const useAuthSignIn = () => {
 
       const authCodeResult = await strategy.getAuthorizationCode();
 
+      if (!isLoginAttemptCurrent(attempt)) throw new SessionSupersededError();
+
       // 2. 백엔드 API로 JWT 토큰 획득
       const tokenDto = await authService.getToken(
         provider,
         authCodeResult.authorizationCode
       );
 
+      if (!isLoginAttemptCurrent(attempt)) throw new SessionSupersededError();
+
       // 3. 로그인 완료 처리 (사용자 데이터 조회 + Store 저장)
-      await completeLogin(tokenDto.accessToken, tokenDto.refreshToken);
+      await completeLogin(tokenDto.accessToken, tokenDto.refreshToken, attempt);
 
       // 4. 성공 로그 (라우팅은 AuthProvider가 자동 처리)
       console.log(`✅ [LOGIN] ${provider} 로그인 완료 (AuthProvider가 라우팅 처리)`);
 
     } catch (error: any) {
-      console.error(`❌ [LOGIN] ${provider} 로그인 실패:`, error);
+      if (error instanceof SessionSupersededError) return;
+      if (!(error instanceof AuthError && error.type === AuthErrorType.CANCELLED)) {
+        console.error(`[Auth] sign-in failed`, { provider, category: error instanceof AuthError ? error.type : 'unknown' });
+      }
 
       // AuthError 타입별 처리
       if (error instanceof AuthError) {
@@ -108,7 +126,8 @@ export const useAuthSignIn = () => {
         Alert.alert(AuthMessages.LOGIN_FAILED, error.message || AuthMessages.UNKNOWN_ERROR);
       }
     } finally {
-      setIsLoading(false);
+      inFlight.current = false;
+      setPendingProvider(null);
     }
   };
 
@@ -128,6 +147,7 @@ export const useAuthSignIn = () => {
 
   return {
     isLoading,
+    pendingProvider,
     signInWithGoogle,
     signInWithApple,
   };

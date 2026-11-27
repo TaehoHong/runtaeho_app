@@ -1,3 +1,4 @@
+import { useAppTranslation } from '~/i18n';
 /**
  * 구매 확인 모달
  * SRP: 구매 확인 UI만 담당
@@ -15,9 +16,11 @@ import {
   View,
 } from 'react-native';
 import type { Item } from '~/features/avatar';
+import { getCategoryDisplayName } from '~/features/avatar';
 import { resolveAvatarItemImage } from '~/features/avatar/utils/avatarItemImageResolver';
 import { Icon } from '~/shared/components/ui';
 import { BLUE, GREY, PRIMARY, RED } from '~/shared/styles';
+import { getNumberFontStyle } from '~/shared/components/typography/fontUtils';
 
 interface Props {
   items: readonly Item[];
@@ -40,6 +43,7 @@ export const PurchaseModal: React.FC<Props> = ({
   onCancel,
   isLoading,
 }) => {
+  const t = useAppTranslation();
   function getItemImage(item: Item): ImageSourcePropType | undefined {
     return resolveAvatarItemImage(item, hairColor);
   }
@@ -49,23 +53,24 @@ export const PurchaseModal: React.FC<Props> = ({
       visible
       transparent
       animationType="fade"
-      onRequestClose={onCancel}
+      onRequestClose={() => { if (!isLoading) onCancel(); }}
     >
       {/* Dimmed Background */}
       <TouchableOpacity
         style={styles.overlay}
         activeOpacity={1}
         onPress={onCancel}
+        disabled={isLoading}
       >
         {/* Modal Content */}
         <TouchableOpacity
+          style={styles.modalWidth}
           activeOpacity={1}
           onPress={(e) => e.stopPropagation()}
         >
           <View style={styles.modal}>
             {/* Title */}
-            <Text style={styles.title}>구매 내역</Text>
-            <Text style={styles.subtitle}>해당 아이템을 구매할까요?</Text>
+            <Text style={styles.title}>{t("구매 확인")}</Text>
 
             {/* Items Preview */}
             <View style={styles.itemsContainer}>
@@ -78,9 +83,10 @@ export const PurchaseModal: React.FC<Props> = ({
                         <Image source={itemImage} style={styles.itemImage}/>
                       )}
                     </View>
+                    <Text style={styles.itemName}>{getCategoryDisplayName(item.itemType.id)}</Text>
                     <View style={styles.itemPriceContainer}>
                       <Icon name='point' size={24}/>
-                      <Text style={styles.itemPrice}>{item.point}</Text>
+                      <Text style={styles.itemPrice}>{item.point.toLocaleString()}</Text>
                     </View>
                   </View>
                 );
@@ -92,14 +98,14 @@ export const PurchaseModal: React.FC<Props> = ({
               <View style={styles.divider} />
 
               <View style={styles.pointRow}>
-                <Text style={styles.pointLabel}>보유 포인트</Text>
+                <Text style={styles.pointLabel}>{t("보유 포인트")}</Text>
                 <Text style={styles.pointValue}>
                   {currentPoints.toLocaleString()} P
                 </Text>
               </View>
 
               <View style={styles.pointRow}>
-                <Text style={styles.pointLabel}>총 구매 금액</Text>
+                <Text style={styles.pointLabel}>{t("총 구매 금액")}</Text>
                 <Text style={[styles.pointValue, styles.pointDecrease]}>
                   -{totalPrice.toLocaleString()} P
                 </Text>
@@ -108,9 +114,7 @@ export const PurchaseModal: React.FC<Props> = ({
               <View style={styles.divider} />
 
               <View style={styles.pointRow}>
-                <Text style={[styles.pointLabel, styles.pointLabelBold]}>
-                  잔여 포인트
-                </Text>
+                <Text style={[styles.pointLabel, styles.pointLabelBold]}>{t("잔여 포인트")}</Text>
                 <Text style={[styles.pointValue, styles.pointIncrease]}>
                   {remainingPoints.toLocaleString()} P
                 </Text>
@@ -125,7 +129,7 @@ export const PurchaseModal: React.FC<Props> = ({
                 disabled={isLoading}
                 activeOpacity={0.7}
               >
-                <Text style={styles.cancelButtonText}>구매 취소</Text>
+                <Text style={styles.cancelButtonText}>{t('취소')}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -135,9 +139,9 @@ export const PurchaseModal: React.FC<Props> = ({
                 activeOpacity={0.7}
               >
                 {isLoading ? (
-                  <ActivityIndicator color={GREY.WHITE} />
+                  <ActivityIndicator color={GREY[900]} />
                 ) : (
-                  <Text style={styles.confirmButtonText}>즉시 구매</Text>
+                  <Text style={styles.confirmButtonText}>{t('구매 후 적용')}</Text>
                 )}
               </TouchableOpacity>
             </View>
@@ -154,9 +158,15 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
     justifyContent: 'center',
     alignItems: 'center',
+    paddingHorizontal: 20,
+  },
+  modalWidth: {
+    width: '100%',
+    maxWidth: 335,
   },
   modal: {
-    width: 335,
+    width: '100%',
+    maxWidth: 335,
     backgroundColor: GREY[50],
     borderRadius: 16,
     paddingHorizontal: 0,
@@ -171,17 +181,9 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     paddingHorizontal: 24,
   },
-  subtitle: {
-    fontSize: 16,
-    fontWeight: '400',
-    color: GREY[900],
-    textAlign: 'center',
-    marginBottom: 32,
-    paddingHorizontal: 24,
-  },
   itemsContainer: {
     marginBottom: 24,
-    paddingHorizontal: 50,
+    paddingHorizontal: 26,
     alignItems: 'center',
   },
   itemRow: {
@@ -192,14 +194,13 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   itemImageContainer: {
-    width: 105,
-    height: 105,
+    width: 56,
+    height: 56,
     borderRadius: 14,
     backgroundColor: GREY.WHITE,
     borderWidth: 1,
     borderColor: GREY[250],
-    paddingHorizontal: 20,
-    paddingVertical: 26,
+    padding: 8,
     overflow: 'hidden',
   },
   itemImage: {
@@ -212,6 +213,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
   },
+  itemName: {
+    flex: 1,
+    color: GREY[900],
+    fontSize: 12,
+    marginHorizontal: 8,
+  },
   priceIcon: {
     width: 24,
     height: 24,
@@ -220,7 +227,7 @@ const styles = StyleSheet.create({
   },
   itemPrice: {
     fontSize: 16,
-    fontWeight: '600',
+    ...getNumberFontStyle('600'),
     color: GREY[900],
   },
   calculationContainer: {
@@ -249,7 +256,7 @@ const styles = StyleSheet.create({
   },
   pointValue: {
     fontSize: 14,
-    fontWeight: '400',
+    ...getNumberFontStyle('400'),
     color: GREY[900],
   },
   pointDecrease: {
@@ -286,6 +293,6 @@ const styles = StyleSheet.create({
   confirmButtonText: {
     fontSize: 16,
     fontWeight: '600',
-    color: GREY.WHITE,
+    color: GREY[900],
   },
 });

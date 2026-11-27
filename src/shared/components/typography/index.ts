@@ -5,6 +5,7 @@
 
 // Text 컴포넌트
 export {
+  NativeText,
   Text,
   TextThin,
   TextExtraLight,
@@ -19,6 +20,7 @@ export {
 
 // TextInput 컴포넌트
 export {
+  NativeTextInput,
   TextInput,
   TextInputThin,
   TextInputExtraLight,

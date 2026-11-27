@@ -1,17 +1,19 @@
+import { useAppTranslation } from '~/i18n';
 /**
  * Statistics Summary Card Component
  * Figma: Frame 637886 (20, 445, 335x70)
  *
- * 3개의 독립적인 카드로 통계 정보 표시:
- * - 러닝 (횟수)
+ * 선택 기간의 총 거리를 대표 지표로 표시:
  * - 총 거리 (km)
- * - 페이스 (시:분:초)
+ * - 러닝 횟수
+ * - 평균 페이스
  */
 
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { GREY } from '~/shared/styles';
-import { formatPaceForUI } from '~/shared/utils/formatters';
+import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
+import { PRIMARY, GREY } from '~/shared/styles';
+import { RunningStatusFormat } from '~/shared/utils/formatters';
+import { getNumberFontStyle } from '~/shared/components/typography/fontUtils';
 
 interface StatisticsSummaryCardProps {
   runCount: number;
@@ -24,31 +26,42 @@ export const StatisticsSummaryCard: React.FC<StatisticsSummaryCardProps> = ({
   totalDistance,
   averagePace,
 }) => {
-  // 거리를 km로 변환
-  const distanceInKm = (totalDistance / 1000).toFixed(2);
-
+  const t = useAppTranslation();
+  const { fontScale } = useWindowDimensions();
+  const isLargeText = fontScale > 1.3;
+  const distance = RunningStatusFormat.distanceParts(totalDistance);
+  const pace = RunningStatusFormat.pace(averagePace);
 
   return (
     <View style={styles.container}>
-      {/* 러닝 횟수 카드 */}
-      <View style={styles.card}>
-        <Text style={styles.cardLabel}>러닝</Text>
-        <Text style={styles.cardValue}>{runCount}</Text>
+      <View style={styles.accent} />
+      <Text style={styles.label}>{t("총 거리")}</Text>
+      <View
+        style={styles.distanceRow}
+        accessible
+        accessibilityLabel={distance.text}
+      >
+        <Text
+          style={styles.distanceValue}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.72}
+        >
+          {distance.value}
+        </Text>
+        <Text style={styles.distanceUnit}>{distance.unit}</Text>
       </View>
 
-      {/* 총 거리 카드 */}
-      <View style={styles.card}>
-        <View style={styles.labelRow}>
-          <Text style={styles.cardLabel}>총 거리</Text>
-          <Text style={styles.cardLabelUnit}>(km)</Text>
+      <View style={[styles.secondaryRow, isLargeText && styles.secondaryRowStacked]}>
+        <View style={[styles.secondaryItem, isLargeText && styles.secondaryItemStacked]}>
+          <Text style={styles.secondaryLabel}>{t("러닝")}</Text>
+          <Text style={styles.secondaryValue}>{runCount}{t("회")}</Text>
         </View>
-        <Text style={styles.cardValue}>{distanceInKm} km</Text>
-      </View>
-
-      {/* 페이스 카드 */}
-      <View style={styles.card}>
-        <Text style={styles.cardLabel}>페이스</Text>
-        <Text style={styles.cardValue}>{`${formatPaceForUI(averagePace)}"/km`}</Text>
+        <View style={[styles.divider, isLargeText && styles.dividerStacked]} />
+        <View style={[styles.secondaryItem, isLargeText && styles.secondaryItemStacked]}>
+          <Text style={styles.secondaryLabel}>{t("평균 페이스")}</Text>
+          <Text style={styles.secondaryValue}>{pace}</Text>
+        </View>
       </View>
     </View>
   );
@@ -56,44 +69,95 @@ export const StatisticsSummaryCard: React.FC<StatisticsSummaryCardProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    flexDirection: 'row',
     marginHorizontal: 20,
-    marginTop: 16,
-    marginBottom: 10,
-    gap: 10,
-  },
-  card: {
-    flex: 1,
-    height: 70,
-    padding: 16,
+    marginBottom: 0,
+    paddingHorizontal: 20,
+    paddingTop: 18,
+    paddingBottom: 16,
     backgroundColor: GREY.WHITE,
-    borderRadius: 6,
+    borderRadius: 8,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 2,
     elevation: 2,
   },
-  labelRow: {
+  accent: {
+    width: 28,
+    height: 4,
+    marginBottom: 12,
+    borderRadius: 2,
+    backgroundColor: PRIMARY[600],
+  },
+  label: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '600',
+    color: GREY[500],
+  },
+  distanceRow: {
     flexDirection: 'row',
-    alignItems: 'baseline',
-    marginBottom: 6,
+    alignItems: 'flex-end',
+    marginTop: 4,
   },
-  cardLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: GREY[300],
-    marginBottom: 6,
-  },
-  cardLabelUnit: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: GREY[200],
-    marginLeft: 2,
-  },
-  cardValue: {
-    fontSize: 14,
-    fontWeight: '600',
+  distanceValue: {
+    flexShrink: 1,
+    fontSize: 52,
+    lineHeight: 60,
+    ...getNumberFontStyle('800'),
     color: GREY[900],
+  },
+  distanceUnit: {
+    marginLeft: 8,
+    marginBottom: 8,
+    fontSize: 22,
+    lineHeight: 28,
+    fontWeight: '700',
+    color: GREY[900],
+  },
+  secondaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 14,
+    paddingTop: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: GREY[100],
+  },
+  secondaryItem: {
+    flexGrow: 1,
+    width: 0,
+  },
+  secondaryRowStacked: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+  },
+  secondaryItemStacked: {
+    flexGrow: 0,
+    width: '100%',
+  },
+  secondaryLabel: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '500',
+    color: GREY[500],
+  },
+  secondaryValue: {
+    marginTop: 3,
+    fontSize: 14,
+    lineHeight: 20,
+    ...getNumberFontStyle('600'),
+    color: GREY[900],
+  },
+  divider: {
+    width: StyleSheet.hairlineWidth,
+    height: 30,
+    marginHorizontal: 16,
+    backgroundColor: GREY[100],
+  },
+  dividerStacked: {
+    width: '100%',
+    height: StyleSheet.hairlineWidth,
+    marginHorizontal: 0,
+    marginVertical: 16,
   },
 });

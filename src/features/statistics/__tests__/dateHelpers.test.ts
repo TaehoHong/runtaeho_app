@@ -2,7 +2,6 @@ import {
   Period,
   PeriodDirection,
   calculateNextReferenceDate,
-  formatDate,
   formatPeriodLabel,
   getEndOfPeriod,
   getLastDayOfPeriod,
@@ -10,6 +9,7 @@ import {
   getStartOfWeek,
   getStartOfYear,
   isFutureDate,
+  parseChartDate,
 } from '~/features/statistics/models';
 
 describe('statistics date helpers', () => {
@@ -36,13 +36,20 @@ describe('statistics date helpers', () => {
     expect(yearStart.getDate()).toBe(1);
   });
 
-  it('formats date by requested template and falls back to ISO date', () => {
-    const date = new Date('2026-02-01T10:20:30.000Z');
+  it('interprets date-only chart buckets as local calendar dates', () => {
+    const date = parseChartDate('2026-01-01');
+    expect(date.getFullYear()).toBe(2026);
+    expect(date.getMonth()).toBe(0);
+    expect(date.getDate()).toBe(1);
+    expect(date.getHours()).toBe(0);
+  });
 
-    expect(formatDate(date, 'YYYY-MM-DD')).toBe('2026-02-01');
-    expect(formatDate(date, 'YYYY-MM')).toBe('2026-02');
-    expect(formatDate(date, 'YYYY')).toBe('2026');
-    expect(formatDate(date, 'unknown')).toBe(date.toISOString().split('T')[0]);
+  it('moves January 31 to February without mutating its input', () => {
+    const current = new Date(2026, 0, 31);
+    const next = calculateNextReferenceDate(current, Period.MONTH, PeriodDirection.NEXT);
+    expect(next.getMonth()).toBe(1);
+    expect(next.getDate()).toBe(1);
+    expect(current.getDate()).toBe(31);
   });
 
   it('moves reference date by period and direction', () => {
@@ -71,7 +78,7 @@ describe('statistics date helpers', () => {
     const yearLabel = formatPeriodLabel(new Date(2026, 1, 10), Period.YEAR);
     const unknownLabel = formatPeriodLabel(new Date(2026, 1, 10), 'UNKNOWN' as Period);
 
-    expect(weekLabel.primary).toBe('2026년 2월');
+    expect(weekLabel.primary).toBe('3월');
     expect(weekLabel.secondary).toBe('23일~3월1일');
     expect(monthLabel).toEqual({ primary: '2026년 2월', secondary: undefined });
     expect(yearLabel).toEqual({ primary: '2026년', secondary: undefined });

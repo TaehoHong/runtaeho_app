@@ -1,3 +1,4 @@
+import { useAppLanguage, useAppTranslation } from '~/i18n';
 import React from 'react';
 import { GREY } from '~/shared/styles';
 import {
@@ -6,6 +7,7 @@ import {
 } from 'react-native';
 import { Text } from '~/shared/components/typography';
 import { useRunning } from '../contexts';
+import { RunningStatusFormat } from '~/shared/utils/formatters';
 
 interface StatItemProps {
   title: string;
@@ -19,10 +21,11 @@ interface DetailedStatisticsCardProps {
 }
 
 const StateItemCompactView: React.FC<StatItemProps> = ({ title, subtitle }) => {
+  useAppLanguage();
   return (
     <View style={styles.statItem}>
       <Text style={styles.statSubtitle}>{subtitle}</Text>
-      <Text style={styles.statTitle}>{title}</Text>
+      <Text style={styles.statTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{title}</Text>
     </View>
   );
 };
@@ -32,7 +35,8 @@ export const DetailedStatisticsCard: React.FC<DetailedStatisticsCardProps> = ({
   durationSec,
   heartRate,
 }) => {
-  const { currentRecord, formatElapsedTime, formatBpm, formatPace } = useRunning();
+  const t = useAppTranslation();
+  const { currentRecord } = useRunning();
   const resolvedDistance = distanceMeters ?? currentRecord?.distance;
   const resolvedDurationSec = durationSec ?? currentRecord?.durationSec;
   const resolvedHeartRate = heartRate ?? currentRecord?.heartRate;
@@ -42,46 +46,37 @@ export const DetailedStatisticsCard: React.FC<DetailedStatisticsCardProps> = ({
     return (
       <View style={styles.container}>
         <View style={styles.row}>
-          <StateItemCompactView title="--" subtitle="BPM" />
-          <StateItemCompactView title="--:--" subtitle="페이스" />
-          <StateItemCompactView title="--:--" subtitle="러닝 시간" />
+          <StateItemCompactView title="--" subtitle={t("심박")} />
+          <StateItemCompactView title={RunningStatusFormat.pace(null)} subtitle={t("페이스")} />
+          <StateItemCompactView title={RunningStatusFormat.duration(null)} subtitle={t("러닝 시간")} />
         </View>
       </View>
     );
   }
 
-  // 심박수 포맷팅
-  const heartRateText = formatBpm(
-    resolvedHeartRate && resolvedHeartRate > 0 ? resolvedHeartRate : undefined
+  const heartRateText = RunningStatusFormat.heartRate(resolvedHeartRate);
+  const paceText = RunningStatusFormat.paceFromMetersAndSeconds(
+    resolvedDistance,
+    resolvedDurationSec
   );
-
-  // 페이스 계산 및 포맷팅 (분:초/km)
-  const paceSeconds = resolvedDistance > 0
-    ? Math.floor((resolvedDurationSec / resolvedDistance) * 1000)
-    : 0;
-  const paceMinutes = Math.floor(paceSeconds / 60);
-  const paceSecondsRemainder = paceSeconds % 60;
-  const paceText = formatPace(paceMinutes, paceSecondsRemainder);
-
-  // 러닝 시간 포맷팅 (분:초)
-  const timeText = formatElapsedTime(resolvedDurationSec);
+  const timeText = RunningStatusFormat.duration(resolvedDurationSec);
 
   return (
     <View style={styles.container}>
       <View style={styles.row}>
         <StateItemCompactView
           title={heartRateText}
-          subtitle="BPM"
+          subtitle={t("심박")}
         />
 
         <StateItemCompactView
           title={paceText}
-          subtitle="페이스"
+          subtitle={t("페이스")}
         />
 
         <StateItemCompactView
           title={timeText}
-          subtitle="러닝 시간"
+          subtitle={t("러닝 시간")}
         />
       </View>
     </View>
@@ -109,6 +104,7 @@ const styles = StyleSheet.create({
     color: GREY[700],
   },
   statTitle: {
+    maxWidth: '100%',
     fontSize: 27,
     fontWeight: '600',
     color: '#000000',

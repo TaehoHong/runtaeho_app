@@ -34,7 +34,7 @@ function createFixtureFrames(rootDir: string) {
   writeFrame(path.join(jsRoot, 'default/MOVE/t0.25.png'), [238, 182, 104, 255]);
   writeFrame(path.join(jsRoot, 'default/MOVE/t0.75.png'), [236, 176, 96, 255]);
   writeFrame(path.join(jsRoot, 'default/ATTACK/t0.50.png'), [226, 166, 88, 255]);
-  writeFrame(path.join(jsRoot, 'default/DEATH/t0.75.png'), [210, 150, 80, 255]);
+  writeFrame(path.join(jsRoot, 'default/ATTACK/t0.75.png'), [210, 150, 80, 255]);
   writeFrame(path.join(rootDir, 'share-export-fixture.png'), [40, 60, 120, 255]);
   return jsRoot;
 }
@@ -77,7 +77,7 @@ describe('avatar app-surface visual fixture tool', () => {
             motion: 'MOVE',
             normalizedTime: 0.25,
             source: 'runtime-speed-control',
-            runtimeControlPath: 'RunningView -> useCharacterRuntimeControl.setCharacterSpeed',
+            runtimeControlPath: 'RunningView -> useUnityCharacterControl.setCharacterSpeed',
             speed: 3,
             expectedMotion: 'MOVE',
           }),
@@ -85,7 +85,7 @@ describe('avatar app-surface visual fixture tool', () => {
             motion: 'MOVE',
             normalizedTime: 0.75,
             source: 'runtime-speed-control',
-            runtimeControlPath: 'RunningView -> useCharacterRuntimeControl.setCharacterSpeed',
+            runtimeControlPath: 'RunningView -> useUnityCharacterControl.setCharacterSpeed',
             speed: 7,
             expectedMotion: 'MOVE',
           }),

@@ -39,7 +39,7 @@ const SURFACES = [
         motion: 'MOVE',
         normalizedTime: 0.25,
         source: 'runtime-speed-control',
-        runtimeControlPath: 'RunningView -> useCharacterRuntimeControl.setCharacterSpeed',
+        runtimeControlPath: 'RunningView -> useUnityCharacterControl.setCharacterSpeed',
         speed: 3,
         expectedMotion: 'MOVE',
       },
@@ -48,7 +48,7 @@ const SURFACES = [
         motion: 'MOVE',
         normalizedTime: 0.75,
         source: 'runtime-speed-control',
-        runtimeControlPath: 'RunningView -> useCharacterRuntimeControl.setCharacterSpeed',
+        runtimeControlPath: 'RunningView -> useUnityCharacterControl.setCharacterSpeed',
         speed: 7,
         expectedMotion: 'MOVE',
       },
@@ -72,7 +72,7 @@ const SURFACES = [
     screen: 'LeagueResult',
     behavior: 'result motion displayed',
     samples: [
-      { avatarId: 'default', motion: 'DEATH', normalizedTime: 0.75 },
+      { avatarId: 'default', motion: 'ATTACK', normalizedTime: 0.75 },
     ],
   },
 ];

@@ -160,7 +160,7 @@ export const GlobalJsCharacterHost: React.FC = () => {
 
 const styles = StyleSheet.create({
   overlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     zIndex: 0,
     pointerEvents: 'none',
   },

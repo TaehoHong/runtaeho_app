@@ -56,21 +56,13 @@ function parseToken(token: string): JWTPayload | null {
 
     const decoded = atob(base64);
     return JSON.parse(decoded) as JWTPayload;
-  } catch (error) {
-    console.error('[jwtUtils] Failed to parse token payload:', error);
+  } catch {
+    console.error('[jwtUtils] Failed to parse token payload:');
     return null;
   }
 }
 
 // ===== 비즈니스 로직 =====
-
-/**
- * JWT 토큰 디코딩 (payload 추출)
- * @deprecated parseToken 사용 권장 (동일 기능)
- */
-export const decodeJWT = (token: string): JWTPayload | null => {
-  return parseToken(token);
-};
 
 /**
  * JWT 토큰에서 약관 동의 여부 확인
@@ -110,8 +102,8 @@ function verifyToken(token: string): typeof TokenStatus[keyof typeof TokenStatus
     }
 
     return TokenStatus.VALID;
-  } catch (error) {
-    console.error('❌ [jwtUtils] Failed to check token status:', error);
+  } catch {
+    console.error('❌ [jwtUtils] Failed to check token status:');
     return TokenStatus.EXPIRED;
   }
 }

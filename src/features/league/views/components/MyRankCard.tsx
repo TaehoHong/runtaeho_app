@@ -1,9 +1,11 @@
+import { useAppTranslation } from '~/i18n';
 /**
  * MyRankCard Component
  * 내 순위 정보 카드
  */
 
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { NativeText as Text } from '~/shared/components/typography';
 import { PRIMARY, GREY, RED, BLUE } from '~/shared/styles';
 import type { PromotionStatus } from '../../models';
 
@@ -15,6 +17,7 @@ interface MyRankCardProps {
   relegationCutRank: number;
   promotionStatus: PromotionStatus;
   progressPosition: number; // 0~1 비율
+  expanded?: boolean;
 }
 
 export const MyRankCard = ({
@@ -25,7 +28,9 @@ export const MyRankCard = ({
   relegationCutRank,
   promotionStatus,
   progressPosition,
+  expanded = false,
 }: MyRankCardProps) => {
+  const t = useAppTranslation();
   // 강등이 없는 티어인지 확인 (BRONZE 등 최하위 티어)
   const hasNoRelegation = relegationCutRank > totalParticipants;
 
@@ -39,20 +44,20 @@ export const MyRankCard = ({
   return (
     <View style={styles.container}>
       {/* 내 순위 */}
-      <View style={styles.row}>
-        <View style={styles.rankSection}>
-          <Text style={styles.label}>내 순위</Text>
+      <View style={[styles.row, expanded && styles.rowExpanded]}>
+        <View style={[styles.rankSection, expanded && styles.rankSectionExpanded]}>
+          <Text style={styles.label}>{t("내 순위")}</Text>
           <View style={styles.rankDisplay}>
             <Text style={styles.rankNumber}>{myRank}</Text>
-            <Text style={styles.rankUnit}>위</Text>
-            <Text style={styles.totalParticipants}>/ {totalParticipants}명</Text>
+            <Text style={styles.rankUnit}>{t("위")}</Text>
+            <Text style={styles.totalParticipants}>/ {totalParticipants}{t("명")}</Text>
           </View>
         </View>
 
         {/* 주간 거리 */}
-        <View style={styles.distanceSection}>
-          <Text style={styles.label}>주간 거리</Text>
-          <Text style={styles.distanceValue}>{myDistanceFormatted}</Text>
+        <View style={[styles.distanceSection, expanded && styles.distanceSectionExpanded]}>
+          <Text style={styles.label}>{t("주간 거리")}</Text>
+          <Text style={styles.distanceValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{myDistanceFormatted}</Text>
         </View>
       </View>
 
@@ -85,11 +90,11 @@ export const MyRankCard = ({
         </View>
 
         {/* 레이블 */}
-        <View style={styles.progressLabels}>
-          <Text style={styles.promotionLabel}>승격 (상위 30%)</Text>
-          <Text style={styles.maintainLabel}>유지</Text>
+        <View style={[styles.progressLabels, expanded && styles.progressLabelsExpanded]}>
+          <Text style={styles.promotionLabel}>{t("승격 (상위 30%)")}</Text>
+          <Text style={styles.maintainLabel}>{t("유지")}</Text>
           {!hasNoRelegation && (
-            <Text style={styles.relegationLabel}>강등 (하위 20%)</Text>
+            <Text style={styles.relegationLabel}>{t("강등 (하위 20%)")}</Text>
           )}
         </View>
       </View>
@@ -104,14 +109,27 @@ const styles = StyleSheet.create({
     marginTop: 23,
     padding: 16,
     borderRadius: 8,
-    height: 140,
+    minHeight: 140,
   },
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
   rankSection: {
-    flex: 1,
+    flexGrow: 1,
+    width: 0,
+  },
+  rowExpanded: {
+    flexDirection: 'column',
+    gap: 16,
+  },
+  rankSectionExpanded: {
+    flexGrow: 0,
+    width: '100%',
+  },
+  distanceSectionExpanded: {
+    alignItems: 'flex-start',
+    width: '100%',
   },
   distanceSection: {
     alignItems: 'flex-end',
@@ -125,6 +143,7 @@ const styles = StyleSheet.create({
   },
   rankDisplay: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'baseline',
     gap: 4,
   },
@@ -202,6 +221,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     marginTop: 6,
+  },
+  progressLabelsExpanded: {
+    flexDirection: 'column',
+    gap: 6,
   },
   promotionLabel: {
     fontSize: 10,

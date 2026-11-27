@@ -1,3 +1,4 @@
+import { t, useAppLanguage } from '~/i18n';
 /**
  * ShareEditorScreen
  * 러닝 기록 공유 편집 화면
@@ -16,20 +17,17 @@ import {
   type NativeSyntheticEvent,
   ScrollView,
   StyleSheet,
-  Text,
   TouchableOpacity,
   type ViewStyle,
   View,
 } from 'react-native';
+import { NativeText as Text } from '~/shared/components/typography';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaView, SafeAreaProvider } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { GREY } from '~/shared/styles';
-import { useUserStore } from '~/stores/user';
 import type { ShareResult, ShareRunningData } from '../models/types';
 import { useShareEntryTransitionStore } from '../stores/shareEntryTransitionStore';
-import { useShareStore } from '../stores/shareStore';
-import { generateDummyShareRunningData } from '../utils/dummyGpsData';
 import { useShareEditor } from '../viewmodels/useShareEditor';
 import { useShareExportSurface } from './hooks/useShareExportSurface';
 import {
@@ -48,6 +46,15 @@ const PREVIEW_CORNER_RADIUS = 16;
 const EXPORT_CORNER_RADIUS = 0;
 
 export const ShareEditorScreen: React.FC<ShareEditorScreenProps> = ({ runningData }) => {
+  return (
+    <SafeAreaProvider>
+      <ShareEditorContent runningData={runningData} />
+    </SafeAreaProvider>
+  );
+};
+
+const ShareEditorContent: React.FC<ShareEditorScreenProps> = ({ runningData }) => {
+  useAppLanguage();
   const endEntryTransition = useShareEntryTransitionStore((state) => state.endEntryTransition);
   const hasCompletedEntryTransitionRef = useRef(false);
   const {
@@ -86,25 +93,15 @@ export const ShareEditorScreen: React.FC<ShareEditorScreenProps> = ({ runningDat
     isLoading,
   });
 
-  const currentUser = useUserStore((state) => state.currentUser);
-  const setShareData = useShareStore((state) => state.setShareData);
-  const isDummyDataUser = currentUser?.id === 1;
-
-  const handleAddDummyData = useCallback(() => {
-    const dummyShareData = generateDummyShareRunningData(runningData);
-    setShareData(dummyShareData);
-    Alert.alert('더미 데이터 추가됨', '6.52km / 38:20 / 여의도 한강공원 경로를 적용했습니다.');
-  }, [runningData, setShareData]);
-
   const closeEditor = useCallback(async (reason: 'close' | 'share-success') => {
     try {
       await restoreRunningResultDefaults();
-      await resetAll({ syncCharacter: false });
+      await resetAll({ syncUnity: false });
       router.back();
       return true;
     } catch (error) {
       console.warn(`[ShareEditorScreen] Failed to restore running result defaults on ${reason}:`, error);
-      Alert.alert('복원 실패', '러닝 결과 화면 복원에 실패했습니다. 다시 시도해주세요.');
+      Alert.alert(t("복원 실패"), t("러닝 결과 화면 복원에 실패했습니다. 다시 시도해주세요."));
       return false;
     }
   }, [resetAll, restoreRunningResultDefaults]);
@@ -117,7 +114,7 @@ export const ShareEditorScreen: React.FC<ShareEditorScreenProps> = ({ runningDat
       return;
     }
 
-    let result: ShareResult = { success: false, message: '캡처 및 공유에 실패했습니다.' };
+    let result: ShareResult = { success: false, message: t("캡처 및 공유에 실패했습니다.") };
 
     try {
       const exportStageBounds = await prepareExportSurface();
@@ -126,7 +123,7 @@ export const ShareEditorScreen: React.FC<ShareEditorScreenProps> = ({ runningDat
       console.error('[ShareEditorScreen] Failed to prepare export surface:', error);
       result = {
         success: false,
-        message: error?.message || '캡처 및 공유에 실패했습니다.',
+        message: error?.message || t("캡처 및 공유에 실패했습니다."),
       };
     } finally {
       await restorePreviewSurface();
@@ -136,8 +133,8 @@ export const ShareEditorScreen: React.FC<ShareEditorScreenProps> = ({ runningDat
       await closeEditor('share-success');
     } else if (result.message) {
       // 취소가 아닌 경우에만 알림 (취소/실패 시 화면 유지)
-      if (!result.message.includes('취소')) {
-        Alert.alert('공유 실패', result.message);
+      if (!result.message.includes(t("취소"))) {
+        Alert.alert(t("공유 실패"), result.message);
       }
     }
   };
@@ -171,7 +168,6 @@ export const ShareEditorScreen: React.FC<ShareEditorScreenProps> = ({ runningDat
   }, [endEntryTransition]);
 
   return (
-    <SafeAreaProvider>
       <View
         style={styles.container}
         testID="share-editor-root"
@@ -198,20 +194,11 @@ export const ShareEditorScreen: React.FC<ShareEditorScreenProps> = ({ runningDat
                   <Ionicons name="close" size={24} color={GREY[600]} />
                 </TouchableOpacity>
                 <View pointerEvents="none" style={styles.headerTitleContainer}>
-                  <Text style={styles.headerTitle}>기록 공유</Text>
+                  <Text style={styles.headerTitle}>{t("기록 공유")}</Text>
                 </View>
                 <View style={styles.headerActions}>
-                  {isDummyDataUser && (
-                    <TouchableOpacity
-                      onPress={handleAddDummyData}
-                      style={styles.dummyButton}
-                      testID="share-editor-add-dummy-button"
-                    >
-                      <Text style={styles.dummyButtonText}>더미 추가</Text>
-                    </TouchableOpacity>
-                  )}
                   <TouchableOpacity onPress={handleReset} style={styles.resetButton}>
-                    <Text style={styles.resetButtonText}>초기화</Text>
+                    <Text style={styles.resetButtonText}>{t("초기화")}</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -229,7 +216,7 @@ export const ShareEditorScreen: React.FC<ShareEditorScreenProps> = ({ runningDat
                 onScroll={handlePreviewScroll}
                 scrollEventThrottle={16}
               >
-                {/* 미리보기 캔버스 (전역 캐릭터 host + RN 오버레이) */}
+                {/* 미리보기 캔버스 (전역 Unity host + RN 오버레이) */}
                 <View style={styles.previewContainer} onLayout={syncPreviewViewport}>
                   <SharePreviewCanvas
                     ref={canvasRef}
@@ -246,7 +233,7 @@ export const ShareEditorScreen: React.FC<ShareEditorScreenProps> = ({ runningDat
                   {isLoading && (
                     <View style={styles.previewLoadingOverlay}>
                       <ActivityIndicator size="large" color={GREY[600]} />
-                      <Text style={styles.loadingText}>캐릭터 준비 중...</Text>
+                      <Text style={styles.loadingText}>{t("캐릭터 준비 중...")}</Text>
                     </View>
                   )}
                 </View>
@@ -322,7 +309,6 @@ export const ShareEditorScreen: React.FC<ShareEditorScreenProps> = ({ runningDat
                     interactive={false}
                     containerPadding={false}
                     cornerRadius={EXPORT_CORNER_RADIUS}
-                    renderInlineJsCharacterSurface
                   />
                 </View>
                 <View style={styles.exportSideMask} />
@@ -330,14 +316,13 @@ export const ShareEditorScreen: React.FC<ShareEditorScreenProps> = ({ runningDat
               <View style={styles.exportBottomMask}>
                 <View style={styles.exportLoadingContainer} testID="share-export-loader">
                   <ActivityIndicator size="small" color={GREY[600]} />
-                  <Text style={styles.exportLoadingText}>이미지 준비 중...</Text>
+                  <Text style={styles.exportLoadingText}>{t("이미지 준비 중...")}</Text>
                 </View>
               </View>
             </View>
           )}
         </GestureHandlerRootView>
       </View>
-    </SafeAreaProvider>
   );
 };
 
@@ -376,7 +361,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   headerTitleContainer: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -391,17 +376,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     marginLeft: 'auto',
-  },
-  dummyButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 6,
-    backgroundColor: GREY[100],
-  },
-  dummyButtonText: {
-    fontSize: 14,
-    color: GREY[700],
-    fontFamily: 'Pretendard-Medium',
   },
   resetButton: {
     paddingHorizontal: 12,
@@ -430,7 +404,7 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   previewLoadingOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 16,
@@ -442,7 +416,7 @@ const styles = StyleSheet.create({
     fontFamily: 'Pretendard-Regular',
   },
   exportSurface: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     zIndex: 10,
   },
   exportTopMask: {

@@ -7,6 +7,7 @@ export {
 } from './spumSkiaAtlasBatches';
 export {
   buildSpumUnitySprites,
+  getSpumSceneFrame,
   type BuildSpumUnitySpritesOptions,
   type SpumUnitySprite,
   type SpumUnitySpriteColor,

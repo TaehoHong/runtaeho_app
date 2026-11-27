@@ -6,6 +6,11 @@
 	<true/>
 	<key>CFBundleAllowMixedLocalizations</key>
 	<true/>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>ko</string>
+		<string>ja</string>
+	</array>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
@@ -33,27 +38,27 @@
 			<string>Editor</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>app</string>
-				<string>com.runtaeho.runtaeho</string>
+				<string>$(RUNTAEHO_URL_SCHEME)</string>
+				<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 			</array>
 		</dict>
 		<dict>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>exp+app</string>
+				<string>$(RUNTAEHO_DEV_CLIENT_SCHEME)</string>
 			</array>
 		</dict>
 		<dict>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>com.googleusercontent.apps.322350985432-ilfhl51v50rtvgn0hho7tiui5e8km5en</string>
+				<string>$(RUNTAEHO_GOOGLE_URL_SCHEME)</string>
 			</array>
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>GIDClientID</key>
-	<string>322350985432-ilfhl51v50rtvgn0hho7tiui5e8km5en.apps.googleusercontent.com</string>
+	<string>$(RUNTAEHO_GOOGLE_IOS_CLIENT_ID)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSApplicationCategoryType</key>
@@ -72,13 +77,9 @@
 	<key>NSCameraUsageDescription</key>
 	<string>프로필 사진 및 러닝 기록 공유 배경 촬영을 위해 카메라 접근 권한이 필요합니다.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>러닝 기록과 통계를 동기화하기 위해 Apple Health의 운동 기록, 거리, 심박, 칼로리, 경로 데이터를 읽습니다.</string>
+	<string>러닝 기록과 통계를 동기화하기 위해 Apple 건강의 운동 기록, 거리, 심박수, 걸음 수, 칼로리, 경로 데이터를 읽습니다.</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>RunTaeho에서 기록한 러닝 운동 데이터를 Apple Health에 저장하거나 업데이트하기 위해 사용합니다.</string>
-	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>RunTaeho는 백그라운드에서도 러닝을 중단 없이 기록하기 위해 위치 접근이 필요합니다. 앱이 백그라운드 상태에서도 러닝 경로, 이동 거리, 페이스가 정확하게 기록됩니다.</string>
-	<key>NSLocationAlwaysUsageDescription</key>
-	<string>RunTaeho는 백그라운드에서도 러닝을 중단 없이 기록하기 위해 위치 접근이 필요합니다. 앱이 백그라운드 상태에서도 러닝 경로, 이동 거리, 페이스가 정확하게 기록됩니다.</string>
+	<string>Apple 건강 연동을 위해 사용합니다. 이 앱은 건강 데이터를 읽기만 하며 저장하거나 수정하지 않습니다.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>RunTaeho는 러닝 중 실시간으로 GPS 경로를 추적하고, 이동 거리와 페이스를 계산합니다. 예를 들어, 5km 러닝 시 정확한 경로와 거리, 평균 페이스가 기록됩니다.</string>
 	<key>NSMotionUsageDescription</key>
@@ -87,6 +88,8 @@
 	<string>러닝 기록 공유 이미지를 갤러리에 저장하기 위해 사진 라이브러리 접근 권한이 필요합니다.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>프로필 사진 및 러닝 기록 공유 배경 이미지 선택을 위해 사진 라이브러리 접근 권한이 필요합니다.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>NSUserActivityTypes</key>
 	<array>
 		<string>$(PRODUCT_BUNDLE_IDENTIFIER).expo.index_route</string>
@@ -123,5 +126,18 @@
 	<string>Automatic</string>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<false/>
+	<key>UIAppFonts</key>
+	<array>
+		<string>Pretendard-Thin.ttf</string>
+		<string>Pretendard-ExtraLight.ttf</string>
+		<string>Pretendard-Light.ttf</string>
+		<string>Pretendard-Regular.ttf</string>
+		<string>Pretendard-Medium.ttf</string>
+		<string>Pretendard-SemiBold.ttf</string>
+		<string>Pretendard-Bold.ttf</string>
+		<string>Pretendard-ExtraBold.ttf</string>
+		<string>Pretendard-Black.ttf</string>
+		<string>Cafe24PROUP.ttf</string>
+	</array>
 </dict>
 </plist>

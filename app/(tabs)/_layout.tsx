@@ -1,9 +1,14 @@
+import { useAppTranslation } from '~/i18n';
+import { Label, useTheme } from 'expo-router/react-navigation';
 import { Tabs } from 'expo-router';
+import { Platform, useWindowDimensions, type ColorValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppStore } from '~/stores/app/appStore';
 import { Icon } from '~/shared/components/ui';
 import { getMainTabBarBottomPadding, getMainTabBarHeight } from '~/shared/utils/safeAreaPolicy';
 import { isTabBarVisible } from '~/shared/utils/tabBarVisibility';
+
+const tabBarLabelStyle = { fontSize: 12, fontWeight: '500' as const };
 
 /**
  * 메인 탭 네비게이션 레이아웃
@@ -11,11 +16,14 @@ import { isTabBarVisible } from '~/shared/utils/tabBarVisibility';
  * 러닝 상태에 따라 탭바 표시/숨김 제어
  */
 export default function TabLayout() {
+  const t = useAppTranslation();
+  const { fonts } = useTheme();
   const runningState = useAppStore((state) => state.runningState);
   const viewState = useAppStore((state) => state.viewState);
   const insets = useSafeAreaInsets();
+  const { fontScale } = useWindowDimensions();
   const tabBarBottomPadding = getMainTabBarBottomPadding(insets.bottom);
-  const tabBarHeight = getMainTabBarHeight(insets.bottom);
+  const tabBarHeight = getMainTabBarHeight(insets.bottom, fontScale);
 
   // iOS와 동일한 로직: 러닝 중이 아니고 로딩 완료 시에만 탭바 표시
   const shouldShowTabBar = isTabBarVisible(runningState, viewState);
@@ -53,10 +61,15 @@ export default function TabLayout() {
         },
         tabBarActiveTintColor: '#45DA31',
         tabBarInactiveTintColor: '#B4B4B4',
-        tabBarLabelStyle: {
-          fontSize: 12,
-          fontWeight: '500',
-        },
+        tabBarLabelStyle,
+        ...(Platform.OS === 'android' ? { tabBarLabel: ({ children, color }: { children: string; color: ColorValue }) => (
+          <Label
+            tintColor={color}
+            adjustsFontSizeToFit
+            minimumFontScale={0.7}
+            style={[fonts.medium, tabBarLabelStyle, { maxWidth: '100%' }]}
+          >{children}</Label>
+        ) } : {}),
         // iOS와 동일한 애니메이션 효과
         animation: 'none',
       }}
@@ -64,7 +77,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="statistics"
         options={{
-          title: '통계',
+          title: t("통계"),
           tabBarButtonTestID: 'tab-statistics',
           tabBarIcon: ({ color, size }) => (
             <Icon name="chart" size={size} tintColor={color} />
@@ -74,7 +87,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="running"
         options={{
-          title: '러닝',
+          title: t("러닝"),
           tabBarButtonTestID: 'tab-running',
           tabBarIcon: ({ color, size }) => (
             <Icon name="shoe" size={size} tintColor={color} />
@@ -84,7 +97,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="league"
         options={{
-          title: '리그',
+          title: t("리그"),
           tabBarButtonTestID: 'tab-league',
           tabBarIcon: ({ color, size }) => (
             <Icon name="league" size={size} tintColor={color} />
@@ -94,7 +107,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="profile"
         options={{
-          title: '내정보',
+          title: t("내정보"),
           tabBarButtonTestID: 'tab-profile',
           tabBarIcon: ({ color, size }) => (
             <Icon name="myinfo" size={size} tintColor={color} />

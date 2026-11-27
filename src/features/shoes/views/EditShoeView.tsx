@@ -1,20 +1,24 @@
+import { t, useAppLanguage, useAppTranslation } from '~/i18n';
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
   StyleSheet,
-  TextInput,
+  ScrollView,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { useScreenLifetime } from '~/shared/hooks/useScreenLifetime';
+import { getSessionSnapshot, isSessionCurrent } from '~/features/auth/stores/authStore';
 import { TopScreenSafeAreaView } from '~/shared/components';
-import { Text } from '~/shared/components/typography';
+import { Text, NativeTextInput as TextInput } from '~/shared/components/typography';
+import { getAndroidFontStyle } from '~/shared/components/typography/fontUtils';
 import { GREY, PRIMARY, RED } from '~/shared/styles';
 import type { ShoeViewModel } from '../models';
 import { createPatchShoeDto } from '../models';
-import { shoeService } from '../services';
+import { usePatchShoe } from '../services';
 
 /**
  * 신발 수정 화면
@@ -31,6 +35,9 @@ export const EditShoeView: React.FC<EditShoeViewProps> = ({
   onClose,
   onSuccess,
 }) => {
+  useAppLanguage();
+  const captureLifetime = useScreenLifetime();
+  const { mutateAsync: patchShoe } = usePatchShoe();
   const [brand, setBrand] = useState(shoe.brand);
   const [model, setModel] = useState(shoe.model);
   const [targetDistance, setTargetDistance] = useState(
@@ -53,21 +60,24 @@ export const EditShoeView: React.FC<EditShoeViewProps> = ({
 
   // 브랜드 입력 처리
   const handleBrandChange = (text: string) => {
+    if (isSubmitting) return;
     setBrand(text);
   };
 
   // 모델명 입력 처리
   const handleModelChange = (text: string) => {
+    if (isSubmitting) return;
     setModel(text);
   };
 
   // 목표 거리 입력 처리
   const handleTargetDistanceChange = (text: string) => {
+    if (isSubmitting) return;
     setTargetDistance(text);
 
     // 숫자 검증
     if (text && !/^\d+$/.test(text)) {
-      setTargetDistanceError('목표 거리는 숫자로만 입력이 가능해요.');
+      setTargetDistanceError(t("목표 거리는 숫자로만 입력이 가능해요."));
     } else {
       setTargetDistanceError('');
     }
@@ -89,6 +99,9 @@ export const EditShoeView: React.FC<EditShoeViewProps> = ({
   const handleSubmit = async () => {
     if (!isFormValid() || isSubmitting) return;
 
+    const isScreenCurrent = captureLifetime();
+    const session = getSessionSnapshot();
+    const isCurrent = () => isScreenCurrent() && isSessionCurrent(session);
     try {
       setIsSubmitting(true);
       const dto = createPatchShoeDto(shoe.id, {
@@ -97,10 +110,11 @@ export const EditShoeView: React.FC<EditShoeViewProps> = ({
         targetDistance: parseInt(targetDistance) * 1000, // km to meters
       });
 
-      await shoeService.patchShoe(dto);
+      await patchShoe(dto);
       console.log('✅ [EditShoeView] 신발 수정 완료');
 
       // 성공 콜백 호출
+      if (!isCurrent()) return;
       onSuccess?.();
       onClose?.();
     } catch (error) {
@@ -121,29 +135,32 @@ export const EditShoeView: React.FC<EditShoeViewProps> = ({
         <Header onClose={onClose} />
 
         {/* 메인 컨텐츠 */}
-        <View style={styles.content}>
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {/* 브랜드 입력 */}
           <InputField
-            label="브랜드"
-            placeholder="신발의 브랜드를 입력해주세요."
+            label={t("브랜드")}
+            placeholder={t("신발의 브랜드를 입력해주세요.")}
             value={brand}
             onChangeText={handleBrandChange}
+            editable={!isSubmitting}
           />
 
           {/* 모델명 입력 */}
           <InputField
-            label="모델명"
-            placeholder="신발의 모델명을 입력해주세요."
+            label={t("모델명")}
+            placeholder={t("신발의 모델명을 입력해주세요.")}
             value={model}
             onChangeText={handleModelChange}
+            editable={!isSubmitting}
           />
 
           {/* 목표 거리 입력 */}
           <InputField
-            label="목표 거리 (km)"
-            placeholder="목표 거리를 입력해주세요."
+            label={t("목표 거리 (km)")}
+            placeholder={t("목표 거리를 입력해주세요.")}
             value={targetDistance}
             onChangeText={handleTargetDistanceChange}
+            editable={!isSubmitting}
             keyboardType="numeric"
             error={targetDistanceError}
           />
@@ -157,9 +174,9 @@ export const EditShoeView: React.FC<EditShoeViewProps> = ({
             onPress={handleSubmit}
             disabled={!isFormValid() || isSubmitting}
           >
-            <Text style={styles.submitButtonText}>신발 수정하기</Text>
+            <Text style={styles.submitButtonText}>{t("신발 수정하기")}</Text>
           </TouchableOpacity>
-          </View>
+          </ScrollView>
       </KeyboardAvoidingView>
     </TopScreenSafeAreaView>
     </SafeAreaProvider>
@@ -177,12 +194,13 @@ interface HeaderProps {
 }
 
 const Header: React.FC<HeaderProps> = ({ onClose }) => {
+  const t = useAppTranslation();
   return (
     <View style={styles.header}>
       <TouchableOpacity onPress={onClose} style={styles.backButton}>
         <Ionicons name="chevron-back" size={24} color={GREY[900]} />
       </TouchableOpacity>
-      <Text style={styles.headerTitle}>신발 수정</Text>
+      <Text style={styles.headerTitle}>{t("신발 수정")}</Text>
       <View style={styles.headerRight} />
     </View>
   );
@@ -196,6 +214,7 @@ interface InputFieldProps {
   placeholder: string;
   value: string;
   onChangeText: (text: string) => void;
+  editable: boolean;
   keyboardType?: 'default' | 'numeric';
   error?: string;
 }
@@ -205,18 +224,21 @@ const InputField: React.FC<InputFieldProps> = ({
   placeholder,
   value,
   onChangeText,
+  editable,
   keyboardType = 'default',
   error,
 }) => {
+  useAppLanguage();
   return (
     <View style={styles.inputContainer}>
       <Text style={styles.inputLabel}>{label}</Text>
       <TextInput
-        style={[styles.input, error && styles.inputError]}
+        style={[styles.input, error && styles.inputError, getAndroidFontStyle(styles.input)]}
         placeholder={placeholder}
         placeholderTextColor={GREY[300]}
         value={value}
         onChangeText={onChangeText}
+        editable={editable}
         keyboardType={keyboardType}
         autoCapitalize="none"
         autoCorrect={false}
@@ -244,7 +266,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: 16,
-    height: 56,
+    minHeight: 56,
     backgroundColor: GREY[50],
   },
   backButton: {
@@ -284,12 +306,13 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   input: {
-    height: 48,
+    minHeight: 48,
     backgroundColor: GREY.WHITE,
     borderRadius: 8,
     borderWidth: 1,
     borderColor: GREY[200],
     paddingHorizontal: 16,
+    paddingVertical: 8,
     fontSize: 14,
     fontWeight: '400',
     color: GREY[900],
@@ -310,7 +333,8 @@ const styles = StyleSheet.create({
 
   // ===== 수정 버튼 =====
   submitButton: {
-    height: 56,
+    minHeight: 56,
+    paddingVertical: 16,
     backgroundColor: PRIMARY[600],
     borderRadius: 8,
     justifyContent: 'center',

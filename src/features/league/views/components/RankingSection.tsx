@@ -1,3 +1,4 @@
+import { t, useAppLanguage } from '~/i18n';
 /**
  * RankingSection Component
  * 순위표 섹션
@@ -8,15 +9,17 @@
  * - 스케일 효과로 이동 중인 항목 강조
  */
 
-import { useEffect, useRef, useState, useCallback } from 'react';
-import { Animated, Easing, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import { Ionicons } from '@expo/vector-icons';
+import { Animated, Easing, FlatList, RefreshControl, StyleSheet, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import { NativeText as Text } from '~/shared/components/typography';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from 'expo-router';
 import { GREY, PRIMARY } from '~/shared/styles';
+import { RunningStatusFormat } from '~/shared/utils/formatters';
 import type { LeagueParticipant } from '../../models';
-import { RankItem } from './RankItem';
+import { LARGE_RANK_LINE_HEIGHT, RANK_ITEM_HEIGHT, RankItem } from './RankItem';
 
-const RANK_ITEM_HEIGHT = 56;
 const TOTAL_ANIMATION_DURATION = 1200; // 전체 애니메이션 시간 (ms) - 이동 거리와 무관하게 고정
 
 interface RankingSectionProps {
@@ -24,6 +27,8 @@ interface RankingSectionProps {
   previousRank?: number | undefined;
   isRefreshing?: boolean;
   onRefresh?: () => void;
+  pageHeader?: React.ReactNode;
+  variant?: 'result';
 }
 
 export const RankingSection = ({
@@ -31,7 +36,21 @@ export const RankingSection = ({
   previousRank,
   isRefreshing = false,
   onRefresh,
+  pageHeader,
+  variant,
 }: RankingSectionProps) => {
+  useAppLanguage();
+  const isResult = variant === 'result';
+  const { fontScale } = useWindowDimensions();
+  const expanded = fontScale > 1.3;
+  // Two name lines plus one distance line, with the same height used by rank animations.
+  const compactRowHeight = isResult ? 47 : RANK_ITEM_HEIGHT;
+  const rowHeight = expanded
+    ? 3 * Math.ceil(LARGE_RANK_LINE_HEIGHT * fontScale) + 32
+    : compactRowHeight;
+  const [showRules, setShowRules] = useState(false);
+  const [headerHeight, setHeaderHeight] = useState(0);
+  const hasPageHeader = pageHeader != null;
   const [isAnimating, setIsAnimating] = useState(false);
   const [displayOrder, setDisplayOrder] = useState<LeagueParticipant[]>(() => [...participants]);
 
@@ -42,10 +61,11 @@ export const RankingSection = ({
   const myAnimatedY = useRef(new Animated.Value(0)).current;
   const myAnimatedScale = useRef(new Animated.Value(1)).current;
 
-  // 밀려나는 항목들의 애니메이션 값 (최대 10개 지원)
-  const displacedAnimations = useRef(
-    Array.from({ length: 10 }, () => new Animated.Value(0))
-  ).current;
+  const animationOperation = useRef(0);
+  const displacedAnimations = useMemo(
+    () => Array.from({ length: participants.length }, () => new Animated.Value(0)),
+    [participants.length]
+  );
 
   // "나" 참가자 찾기
   const myParticipant = participants.find(p => p.isMe);
@@ -65,37 +85,37 @@ export const RankingSection = ({
 
   // getItemLayout: FlatList 성능 최적화 및 initialScrollIndex 지원
   const getItemLayout = useCallback((_: ArrayLike<LeagueParticipant> | null | undefined, index: number) => ({
-    length: RANK_ITEM_HEIGHT,
-    offset: RANK_ITEM_HEIGHT * index,
+    length: rowHeight,
+    offset: (hasPageHeader ? headerHeight : 0) + rowHeight * index,
     index,
-  }), []);
+  }), [hasPageHeader, headerHeight, rowHeight]);
 
-  // "나"를 중앙에 배치하는 스크롤 함수
-  const scrollToMyRankCenter = useCallback((animated = false) => {
+  // Keep the top three together when I finish near the top.
+  const scrollToMyRank = useCallback((animated = false) => {
     if (myIndex >= 0 && displayOrder.length > 0) {
       flatListRef.current?.scrollToIndex({
         index: myIndex,
         animated,
-        viewPosition: 0.5, // 중앙 배치
+        viewPosition: isResult && myIndex < 3 ? 1 : 0.5,
       });
     }
-  }, [myIndex, displayOrder.length]);
+  }, [myIndex, displayOrder.length, isResult]);
 
-  const centerMyRankWhenReady = useCallback(() => {
-    if (isAnimating || myIndex < 0 || displayOrder.length === 0) {
+  const revealMyRankWhenReady = useCallback(() => {
+    if (hasPageHeader || isAnimating || myIndex < 0 || displayOrder.length === 0) {
       return;
     }
 
     requestAnimationFrame(() => {
-      scrollToMyRankCenter(false);
+      scrollToMyRank(false);
     });
-  }, [displayOrder.length, isAnimating, myIndex, scrollToMyRankCenter]);
+  }, [displayOrder.length, hasPageHeader, isAnimating, myIndex, scrollToMyRank]);
 
   // 탭 포커스 시 "나"를 중앙에 배치
   useFocusEffect(
     useCallback(() => {
-      centerMyRankWhenReady();
-    }, [centerMyRankWhenReady])
+      revealMyRankWhenReady();
+    }, [revealMyRankWhenReady])
   );
 
   // onScrollToIndexFailed 핸들러 (아이템이 아직 렌더링되지 않은 경우)
@@ -127,6 +147,7 @@ export const RankingSection = ({
 
   // 애니메이션 실행
   useEffect(() => {
+    const operation = ++animationOperation.current;
     if (previousRank === undefined || myCurrentRank <= 0 || totalSteps <= 0) {
       setDisplayOrder([...participants]);
       setIsAnimating(false);
@@ -148,7 +169,7 @@ export const RankingSection = ({
 
     // "나"의 이동 애니메이션 (연속, 가감속 적용)
     const myMoveAnimation = Animated.timing(myAnimatedY, {
-      toValue: -RANK_ITEM_HEIGHT * totalSteps,
+      toValue: -rowHeight * totalSteps,
       duration: TOTAL_ANIMATION_DURATION,
       easing: Easing.bezier(0.4, 0, 0.2, 1),
       useNativeDriver: true,
@@ -174,7 +195,7 @@ export const RankingSection = ({
         Animated.sequence([
           Animated.delay(delay),
           Animated.timing(animValue, {
-            toValue: RANK_ITEM_HEIGHT,
+            toValue: rowHeight,
             duration: stepDuration,
             easing: Easing.inOut(Easing.cubic),
             useNativeDriver: true,
@@ -201,13 +222,15 @@ export const RankingSection = ({
       scaleDownAnimation,
     ]);
 
-    animation.start(() => {
+    animation.start(({ finished }) => {
+      if (!finished || operation !== animationOperation.current) return;
       setIsAnimating(false);
       setDisplayOrder([...participants]);
     });
 
     // 컴포넌트 언마운트 시 애니메이션 정리
     return () => {
+      animationOperation.current += 1;
       animation.stop();
     };
   }, [
@@ -217,6 +240,7 @@ export const RankingSection = ({
     participants,
     displacedAnimations,
     myAnimatedScale,
+    rowHeight,
     myAnimatedY,
   ]);
 
@@ -236,14 +260,14 @@ export const RankingSection = ({
             },
           ]}
         >
-          <View style={styles.animatedMeContent}>
+          {expanded ? <RankItem participant={{ ...participant, rank: myCurrentRank }} expanded rowHeight={rowHeight} /> : <View style={styles.animatedMeContent}>
             <Text style={styles.animatedRank}>{myCurrentRank}</Text>
             <View style={styles.animatedAvatar} />
-            <Text style={styles.animatedName}>나</Text>
+            <Text style={styles.animatedName}>{t("나")}</Text>
             <Text style={styles.animatedDistance}>
-              {(participant.distance / 1000).toFixed(2)}km
+              {RunningStatusFormat.distance(participant.distance)}
             </Text>
-          </View>
+          </View>}
         </Animated.View>
       );
     }
@@ -251,7 +275,7 @@ export const RankingSection = ({
     // 애니메이션 중 밀려나는 항목들 ("나" 위의 항목들)
     if (isAnimating && myInitialIndex > 0) {
       const displacedIndex = myInitialIndex - 1 - index;
-      if (displacedIndex >= 0 && displacedIndex < totalSteps) {
+      if (displacedIndex >= 0 && displacedIndex < totalSteps && displacedIndex < displacedAnimations.length) {
         return (
           <Animated.View
             style={[
@@ -266,6 +290,8 @@ export const RankingSection = ({
                 ...participant,
                 rank: index + 1,
               }}
+              expanded={expanded}
+              rowHeight={rowHeight}
             />
           </Animated.View>
         );
@@ -279,9 +305,12 @@ export const RankingSection = ({
           ...participant,
           rank: index + 1,
         }}
+        expanded={expanded}
+        rowHeight={rowHeight}
+        resultRow={isResult}
       />
     );
-  }, [isAnimating, myAnimatedY, myAnimatedScale, myCurrentRank, myInitialIndex, totalSteps, displacedAnimations]);
+  }, [isAnimating, myAnimatedY, myAnimatedScale, myCurrentRank, myInitialIndex, totalSteps, displacedAnimations, expanded, rowHeight, isResult]);
 
   // keyExtractor
   const keyExtractor = useCallback((item: LeagueParticipant, index: number) => {
@@ -290,20 +319,36 @@ export const RankingSection = ({
     }
     if (isAnimating && myInitialIndex > 0) {
       const displacedIndex = myInitialIndex - 1 - index;
-      if (displacedIndex >= 0 && displacedIndex < totalSteps) {
+      if (displacedIndex >= 0 && displacedIndex < totalSteps && displacedIndex < displacedAnimations.length) {
         return `displaced-${item.rank}-${index}`;
       }
     }
     return `${item.rank}`;
-  }, [isAnimating, myInitialIndex, totalSteps]);
+  }, [isAnimating, myInitialIndex, totalSteps, displacedAnimations.length]);
+
+  const heading = isResult ? (
+    <Text accessibilityRole="header" style={[styles.title, styles.resultHeading]}>{t("순위")}</Text>
+  ) : (
+    <View style={styles.header}>
+      <View style={styles.headingRow}>
+        <Text style={styles.title}>{t("순위표")}</Text>
+        <TouchableOpacity
+          style={styles.rulesButton}
+          onPress={() => setShowRules(value => !value)}
+          accessibilityRole="button"
+          accessibilityLabel={t("순위 집계 안내")}
+          accessibilityState={{ expanded: showRules }}
+        >
+          <Ionicons name="information-circle-outline" size={20} color={GREY[600]} />
+        </TouchableOpacity>
+      </View>
+      {showRules && <Text style={styles.description}>{t("업로드 시각이 아닌 실제 러닝 종료 시각으로 집계해요. 시즌을 넘겨 달리면 종료한 시즌에 전체 거리가 반영돼요.")}</Text>}
+    </View>
+  );
 
   return (
-    <View style={styles.container}>
-      {/* 헤더 */}
-      <View style={styles.header}>
-        <Text style={styles.title}>순위표</Text>
-      </View>
-
+    <View style={[styles.container, hasPageHeader && styles.containerExpanded, isResult && styles.resultContainer]}>
+      {!hasPageHeader && heading}
       {/* 순위 리스트 (FlatList) */}
       <View style={styles.listContainer}>
         <FlatList
@@ -312,10 +357,16 @@ export const RankingSection = ({
           renderItem={renderItem}
           keyExtractor={keyExtractor}
           getItemLayout={getItemLayout}
+          ListHeaderComponent={hasPageHeader ? (
+            <View onLayout={event => setHeaderHeight(event.nativeEvent.layout.height)}>
+              {pageHeader}
+              {heading}
+            </View>
+          ) : undefined}
           onScrollToIndexFailed={onScrollToIndexFailed}
-          onLayout={centerMyRankWhenReady}
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.listContent}
+          onLayout={revealMyRankWhenReady}
+          showsVerticalScrollIndicator={isResult}
+          contentContainerStyle={isResult ? undefined : [styles.listContent, hasPageHeader && styles.listContentExpanded]}
           refreshControl={
             onRefresh ? (
               <RefreshControl
@@ -328,11 +379,13 @@ export const RankingSection = ({
         />
 
         {/* 하단 스크롤 힌트 (fade-out 그라데이션) */}
-        <LinearGradient
-          colors={['rgba(255, 255, 255, 0)', 'rgba(255, 255, 255, 1)']}
-          style={styles.bottomFade}
-          pointerEvents="none"
-        />
+        {!isResult && (
+          <LinearGradient
+            colors={['rgba(255, 255, 255, 0)', 'rgba(255, 255, 255, 1)']}
+            style={styles.bottomFade}
+            pointerEvents="none"
+          />
+        )}
       </View>
     </View>
   );
@@ -383,11 +436,48 @@ const styles = StyleSheet.create({
     padding: 16,
     alignItems: 'center',
   },
+  headingRow: {
+    alignSelf: 'stretch',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  rulesButton: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  containerExpanded: {
+    marginHorizontal: 0,
+    marginTop: 0,
+    borderRadius: 0,
+    backgroundColor: GREY[50],
+  },
+  resultContainer: {
+    marginHorizontal: 0,
+    marginTop: 0,
+    marginBottom: 0,
+    backgroundColor: GREY.WHITE,
+  },
+  resultHeading: {
+    paddingHorizontal: 16,
+    paddingTop: 4,
+    paddingBottom: 8,
+  },
   title: {
     fontSize: 16,
     fontFamily: 'Pretendard-SemiBold',
     fontWeight: '600',
     color: GREY[900],
+  },
+  description: {
+    fontSize: 14,
+    fontFamily: 'Pretendard-Medium',
+    fontWeight: '500',
+    color: GREY[700],
+    marginTop: 8,
+    textAlign: 'center',
   },
   listContainer: {
     flex: 1,
@@ -396,6 +486,9 @@ const styles = StyleSheet.create({
   listContent: {
     paddingHorizontal: 16,
     paddingBottom: 40,
+  },
+  listContentExpanded: {
+    paddingHorizontal: 0,
   },
   bottomFade: {
     position: 'absolute',

@@ -1,9 +1,11 @@
+import { useAppTranslation } from '~/i18n';
 /**
  * RankItem Component
  * 순위표의 개별 항목
  */
 
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { NativeText as Text } from '~/shared/components/typography';
 import { Image } from 'expo-image';
 import { PRIMARY, GREY } from '~/shared/styles';
 import { formatDistance, type LeagueParticipant } from '../../models';
@@ -11,23 +13,30 @@ import { buildFullImageUrl } from '~/features/user/models/UserDataDto';
 
 interface RankItemProps {
   participant: LeagueParticipant;
+  expanded?: boolean;
+  rowHeight?: number;
+  resultRow?: boolean;
 }
 
+export const RANK_ITEM_HEIGHT = 56;
+export const LARGE_RANK_LINE_HEIGHT = 20;
 
 
-export const RankItem = ({ participant }: RankItemProps) => {
+export const RankItem = ({ participant, expanded = false, rowHeight = RANK_ITEM_HEIGHT, resultRow = false }: RankItemProps) => {
+  const t = useAppTranslation();
   const isMe = participant.isMe;
-  const displayName = isMe ? '나' : (participant.nickname ?? '익명');
+  const meText = resultRow ? styles.resultTextMe : styles.textMe;
+  const displayName = isMe ? t("나") : (participant.nickname ?? t("익명"));
   const distanceFormatted = formatDistance(participant.distance);
   const fullImageUrl = buildFullImageUrl(participant?.profileImageUrl);
   const imageSource = fullImageUrl
     ? { uri: fullImageUrl }  // 전체 URL로 변환 후 사용
     : require('assets/images/default-profile-image.png');  // 로컬 파일
 
-  return (
-    <View style={[styles.container, isMe && styles.containerMe]}>
+  const identity = (
+    <>
       {/* 순위 */}
-      <Text style={[styles.rank, isMe && styles.textMe]}>
+      <Text style={[styles.rank, resultRow && styles.resultRank, isMe && meText]}>
         {participant.rank}
       </Text>
 
@@ -42,12 +51,17 @@ export const RankItem = ({ participant }: RankItemProps) => {
       </View>
 
       {/* 이름 */}
-      <Text style={[styles.name, isMe && styles.textMe]}>
+      <Text style={[styles.name, isMe && meText, expanded && styles.expandedText]} numberOfLines={expanded ? 2 : resultRow ? 1 : undefined}>
         {displayName}
       </Text>
+    </>
+  );
 
+  return (
+    <View style={[styles.container, expanded && styles.containerExpanded, resultRow && styles.resultRow, isMe && styles.containerMe, { height: rowHeight }]}>
+      {expanded ? <View style={styles.identityRow}>{identity}</View> : identity}
       {/* 거리 */}
-      <Text style={[styles.distance, isMe && styles.textMe]}>
+      <Text style={[styles.distance, isMe && meText, expanded && styles.expandedText]} numberOfLines={expanded ? 1 : undefined} adjustsFontSizeToFit={expanded}>
         {distanceFormatted}
       </Text>
     </View>
@@ -61,8 +75,24 @@ const styles = StyleSheet.create({
     backgroundColor: GREY.WHITE,
     paddingHorizontal: 10,
     paddingVertical: 12,
-    height: 56,
+    height: RANK_ITEM_HEIGHT,
     gap: 12,
+  },
+  containerExpanded: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    justifyContent: 'center',
+    gap: 8,
+    marginHorizontal: 20,
+  },
+  identityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  expandedText: {
+    lineHeight: LARGE_RANK_LINE_HEIGHT,
+    minWidth: 0,
   },
   containerMe: {
     backgroundColor: PRIMARY[50],
@@ -118,5 +148,20 @@ const styles = StyleSheet.create({
   },
   textMe: {
     color: PRIMARY[600],
+  },
+  resultRow: {
+    paddingHorizontal: 16,
+    paddingVertical: 4,
+    marginHorizontal: 0,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: GREY[100],
+  },
+  resultRank: {
+    color: GREY[900],
+    minWidth: 10,
+    textAlign: 'left',
+  },
+  resultTextMe: {
+    color: PRIMARY[950],
   },
 });

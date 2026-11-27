@@ -1,5 +1,5 @@
 import type { Item } from '~/features/avatar';
-import { getSpumPartName } from '~/features/avatar/models/avatarConstants';
+import { getUnityPartName } from '~/features/avatar/models/avatarConstants';
 
 export interface SpumVector2 {
   x: number;
@@ -119,7 +119,7 @@ export const resolveSpumAvatarSprites = ({
     let part: string;
 
     try {
-      part = getSpumPartName(item.itemType.id);
+      part = getUnityPartName(item.itemType.id);
     } catch {
       unresolved.push({
         itemId: item.id,

@@ -49,10 +49,7 @@ const CONTACT_SHEET_AVATAR_GAP = 30;
 
 const { PNG: PngReader } = require('pngjs');
 const { JsCharacterRuntime } = require('../src/features/character/runtime/JsCharacterRuntime');
-const { buildSpumFrameScene } = require('../src/features/character/rendering/spumFrameScene');
-const {
-  buildSpumSkiaAtlasBatches,
-} = require('../src/features/character/skia/spumSkiaAtlasBatches');
+const { buildSpumUnitySprites, getSpumSceneFrame } = require('../src/features/character/skia/spumUnitySprites');
 const SPUM_RUNTIME_MANIFEST = require('../src/features/character/generated/spum-runtime-manifest.generated.json');
 const SPUM_RUNTIME_ATLAS_MANIFEST = require('../src/features/character/generated/spum-runtime-atlases.generated.json');
 
@@ -369,10 +366,6 @@ function blendPixel(canvas, x, y, source) {
   canvas.data[targetIndex + 3] = clampByte(source.a + canvas.data[targetIndex + 3] * inverseAlpha);
 }
 
-function parseTintColor(tintColor) {
-  return tintColor ? parseHexColor(tintColor) : null;
-}
-
 function readSourcePixel(atlas, x, y, tint) {
   if (x < 0 || y < 0 || x >= atlas.width || y >= atlas.height) {
     return { r: 0, g: 0, b: 0, a: 0 };
@@ -391,24 +384,24 @@ function readSourcePixel(atlas, x, y, tint) {
     r: (r * tint.r) / 255,
     g: (g * tint.g) / 255,
     b: (b * tint.b) / 255,
-    a,
+    a: (a * tint.a) / 255,
   };
 }
 
-function transformPoint(transform, x, y) {
+function transformPoint(matrix, x, y) {
   return {
-    x: transform.scos * x - transform.ssin * y + transform.tx,
-    y: transform.ssin * x + transform.scos * y + transform.ty,
+    x: matrix[0] * x + matrix[1] * y + matrix[2],
+    y: matrix[3] * x + matrix[4] * y + matrix[5],
   };
 }
 
 function getSpriteBounds(sprite) {
-  const { width, height } = sprite.sourceRect;
+  const { x, y, width, height } = sprite.clipRect;
   const points = [
-    transformPoint(sprite.transform, 0, 0),
-    transformPoint(sprite.transform, width, 0),
-    transformPoint(sprite.transform, 0, height),
-    transformPoint(sprite.transform, width, height),
+    transformPoint(sprite.matrix, x, y),
+    transformPoint(sprite.matrix, x + width, y),
+    transformPoint(sprite.matrix, x, y + height),
+    transformPoint(sprite.matrix, x + width, y + height),
   ];
   return {
     minX: Math.floor(Math.min(...points.map((point) => point.x))),
@@ -418,53 +411,50 @@ function getSpriteBounds(sprite) {
   };
 }
 
-function inverseTransformPoint(transform, x, y) {
-  const dx = x - transform.tx;
-  const dy = y - transform.ty;
-  const determinant = transform.scos * transform.scos + transform.ssin * transform.ssin;
-  if (determinant <= 0) {
-    return null;
-  }
-
+function rotateSprite(sprite, rotation, origin) {
+  const radians = rotation * Math.PI / 180;
+  const cos = Math.cos(radians);
+  const sin = Math.sin(radians);
+  const [a, c, e, b, d, f] = sprite.matrix;
   return {
-    x: (transform.scos * dx + transform.ssin * dy) / determinant,
-    y: (-transform.ssin * dx + transform.scos * dy) / determinant,
+    ...sprite,
+    matrix: [
+      cos * a - sin * b, cos * c - sin * d,
+      cos * (e - origin.x) - sin * (f - origin.y) + origin.x,
+      sin * a + cos * b, sin * c + cos * d,
+      sin * (e - origin.x) + cos * (f - origin.y) + origin.y,
+      0, 0, 1,
+    ],
   };
 }
 
-function drawBatch(canvas, batch, atlasRoot, atlasCache) {
-  const atlas = loadAtlas(atlasRoot, batch.bundledPath, atlasCache);
+function drawSprite(canvas, sprite, atlasRoot, atlasCache) {
+  const atlas = loadAtlas(atlasRoot, sprite.bundledPath, atlasCache);
+  const [a, c, e, b, d, f] = sprite.matrix;
+  const determinant = a * d - b * c;
+  if (Math.abs(determinant) < 1e-12) {
+    return;
+  }
+  const rect = sprite.clipRect;
+  const tint = sprite.color ? {
+    r: Math.round(sprite.color.r * 255),
+    g: Math.round(sprite.color.g * 255),
+    b: Math.round(sprite.color.b * 255),
+    a: sprite.color.a * 255,
+  } : null;
+  const bounds = getSpriteBounds(sprite);
 
-  for (const sprite of batch.sprites) {
-    const { sourceRect, transform } = sprite;
-    const tint = parseTintColor(sprite.tintColor);
-    const bounds = getSpriteBounds(sprite);
-
-    for (let targetY = bounds.minY; targetY <= bounds.maxY; targetY += 1) {
-      for (let targetX = bounds.minX; targetX <= bounds.maxX; targetX += 1) {
-        const sourcePoint = inverseTransformPoint(transform, targetX + 0.5, targetY + 0.5);
-        if (
-          !sourcePoint
-          || sourcePoint.x < 0
-          || sourcePoint.y < 0
-          || sourcePoint.x >= sourceRect.width
-          || sourcePoint.y >= sourceRect.height
-        ) {
-          continue;
-        }
-
-        const pixel = readSourcePixel(
-          atlas,
-          Math.floor(sourceRect.x + sourcePoint.x),
-          Math.floor(sourceRect.y + sourcePoint.y),
-          tint
-        );
-        if (pixel.a <= 0) {
-          continue;
-        }
-
-        blendPixel(canvas, targetX, targetY, pixel);
+  for (let y = Math.max(0, bounds.minY); y <= Math.min(canvas.height - 1, bounds.maxY); y += 1) {
+    for (let x = Math.max(0, bounds.minX); x <= Math.min(canvas.width - 1, bounds.maxX); x += 1) {
+      const dx = x + 0.5 - e;
+      const dy = y + 0.5 - f;
+      const u = (d * dx - c * dy) / determinant;
+      const v = (-b * dx + a * dy) / determinant;
+      if (u < rect.x || v < rect.y || u >= rect.x + rect.width || v >= rect.y + rect.height) {
+        continue;
       }
+      const pixel = readSourcePixel(atlas, Math.floor(u), Math.floor(v), tint);
+      blendPixel(canvas, x, y, pixel);
     }
   }
 }
@@ -577,20 +567,44 @@ async function buildScene(frameCase) {
   const width = renderConfig.canvas.width;
   const height = renderConfig.canvas.height;
   const runtimeState = runtime.getState();
-  return {
+  const sceneFrame = getSpumSceneFrame(width, height);
+  const origin = {
+    x: sceneFrame.x + sceneFrame.side * runtimeState.transform.x,
+    y: sceneFrame.y + sceneFrame.side * runtimeState.transform.y,
+  };
+  const layersByKey = new Map(renderLayers.layers.map((layer) => [layer.key, layer]));
+  const sprites = buildSpumUnitySprites({
     runtime,
-    runtimeState,
-    scene: buildSpumFrameScene(renderLayers, {
-      canvasSize: { width, height },
-      origin: {
-        x: width * runtimeState.transform.x,
-        y: height * runtimeState.transform.y,
+    manifest: SPUM_RUNTIME_MANIFEST,
+    canvasSize: { width, height },
+  }).map((sprite) => {
+    const rotated = rotateSprite(sprite, runtimeState.transform.rotation, origin);
+    const layer = layersByKey.get(sprite.key);
+    const bounds = getSpriteBounds(rotated);
+    return {
+      ...layer,
+      ...rotated,
+      sourceRect: sprite.clipRect,
+      canvasAnchor: transformPoint(rotated.matrix,
+        sprite.clipRect.x + layer.pivot.x * sprite.clipRect.width,
+        sprite.clipRect.y + (1 - layer.pivot.y) * sprite.clipRect.height),
+      destinationRect: {
+        x: bounds.minX, y: bounds.minY,
+        width: bounds.maxX - bounds.minX, height: bounds.maxY - bounds.minY,
       },
-      pixelsPerUnit:
-        Math.min(width, height)
-        * DEFAULT_PIXELS_PER_UNIT_RATIO
-        * runtimeState.transform.scale,
-    }),
+    };
+  });
+  return {
+    runtimeState,
+    scene: {
+      ...renderLayers,
+      sprites,
+      origin,
+      pixelsPerUnit: Math.min(width, height) * DEFAULT_PIXELS_PER_UNIT_RATIO * runtimeState.transform.scale,
+      missingSceneGeometry: renderLayers.layers
+        .filter((layer) => !sprites.some((sprite) => sprite.key === layer.key))
+        .map((layer) => layer.path),
+    },
   };
 }
 
@@ -657,6 +671,8 @@ function buildPoseSignature(sprites) {
     flipY: sprite.flipY,
     tintColor: sprite.tintColor ?? null,
     avatarSprite: sprite.avatarSprite ?? null,
+    matrix: sprite.matrix,
+    color: sprite.color,
   }));
 
   return crypto
@@ -681,6 +697,7 @@ function buildFrameParityMetadata(frameCase, scene, runtimeState = {}) {
     rotationDegrees: sprite.rotationDegrees,
     flipX: sprite.flipX,
     flipY: sprite.flipY,
+    ...(sprite.matrix ? { matrix: sprite.matrix, color: sprite.color } : {}),
     ...(sprite.tintColor ? { tintColor: sprite.tintColor } : {}),
     ...(sprite.avatarSprite ? { avatarSprite: sprite.avatarSprite } : {}),
   }));
@@ -698,6 +715,7 @@ function buildFrameParityMetadata(frameCase, scene, runtimeState = {}) {
   return {
     poseSignature: buildPoseSignature(scene.sprites),
     yAxis: 'unity-y-up-canvas-y-down',
+    renderer: 'SpumUnityCharacterSurface-affine',
     renderConfig: frameCase.renderConfig,
     runtimeTransform: runtimeState.transform ?? null,
     origin: scene.origin,
@@ -732,10 +750,8 @@ async function renderFrame(frameCase, options, atlasCache) {
   const { scene, runtimeState } = await buildScene(frameCase);
   const { width, height } = frameCase.renderConfig.canvas;
   const canvas = createCanvas(width, height, frameCase.renderConfig.backgroundColor);
-  const batches = buildSpumSkiaAtlasBatches(scene);
-
-  for (const batch of batches) {
-    drawBatch(canvas, batch, options.atlasRoot, atlasCache);
+  for (const sprite of scene.sprites) {
+    drawSprite(canvas, sprite, options.atlasRoot, atlasCache);
   }
 
   const outPath = path.join(options.outDir, frameCase.relativePath);
@@ -1078,5 +1094,7 @@ if (require.main === module) {
 
 module.exports = {
   buildFrameParityMetadata,
+  drawSprite,
+  renderFrame,
   parseArgs,
 };

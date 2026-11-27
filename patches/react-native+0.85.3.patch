@@ -1,0 +1,74 @@
+diff --git a/node_modules/react-native/Libraries/Components/TextInput/RCTTextInputViewConfig.js b/node_modules/react-native/Libraries/Components/TextInput/RCTTextInputViewConfig.js
+--- a/node_modules/react-native/Libraries/Components/TextInput/RCTTextInputViewConfig.js
++++ b/node_modules/react-native/Libraries/Components/TextInput/RCTTextInputViewConfig.js
+@@ -101,6 +101,7 @@
+       diff: require('../../Utilities/differ/sizesDiffer').default,
+     },
+     allowFontScaling: true,
++    fontSizeMultiplier: true,
+     fontStyle: true,
+     textTransform: true,
+     textAlign: true,
+diff --git a/node_modules/react-native/Libraries/Text/Text.js b/node_modules/react-native/Libraries/Text/Text.js
+--- a/node_modules/react-native/Libraries/Text/Text.js
++++ b/node_modules/react-native/Libraries/Text/Text.js
+@@ -21,6 +21,7 @@
+ import processColor from '../StyleSheet/processColor';
+ import StyleSheet from '../StyleSheet/StyleSheet';
+ import Platform from '../Utilities/Platform';
++import useWindowDimensions from '../Utilities/useWindowDimensions';
+ import TextAncestorContext from './TextAncestorContext';
+ import {
+   NativeSelectableText,
+@@ -85,9 +86,12 @@
+   ref?: React.RefSetter<TextForwardRef>,
+   ...TextProps,
+ }) => {
++  const {fontScale} = useWindowDimensions();
+   const processedProps = restProps as {
+     ...NativeTextProps,
+   };
++  // Invalidate Fabric's text attributes when the OS font scale changes.
++  processedProps.fontSizeMultiplier = fontScale;
+   const _accessibilityLabel = ariaLabel ?? accessibilityLabel;
+   let _accessibilityState: ?TextProps['accessibilityState'] =
+     accessibilityState;
+diff --git a/node_modules/react-native/Libraries/Text/TextNativeComponent.js b/node_modules/react-native/Libraries/Text/TextNativeComponent.js
+--- a/node_modules/react-native/Libraries/Text/TextNativeComponent.js
++++ b/node_modules/react-native/Libraries/Text/TextNativeComponent.js
+@@ -20,6 +20,7 @@
+ 
+ export type NativeTextProps = Readonly<{
+   ...TextProps,
++  fontSizeMultiplier?: ?number,
+   isHighlighted?: ?boolean,
+   selectionColor?: ?ProcessedColorValue,
+   onClick?: ?(event: GestureResponderEvent) => unknown,
+@@ -36,6 +37,7 @@
+     numberOfLines: true,
+     ellipsizeMode: true,
+     allowFontScaling: true,
++    fontSizeMultiplier: true,
+     dynamicTypeRamp: true,
+     maxFontSizeMultiplier: true,
+     disabled: true,
+@@ -62,6 +64,7 @@
+     isHighlighted: true,
+     isPressable: true,
+     maxFontSizeMultiplier: true,
++    fontSizeMultiplier: true,
+   },
+   uiViewClassName: 'RCTVirtualText',
+ } as const;
+diff --git a/node_modules/react-native/ReactAndroid/hermes-engine/build.gradle.kts b/node_modules/react-native/ReactAndroid/hermes-engine/build.gradle.kts
+--- a/node_modules/react-native/ReactAndroid/hermes-engine/build.gradle.kts
++++ b/node_modules/react-native/ReactAndroid/hermes-engine/build.gradle.kts
+@@ -126,7 +126,7 @@
+         eachFile {
+           // We flatten the unzip as the tarball contains a `facebook-hermes-<SHA>`
+           // folder at the top level.
+-          if (this.path.startsWith("facebook-hermes-")) {
++          if (this.path.startsWith("facebook-hermes-") || this.path.startsWith("meta-hermes-")) {
+             this.path = this.path.substringAfter("/")
+           }
+         }

@@ -3,7 +3,7 @@
  * 공유 에디터 화면이 사용하는 상태와 액션을 조합한다.
  */
 
-import { useCallback, useRef } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import type { View } from 'react-native';
 import type {
   BackgroundOption,
@@ -16,10 +16,10 @@ import type {
   StatType,
 } from '../models/types';
 import type { ViewBounds } from '../services/shareService';
-import type { CharacterReadyEvent } from '~/features/character/hooks/useCharacterBootstrap';
+import type { UnityReadyEvent } from '~/features/unity/bridge/UnityBridge';
 import { useShareCaptureActions } from './useShareCaptureActions';
 import { useShareEditorState } from './useShareEditorState';
-import { useShareCharacterSync } from './useShareCharacterSync';
+import { useShareUnitySync } from './useShareUnitySync';
 import { hasRenderableRoute } from '../utils/routeLocations';
 
 interface UseShareEditorProps {
@@ -27,7 +27,7 @@ interface UseShareEditorProps {
 }
 
 interface ResetAllOptions {
-  syncCharacter?: boolean;
+  syncUnity?: boolean;
 }
 
 interface UseShareEditorReturn {
@@ -36,7 +36,7 @@ interface UseShareEditorReturn {
   statElements: StatElementConfig[];
   isLoading: boolean;
   isCapturing: boolean;
-  isCharacterReady: boolean;
+  isUnityReady: boolean;
   characterTransform: CharacterTransform;
   avatarVisible: boolean;
   animationTime: number;
@@ -52,22 +52,16 @@ interface UseShareEditorReturn {
   ) => Promise<ShareResult>;
   resetAll: (options?: ResetAllOptions) => Promise<void>;
   restoreRunningResultDefaults: () => Promise<void>;
-  handleCharacterReady: (event: CharacterReadyEvent) => void;
+  handleUnityReady: (event: UnityReadyEvent) => void;
   updateCharacterPosition: (x: number, y: number) => void;
   updateCharacterScale: (scale: number) => void;
   updateCharacterRotation: (rotation: number) => void;
   setAnimationTime: (time: number) => void;
 }
 
-const waitForAnimationFrame = async (): Promise<void> => {
-  await new Promise<void>((resolve) => {
-    requestAnimationFrame(() => resolve());
-  });
-};
-
 export const useShareEditor = ({ runningData }: UseShareEditorProps): UseShareEditorReturn => {
   const canvasRef = useRef<View>(null);
-  const includeMap = hasRenderableRoute(runningData.locations ?? []);
+  const includeMap = useMemo(() => hasRenderableRoute(runningData.locations ?? []), [runningData.locations]);
   const {
     selectedBackground,
     selectedPose,
@@ -88,8 +82,8 @@ export const useShareEditor = ({ runningData }: UseShareEditorProps): UseShareEd
   } = useShareEditorState({ includeMap });
   const {
     isLoading,
-    isCharacterReady,
-    handleCharacterReady,
+    isUnityReady,
+    handleUnityReady,
     syncBackground,
     syncPose,
     syncCharacterPosition,
@@ -97,20 +91,16 @@ export const useShareEditor = ({ runningData }: UseShareEditorProps): UseShareEd
     syncCharacterRotation,
     syncCharacterVisibility,
     syncAnimationTime,
-    syncCurrentEditorState,
-    resetShareEditorCharacterState,
+    resetShareEditorUnityState,
     restoreRunningResultDefaults,
-  } = useShareCharacterSync({
+  } = useShareUnitySync({
     selectedBackground,
     selectedPose,
     characterTransform,
     avatarVisible,
     animationTime,
   });
-  const {
-    isCapturing,
-    shareResult: captureAndShareResult,
-  } = useShareCaptureActions({ runningData });
+  const { isCapturing, shareResult } = useShareCaptureActions({ runningData });
 
   const setSelectedBackground = useCallback(async (background: BackgroundOption) => {
     selectBackground(background);
@@ -152,34 +142,16 @@ export const useShareEditor = ({ runningData }: UseShareEditorProps): UseShareEd
     syncAnimationTime(time);
   }, [setAnimationTimeState, syncAnimationTime]);
 
-  const shareResult = useCallback(async (
-    exportStageRef: React.RefObject<View | null>,
-    exportStageBounds?: ViewBounds
-  ): Promise<ShareResult> => {
-    const synced = await syncCurrentEditorState();
-
-    if (!synced) {
-      return {
-        success: false,
-        message: '캐릭터 상태를 공유 이미지에 반영하지 못했습니다.',
-      };
-    }
-
-    await waitForAnimationFrame();
-
-    return captureAndShareResult(exportStageRef, exportStageBounds);
-  }, [captureAndShareResult, syncCurrentEditorState]);
-
   const resetAll = useCallback(async (options: ResetAllOptions = {}) => {
-    const { syncCharacter = true } = options;
+    const { syncUnity = true } = options;
     resetState();
 
-    if (!syncCharacter) {
+    if (!syncUnity) {
       return;
     }
 
-    await resetShareEditorCharacterState();
-  }, [resetShareEditorCharacterState, resetState]);
+    await resetShareEditorUnityState();
+  }, [resetShareEditorUnityState, resetState]);
 
   return {
     selectedBackground,
@@ -187,7 +159,7 @@ export const useShareEditor = ({ runningData }: UseShareEditorProps): UseShareEd
     statElements,
     isLoading,
     isCapturing,
-    isCharacterReady,
+    isUnityReady,
     characterTransform,
     avatarVisible,
     animationTime,
@@ -200,7 +172,7 @@ export const useShareEditor = ({ runningData }: UseShareEditorProps): UseShareEd
     shareResult,
     resetAll,
     restoreRunningResultDefaults,
-    handleCharacterReady,
+    handleUnityReady,
     updateCharacterPosition,
     updateCharacterScale,
     updateCharacterRotation,

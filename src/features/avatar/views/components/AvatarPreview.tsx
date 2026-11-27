@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useRef } from 'react';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect } from 'expo-router/react-navigation';
 import { View, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { EquippedItemsMap, Item } from '~/features/avatar';
-import { CHARACTER_PREVIEW } from '~/features/avatar';
-import { CharacterLoadingState } from '~/features/character/components/CharacterLoadingState';
-import { useCharacterBootstrap } from '~/features/character/hooks/useCharacterBootstrap';
-import { getCharacterRuntime } from '~/features/character/runtime/characterRuntimeAccessor';
-import { useCharacterViewportStore } from '~/features/character/viewport/characterViewportStore';
+import { UNITY_PREVIEW } from '~/features/avatar';
+import { UnityLoadingState } from '~/features/unity/components/UnityLoadingState';
+import { unityService } from '~/features/unity/services/UnityService';
+import { useUnityBootstrap } from '~/features/unity/hooks';
+import { useUnityStore } from '~/stores/unity/unityStore';
+import { doesViewportMeasurementMatch } from '~/features/unity/components/viewportMeasurementGuard';
 
 interface Props {
   equippedItems: EquippedItemsMap;
@@ -14,16 +16,21 @@ interface Props {
 }
 
 export const AvatarPreview: React.FC<Props> = ({ equippedItems, hairColor }) => {
+  const insets = useSafeAreaInsets();
   // ★ 이전 장착 아이템/색상 저장 (변경 감지용)
   const prevEquippedItemsRef = useRef<EquippedItemsMap>(equippedItems);
   const prevHairColorRef = useRef<string>(hairColor);
-  const characterViewportRef = useRef<View>(null);
+  const unityViewportRef = useRef<View>(null);
   const viewportSyncTokenRef = useRef(0);
   const isViewportFocusedRef = useRef(false);
-  const isCharacterStartedRef = useRef(false);
-  const setActiveViewport = useCharacterViewportStore((state) => state.setActiveViewport);
-  const clearActiveViewport = useCharacterViewportStore((state) => state.clearActiveViewport);
-  const isCharacterSurfaceVisible = useCharacterViewportStore((state) => state.isSurfaceVisible);
+  const isUnityStartedRef = useRef(false);
+  const setActiveViewport = useUnityStore((state) => state.setActiveViewport);
+  const clearActiveViewport = useUnityStore((state) => state.clearActiveViewport);
+  const isUnitySurfaceVisible = useUnityStore((state) => state.isSurfaceVisible);
+  const activeViewport = useUnityStore((state) => state.activeViewport);
+  const renderedViewport = useUnityStore((state) => state.renderedViewport);
+  const isAvatarViewportReady = activeViewport?.owner === 'avatar'
+    && doesViewportMeasurementMatch(renderedViewport, activeViewport);
 
   const getInitialAvatarPayload = useCallback(() => {
     const items = Object.values(equippedItems).filter((item): item is Item => !!item);
@@ -34,22 +41,22 @@ export const AvatarPreview: React.FC<Props> = ({ equippedItems, hairColor }) => 
   const {
     canSendMessage,
     isInitialAvatarSynced,
-    isCharacterStarted,
-  } = useCharacterBootstrap({
-    waitForAvatar: true,
+    isUnityStarted,
+  } = useUnityBootstrap({
+    waitForAvatar: true,  // isGameObjectReady && isAvatarReady 모두 체크
     timeout: 5000,        // 5초 타임아웃
     getInitialAvatarPayload,
   });
 
   useEffect(() => {
-    isCharacterStartedRef.current = isCharacterStarted;
-    if (!isCharacterStarted) {
+    isUnityStartedRef.current = isUnityStarted;
+    if (!isUnityStarted) {
       viewportSyncTokenRef.current += 1;
     }
-  }, [isCharacterStarted]);
+  }, [isUnityStarted]);
 
   /**
-   * 장착 아이템 또는 헤어 색상 변경 시 캐릭터 아바타 동기화
+   * 장착 아이템 또는 헤어 색상 변경 시 Unity 아바타 동기화
    * 초기 bootstrap 이후 변경 감지만 반영
    */
   useEffect(() => {
@@ -82,7 +89,7 @@ export const AvatarPreview: React.FC<Props> = ({ equippedItems, hairColor }) => 
 
     const items = Object.values(equippedItems).filter((item): item is Item => !!item);
 
-    void getCharacterRuntime()
+    void unityService
       .syncAvatar(items, hairColor, {
         waitForReady: false,
       })
@@ -96,11 +103,11 @@ export const AvatarPreview: React.FC<Props> = ({ equippedItems, hairColor }) => 
       });
   }, [equippedItems, hairColor, canSendMessage, isInitialAvatarSynced]);
 
-  const syncCharacterViewport = useCallback(() => {
-    const viewport = characterViewportRef.current;
+  const syncUnityViewport = useCallback(() => {
+    const viewport = unityViewportRef.current;
     if (
       !isViewportFocusedRef.current
-      || !isCharacterStartedRef.current
+      || !isUnityStartedRef.current
       || !viewport
       || typeof viewport.measureInWindow !== 'function'
     ) {
@@ -119,7 +126,7 @@ export const AvatarPreview: React.FC<Props> = ({ equippedItems, hairColor }) => 
         if (
           syncToken !== viewportSyncTokenRef.current
           || !isViewportFocusedRef.current
-          || !isCharacterStartedRef.current
+          || !isUnityStartedRef.current
           || width <= 0
           || height <= 0
         ) {
@@ -138,8 +145,8 @@ export const AvatarPreview: React.FC<Props> = ({ equippedItems, hairColor }) => 
   useFocusEffect(
     useCallback(() => {
       isViewportFocusedRef.current = true;
-      if (isCharacterStartedRef.current) {
-        syncCharacterViewport();
+      if (isUnityStartedRef.current) {
+        syncUnityViewport();
       }
 
       return () => {
@@ -147,32 +154,32 @@ export const AvatarPreview: React.FC<Props> = ({ equippedItems, hairColor }) => 
         viewportSyncTokenRef.current += 1;
         clearActiveViewport('avatar');
       };
-    }, [clearActiveViewport, syncCharacterViewport])
+    }, [clearActiveViewport, syncUnityViewport])
   );
 
   useEffect(() => {
-    if (!isCharacterStarted) {
+    if (!isUnityStarted) {
       return;
     }
 
-    syncCharacterViewport();
-  }, [isCharacterStarted, syncCharacterViewport]);
+    syncUnityViewport();
+  }, [isUnityStarted, syncUnityViewport, insets.top, insets.bottom, insets.left, insets.right]);
 
   return (
     <View style={styles.container}>
-      <CharacterLoadingState
-        isLoading={!isInitialAvatarSynced || !isCharacterSurfaceVisible}
+      <UnityLoadingState
+        isLoading={!isInitialAvatarSynced || !isUnitySurfaceVisible || !isAvatarViewportReady}
         variant="avatar"
         minDisplayTime={300}
       >
         <View
-          ref={characterViewportRef}
-          style={styles.character}
+          ref={unityViewportRef}
+          style={styles.unity}
           testID="avatar-preview-viewport"
-          onLayout={syncCharacterViewport}
+          onLayout={syncUnityViewport}
           collapsable={false}
         />
-      </CharacterLoadingState>
+      </UnityLoadingState>
     </View>
   );
 };
@@ -180,12 +187,12 @@ export const AvatarPreview: React.FC<Props> = ({ equippedItems, hairColor }) => 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    height: CHARACTER_PREVIEW.HEIGHT,
+    height: UNITY_PREVIEW.HEIGHT,
     borderRadius: 16,
     backgroundColor: 'transparent',
     overflow: 'hidden',
   },
-  character: {
+  unity: {
     width: '100%',
     height: '100%',
   },

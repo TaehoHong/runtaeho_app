@@ -1,3 +1,4 @@
+import { SPUM_RUNTIME_MANIFEST } from '../../generated';
 import type { Item } from '~/features/avatar';
 import type {
   SpumCharacterFrameManifest,
@@ -388,16 +389,32 @@ describe('JsCharacterRuntime', () => {
 
     runtime.advanceAnimationTime(0.5);
 
-    expect(runtime.getState().normalizedTime).toBe(0.25);
+    expect(runtime.getState().normalizedTime).toBeCloseTo(0.075);
     expect(runtime.getCurrentFrame()).toMatchObject({
       motion: 'MOVE',
-      sampleTimeSeconds: 0.5,
+      sampleTimeSeconds: 0.15,
     });
 
     await runtime.stopCharacter();
     runtime.advanceAnimationTime(0.5);
 
-    expect(runtime.getState().normalizedTime).toBe(0.25);
+    expect(runtime.getState().normalizedTime).toBeCloseTo(0.5);
+  });
+
+  it('plays the league action while stopped and keeps a share slider pose frozen', async () => {
+    const runtime = new JsCharacterRuntime({ spumManifest: SPUM_RUNTIME_MANIFEST });
+    await runtime.setCharacterMotion('ATTACK');
+    runtime.advanceAnimationTime(0.1);
+    expect(runtime.getState().normalizedTime).toBeCloseTo(0.2);
+    runtime.advanceAnimationTime(0.5);
+    expect(runtime.getState().motion).toBe('IDLE');
+    await runtime.setPoseForSlider('ATTACK');
+    await runtime.setAnimationNormalizedTime(0.6);
+    runtime.advanceAnimationTime(0.5);
+    expect(runtime.getState().normalizedTime).toBe(0.6);
+    runtime.resetSession();
+    expect(runtime.getState().normalizedTime).toBe(0);
+    expect(runtime.getState().motion).toBe('IDLE');
   });
 
   it('matches Unity speed-driven MOVE bool behavior for RunningView control', async () => {

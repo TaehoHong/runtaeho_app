@@ -27,6 +27,16 @@ export const queryClient = new QueryClient({
  * - queryClient.invalidateQueries({ queryKey: queryKeys.user.all })
  */
 export const queryKeys = {
+  activityConnections: {
+    all: ['activityConnections'] as const,
+    connection: (providerId: string, userId: number | null, generation: number) => ['activityConnections', providerId, 'connection', userId, generation] as const,
+  },
+  notifications: {
+    all: ['notifications'] as const,
+    inbox: (userId: number | undefined, language: string, type?: 'NOTICE') => ['notifications', 'inbox', userId, language, type] as const,
+    detail: (userId: number | undefined, id: number, language: string) => ['notifications', 'detail', userId, id, language] as const,
+    configuration: (userId: number | undefined) => ['notifications', 'configuration', userId] as const,
+  },
   // Auth 관련 Query Keys
   auth: {
     all: ['auth'] as const,
@@ -40,6 +50,7 @@ export const queryKeys = {
     detail: (id: number) => ['user', id] as const,
     current: ['user', 'current'] as const,
     data: ['user', 'data'] as const,
+    configuration: (userId: number | undefined) => ['user', 'configuration', userId] as const,
   },
 
   // Running 관련 Query Keys
@@ -53,6 +64,7 @@ export const queryKeys = {
     }) => ['running', 'list', filters] as const,
     detail: (id: number) => ['running', id] as const,
     infinite: (filters?: {
+      size?: number;
       startDate?: Date;
       endDate?: Date;
     }) => ['running', 'infinite', filters] as const,
@@ -93,6 +105,7 @@ export const queryKeys = {
       size?: number;
     }) => ['point', 'history', filters] as const,
     infiniteHistory: (filters?: {
+      initialCursor?: number | undefined;
       isEarned?: boolean;
       startCreatedTimestamp?: number;
       size?: number;
@@ -118,8 +131,8 @@ export const queryKeys = {
   statistics: {
     all: ['statistics'] as const,
     // 객체 대신 개별 primitive 값으로 분리하여 캐시 키 안정화
-    summary: (statisticType: string, startDateTime: string, endDateTime: string) =>
-      ['statistics', 'summary', statisticType, startDateTime, endDateTime] as const,
+    summary: (statisticType: string, startDateTime: string, endDateTime: string, timeZone = 'UTC') =>
+      ['statistics', 'summary', statisticType, startDateTime, endDateTime, timeZone] as const,
     chart: (filters: {
       period: string;
       startDate?: string;

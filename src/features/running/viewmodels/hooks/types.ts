@@ -1,3 +1,4 @@
+import type { SessionSnapshot } from '~/features/auth/stores/authStore';
 /**
  * Running ViewModel Hooks - Shared Types
  *
@@ -12,6 +13,8 @@ import type {
   RunningRecordItem,
 } from '../../models';
 import type { LocationTrackingData } from '../../services/LocationService';
+import type { GpsPaceSignal } from '../../services/gps/GpsFilter';
+import type { PaceAccumulatorState } from '../../services/gps/PaceFusion';
 import type { RunningState } from '~/stores/app/appStore';
 
 /**
@@ -32,7 +35,7 @@ export interface RunningStats {
   bpm: number | undefined; // Heart rate (beats per minute) - 센서 데이터 없으면 undefined
   cadence: number | undefined; // 케이던스 (steps/min) - 센서 데이터 없으면 undefined
   pace: PaceData; // 전체 평균 페이스 (러닝 시작~현재)
-  instantPace: PaceData; // 순간 페이스 (최근 10초 기준)
+  instantPace: PaceData; // 순간 페이스 (센서 속도 우선, 최근 3~5초 거리 보조)
   speed: number; // km/h
   calories: number | undefined; // 칼로리 - 센서 데이터 없으면 undefined
 }
@@ -48,12 +51,7 @@ export interface PaceSnapshot {
 /**
  * 실시간 페이스 계산용 GPS 신호
  */
-export interface PaceSignal {
-  timestampMs: number;
-  speedMps?: number;
-  accuracyMeters?: number;
-  distanceDeltaMeters?: number;
-}
+export type PaceSignal = GpsPaceSignal;
 
 /**
  * 기본 RunningStats 초기값
@@ -95,7 +93,7 @@ export interface UseRunningSegmentsReturn {
 
   // Actions
   createSegment: (distance: number, locations: Location[], startTime: number) => void;
-  finalizeCurrentSegment: () => void;
+  finalizeCurrentSegment: (endedAt?: number) => void;
   initializeSegmentTracking: () => void;
   processDistanceUpdate: (
     distanceDelta: number,
@@ -125,8 +123,9 @@ export interface UseRunningStatsReturn {
     elapsedSeconds: number,
     heartRate?: number,
     cadence?: number,
-    paceSignal?: PaceSignal
+    paceState?: PaceAccumulatorState
   ) => void;
+  resetInstantPace: () => void;
   resetStats: () => void;
   setElapsedTime: React.Dispatch<React.SetStateAction<number>>;
   setStats: React.Dispatch<React.SetStateAction<RunningStats>>;
@@ -160,6 +159,9 @@ export interface UseGpsTrackingReturn {
   useBackgroundMode: boolean;
   latestPaceSignal: PaceSignal | null;
 
+  // Refs (updated before React publishes the tracking snapshot)
+  paceStateRef: MutableRefObject<PaceAccumulatorState>;
+
   // Actions
   startGpsTracking: (recordId: number) => Promise<void>;
   stopGpsTracking: () => Promise<{ distance: number; locations: Location[] }>;
@@ -169,18 +171,18 @@ export interface UseGpsTrackingReturn {
 }
 
 /**
- * useCharacterRuntimeControl hook props
+ * useUnityCharacterControl hook props
  */
-export interface UseCharacterRuntimeControlProps {
-  isCharacterReady: boolean;
+export interface UseUnityCharacterControlProps {
+  isUnityReady: boolean;
   runningState: RunningState;
   speed: number;
 }
 
 /**
- * useCharacterRuntimeControl hook 반환 타입
+ * useUnityCharacterControl hook 반환 타입
  */
-export type UseCharacterRuntimeControlReturn = Record<string, never>;
+export type UseUnityCharacterControlReturn = Record<string, never>;
 
 /**
  * useRunningLifecycle hook props
@@ -204,7 +206,7 @@ export interface UseRunningLifecycleProps {
 
   // Segment actions
   initializeSegmentTracking: () => void;
-  finalizeCurrentSegment: () => void;
+  finalizeCurrentSegment: (endedAt?: number) => void;
   resetSegments: () => void;
 
   // Current values (for final record creation)
@@ -222,6 +224,13 @@ export interface PedometerData {
   cadence: number;
 }
 
+export interface RestoredRunningEnd {
+  currentRecord: RunningRecord;
+  elapsedTime: number;
+  distance: number;
+  session: SessionSnapshot;
+}
+
 /**
  * useRunningLifecycle hook 반환 타입
  */
@@ -231,6 +240,7 @@ export interface UseRunningLifecycleReturn {
   currentRecord: RunningRecord | null;
   startTime: number | null;
   pausedDuration: number;
+  getActiveElapsedMs: () => number;
 
   // Sensor state (타이머 업데이트에서 사용)
   sensorHeartRate: number | undefined;
@@ -246,7 +256,7 @@ export interface UseRunningLifecycleReturn {
   pauseRunning: () => void;
   applyAutoPause: () => void;
   resumeRunning: () => void;
-  endRunning: () => Promise<EndRunningRecord | null>;
+  endRunning: (restored?: RestoredRunningEnd) => Promise<EndRunningRecord | null>;
   updateCurrentRecord: () => Promise<void>;
   resetRunning: () => void;
 }

@@ -1,4 +1,5 @@
 import type { Item } from '~/features/avatar';
+import { resolveSpumAvatarSprites } from '../avatar';
 import type { CharacterMotion } from './CharacterMotion';
 import {
   bindSpumFrameDrawCommandAtlases,
@@ -85,7 +86,8 @@ const createInitialState = (): JsCharacterRuntimeState => ({
   background: null,
   transform: {
     x: 0.5,
-    y: 0.5,
+    // Scene root is anchored 4.5 units below center in the 10-unit camera.
+    y: 0.95,
     scale: 1,
     rotation: 0,
     visible: true,
@@ -106,6 +108,27 @@ export class JsCharacterRuntime implements CharacterRuntime {
   private readonly stateListeners = new Set<JsCharacterRuntimeStateListener>();
   private frameMotion: CharacterMotion = 'IDLE';
   private state = createInitialState();
+  private sliderMode = false;
+  private avatarRevision = 0;
+
+  getAvatarRevision(): number {
+    return this.avatarRevision;
+  }
+
+  resetSession(): void {
+    this.state = createInitialState();
+    this.frameMotion = 'IDLE';
+    this.sliderMode = false;
+    this.avatarRevision++;
+    this.emitStateChange();
+  }
+
+  private play(motion: CharacterMotion): void {
+    if (this.frameMotion !== motion || this.sliderMode) this.state.normalizedTime = 0;
+    this.sliderMode = false;
+    this.frameMotion = motion;
+    this.state.motion = motion;
+  }
 
   constructor(options: JsCharacterRuntimeOptions = {}) {
     this.spumManifest = options.spumManifest;
@@ -165,8 +188,7 @@ export class JsCharacterRuntime implements CharacterRuntime {
     });
   }
 
-  getCurrentRenderLayers(): SpumFrameRenderLayers | null {
-    const frame = this.getCurrentFrame();
+  getCurrentRenderLayers(frame = this.getCurrentFrame()): SpumFrameRenderLayers | null {
     if (!frame || (!this.spumAssetManifest && !this.spumAtlasManifest)) {
       return null;
     }
@@ -237,11 +259,21 @@ export class JsCharacterRuntime implements CharacterRuntime {
     }
   }
 
+  supportsAvatar(items: readonly Item[]): boolean {
+    if (!items.length || !this.spumManifest) return true;
+    const { unresolved } = resolveSpumAvatarSprites({ items, itemSprites: this.spumManifest.itemSprites });
+    if (!unresolved.length) return true;
+    console.warn('[Avatar] Outfit references unavailable SPUM sprites', unresolved);
+    return false;
+  }
+
   async syncAvatar(
     items: Item[],
     hairColor?: string,
     _options: CharacterRuntimeSyncAvatarOptions = {}
   ): Promise<'applied' | 'empty' | 'failed'> {
+    if (!this.supportsAvatar(items)) return 'failed';
+    this.avatarRevision++;
     this.state.avatar = {
       items: [...items],
       hairColor,
@@ -272,22 +304,19 @@ export class JsCharacterRuntime implements CharacterRuntime {
   async setCharacterSpeed(speed: number): Promise<void> {
     if (speed <= 0) {
       this.state.speed = 0;
-      this.state.motion = 'IDLE';
-      this.frameMotion = 'IDLE';
+      this.play('IDLE');
       this.emitStateChange();
       return;
     }
 
     this.state.speed = clamp(speed, MIN_UNITY_SPEED, MAX_UNITY_SPEED);
-    this.state.motion = 'MOVE';
-    this.frameMotion = 'MOVE';
+    this.play('MOVE');
     this.emitStateChange();
   }
 
   async stopCharacter(): Promise<void> {
     this.state.speed = 0;
-    this.state.motion = 'IDLE';
-    this.frameMotion = 'IDLE';
+    this.play('IDLE');
     this.emitStateChange();
   }
 
@@ -296,8 +325,8 @@ export class JsCharacterRuntime implements CharacterRuntime {
       throw new Error(`Invalid motion: ${motion}`);
     }
 
-    this.state.motion = motion;
-    this.frameMotion = motion;
+    this.play(motion);
+    this.state.normalizedTime = 0;
     this.emitStateChange();
   }
 
@@ -306,6 +335,8 @@ export class JsCharacterRuntime implements CharacterRuntime {
       throw new Error(`Invalid pose: ${poseName}`);
     }
 
+    this.sliderMode = true;
+    this.state.normalizedTime = 0;
     this.state.pose = poseName;
     this.frameMotion = poseName;
     this.emitStateChange();
@@ -317,7 +348,7 @@ export class JsCharacterRuntime implements CharacterRuntime {
   }
 
   advanceAnimationTime(deltaSeconds: number): void {
-    if (this.state.speed <= 0 || deltaSeconds <= 0) {
+    if (this.sliderMode || deltaSeconds <= 0) {
       return;
     }
 
@@ -326,9 +357,17 @@ export class JsCharacterRuntime implements CharacterRuntime {
       return;
     }
 
-    const playbackRate = this.state.speed / MIN_UNITY_SPEED;
-    this.state.normalizedTime =
-      (this.state.normalizedTime + (deltaSeconds * playbackRate) / durationSeconds) % 1;
+    // CharactorManager.SetSpeed divides running speed by ten. Non-running
+    // motions play at the animator's normal rate, including idle breathing.
+    const playbackRate = this.frameMotion === 'MOVE' && this.state.speed > 0
+      ? this.state.speed / 10
+      : 1;
+    const nextTime = this.state.normalizedTime + (deltaSeconds * playbackRate) / durationSeconds;
+    if (nextTime >= 1 && this.frameMotion !== 'IDLE' && this.frameMotion !== 'MOVE') {
+      this.play('IDLE');
+    } else {
+      this.state.normalizedTime = nextTime % 1;
+    }
     this.emitStateChange();
   }
 

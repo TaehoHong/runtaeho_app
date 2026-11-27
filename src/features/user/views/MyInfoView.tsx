@@ -1,3 +1,5 @@
+import { useAppLanguage, useAppTranslation } from '~/i18n';
+import { AdBanner } from '~/features/ads/AdBanner';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
@@ -17,6 +19,7 @@ import type { User } from '../models';
  * 프로필 카드 + 메인 메뉴 + 설정 메뉴 + 로그아웃
  */
 export const MyInfoView: React.FC = () => {
+  const t = useAppTranslation();
   // useAuth Hook 사용 (현업 표준 패턴)
   const { user: currentUser, totalPoint } = useAuth();
   const router = useRouter();
@@ -42,7 +45,11 @@ export const MyInfoView: React.FC = () => {
         />
         
         {/* 메뉴 설정 카드 */}
+        <View style={styles.menuSettingsSection}>
+          <MenuItem title={t('알림함')} onPress={() => router.push('/user/notifications')} testID="myinfo-notifications" />
+        </View>
         <MenuSettingsCard />
+        <AdBanner visible={!showPointModal && !showShoesModal} />
       </ScrollView>
 
       {/* 모달들 - iOS fullScreenCover 대응 */}
@@ -63,6 +70,7 @@ interface ProfileCardProps {
 
 
 const ProfileCard: React.FC<ProfileCardProps> = ({ user, totalPoint, onPointPress }) => {
+  const t = useAppTranslation();
   const router = useRouter();
 
   // 프로필 이미지 source 결정
@@ -86,7 +94,7 @@ const ProfileCard: React.FC<ProfileCardProps> = ({ user, totalPoint, onPointPres
           contentFit="cover"
         />
         <View style={styles.usernameContainer}>
-          <Text style={styles.username}>{user?.nickname || '사용자'}</Text>
+          <Text style={styles.username}>{user?.nickname || t("사용자")}</Text>
           <Icon name="pencil" size={18} />
         </View>
       </TouchableOpacity>
@@ -94,11 +102,11 @@ const ProfileCard: React.FC<ProfileCardProps> = ({ user, totalPoint, onPointPres
             <View style={[styles.pointRow, styles.rowCentered]}>
                 <View style={[styles.pointLabel, styles.rowCentered]}>
                     <Icon name="point" size={24} />
-                    <Text style={[styles.pointLabelText, styles.pointColor]}>포인트</Text>
+                    <Text style={[styles.pointLabelText, styles.pointColor]}>{t("포인트")}</Text>
                 </View>
-                  <TouchableOpacity onPress={onPointPress} testID="myinfo-point-history-open">
+                  <TouchableOpacity style={styles.pointValueButton} onPress={onPointPress} testID="myinfo-point-history-open">
                   <View style={[styles.pointValue, styles.rowCentered]}>
-                      <Text style={[styles.pointValueText, styles.pointColor]}>{ totalPoint || 0 } P</Text>
+                      <Text style={[styles.pointValueText, styles.pointColor]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{ totalPoint || 0 } P</Text>
                       <Icon style={styles.chevronIcon} name="chevron" size={16} />
                   </View>
                 </TouchableOpacity>
@@ -117,6 +125,7 @@ interface MainMenuCardProps {
 }
 
 const MainMenuCard: React.FC<MainMenuCardProps> = ({ onShoesPress, onAvatarPress }) => {
+  const t = useAppTranslation();
   return (
     <View style={[styles.mainMenuCard, styles.rowCentered]}>
       <TouchableOpacity
@@ -124,7 +133,7 @@ const MainMenuCard: React.FC<MainMenuCardProps> = ({ onShoesPress, onAvatarPress
         onPress={onShoesPress}
       >
         <Icon name="pixel_shoes" size={24} />
-        <Text style={styles.menuItemLabel}>내 신발</Text>
+        <Text style={styles.menuItemLabel} lineBreakStrategyIOS="standard">{t("내 신발")}</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -132,7 +141,7 @@ const MainMenuCard: React.FC<MainMenuCardProps> = ({ onShoesPress, onAvatarPress
         onPress={onAvatarPress}
       >
         <Icon name="avatar" size={24} />
-        <Text style={styles.menuItemLabel}>아바타</Text>
+        <Text style={styles.menuItemLabel} lineBreakStrategyIOS="standard">{t("아바타")}</Text>
       </TouchableOpacity>
     </View>
   );
@@ -151,6 +160,7 @@ interface MenuItemProps {
  * 개별 메뉴 아이템 컴포넌트
  */
 const MenuItem: React.FC<MenuItemProps> = ({ title, onPress, testID }) => {
+  useAppLanguage();
   return (
     <TouchableOpacity
       style={[styles.menuItem, styles.rowCentered]}
@@ -174,19 +184,21 @@ interface MenuSettingsCardProps {
  * 메뉴 설정 카드
  */
 const MenuSettingsCard: React.FC<MenuSettingsCardProps> = ({ items }) => {
+  const t = useAppTranslation();
   const router = useRouter();
 
   const defaultMenuItems: MenuItemProps[] = [
-    { title: '연결 계정 관리', onPress: () => router.push('/user/account-connection') },
-    { title: '약관 및 정책', onPress: () => router.push('/user/terms-list') },
-    { title: '설정', onPress: () => router.push('/user/settings'), testID: 'myinfo-menu-settings' },
+    { title: t("연결 계정 관리"), onPress: () => router.push('/user/account-connection') },
+    { title: t("운동 기록 연동"), onPress: () => router.push('/user/activity-connection'), testID: 'myinfo-menu-activity-connection' },
+    { title: t("약관 및 정책"), onPress: () => router.push('/user/terms-list') },
+    { title: t("설정"), onPress: () => router.push('/user/settings'), testID: 'myinfo-menu-settings' },
   ];
 
   const menuItems = items || defaultMenuItems;
 
   return (
     <View style={styles.menuSettingsSection}>
-      <Text style={styles.sectionTitle}>서비스</Text>
+      <Text style={styles.sectionTitle}>{t("서비스")}</Text>
       <View style={styles.menuItemsContainer}>
         {menuItems.map((item, index) => (
           <MenuItem key={index} {...item} />
@@ -203,6 +215,7 @@ interface ModalProps {
 }
 
 const PointModal: React.FC<ModalProps> = ({ visible, onClose }) => {
+  useAppLanguage();
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
       <PointHistoryView onClose={onClose} />
@@ -211,6 +224,7 @@ const PointModal: React.FC<ModalProps> = ({ visible, onClose }) => {
 };
 
 const ShoesModal: React.FC<ModalProps> = ({ visible, onClose }) => {
+  useAppLanguage();
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
       <ShoesListView onClose={onClose} />
@@ -237,11 +251,12 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: '#fff',
     justifyContent: 'center',
-    paddingHorizontal: 0,
+    paddingHorizontal: 12,
     paddingVertical: 14,
     gap: 8,
   },
   menuItemLabel: {
+    flexShrink: 1,
     fontSize: 13,
     lineHeight: 18,
     fontWeight: '500',
@@ -342,7 +357,8 @@ const styles = StyleSheet.create({
       alignSelf: "stretch"
   },
   pointRow: {
-      gap: 168,
+      gap: 8,
+      justifyContent: 'space-between',
       alignSelf: "stretch"
   },
   pointLabel: {
@@ -357,11 +373,15 @@ const styles = StyleSheet.create({
       fontWeight: "500",
       textAlign: "left"
   },
+  pointValueButton: {
+      flexShrink: 1,
+      minWidth: 0,
+  },
   pointValue: {
       gap: 4
   },
   pointValueText: {
-      width: 58,
+      flexShrink: 1,
       fontSize: 14,
       textAlign: "right",
       fontWeight: "600",

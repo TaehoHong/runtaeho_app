@@ -1,14 +1,15 @@
+import { t, useAppLanguage, useAppTranslation } from '~/i18n';
 
 
 import React, { useCallback } from 'react';
 import {
   StyleSheet,
   View,
-  Text,
   ScrollView,
   LayoutChangeEvent,
   AccessibilityActionEvent,
 } from 'react-native';
+import { NativeText as Text } from '~/shared/components/typography';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -51,6 +52,7 @@ const PoseButton = React.memo<PoseButtonProps>(({
   disabled,
   onSelect,
 }) => {
+  const t = useAppTranslation();
   // 포즈 선택 (UI 스레드 → JS 스레드)
   const selectPose = useCallback(() => {
     onSelect(option);
@@ -67,11 +69,8 @@ const PoseButton = React.memo<PoseButtonProps>(({
     <GestureDetector gesture={tapGesture}>
       <Animated.View
         style={[disabled ? styles.buttonDisabled : undefined]}
-        nativeID={`share-pose-option-${option.trigger}`}
-        testID={`share-pose-option-${option.trigger}`}
-        collapsable={false}
         accessible={true}
-        accessibilityLabel={`${option.name} 포즈${isSelected ? ', 선택됨' : ''}`}
+        accessibilityLabel={t("{{value0}} 포즈{{value1}}", { value0: option.name, value1: isSelected ? t(', 선택됨') : '' })}
         accessibilityRole="button"
         accessibilityState={{ selected: isSelected, disabled }}
       >
@@ -124,6 +123,7 @@ const FrameSlider = React.memo<FrameSliderProps>(({
   onChange,
   disabled = false,
 }) => {
+  useAppLanguage();
   // 트랙 너비 저장 (UI 스레드 안전을 위해 SharedValue 사용)
   const trackWidth = useSharedValue(0);
 
@@ -216,17 +216,14 @@ const FrameSlider = React.memo<FrameSliderProps>(({
       <GestureDetector gesture={composedGesture}>
         <View
           style={styles.sliderTrackContainer}
-          nativeID="share-pose-timeline-slider"
-          testID="share-pose-timeline-slider"
-          collapsable={false}
           onLayout={onTrackLayout}
           accessible={true}
-          accessibilityLabel={`프레임 슬라이더, ${percentage}%`}
+          accessibilityLabel={t("프레임 슬라이더, {{value0}}%", { value0: percentage })}
           accessibilityRole="adjustable"
           accessibilityValue={{ min: 0, max: 100, now: percentage }}
           accessibilityActions={[
-            { name: 'increment', label: '증가' },
-            { name: 'decrement', label: '감소' },
+            { name: 'increment', label: t("증가") },
+            { name: 'decrement', label: t("감소") },
           ]}
           onAccessibilityAction={handleAccessibilityAction}
         >
@@ -255,9 +252,10 @@ export const PoseSelector: React.FC<PoseSelectorProps> = ({
   sliderValue,
   onSliderChange,
 }) => {
+  const t = useAppTranslation();
   return (
     <View style={styles.sectionCard}>
-      <Text style={styles.title}>포즈</Text>
+      <Text style={styles.title}>{t("포즈")}</Text>
 
       {/* 포즈 버튼들 */}
       <ScrollView

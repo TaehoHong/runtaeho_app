@@ -5,7 +5,7 @@ const {
 
 describe('avatar parity validation tool', () => {
   it('records passed and skipped validation commands with command-line evidence', () => {
-    const calls: Array<{ command: string; args: string[]; cwd: string }> = [];
+    const calls: { command: string; args: string[]; cwd: string }[] = [];
     const report = runAvatarParityValidation({
       appRoot: '/tmp/app',
       now: () => new Date('2026-07-02T00:00:00.000Z'),
@@ -150,7 +150,7 @@ describe('avatar parity validation tool', () => {
     expect(unitCommand.args).toEqual(
       expect.arrayContaining([
         'src/features/character/runtime/__tests__/JsCharacterRuntime.test.ts',
-        'src/features/running/__tests__/useCharacterRuntimeControl.test.tsx',
+        'src/features/running/__tests__/useUnityCharacterControl.test.tsx',
       ])
     );
   });

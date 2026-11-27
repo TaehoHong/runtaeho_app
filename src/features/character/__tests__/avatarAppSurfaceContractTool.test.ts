@@ -70,7 +70,7 @@ describe('avatar app surface contract tool', () => {
     expect(runningView.sourceEvidence).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          path: 'src/features/running/viewmodels/hooks/useCharacterRuntimeControl.ts',
+          path: 'src/features/running/viewmodels/hooks/useUnityCharacterControl.ts',
           matchedSnippets: expect.arrayContaining([
             'setCharacterSpeed(speed)',
             'stopCharacter()',
@@ -95,18 +95,18 @@ describe('avatar app surface contract tool', () => {
     expect(shareEditor.sourceEvidence[0].matchedSnippets).toEqual(
       expect.arrayContaining([
         'setPoseForSlider(toCharacterMotion',
-        'setAnimationNormalizedTime(animationTime)',
+        'setAnimationNormalizedTime(nextAnimationTime)',
         'setCharacterPosition(',
-        'setCharacterScale(characterTransform.scale)',
-        'setCharacterRotation(characterTransform.rotation',
-        'setCharacterVisible(avatarVisible)',
+        'setCharacterScale(scale)',
+        'setCharacterRotation(rotation)',
+        'setCharacterVisible(visible)',
       ])
     );
 
     const shareExport = report.surfaces.find(
       (surface: AppSurfaceReportEntry) => surface.screen === 'Share export'
     );
-    expect(shareExport.requiredBehavior).toContain('Inline JS character surface');
+    expect(shareExport.requiredBehavior).toContain('rendered avatar scene');
     expect(shareExport.sourceEvidence).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -114,7 +114,6 @@ describe('avatar app surface contract tool', () => {
           matchedSnippets: expect.arrayContaining([
             'prepareExportSurface()',
             'shareResult(exportStageRef, exportStageBounds)',
-            'renderInlineJsCharacterSurface',
           ]),
         }),
       ])

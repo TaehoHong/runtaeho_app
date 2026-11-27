@@ -1,13 +1,15 @@
+import { useAppTranslation } from '~/i18n';
 /**
  * SharePreviewCanvas Component
  * 캡처 대상 미리보기 캔버스
  *
- * 전역 캐릭터 host가 이 캔버스 위치에 라이브 scene을 표시하고,
+ * 전역 Unity host가 이 캔버스 위치에 라이브 scene을 표시하고,
  * RN 오버레이로 기록 항목을 합성한다.
  */
 
 import React, { forwardRef, useMemo, useCallback, useEffect, useRef } from 'react';
-import { StyleSheet, View, Text, Dimensions } from 'react-native';
+import { StyleSheet, View, Dimensions } from 'react-native';
+import { NativeText as Text } from '~/shared/components/typography';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   useSharedValue,
@@ -25,7 +27,7 @@ import { DEFAULT_GESTURE_HIT_SLOP, SCALE_RANGES } from '../../constants/shareOpt
 import { DraggableStat } from './DraggableStat';
 import { DraggableRouteMap } from './DraggableRouteMap';
 import { PRIMARY } from '~/shared/styles';
-import { SpumUnityCharacterSurface } from '~/features/character/components/SpumUnityCharacterSurface';
+import { RunningStatusFormat } from '~/shared/utils/formatters';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CANVAS_PADDING = 16;
@@ -55,7 +57,6 @@ interface SharePreviewCanvasProps {
   interactive?: boolean;
   containerPadding?: boolean;
   cornerRadius?: number;
-  renderInlineJsCharacterSurface?: boolean;
 }
 
 export const SharePreviewCanvas = forwardRef<View, SharePreviewCanvasProps>(
@@ -72,10 +73,10 @@ export const SharePreviewCanvas = forwardRef<View, SharePreviewCanvasProps>(
       interactive = true,
       containerPadding = true,
       cornerRadius = DEFAULT_CANVAS_CORNER_RADIUS,
-      renderInlineJsCharacterSurface = false,
     },
     ref
   ) => {
+  const t = useAppTranslation();
     const characterWidth = useSharedValue(CHARACTER_WIDTH);
     const characterHeight = useSharedValue(CHARACTER_HEIGHT);
     const initialTransform = {
@@ -360,20 +361,16 @@ export const SharePreviewCanvas = forwardRef<View, SharePreviewCanvasProps>(
     const combinedGesture = Gesture.Simultaneous(panGesture, pinchGesture, rotationGesture);
 
     const formattedStats = useMemo(() => {
-      const distanceKm = (runningData.distance / 1000).toFixed(2);
-      const minutes = Math.floor(runningData.durationSec / 60);
-      const seconds = runningData.durationSec % 60;
-      const durationStr = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-      const paceFormatted = runningData.pace.replace(':', "'") + '"';
+      const distance = RunningStatusFormat.distanceParts(runningData.distance);
 
       return {
-        distance: { value: distanceKm, label: 'km' },
-        time: { value: durationStr, label: '시간' },
-        pace: { value: paceFormatted, label: '평균 페이스' },
-        points: { value: `+${runningData.earnedPoints}`, label: 'P' },
+        distance: { value: distance.value, label: distance.unit },
+        time: { value: RunningStatusFormat.duration(runningData.durationSec), label: t("시간") },
+        pace: { value: runningData.pace, label: t("평균 페이스") },
+        points: { value: RunningStatusFormat.points(runningData.earnedPoints, { signed: true }), label: '' },
         map: { value: '', label: '' },
       };
-    }, [runningData]);
+    }, [runningData, t]);
 
     const createStatTransformHandler = (type: StatType) => (transform: ElementTransform) => {
       onStatTransformChange(type, transform);
@@ -386,24 +383,7 @@ export const SharePreviewCanvas = forwardRef<View, SharePreviewCanvasProps>(
           style={[styles.canvas, { borderRadius: cornerRadius }]}
           collapsable={false}
         >
-          <View pointerEvents="none" style={styles.characterViewport} />
-
-          {renderInlineJsCharacterSurface && avatarVisible && (
-            <View
-              nativeID="share-inline-js-character-surface"
-              pointerEvents="none"
-              collapsable={false}
-              style={styles.inlineJsCharacterSurface}
-              testID="share-inline-js-character-surface"
-            >
-              <SpumUnityCharacterSurface
-                width={PREVIEW_WIDTH}
-                height={PREVIEW_HEIGHT}
-                autoAdvanceAnimation={false}
-                registerCaptureProvider={false}
-              />
-            </View>
-          )}
+          <View pointerEvents="none" style={styles.unityViewport} />
 
           {interactive
             && avatarVisible
@@ -448,7 +428,7 @@ export const SharePreviewCanvas = forwardRef<View, SharePreviewCanvasProps>(
             })}
 
             <View style={styles.watermarkContainer}>
-              <Text style={styles.watermark}>달려라 태호군</Text>
+              <Text style={styles.watermark}>{t("달려라 태호군")}</Text>
             </View>
           </View>
         </View>
@@ -473,16 +453,12 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: 'transparent',
   },
-  characterViewport: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'transparent',
-  },
-  inlineJsCharacterSurface: {
-    ...StyleSheet.absoluteFillObject,
+  unityViewport: {
+    ...StyleSheet.absoluteFill,
     backgroundColor: 'transparent',
   },
   overlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
   },

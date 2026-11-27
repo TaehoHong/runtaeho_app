@@ -285,8 +285,8 @@ function buildScreenValidationScenarios(matrix) {
     },
     {
       screen: 'Share export',
-      requiredBehavior: 'Inline JS character surface is captured with background, text, and map overlays without blank, clipping, or z-order issues.',
-      appFacingCalls: ['SharePreviewCanvas renderInlineJsCharacterSurface'],
+      requiredBehavior: 'The exported PNG combines the SPUM scene and React Native overlays without clipping or z-order errors.',
+      appFacingCalls: ['shareResult(exportStageRef, exportStageBounds)'],
       avatarId: equippedAvatar?.id,
     },
     {

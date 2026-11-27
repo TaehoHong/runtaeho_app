@@ -45,7 +45,19 @@ export interface BuildSpumUnitySpritesOptions {
   canvasSize: { width: number; height: number };
 }
 
-const DEFAULT_PIXELS_PER_UNIT_RATIO = 0.25;
+// SampleScene uses a camera half-height of 5 and a SPUM parent scale of 3.
+const SCENE_HEIGHT_IN_UNITS = 10;
+const CHARACTER_PARENT_SCALE = 3;
+// The SampleScene parent is rotated 180° about Y and 5° about Z.
+const PARENT_TILT = (5 * Math.PI) / 180;
+const COS_TILT = Math.cos(PARENT_TILT);
+const SIN_TILT = Math.sin(PARENT_TILT);
+
+export function getSpumSceneFrame(width: number, height: number) {
+  const side = Math.max(width, height);
+  // Both native hosts clipped a square render buffer, bottom-aligned in a wide view.
+  return { side, x: (width - side) / 2, y: height - side };
+}
 
 const parseHexRgb = (hex: string): { r: number; g: number; b: number } | null => {
   const match = hex.trim().match(/^#?([0-9a-fA-F]{6})$/);
@@ -106,7 +118,7 @@ export const buildSpumUnitySprites = (
     return [];
   }
   const frame = runtime.getCurrentFrame();
-  const renderLayers = runtime.getCurrentRenderLayers();
+  const renderLayers = runtime.getCurrentRenderLayers(frame);
   if (!frame || !renderLayers) {
     return [];
   }
@@ -124,17 +136,17 @@ export const buildSpumUnitySprites = (
       .map((node) => [node.path, node.spriteRenderer!.color!])
   );
 
+  const scene = getSpumSceneFrame(canvasSize.width, canvasSize.height);
   const pixelsPerUnit =
-    Math.min(canvasSize.width, canvasSize.height) *
-    DEFAULT_PIXELS_PER_UNIT_RATIO *
+    (scene.side / SCENE_HEIGHT_IN_UNITS) * CHARACTER_PARENT_SCALE *
     state.transform.scale;
   const screenMat: Mat2x3 = {
-    a: pixelsPerUnit,
-    b: 0,
-    c: 0,
-    d: -pixelsPerUnit,
-    e: canvasSize.width * state.transform.x,
-    f: canvasSize.height * state.transform.y,
+    a: -COS_TILT * pixelsPerUnit,
+    b: -SIN_TILT * pixelsPerUnit,
+    c: SIN_TILT * pixelsPerUnit,
+    d: -COS_TILT * pixelsPerUnit,
+    e: scene.x + scene.side * state.transform.x,
+    f: scene.y + scene.side * state.transform.y,
   };
 
   const sprites: SpumUnitySprite[] = [];

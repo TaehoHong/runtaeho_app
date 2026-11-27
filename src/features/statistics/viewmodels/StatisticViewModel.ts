@@ -1,4 +1,7 @@
+import { useAppLanguage } from '~/i18n';
 import { useCallback, useEffect, useMemo } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '~/services/queryClient';
 import type { ChartDataPoint, ExtendedStatisticsSummary, RunningChartDto } from '../models';
 import {
   Period,
@@ -9,8 +12,10 @@ import {
   getStartOfMonth,
   getStartOfYear,
   getEndOfPeriod,
+  parseChartDate,
 } from '../models';
 import { useGetStatisticsSummary } from '../services';
+import { RunningStatusFormat } from '~/shared/utils/formatters';
 
 /**
  * Period에 따라 시작/종료 날짜 계산
@@ -63,33 +68,42 @@ export const useStatisticsViewModel = (
   period: Period = Period.MONTH,
   referenceDate: Date = new Date()
 ) => {
+  const language = useAppLanguage();
+  const queryClient = useQueryClient();
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   // Period에 따른 날짜 범위 계산 (현재 기간)
   const { startDateTime, endDateTime } = useMemo(() => {
     return calculateDateRange(period, referenceDate);
-  }, [period, referenceDate]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- A time zone change must recompute local Date bounds.
+  }, [period, referenceDate, timeZone]);
 
   // 이전 기간 날짜 범위 계산
   const prevReferenceDate = useMemo(() => {
     return calculateNextReferenceDate(referenceDate, period, PeriodDirection.PREVIOUS);
-  }, [referenceDate, period]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- A time zone change must recompute local Date bounds.
+  }, [referenceDate, period, timeZone]);
 
   const { startDateTime: prevStartDateTime, endDateTime: prevEndDateTime } = useMemo(() => {
     return calculateDateRange(period, prevReferenceDate);
-  }, [period, prevReferenceDate]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- A time zone change must recompute local Date bounds.
+  }, [period, prevReferenceDate, timeZone]);
 
   // 다음 기간 날짜 범위 계산
   const nextReferenceDate = useMemo(() => {
     return calculateNextReferenceDate(referenceDate, period, PeriodDirection.NEXT);
-  }, [referenceDate, period]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- A time zone change must recompute local Date bounds.
+  }, [referenceDate, period, timeZone]);
 
   const { startDateTime: nextStartDateTime, endDateTime: nextEndDateTime } = useMemo(() => {
     return calculateDateRange(period, nextReferenceDate);
-  }, [period, nextReferenceDate]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- A time zone change must recompute local Date bounds.
+  }, [period, nextReferenceDate, timeZone]);
 
   // 다음 기간이 미래인지 체크
   const isNextFuture = useMemo(() => {
     return isFutureDate(nextReferenceDate, period);
-  }, [nextReferenceDate, period]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- A time zone change must recompute local Date bounds.
+  }, [nextReferenceDate, period, timeZone]);
 
   // 백엔드 통계 조회 (현재 기간)
   // period가 변경되면 자동으로 새로운 쿼리 실행
@@ -103,6 +117,7 @@ export const useStatisticsViewModel = (
     startDateTime,
     endDateTime,
     statisticType: period,
+    timeZone,
   });
 
   // 이전 기간 쿼리 (프리페칭)
@@ -110,6 +125,7 @@ export const useStatisticsViewModel = (
     startDateTime: prevStartDateTime,
     endDateTime: prevEndDateTime,
     statisticType: period,
+    timeZone,
   });
 
   // 다음 기간 쿼리 (프리페칭, 미래 날짜면 비활성화)
@@ -118,6 +134,7 @@ export const useStatisticsViewModel = (
       startDateTime: nextStartDateTime,
       endDateTime: nextEndDateTime,
       statisticType: period,
+      timeZone,
     },
     { enabled: !isNextFuture }
   );
@@ -185,10 +202,10 @@ export const useStatisticsViewModel = (
 
     return {
       ...finalStats,
-      totalDistanceFormatted: `${(finalStats.totalDistance / 1000).toFixed(2)}km`,
-      totalDurationFormatted: `${Math.floor(finalStats.totalDuration / 3600)}시간 ${Math.floor((finalStats.totalDuration % 3600) / 60)}분`,
-      averagePaceFormatted: `${finalStats.averagePace.toFixed(2)}분/km`,
-      totalCaloriesFormatted: `${finalStats.totalCalories}kcal`,
+      totalDistanceFormatted: RunningStatusFormat.distance(finalStats.totalDistance),
+      totalDurationFormatted: RunningStatusFormat.duration(finalStats.totalDuration),
+      averagePaceFormatted: RunningStatusFormat.pace(finalStats.averagePace),
+      totalCaloriesFormatted: RunningStatusFormat.calories(finalStats.totalCalories),
     };
   }, [finalStats]);
 
@@ -198,20 +215,23 @@ export const useStatisticsViewModel = (
 
     return chartData.map((point: ChartDataPoint) => ({
       ...point,
-      formattedDate: new Date(point.datetime).toLocaleDateString('ko-KR', {
+      formattedDate: parseChartDate(point.datetime).toLocaleDateString(language === 'ja' ? 'ja-JP' : 'ko-KR', {
         month: 'short',
         day: 'numeric',
       }),
-      formattedDistance: `${(point.distance / 1000).toFixed(1)}km`,
-      formattedDuration: `${Math.floor(point.durationSec / 60)}분`,
-      formattedPace: `${((point.paceSec * 1000) / 60).toFixed(2)}분/km`, // 초/미터 → 분/km
+      formattedDistance: RunningStatusFormat.distance(point.distance, { fractionDigits: 1 }),
+      formattedDuration: RunningStatusFormat.duration(point.durationSec),
+      formattedPace: RunningStatusFormat.pace((point.paceSec * 1000) / 60), // 초/미터 → 분/km
     }));
-  }, [chartData]);
+  }, [chartData, language]);
 
   // 새로고침 핸들러
   const handleRefresh = useCallback(async () => {
-    await refetch();
-  }, [refetch]);
+    await Promise.all([
+      refetch(),
+      queryClient.invalidateQueries({ queryKey: queryKeys.running.all }),
+    ]);
+  }, [refetch, queryClient]);
 
   // 통계 데이터 유효성 검사
   const hasValidData = useMemo(() => {

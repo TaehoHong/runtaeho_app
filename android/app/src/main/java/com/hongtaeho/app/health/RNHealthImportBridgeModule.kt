@@ -1,9 +1,12 @@
 package com.hongtaeho.app.health
 
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
 import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.changes.DeletionChange
+import androidx.health.connect.client.changes.UpsertionChange
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.permission.HealthPermission.Companion.PERMISSION_READ_HEALTH_DATA_HISTORY
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
@@ -12,7 +15,10 @@ import androidx.health.connect.client.records.ExerciseRouteResult
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.StepsCadenceRecord
+import androidx.health.connect.client.records.metadata.Metadata
 import androidx.health.connect.client.request.AggregateRequest
+import androidx.health.connect.client.request.AggregateGroupByDurationRequest
+import androidx.health.connect.client.request.ChangesTokenRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import com.facebook.react.bridge.Arguments
@@ -29,6 +35,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.time.Instant
+import java.time.Duration
 import kotlin.math.roundToInt
 
 class RNHealthImportBridgeModule(
@@ -42,7 +49,7 @@ class RNHealthImportBridgeModule(
     @ReactMethod
     fun isAvailable(promise: Promise) {
         val available = isHealthConnectAvailable()
-        logHealthRaw("availability response", mapOf("available" to available))
+        logHealthImport("availability response", mapOf("available" to available))
         promise.resolve(available)
     }
 
@@ -59,7 +66,7 @@ class RNHealthImportBridgeModule(
                 val granted = client.permissionController.getGrantedPermissions()
                 val required = requiredPermissions()
                 val optional = optionalPermissions(includeHistory = true, includeRoute = true)
-                logHealthRaw(
+                logHealthImport(
                     "getGrantedPermissions response",
                     mapOf(
                         "grantedCount" to granted.size,
@@ -76,7 +83,7 @@ class RNHealthImportBridgeModule(
                     )
                 )
             } catch (error: Exception) {
-                logHealthRaw("getGrantedPermissions failed", errorLog(error))
+                logHealthImport("getGrantedPermissions failed", errorLog(error))
                 promise.resolve("denied")
             }
         }
@@ -110,7 +117,7 @@ class RNHealthImportBridgeModule(
             includeRoute = options.booleanOrFalse("includeRoute")
         )
 
-        logHealthRaw(
+        logHealthImport(
             "requestPermissions request",
             mapOf(
                 "includeHistory" to options.booleanOrFalse("includeHistory"),
@@ -124,7 +131,7 @@ class RNHealthImportBridgeModule(
         activity.requestHealthConnectPermissions(
             permissions = permissions,
             onSuccess = { granted ->
-                logHealthRaw(
+                logHealthImport(
                     "requestPermissions response",
                     mapOf(
                         "grantedCount" to granted.size,
@@ -137,7 +144,7 @@ class RNHealthImportBridgeModule(
                 promise.resolve(toPermissionStatus(granted, required))
             },
             onError = { error ->
-                logHealthRaw("requestPermissions failed", errorLog(error))
+                logHealthImport("requestPermissions failed", errorLog(error))
                 promise.reject("health_permission_failed", error.message, error)
             }
         )
@@ -160,60 +167,147 @@ class RNHealthImportBridgeModule(
                 val granted = client.permissionController.getGrantedPermissions()
                 val effectiveStart = effectiveReadStart(start, granted)
                 val end = Instant.ofEpochSecond(maxOf(endSeconds, effectiveStart.epochSecond))
-                val records = Arguments.createArray()
-                var pageToken: String? = null
-                var pageIndex = 0
+                val records = readRunningWorkoutRecords(client, effectiveStart, end, pageSize)
 
-                logHealthRaw(
-                    "ReadRecordsRequest request",
-                    mapOf(
-                        "recordType" to "ExerciseSessionRecord",
-                        "requestedStartEpochSecond" to start.epochSecond,
-                        "startEpochSecond" to effectiveStart.epochSecond,
-                        "endEpochSecond" to end.epochSecond,
-                        "historyPermissionGranted" to granted.contains(PERMISSION_READ_HEALTH_DATA_HISTORY),
-                        "ascendingOrder" to true,
-                        "pageSize" to pageSize
-                    )
-                )
-
-                do {
-                    val response = client.readRecords(
-                        ReadRecordsRequest(
-                            recordType = ExerciseSessionRecord::class,
-                            timeRangeFilter = TimeRangeFilter.between(effectiveStart, end),
-                            ascendingOrder = true,
-                            pageSize = pageSize,
-                            pageToken = pageToken
-                        )
-                    )
-                    val runningSessions = response.records.filter {
-                        it.exerciseType == ExerciseSessionRecord.EXERCISE_TYPE_RUNNING
-                    }
-                    logHealthRaw(
-                        "ReadRecordsResponse response",
-                        mapOf(
-                            "pageIndex" to pageIndex,
-                            "recordCount" to response.records.size,
-                            "runningRecordCount" to runningSessions.size,
-                            "hasNextPage" to !response.pageToken.isNullOrBlank()
-                        )
-                    )
-
-                    for ((sessionIndex, session) in runningSessions.withIndex()) {
-                        records.pushMap(mapSession(client, session, pageIndex, sessionIndex))
-                    }
-                    pageToken = response.pageToken
-                    pageIndex += 1
-                } while (!pageToken.isNullOrBlank())
-
-                logHealthRaw("readRunningWorkouts response", mapOf("recordCount" to records.size()))
+                logHealthImport("readRunningWorkouts response", mapOf("recordCount" to records.size()))
                 promise.resolve(records)
             } catch (error: Exception) {
-                logHealthRaw("ReadRecordsRequest failed", errorLog(error))
+                logHealthImport("ReadRecordsRequest failed", errorLog(error))
                 promise.reject("health_read_failed", error.message, error)
             }
         }
+    }
+
+    @ReactMethod
+    fun readRunningWorkoutChanges(params: ReadableMap, promise: Promise) {
+        if (!isHealthConnectAvailable()) {
+            promise.reject("health_unavailable", "Health Connect is unavailable.")
+            return
+        }
+
+        scope.launch {
+            try {
+                val client = HealthConnectClient.getOrCreate(reactContext)
+                val pageSize = params.intOrDefault("limit", 1000)
+                require(pageSize in 1..5000) { "Health change page limit must be between 1 and 5000." }
+                val cursor = if (params.hasKey("cursor") && !params.isNull("cursor")) params.getString("cursor") else null
+                if (cursor != null && cursor.isBlank()) {
+                    promise.resolve(changePage(Arguments.createArray(), Arguments.createArray(), null, false, true))
+                    return@launch
+                }
+
+                if (cursor == null) {
+                    // Reserve a token before reading so changes during the snapshot are replayed.
+                    val nextCursor = client.getChangesToken(
+                        ChangesTokenRequest(recordTypes = setOf(ExerciseSessionRecord::class))
+                    )
+                    check(nextCursor.isNotBlank()) { "Health Connect did not return a changes token." }
+                    val granted = client.permissionController.getGrantedPermissions()
+                    val start = effectiveReadStart(Instant.EPOCH, granted)
+                    val records = readRunningWorkoutRecords(
+                        client, start, Instant.now(), pageSize,
+                        excludeOwnApp = true, requireRouteReadSuccess = true
+                    )
+                    promise.resolve(changePage(records, Arguments.createArray(), nextCursor, true, false))
+                    return@launch
+                }
+
+                val response = client.getChanges(cursor)
+                if (response.changesTokenExpired) {
+                    promise.resolve(changePage(Arguments.createArray(), Arguments.createArray(), null, false, true))
+                    return@launch
+                }
+                check(response.nextChangesToken.isNotBlank()) { "Health Connect did not return a changes token." }
+                val records = Arguments.createArray()
+                val deletedRecordIds = Arguments.createArray()
+                for ((index, change) in response.changes.withIndex()) {
+                    when (change) {
+                        is UpsertionChange -> {
+                            val session = change.record as? ExerciseSessionRecord ?: continue
+                            if (session.exerciseType == ExerciseSessionRecord.EXERCISE_TYPE_RUNNING &&
+                                session.metadata.dataOrigin.packageName != reactContext.packageName) {
+                                records.pushMap(mapSession(client, session, 0, index, requireRouteReadSuccess = true))
+                            }
+                        }
+                        // Health Connect exposes no source package for deletions. Keep its raw ID.
+                        is DeletionChange -> deletedRecordIds.pushString(change.recordId)
+                    }
+                }
+                promise.resolve(changePage(records, deletedRecordIds, response.nextChangesToken, response.hasMore, false))
+            } catch (error: Exception) {
+                logHealthImport("readRunningWorkoutChanges failed", errorLog(error))
+                promise.reject("health_read_failed", "Health workout changes could not be read.", error)
+            }
+        }
+    }
+
+    private fun changePage(
+        workouts: WritableArray,
+        deletedRecordIds: WritableArray,
+        nextCursor: String?,
+        hasMore: Boolean,
+        resetRequired: Boolean
+    ) = Arguments.createMap().apply {
+        putArray("workouts", workouts)
+        putArray("deletedRecordIds", deletedRecordIds)
+        putString("nextCursor", nextCursor)
+        putBoolean("hasMore", hasMore)
+        putBoolean("resetRequired", resetRequired)
+    }
+
+    private suspend fun readRunningWorkoutRecords(
+        client: HealthConnectClient,
+        effectiveStart: Instant,
+        end: Instant,
+        pageSize: Int,
+        excludeOwnApp: Boolean = false,
+        requireRouteReadSuccess: Boolean = false
+    ): WritableArray {
+        val records = Arguments.createArray()
+        var pageToken: String? = null
+        var pageIndex = 0
+
+        logHealthImport(
+            "ReadRecordsRequest request",
+            mapOf(
+                "recordType" to "ExerciseSessionRecord",
+                "ascendingOrder" to true,
+                "pageSize" to pageSize
+            )
+        )
+
+        do {
+            val response = client.readRecords(
+                ReadRecordsRequest(
+                    recordType = ExerciseSessionRecord::class,
+                    timeRangeFilter = TimeRangeFilter.between(effectiveStart, end),
+                    ascendingOrder = true,
+                    pageSize = pageSize,
+                    pageToken = pageToken
+                )
+            )
+            val runningSessions = response.records.filter {
+                it.exerciseType == ExerciseSessionRecord.EXERCISE_TYPE_RUNNING &&
+                    (!excludeOwnApp || it.metadata.dataOrigin.packageName != reactContext.packageName)
+            }
+            logHealthImport(
+                "ReadRecordsResponse response",
+                mapOf(
+                    "pageIndex" to pageIndex,
+                    "recordCount" to response.records.size,
+                    "runningRecordCount" to runningSessions.size,
+                    "hasNextPage" to !response.pageToken.isNullOrBlank()
+                )
+            )
+
+            for ((sessionIndex, session) in runningSessions.withIndex()) {
+                records.pushMap(mapSession(client, session, pageIndex, sessionIndex, requireRouteReadSuccess))
+            }
+            pageToken = response.pageToken
+            pageIndex += 1
+        } while (!pageToken.isNullOrBlank())
+
+        return records
     }
 
     @ReactMethod
@@ -233,18 +327,14 @@ class RNHealthImportBridgeModule(
         client: HealthConnectClient,
         session: ExerciseSessionRecord,
         pageIndex: Int,
-        sessionIndex: Int
+        sessionIndex: Int,
+        requireRouteReadSuccess: Boolean = false
     ) = Arguments.createMap().apply {
-        logHealthRaw(
-            "ExerciseSessionRecord raw response item",
+        logHealthImport(
+            "ExerciseSessionRecord response item",
             mapOf(
                 "pageIndex" to pageIndex,
                 "sessionIndex" to sessionIndex,
-                "sourcePackageName" to session.metadata.dataOrigin.packageName,
-                "exerciseType" to session.exerciseType,
-                "startEpochSecond" to session.startTime.epochSecond,
-                "endEpochSecond" to session.endTime.epochSecond,
-                "durationSec" to (session.endTime.epochSecond - session.startTime.epochSecond).coerceAtLeast(0),
                 "routeResultType" to routeResultType(session.exerciseRouteResult)
             )
         )
@@ -253,18 +343,77 @@ class RNHealthImportBridgeModule(
         val heartRate = readHeartRate(client, session.startTime, session.endTime)
         val cadence = readCadence(client, session.startTime, session.endTime)
         val gpsPoints = readExerciseRoute(client, session, pageIndex, sessionIndex)
+        check(!requireRouteReadSuccess || gpsPoints.status != "readFailed") { "Health workout route could not be read." }
         val sourcePackageName = session.metadata.dataOrigin.packageName
 
         putString("sourceRecordId", "health-connect:$sourcePackageName:${session.metadata.id}")
         putString("sourceBundleId", sourcePackageName)
+        putString("sourceAppName", try {
+            val packageManager = reactContext.packageManager
+            val applicationInfo = packageManager.getApplicationInfo(sourcePackageName, 0)
+            packageManager.getApplicationLabel(applicationInfo).toString()
+        } catch (_: PackageManager.NameNotFoundException) {
+            null
+        })
+        putString("recordingMethod", when (session.metadata.recordingMethod) {
+            Metadata.RECORDING_METHOD_MANUAL_ENTRY -> "MANUAL"
+            Metadata.RECORDING_METHOD_ACTIVELY_RECORDED,
+            Metadata.RECORDING_METHOD_AUTOMATICALLY_RECORDED -> "RECORDED"
+            else -> "UNKNOWN"
+        })
         putDouble("startTimestamp", session.startTime.epochSecond.toDouble())
         putDouble("endTimestamp", session.endTime.epochSecond.toDouble())
-        putInt("distance", distance.roundToInt())
-        putInt("durationSec", (session.endTime.epochSecond - session.startTime.epochSecond).toInt().coerceAtLeast(0))
+        putDouble("distance", distance)
+        putDouble("durationSec", (session.endTime.epochSecond - session.startTime.epochSecond).toDouble())
         putInt("calorie", calorie.roundToInt())
         putInt("cadence", cadence.roundToInt())
         putInt("heartRate", heartRate.roundToInt())
         putArray("gpsPoints", gpsPoints.points)
+        val intervals = client.aggregateGroupByDuration(AggregateGroupByDurationRequest(
+            metrics = setOf(DistanceRecord.DISTANCE_TOTAL, HeartRateRecord.BPM_AVG, StepsCadenceRecord.RATE_AVG),
+            timeRangeFilter = TimeRangeFilter.between(session.startTime, session.endTime),
+            dataOriginFilter = setOf(session.metadata.dataOrigin),
+            timeRangeSlicer = Duration.ofMinutes(1)
+        ))
+        val items = Arguments.createArray()
+        var totalMeters = 0.0
+        var previousRoundedMeters = 0
+        var routeIndex = 0
+        val byIndex = intervals.associateBy { Duration.between(session.startTime, it.startTime).seconds / 60 }
+        var windowStart = session.startTime
+        while (windowStart < session.endTime) {
+            val windowEnd = minOf(windowStart.plusSeconds(60), session.endTime)
+            val interval = byIndex[Duration.between(session.startTime, windowStart).seconds / 60]
+            val meters = interval?.result?.get(DistanceRecord.DISTANCE_TOTAL)?.inMeters ?: 0.0
+            totalMeters += meters
+            val roundedMeters = totalMeters.roundToInt()
+            val seconds = windowEnd.epochSecond - windowStart.epochSecond
+            if (seconds > 0) {
+                items.pushMap(Arguments.createMap().apply {
+                    putInt("distance", roundedMeters - previousRoundedMeters)
+                    putDouble("durationSec", seconds.toDouble())
+                    putInt("heartRate", interval?.result?.get(HeartRateRecord.BPM_AVG)?.toInt() ?: 0)
+                    putInt("cadence", interval?.result?.get(StepsCadenceRecord.RATE_AVG)?.roundToInt() ?: 0)
+                    putInt("minHeartRate", 0); putInt("maxHeartRate", 0)
+                    putInt("orderIndex", items.size())
+                    putDouble("startTimestamp", windowStart.epochSecond.toDouble())
+                    putDouble("endTimestamp", windowEnd.epochSecond.toDouble())
+                    putArray("gpsPoints", Arguments.createArray().apply {
+                        while (routeIndex < gpsPoints.points.size()) {
+                            val point = gpsPoints.points.getMap(routeIndex) ?: break
+                            val timestamp = point.getDouble("timestampMs")
+                            if (timestamp >= windowEnd.toEpochMilli() && windowEnd != session.endTime) break
+                            pushMap(Arguments.makeNativeMap(point.toHashMap()))
+                            routeIndex++
+                        }
+                    })
+                })
+                previousRoundedMeters = roundedMeters
+            }
+            windowStart = windowEnd
+        }
+        // With no interval distance, preserve the route without pretending the summary is a split.
+        if (previousRoundedMeters > 0 && kotlin.math.abs(previousRoundedMeters - distance.roundToInt()) <= 1) putArray("items", items)
         putString("routeStatus", gpsPoints.status)
     }
 
@@ -278,16 +427,14 @@ class RNHealthImportBridgeModule(
             is ExerciseRouteResult.Data -> {
                 val points = Arguments.createArray()
                 val route = routeResult.exerciseRoute.route
-                logHealthRaw(
-                    "ExerciseRouteResult raw response",
+                logHealthImport(
+                    "ExerciseRouteResult response",
                     mapOf(
                         "pageIndex" to pageIndex,
                         "sessionIndex" to sessionIndex,
                         "source" to source,
                         "type" to "Data",
                         "locationCount" to route.size,
-                        "firstTimestampMs" to (route.firstOrNull()?.time?.toEpochMilli() ?: 0L),
-                        "lastTimestampMs" to (route.lastOrNull()?.time?.toEpochMilli() ?: 0L)
                     )
                 )
                 route.forEach { location ->
@@ -308,8 +455,8 @@ class RNHealthImportBridgeModule(
                 )
             }
             is ExerciseRouteResult.ConsentRequired -> {
-                logHealthRaw(
-                    "ExerciseRouteResult raw response",
+                logHealthImport(
+                    "ExerciseRouteResult response",
                     mapOf("pageIndex" to pageIndex, "sessionIndex" to sessionIndex, "source" to source, "type" to "ConsentRequired")
                 )
                 RouteReadResult(
@@ -318,8 +465,8 @@ class RNHealthImportBridgeModule(
                 )
             }
             is ExerciseRouteResult.NoData -> {
-                logHealthRaw(
-                    "ExerciseRouteResult raw response",
+                logHealthImport(
+                    "ExerciseRouteResult response",
                     mapOf("pageIndex" to pageIndex, "sessionIndex" to sessionIndex, "source" to source, "type" to "NoData")
                 )
                 RouteReadResult(
@@ -328,8 +475,8 @@ class RNHealthImportBridgeModule(
                 )
             }
             else -> {
-                logHealthRaw(
-                    "ExerciseRouteResult raw response",
+                logHealthImport(
+                    "ExerciseRouteResult response",
                     mapOf("pageIndex" to pageIndex, "sessionIndex" to sessionIndex, "source" to source, "type" to routeResultType(routeResult))
                 )
                 RouteReadResult(
@@ -346,7 +493,7 @@ class RNHealthImportBridgeModule(
         pageIndex: Int,
         sessionIndex: Int
     ): RouteReadResult = try {
-        logHealthRaw(
+        logHealthImport(
             "ReadRecordRequest route request",
             mapOf(
                 "pageIndex" to pageIndex,
@@ -357,19 +504,19 @@ class RNHealthImportBridgeModule(
         val routeResult = client.readRecord(ExerciseSessionRecord::class, session.metadata.id)
             .record
             .exerciseRouteResult
-        logHealthRaw(
+        logHealthImport(
             "ReadRecordRequest route response",
             mapOf("pageIndex" to pageIndex, "sessionIndex" to sessionIndex, "routeResultType" to routeResultType(routeResult))
         )
         mapExerciseRoute(routeResult, pageIndex, sessionIndex, source = "readRecord")
     } catch (error: Exception) {
-        logHealthRaw("ReadRecordRequest route failed", errorLog(error) + mapOf("pageIndex" to pageIndex, "sessionIndex" to sessionIndex))
+        logHealthImport("ReadRecordRequest route failed", errorLog(error) + mapOf("pageIndex" to pageIndex, "sessionIndex" to sessionIndex))
         mapExerciseRoute(session.exerciseRouteResult, pageIndex, sessionIndex, source = "sessionRecord")
     }
 
     private suspend fun readDistance(client: HealthConnectClient, start: Instant, end: Instant): Double {
         return try {
-            logAggregateRequest("DistanceRecord.DISTANCE_TOTAL", start, end)
+            logAggregateRequest("DistanceRecord.DISTANCE_TOTAL")
             val result = client.aggregate(
                 AggregateRequest(
                     metrics = setOf(DistanceRecord.DISTANCE_TOTAL),
@@ -377,17 +524,17 @@ class RNHealthImportBridgeModule(
                 )
             )
             val value = result[DistanceRecord.DISTANCE_TOTAL]?.inMeters ?: 0.0
-            logAggregateResponse("DistanceRecord.DISTANCE_TOTAL", value)
+            logAggregateResponse("DistanceRecord.DISTANCE_TOTAL")
             value
         } catch (error: Exception) {
-            logHealthRaw("AggregateRequest failed", errorLog(error) + mapOf("metric" to "DistanceRecord.DISTANCE_TOTAL"))
-            0.0
+            logHealthImport("AggregateRequest failed", errorLog(error) + mapOf("metric" to "DistanceRecord.DISTANCE_TOTAL"))
+            throw error
         }
     }
 
     private suspend fun readCalories(client: HealthConnectClient, start: Instant, end: Instant): Double {
         return try {
-            logAggregateRequest("ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL", start, end)
+            logAggregateRequest("ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL")
             val result = client.aggregate(
                 AggregateRequest(
                     metrics = setOf(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL),
@@ -395,17 +542,17 @@ class RNHealthImportBridgeModule(
                 )
             )
             val value = result[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories ?: 0.0
-            logAggregateResponse("ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL", value)
+            logAggregateResponse("ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL")
             value
         } catch (error: Exception) {
-            logHealthRaw("AggregateRequest failed", errorLog(error) + mapOf("metric" to "ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL"))
-            0.0
+            logHealthImport("AggregateRequest failed", errorLog(error) + mapOf("metric" to "ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL"))
+            throw error
         }
     }
 
     private suspend fun readHeartRate(client: HealthConnectClient, start: Instant, end: Instant): Double {
         return try {
-            logAggregateRequest("HeartRateRecord.BPM_AVG", start, end)
+            logAggregateRequest("HeartRateRecord.BPM_AVG")
             val result = client.aggregate(
                 AggregateRequest(
                     metrics = setOf(HeartRateRecord.BPM_AVG),
@@ -413,17 +560,17 @@ class RNHealthImportBridgeModule(
                 )
             )
             val value = result[HeartRateRecord.BPM_AVG]?.toDouble() ?: 0.0
-            logAggregateResponse("HeartRateRecord.BPM_AVG", value)
+            logAggregateResponse("HeartRateRecord.BPM_AVG")
             value
         } catch (error: Exception) {
-            logHealthRaw("AggregateRequest failed", errorLog(error) + mapOf("metric" to "HeartRateRecord.BPM_AVG"))
-            0.0
+            logHealthImport("AggregateRequest failed", errorLog(error) + mapOf("metric" to "HeartRateRecord.BPM_AVG"))
+            throw error
         }
     }
 
     private suspend fun readCadence(client: HealthConnectClient, start: Instant, end: Instant): Double {
         return try {
-            logAggregateRequest("StepsCadenceRecord.RATE_AVG", start, end)
+            logAggregateRequest("StepsCadenceRecord.RATE_AVG")
             val result = client.aggregate(
                 AggregateRequest(
                     metrics = setOf(StepsCadenceRecord.RATE_AVG),
@@ -431,37 +578,34 @@ class RNHealthImportBridgeModule(
                 )
             )
             val value = result[StepsCadenceRecord.RATE_AVG] ?: 0.0
-            logAggregateResponse("StepsCadenceRecord.RATE_AVG", value)
+            logAggregateResponse("StepsCadenceRecord.RATE_AVG")
             value
         } catch (error: Exception) {
-            logHealthRaw("AggregateRequest failed", errorLog(error) + mapOf("metric" to "StepsCadenceRecord.RATE_AVG"))
-            0.0
+            logHealthImport("AggregateRequest failed", errorLog(error) + mapOf("metric" to "StepsCadenceRecord.RATE_AVG"))
+            throw error
         }
     }
 
-    private fun logAggregateRequest(metric: String, start: Instant, end: Instant) {
-        logHealthRaw(
+    private fun logAggregateRequest(metric: String) {
+        logHealthImport(
             "AggregateRequest request",
             mapOf(
                 "metric" to metric,
-                "startEpochSecond" to start.epochSecond,
-                "endEpochSecond" to end.epochSecond
             )
         )
     }
 
-    private fun logAggregateResponse(metric: String, value: Double) {
-        logHealthRaw("AggregateRequest response", mapOf("metric" to metric, "value" to value))
+    private fun logAggregateResponse(metric: String) {
+        logHealthImport("AggregateRequest response", mapOf("metric" to metric))
     }
 
-    private fun logHealthRaw(message: String, values: Map<String, Any?> = emptyMap()) {
+    private fun logHealthImport(message: String, values: Map<String, Any?> = emptyMap()) {
         if (!BuildConfig.DEBUG) return
         Log.i(MODULE_NAME, "[HealthImport][Android] $message $values")
     }
 
     private fun errorLog(error: Exception): Map<String, Any?> = mapOf(
-        "errorClass" to error::class.java.simpleName,
-        "errorMessage" to error.message
+        "errorClass" to error::class.java.simpleName
     )
 
     private fun routeResultType(routeResult: ExerciseRouteResult): String = when (routeResult) {

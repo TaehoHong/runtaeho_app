@@ -1,3 +1,4 @@
+import { useAppTranslation } from '~/i18n';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React from 'react';
@@ -15,7 +16,6 @@ interface MenuItem {
   icon: keyof typeof Ionicons.glyphMap;
   iconBackgroundColor: string;
   title: string;
-  description: string;
   showNewBadge?: boolean;
   onPress: () => void;
 }
@@ -25,6 +25,7 @@ interface MenuItem {
  * 1:1 문의, FAQ, 공지사항 등 고객 지원 메뉴
  */
 export const CustomerServiceView: React.FC = () => {
+  const t = useAppTranslation();
   const router = useRouter();
 
   /**
@@ -42,8 +43,7 @@ export const CustomerServiceView: React.FC = () => {
       id: 'inquiry',
       icon: 'chatbubble-outline',
       iconBackgroundColor: '#E8F5E9',
-      title: '1:1 문의',
-      description: '빠른 답변을 받아보세요',
+      title: t("1:1 문의"),
       onPress: () => {
         router.push('/user/inquiry');
       },
@@ -52,8 +52,7 @@ export const CustomerServiceView: React.FC = () => {
       id: 'faq',
       icon: 'document-text-outline',
       iconBackgroundColor: '#E8F5E9',
-      title: '자주 묻는 질문',
-      description: 'FAQ를 확인하세요',
+      title: t("자주 묻는 질문"),
       onPress: () => {
         router.push('/user/faq');
       },
@@ -62,9 +61,7 @@ export const CustomerServiceView: React.FC = () => {
       id: 'notice',
       icon: 'notifications-outline',
       iconBackgroundColor: '#E8F5E9',
-      title: '공지사항',
-      description: '최신 소식을 확인하세요',
-      showNewBadge: true,
+      title: t("공지사항"),
       onPress: () => {
         router.push('/user/notice');
       },
@@ -82,7 +79,7 @@ export const CustomerServiceView: React.FC = () => {
         <TouchableOpacity onPress={handleBack} style={styles.backButton}>
           <Ionicons name="chevron-back" size={24} color={GREY[900]} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>고객센터</Text>
+        <Text style={styles.headerTitle}>{t("고객센터")}</Text>
         <View style={styles.headerRight} />
       </View>
 
@@ -120,7 +117,6 @@ export const CustomerServiceView: React.FC = () => {
                     </View>
                   )}
                 </View>
-                <Text style={styles.menuDescription}>{item.description}</Text>
               </View>
 
               {/* 화살표 */}
@@ -131,7 +127,7 @@ export const CustomerServiceView: React.FC = () => {
 
         {/* 연락처 섹션 */}
         <View style={styles.contactSection}>
-          <Text style={styles.contactSectionTitle}>연락처</Text>
+          <Text style={styles.contactSectionTitle}>{t("연락처")}</Text>
           <TouchableOpacity
             style={styles.contactItem}
             onPress={handleEmailPress}
@@ -139,7 +135,7 @@ export const CustomerServiceView: React.FC = () => {
           >
             <Ionicons name="mail-outline" size={20} color={GREY[500]} />
             <View style={styles.contactTextContainer}>
-              <Text style={styles.contactLabel}>이메일 문의</Text>
+              <Text style={styles.contactLabel}>{t("이메일 문의")}</Text>
               <Text style={styles.contactValue}>{CONTACT.EMAIL}</Text>
             </View>
           </TouchableOpacity>
@@ -237,13 +233,6 @@ const styles = StyleSheet.create({
     fontFamily: 'Pretendard',
     color: GREY.WHITE,
     letterSpacing: 0.4,
-  },
-  menuDescription: {
-    fontSize: 12,
-    fontWeight: '400',
-    fontFamily: 'Pretendard',
-    color: GREY[500],
-    marginTop: 4,
   },
   contactSection: {
     backgroundColor: GREY.WHITE,

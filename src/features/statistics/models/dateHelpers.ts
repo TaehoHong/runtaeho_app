@@ -1,9 +1,9 @@
+import { t } from '~/i18n';
 /**
  * Statistics Date Helpers
  * 통계 기간 관련 날짜 헬퍼 함수
  */
 
-import { formatDateString } from '~/shared/utils/dateUtils';
 import { Period, PeriodDirection } from './types';
 
 /**
@@ -33,23 +33,6 @@ export const getStartOfYear = (date: Date): Date => {
 };
 
 /**
- * 날짜 포맷팅 (Statistics용)
- * @deprecated formatDateString from dateUtils 사용 권장
- */
-export const formatDate = (date: Date, format: string): string => {
-  switch (format) {
-    case 'YYYY-MM-DD':
-      return formatDateString(date, 'YYYY-MM-DD');
-    case 'YYYY-MM':
-      return formatDateString(date, 'YYYY-MM');
-    case 'YYYY':
-      return formatDateString(date, 'YYYY');
-    default:
-      return date.toISOString().split('T')[0] ?? '';
-  }
-};
-
-/**
  * 다음/이전 기간의 기준 날짜 계산
  * 스와이프로 기간을 이동할 때 사용
  */
@@ -65,6 +48,7 @@ export const calculateNextReferenceDate = (
       result.setDate(result.getDate() + 7 * direction);
       break;
     case Period.MONTH:
+      result.setDate(1);
       result.setMonth(result.getMonth() + direction);
       break;
     case Period.YEAR:
@@ -126,22 +110,22 @@ export const formatPeriodLabel = (
       const endDay = sunday.getDate();
 
       const dateRange = startMonth === endMonth
-        ? `${startDay}일~${endDay}일`
-        : `${startDay}일~${endMonth}월${endDay}일`;
+        ? t("{{value0}}일~{{value1}}일", { value0: startDay, value1: endDay })
+        : t("{{value0}}일~{{value1}}월{{value2}}일", { value0: startDay, value1: endMonth, value2: endDay });
 
       return {
-        primary: `${monday.getFullYear()}년 ${monday.getMonth() + 1}월`,
+        primary: t("{{value0}}월", { value0: referenceDate.getMonth() + 1 }),
         secondary: dateRange,
       };
     }
     case Period.MONTH:
       return {
-        primary: `${referenceDate.getFullYear()}년 ${referenceDate.getMonth() + 1}월`,
+        primary: t("{{value0}}년 {{value1}}월", { value0: referenceDate.getFullYear(), value1: referenceDate.getMonth() + 1 }),
         secondary: undefined,
       };
     case Period.YEAR:
       return {
-        primary: `${referenceDate.getFullYear()}년`,
+        primary: t("{{value0}}년", { value0: referenceDate.getFullYear() }),
         secondary: undefined,
       };
     default:
@@ -193,4 +177,13 @@ export const getEndOfPeriod = (referenceDate: Date, period: Period): Date => {
 
   result.setHours(23, 59, 59, 999);
   return result;
+};
+
+/** Server chart dates describe calendar days in the requested time zone. */
+export const parseChartDate = (value: string): Date => {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const [year, month, day] = value.split('-').map(Number);
+    return new Date(year!, month! - 1, day!);
+  }
+  return new Date(value);
 };

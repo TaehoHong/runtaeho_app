@@ -16,15 +16,15 @@ const RunningContext = createContext<RunningViewModelType | undefined>(undefined
 
 interface RunningProviderProps {
   children: ReactNode;
-  isCharacterReady: boolean;
+  isUnityReady: boolean;
 }
 
 /**
  * RunningProvider
  * RunningViewModel을 한 번만 생성하여 하위 컴포넌트들과 공유
  */
-export const RunningProvider: React.FC<RunningProviderProps> = ({ children, isCharacterReady }) => {
-  const viewModel = useRunningViewModel(isCharacterReady);
+export const RunningProvider: React.FC<RunningProviderProps> = ({ children, isUnityReady }) => {
+  const viewModel = useRunningViewModel(isUnityReady);
 
   return (
     <RunningContext.Provider value={viewModel}>

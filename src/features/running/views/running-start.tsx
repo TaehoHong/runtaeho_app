@@ -1,5 +1,9 @@
+import { getSessionSnapshot, isSessionCurrent } from '~/features/auth/stores/authStore';
+import { AdBanner } from '~/features/ads/AdBanner';
 import React, { useEffect, useState } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { getMainTabBarScrollContentPaddingBottom } from '~/shared/utils/safeAreaPolicy';
 import { useUserStore, useAppStore, RunningState } from '~/stores';
 import { StartButton } from './components/start-button';
 import { useRunning } from '../contexts';
@@ -13,18 +17,22 @@ export const RunningStartView: React.FC = () => {
   const setRunningState = useAppStore((state) => state.setRunningState);
   const haveRunningRecord = useUserStore((state) => state.haveRunningRecord);
 
-  const { startRunning } = useRunning();
+  const { startRunning, isStarting } = useRunning();
   const [showPermissionModal, setShowPermissionModal] = useState(false);
+  const insets = useSafeAreaInsets();
+  const { fontScale } = useWindowDimensions();
 
   useEffect(() => {
     console.log('[RunningStartView] haveRunningRecord: ', haveRunningRecord);
   }, [haveRunningRecord]);
 
   const handleStartRunning = async () => {
+    const session = getSessionSnapshot();
     console.log('🏃 [RunningStartView] 러닝 시작 버튼 눌러짐');
 
     console.log('[RunningStartView] Checking permissions...');
     const permissionCheck = await permissionManager.checkRequiredPermissions();
+    if (!isSessionCurrent(session)) return;
 
     if (!permissionCheck.canStartRunning) {
       console.warn('[RunningStartView] Missing permissions:', permissionCheck);
@@ -35,7 +43,7 @@ export const RunningStartView: React.FC = () => {
     try {
       console.log('✅ [RunningStartView] All permissions granted, starting running...');
       await startRunning();
-      setRunningState(RunningState.Running);
+      if (isSessionCurrent(session)) setRunningState(RunningState.Running);
       console.log('✅ [RunningStartView] 러닝 시작 완료');
     } catch (error) {
       console.error('❌ [RunningStartView] 러닝 시작 실패:', error);
@@ -47,27 +55,38 @@ export const RunningStartView: React.FC = () => {
   };
 
   return (
-    <View style={styles.container}>
+    <>
+    <ScrollView
+      style={styles.scrollView}
+      contentContainerStyle={[
+        styles.container,
+        { paddingBottom: getMainTabBarScrollContentPaddingBottom(insets.bottom, fontScale) },
+      ]}
+    >
+      <AdBanner visible={!isStarting && !showPermissionModal} />
       <StartButton
+        disabled={isStarting}
         onPress={handleStartRunning}
         haveRunningRecord={haveRunningRecord}
       />
+    </ScrollView>
       <PermissionRequestModal
         visible={showPermissionModal}
         onClose={handlePermissionModalClose}
       />
-    </View>
+    </>
   );
 };
 
-// 역호환성을 위한 export
-export const RunningStart = RunningStartView;
-
 const styles = StyleSheet.create({
-  container: {
+  scrollView: {
     flex: 1,
+  },
+  container: {
+    flexGrow: 1,
     justifyContent: 'center',
     alignItems: 'center',
     gap: 20,
+    paddingTop: 16,
   },
 });

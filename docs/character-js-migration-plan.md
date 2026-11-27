@@ -1,5 +1,7 @@
 # Unity Character System to JavaScript Migration Plan
 
+> Historical plan for the original Expo 54 migration. For the current Expo 56 integration, see the [replacement inventory](avatar-js-replacement-inventory.md). Screen wiring, script names and verification results below refer to the earlier checkout.
+
 Referenced section: `/Users/hongtaeho/running/AGENT_TASK_PROMPTS.en.md` - `Mode: Initial Feature Development`.
 
 ## Status

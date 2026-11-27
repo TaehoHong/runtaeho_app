@@ -1,0 +1,18 @@
+{
+  "react-native-google-mobile-ads": {
+    "ios_app_id": "ca-app-pub-2464912356988766~2982462842",
+    "android_app_id": "ca-app-pub-2464912356988766~7306344523",
+    "delay_app_measurement_init": true
+  },
+  "ads": {
+    "enabled": true,
+    "ios": {
+      "bannerId": "ca-app-pub-2464912356988766/1841605719",
+      "rewardedId": ""
+    },
+    "android": {
+      "bannerId": "ca-app-pub-2464912356988766/3298991767",
+      "rewardedId": ""
+    }
+  }
+}

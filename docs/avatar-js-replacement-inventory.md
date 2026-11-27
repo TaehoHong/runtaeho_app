@@ -1,5 +1,23 @@
 # Avatar JS Replacement Inventory
 
+## Current mobile integration
+
+The phone app follows the Expo 56 screens from `main`. The SPUM sprite atlases and animation data are shipped with the app. React Native Skia renders them on iOS and Android.
+
+| Boundary | Implementation |
+| --- | --- |
+| Screen layout, loading and transition state | The existing running, avatar, share and league views continue to select their viewport, character and animation state. |
+| Avatar commands | The TypeScript [bridge](../src/features/unity/bridge/UnityBridge.ts) and [service](../src/features/unity/services/UnityService.ts) preserve the screen-facing API and drive the [JS character runtime](../src/features/character/runtime). Legacy `Unity` names in these interfaces and the server's `unityFilePath` asset identifier predate the engine replacement. |
+| Drawing | [UnityView](../src/features/unity/components/UnityView.tsx) presents the Skia character surface inside the existing host. |
+| Share export | The [share service](../src/features/share/services/shareService.ts) captures the scene and statistics overlay. [composeShareImage](../src/features/share/services/composeShareImage.ts) draws both layers into the export PNG. |
+| Native dependencies | [package.json](../package.json) pins the Skia version selected by Expo 56. The local and store builds use the installed Skia native libraries. |
+
+`npm run assets:verify-spum-runtime` verifies the committed SPUM data. `npm run avatar:parity:app-surfaces` inventories source and test evidence. Visible character position, motion and screen transitions require recordings of the app with the same fixture and device on both builds.
+
+## Historical Expo 54 implementation
+
+The inventory below describes the original JS prototype before the merge from `main`. Paths, UI wiring and build observations in this section belong to that checkout.
+
 ## Goal
 
 Replace the Unity/SPUM character implementation with the JavaScript/React Native Skia character runtime feature by feature, then remove Unity-specific app, native, and project code.

@@ -1,4 +1,6 @@
-import { StyleSheet, Text, View, TouchableOpacity } from 'react-native';
+import { useAppTranslation } from '~/i18n';
+import { ScrollView, StyleSheet, View, TouchableOpacity, useWindowDimensions } from 'react-native';
+import { NativeText as Text } from '~/shared/components/typography';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import {
@@ -9,14 +11,20 @@ import {
 import { useConfirmResult } from '../services';
 import { LeagueResultCharacterView, RankingSection } from './components';
 import { PRIMARY, GREY } from '~/shared/styles';
+import { RunningStatusFormat } from '~/shared/utils/formatters';
 
 interface LeagueResultDetailViewProps {
   result: LeagueResult;
+  participantId?: number | undefined;
 }
 
-export const LeagueResultDetailView = ({ result }: LeagueResultDetailViewProps) => {
+export const LeagueResultDetailView = ({ result, participantId }: LeagueResultDetailViewProps) => {
+  const t = useAppTranslation();
+  const { height, fontScale } = useWindowDimensions();
+  const expanded = fontScale > 1.3;
+  const scrollSummary = height < 680 || expanded;
   // 결과 확인 완료 API (캐시 무효화 포함)
-  const confirmMutation = useConfirmResult();
+  const confirmMutation = useConfirmResult(participantId);
 
   // 확인 버튼 클릭
   const handleConfirm = () => {
@@ -44,49 +52,49 @@ export const LeagueResultDetailView = ({ result }: LeagueResultDetailViewProps) 
     result.rewardPoints != null &&
     result.rewardPoints > 0;
 
-  return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
-      {/* 상단 캐릭터 영역 */}
-      <LeagueResultCharacterView resultStatus={result.resultStatus} />
-
-      {/* 결과 콘텐츠 */}
-      <View style={styles.contentContainer}>
-        {/* 순위 & 거리 */}
-        <View style={styles.statsRow}>
-          {/* 최종 순위 */}
-          <View style={styles.statItem}>
-            <Text style={styles.statLabel}>최종 순위</Text>
-            <Text style={styles.statValue}>
-              {result.finalRank}위 / {result.totalParticipants}명
-            </Text>
-          </View>
-
-          {/* 총 거리 */}
-          <View style={[styles.statItem, styles.statItemRight]}>
-            <Text style={styles.statLabel}>총 거리</Text>
-            <Text style={[styles.statValue, styles.distanceValue]}>
-              {distanceFormatted}
-            </Text>
-          </View>
+  const summary = (
+    <View style={styles.summary}>
+      <View style={[styles.statsRow, expanded && styles.statsStack]}>
+        <View style={[styles.statItem, expanded && styles.statItemExpanded]}>
+          <Text style={styles.statLabel}>{t("최종 순위")}</Text>
+          <Text style={styles.statValue}>
+            {result.finalRank}{t("위 / ")}{result.totalParticipants}{t("명")}
+          </Text>
         </View>
 
-        {/* 보상 포인트 카드 (승급 시에만) */}
-        {showRewardPoints && (
-          <View style={styles.rewardCard}>
-            <Text style={styles.rewardLabel}>승격 보상 포인트</Text>
-            <Text style={styles.rewardValue}>+{result.rewardPoints} P</Text>
-          </View>
-        )}
+        <View style={[styles.statItem, expanded ? styles.statItemExpanded : styles.statItemRight]}>
+          <Text style={styles.statLabel}>{t("총 거리")}</Text>
+          <Text style={[styles.statValue, !expanded && styles.distanceValue]}>{distanceFormatted}</Text>
+        </View>
+      </View>
 
-        {/* 순위표 */}
-        {result.participants.length > 0 && (
-          <View style={styles.rankingSectionWrapper}>
+      {showRewardPoints && (
+        <View style={styles.rewardCard}>
+          <Text style={styles.rewardLabel}>{t("승격 보상 포인트")}</Text>
+          <Text style={styles.rewardValue}>
+            {RunningStatusFormat.points(result.rewardPoints, { signed: true, useGrouping: true })}
+          </Text>
+        </View>
+      )}
+    </View>
+  );
+
+  return (
+    <SafeAreaView style={styles.container} edges={['bottom', 'left', 'right']}>
+      <LeagueResultCharacterView resultStatus={result.resultStatus} />
+
+      <View style={styles.contentContainer}>
+        {result.participants.length === 0 ? (
+          <ScrollView>{summary}</ScrollView>
+        ) : (
+          <>
+            {!scrollSummary && summary}
             <RankingSection
               participants={result.participants}
-              previousRank={undefined}
-              isRefreshing={false}
+              variant="result"
+              pageHeader={scrollSummary ? summary : undefined}
             />
-          </View>
+          </>
         )}
 
         {/* 확인 버튼 */}
@@ -94,9 +102,11 @@ export const LeagueResultDetailView = ({ result }: LeagueResultDetailViewProps) 
           style={styles.confirmButton}
           onPress={handleConfirm}
           disabled={confirmMutation.isPending}
+          accessibilityRole="button"
+          accessibilityState={{ busy: confirmMutation.isPending, disabled: confirmMutation.isPending }}
         >
           <Text style={styles.confirmButtonText}>
-            {confirmMutation.isPending ? '처리 중...' : '확인'}
+            {confirmMutation.isPending ? t("처리 중...") : t("확인")}
           </Text>
         </TouchableOpacity>
       </View>
@@ -107,21 +117,33 @@ export const LeagueResultDetailView = ({ result }: LeagueResultDetailViewProps) 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: GREY[50],
+    backgroundColor: 'transparent',
   },
   contentContainer: {
     flex: 1,
     backgroundColor: GREY.WHITE,
     paddingHorizontal: 16,
-    paddingTop: 24,
+  },
+  summary: {
+    paddingTop: 28,
+    paddingBottom: 20,
   },
   statsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: 24,
+    gap: 12,
+    paddingHorizontal: 16,
   },
   statItem: {
     flex: 1,
+    minWidth: 0,
+  },
+  statsStack: {
+    flexDirection: 'column',
+    gap: 16,
+  },
+  statItemExpanded: {
+    flex: 0,
   },
   statItemRight: {
     alignItems: 'flex-end',
@@ -130,7 +152,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontFamily: 'Pretendard-Regular',
     fontWeight: '400',
-    color: GREY[500],
+    color: GREY[700],
     marginBottom: 8,
   },
   statValue: {
@@ -140,46 +162,48 @@ const styles = StyleSheet.create({
     color: GREY[900],
   },
   distanceValue: {
-    color: PRIMARY[600],
+    textAlign: 'right',
   },
   rewardCard: {
     backgroundColor: '#D4F5CD',
     borderRadius: 8,
-    paddingHorizontal: 24,
-    paddingVertical: 16,
-    marginBottom: 24,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 52,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    marginTop: 18,
+    gap: 8,
   },
   rewardLabel: {
     fontSize: 14,
     fontFamily: 'Pretendard-Regular',
     fontWeight: '400',
-    color: PRIMARY[600],
-    marginBottom: 4,
+    color: PRIMARY[950],
   },
   rewardValue: {
-    fontSize: 28,
+    fontSize: 20,
     fontFamily: 'Pretendard-Bold',
     fontWeight: '700',
-    color: PRIMARY[600],
-  },
-  rankingSectionWrapper: {
-    flex: 1,
-    marginHorizontal: -16, // contentContainer의 paddingHorizontal 상쇄
-    minHeight: 200,
+    color: PRIMARY[950],
   },
   confirmButton: {
     backgroundColor: PRIMARY[600],
-    height: 56,
+    minHeight: 56,
+    paddingVertical: 8,
     borderRadius: 8,
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 'auto',
+    marginTop: 8,
     marginBottom: 16,
   },
   confirmButtonText: {
     fontSize: 18,
     fontFamily: 'Pretendard-SemiBold',
     fontWeight: '600',
-    color: GREY.WHITE,
+    color: GREY[900],
+    textAlign: 'center',
   },
 });
