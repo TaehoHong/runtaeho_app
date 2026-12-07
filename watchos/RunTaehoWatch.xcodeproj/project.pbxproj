@@ -12,11 +12,13 @@
 		7A4F5980FB74FBBE9B5746E8 /* RunRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEF708DE53D6B5BE48437258 /* RunRecorder.swift */; };
 		8D6195172B55B8B63AE9F961 /* RunCheckpoint.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6608E970BDA9B6233F6BC069 /* RunCheckpoint.swift */; };
 		FF668805904D66A75ABB2BE5 /* WatchAppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99DA6078746AD37C236086D9 /* WatchAppDelegate.swift */; };
+		BA8107D402239B2612398B91 /* WatchAvatar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67353159A32982D0AA05B6C0 /* WatchAvatar.swift */; };
 		FF918518464480138D563FDB /* WatchDisplaySettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2117CAD2BCBD0E323A0AD7AF /* WatchDisplaySettings.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		1D79A6C3E9F7C8EBD0712048 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
+		67353159A32982D0AA05B6C0 /* WatchAvatar.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchAvatar.swift; sourceTree = "<group>"; };
 		2117CAD2BCBD0E323A0AD7AF /* WatchDisplaySettings.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchDisplaySettings.swift; sourceTree = "<group>"; };
 		2D489EAF889AF9DBB1D3D02C /* RunTaehoWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = RunTaehoWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		404BD0A7B6B6729A27C31C98 /* RunTaehoWatchApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RunTaehoWatchApp.swift; sourceTree = "<group>"; };
@@ -66,6 +68,7 @@
 				9B48D80A936166060D0ECBEE /* RunTaehoWatch.entitlements */,
 				404BD0A7B6B6729A27C31C98 /* RunTaehoWatchApp.swift */,
 				99DA6078746AD37C236086D9 /* WatchAppDelegate.swift */,
+				67353159A32982D0AA05B6C0 /* WatchAvatar.swift */,
 				2117CAD2BCBD0E323A0AD7AF /* WatchDisplaySettings.swift */,
 			);
 			name = RunTaehoWatch;
@@ -168,6 +171,7 @@
 				7A4F5980FB74FBBE9B5746E8 /* RunRecorder.swift in Sources */,
 				672AF5851CC9DC36DCC2E8E6 /* RunTaehoWatchApp.swift in Sources */,
 				FF668805904D66A75ABB2BE5 /* WatchAppDelegate.swift in Sources */,
+				BA8107D402239B2612398B91 /* WatchAvatar.swift in Sources */,
 				FF918518464480138D563FDB /* WatchDisplaySettings.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

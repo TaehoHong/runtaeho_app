@@ -4,6 +4,7 @@ import type { UserDataDto } from '~/features/user/models/UserDataDto';
 import { AuthProviderType } from '~/features/auth/models/AuthType';
 import type { Shoe } from '~/features/shoes/models/Shoe';
 import type { Item } from '~/features/avatar/models/Item';
+import type { AvatarAppearance } from '~/features/character/skia/avatarImages';
 import type { RunningRecord } from '~/features/running/models/RunningRecord';
 import type { GarminConnection } from '~/features/garmin/services/garminService';
 import { QA_TOKEN_PREFIX } from './config';
@@ -103,13 +104,33 @@ function page<T extends { id: number }>(rows: T[], params: Record<string, any>) 
   return { content, cursor: content.at(-1)?.id ?? null, hasNext: offset + content.length < rows.length };
 }
 
+function leagueAvatar(index: number): AvatarAppearance {
+  if (index === 2) {
+    return {
+      hairColor: user.hairColor,
+      equippedItems: user.equippedItems.map(({ id, name, itemTypeId, unityFilePath }) => ({
+        id, name, itemTypeId, unityFilePath,
+      })),
+    };
+  }
+  const colors = ['#4169E1', '#FFD700', '#DC143C', '#9370DB'];
+  const variant = (index + 1) % colors.length;
+  return {
+    hairColor: colors[index % colors.length]!,
+    equippedItems: items.filter(item => item.id % 100 === variant).map(item => ({
+      id: item.id, name: item.name, itemTypeId: item.itemType.id, unityFilePath: item.unityFilePath,
+    })),
+  };
+}
+
 function league() {
   return { sessionId: 1, tierName: 'SILVER', myRank: 3, totalParticipants: 12,
     myDistance: 25300, promotionCutRank: 3, relegationCutRank: 10, remainingDays: 3,
     seasonEndDatetime: new Date(Date.now() + 3 * 86400000).toISOString(),
     participants: Array.from({ length: 12 }, (_, index) => ({ id: 1000 + index, rank: index + 1,
       nickname: index === 2 ? user.name : `QA 러너 ${index + 1}`, profileImageUrl: null,
-      distance: 30000 - index * 2350, isMe: index === 2, isBot: false })) };
+      avatar: index === 11 ? null : leagueAvatar(index),
+      distance: 30000 - index * 2350, isMe: index === 2, isBot: index === 11 })) };
 }
 
 function result() {
@@ -194,7 +215,8 @@ function resolve(method: string, path: string, params: Record<string, any>, body
   if (path.endsWith('/confirm')) { resultPending = false; return null; }
   if (path.startsWith('/league/results/')) return result();
   if (path === '/notifications/configuration' || path === '/notifications/configuration/timezone') { Object.assign(notificationConfiguration, body); return notificationConfiguration; }
-  if (path === '/notifications/device') return null;
+  if (method === 'put' && path === '/notifications/device') return { id: 1, version: 1 };
+  if (method === 'post' && path === '/notifications/device/unbind') return null;
   if (path === '/notifications') return page(notifications.filter(row => params.type == null || row.type === params.type) as { id: number }[], params);
   if (/^\/notifications\/\d+\/open$/.test(path)) { const row = notifications.find(row => row.id === Number(path.split('/')[2])); if (row) row.readDatetime = iso(); return row; }
   if (path.startsWith('/push')) return null;

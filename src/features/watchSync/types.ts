@@ -26,6 +26,7 @@ export interface WatchSyncNativeBridge extends NativeModule {
   isWatchSyncJobActive?(jobRunId: string): Promise<boolean>;
   finishWatchSyncJob?(jobRunId: string, outcome: WatchSyncOutcome): Promise<boolean>;
   setOwnerUserId(userId: string | null): Promise<void>;
+  setAvatarSheet?(ownerUserId: string, pngBase64: string): Promise<void>;
   getPendingRecords(): Promise<CompletedRunningRequest[]>;
   acknowledgeRecord(sessionId: string, source: string, ownerUserId: string, runningRecordId: string): Promise<void>;
 }

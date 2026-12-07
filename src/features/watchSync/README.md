@@ -6,6 +6,20 @@ They store no login tokens and do not call the backend. Paired transport deliver
 immutable completed records to a durable native phone inbox before JavaScript
 receives an event. Phone receipt is not server completion.
 
+## Avatar delivery
+
+On login and saved outfit changes, `useWatchSync` links the owner and sends a
+transparent PNG through `setAvatarSheet(ownerUserId, pngBase64)`. An obsolete
+render is discarded on outfit or session change. Failed publication retries
+when the phone returns to the foreground.
+
+The sheet is 512 × 1152 pixels. Read 128 × 128 cells left to right in four
+columns. Frames 0–11 are IDLE (ready or paused), 12–23 are MOVE (running),
+and 24–35 are ATTACK (completion). Both watches store the current owner's
+sheet for offline playback. Switching owners or signing out clears the old
+appearance when the new owner state arrives. Workout uploads and their ACKs
+use the separate contract below.
+
 ## Contract and owners
 
 `types.ts` defines the shared request and native bridge. The phone uses the

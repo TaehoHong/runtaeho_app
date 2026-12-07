@@ -15,12 +15,24 @@ Gradle Plugin 8.13.2, Kotlin Gradle plugin 2.1.20; compile/target SDK 36, min SD
 
 The app sources/tests live in `app/`. Both this app and the Android phone consume
 one shared source owner at `../shared/watchsync-android/src/main/java`; it contains
-the unchanged record validation, atomic private store and Data Layer transport.
+record validation, the atomic private store and Data Layer transport.
 There is no duplicate transport or extra library module.
 
 Native Android Views + Health Services ExerciseClient, Wear OS 3 / API 30 minimum.
 The standalone watch requires initial owner linkage from the logged-in paired
 Android phone. Each run snapshots that owner; the watch stores no access token.
+
+The phone publishes the equipped SPUM avatar as an optional PNG Asset on the
+existing `/runtaeho/watch/v1/owner` DataItem. Its JSON still carries only the owner.
+The private owner snapshot caches the sheet for offline starts. Signing out or
+changing accounts clears it, and an active workout displays only its own owner's
+avatar. An older phone without a sheet uses the original text-only layout.
+
+`RunAvatarDrawable` selects 128 px cells from the 512 × 1152 sheet, four columns
+in row-major order. Each motion has 12 frames. Home and pause use IDLE (1.2 s),
+active running uses MOVE (0.8 s), and a successfully saved session plays ATTACK
+once (1 s) on return home. The activity stops frame scheduling on pause, loss of
+focus or a noninteractive display. All four metric slots remain tappable.
 
 `RunService` owns the foreground service. Health Services supplies workout state,
 active duration and sensor metrics, including distance and speed. The platform GPS
@@ -115,6 +127,12 @@ runtime only, with no test or production dependency declaration. It checks resta
 interrupted/failed writes, owner switches, duplicates, stale/unknown acknowledgement,
 no-measurement recovery, measured zero, and pause timing. It does not emulate Health
 Services, Data Layer, foreground-service permissions or paired devices.
+
+For avatar QA, change the saved outfit on a paired phone and check the watch home,
+active, paused and saved states. Restart offline to verify the last received sheet.
+Switch accounts during a run and verify the other account's avatar stays hidden.
+Sign out and check that the cached avatar disappears. Pair a watch after the
+outfit change to check delivery of the retained owner DataItem.
 
 On the emulator, deny Physical activity and tap Start. The home screen should
 show the permission guidance without creating an active workout. Grant Physical

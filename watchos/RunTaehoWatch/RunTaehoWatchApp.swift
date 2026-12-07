@@ -27,7 +27,9 @@ struct RunView: View {
         VStack(spacing: 6) {
           if let record = recorder.record {
             TimelineView(.periodic(from: .now, by: 1)) { context in
-              WatchMetricGrid(settings: settings, values: recorder.metricValues(at: context.date), now: context.date, highlighted: highlighted) { slot in
+              WatchMetricGrid(settings: settings, values: recorder.metricValues(at: context.date), now: context.date,
+                highlighted: highlighted, avatar: record.ownerUserId == recorder.owner ? recorder.avatar : nil,
+                motion: record.activeSince == nil ? .idle : .move) { slot in
                 settings.cycle(slot)
                 WKInterfaceDevice.current().play(.click)
                 highlighted = slot
@@ -42,7 +44,13 @@ struct RunView: View {
             }.font(.system(size: 12, weight: .semibold)).frame(minHeight: 44)
             settingsLink
           } else {
-            Text("야외 러닝").font(.system(size: 18, weight: .semibold)).padding(.vertical, 14)
+            HStack(spacing: 6) {
+              if let avatar = recorder.avatar {
+                AnimatedAvatar(avatar: avatar, motion: recorder.completedAt.map(WatchAvatar.Motion.completed) ?? .idle)
+                  .frame(width: 54, height: 54)
+              }
+              Text("야외 러닝").font(.system(size: 18, weight: .semibold)).padding(.vertical, 14)
+            }
             Button { recorder.start() } label: {
               Label("시작", systemImage: "play.fill").font(.system(size: 16, weight: .bold)).frame(maxWidth: .infinity, minHeight: 44)
             }.tint(WatchPalette.primary).disabled(recorder.owner == nil)
@@ -55,7 +63,10 @@ struct RunView: View {
           }
           if let error = recorder.errorMessage { Text(error).font(.caption2).foregroundStyle(.orange) }
         }.padding(.horizontal, 2)
-      }.foregroundStyle(WatchPalette.text).background(WatchPalette.background)
+      }
+      // The finish button is below the metrics. Return to the top to show the completion motion.
+      .id(recorder.record?.sessionId)
+      .foregroundStyle(WatchPalette.text).background(WatchPalette.background)
     }.onChange(of: settings) { value in value.save() }
   }
   private var settingsLink: some View {
@@ -65,16 +76,40 @@ struct RunView: View {
   }
 }
 
+private struct AnimatedAvatar: View {
+  let avatar: WatchAvatar
+  let motion: WatchAvatar.Motion
+  @Environment(\.scenePhase) private var phase
+  @Environment(\.isLuminanceReduced) private var dimmed
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  var body: some View {
+    let paused = phase != .active || dimmed || reduceMotion
+    TimelineView(.animation(minimumInterval: 1.0 / 15, paused: paused)) { context in
+      let frame = paused ? 0 : motion.frame(at: context.date)
+      Image(decorative: avatar.frames[frame], scale: 1)
+        .interpolation(.none).resizable().scaledToFit()
+    }.accessibilityHidden(true)
+  }
+}
+
 struct WatchMetricGrid: View {
   let settings: WatchDisplaySettings
   let values: WatchMetricValues
   let now: Date
   var highlighted: WatchMetricSlot? = nil
   var preview = false
+  var avatar: WatchAvatar?
+  var motion: WatchAvatar.Motion = .idle
   let tapped: (WatchMetricSlot) -> Void
   var body: some View {
     VStack(spacing: 3) {
-      cell(.top, size: preview ? 28 : 38)
+      HStack(spacing: 3) {
+        if let avatar {
+          AnimatedAvatar(avatar: avatar, motion: motion).frame(width: 48, height: 48)
+        }
+        cell(.top, size: preview ? 28 : 38)
+      }
       cell(.middle, size: preview ? 24 : 26)
       HStack(spacing: 3) { cell(.bottomLeft, size: 20); cell(.bottomRight, size: 20) }
     }

@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 import React
 import WatchConnectivity
 
@@ -47,12 +48,67 @@ final class PhoneWatchInbox: NSObject, WCSessionDelegate {
       WCSession.default.transferUserInfo(acknowledgement)
     }
   }
+  private var ownerContext: [String: Any] {
+    get { UserDefaults.standard.dictionary(forKey: "watchOwnerContext") ?? [:] }
+    set { UserDefaults.standard.set(newValue, forKey: "watchOwnerContext") }
+  }
+
   func setOwner(_ owner: String?) throws {
     guard WCSession.isSupported() else { return }
-    let context = ["ownerUserId": owner ?? ""]
-    UserDefaults.standard.set(context, forKey: "watchOwnerContext")
-    if WCSession.default.activationState == .activated { try WCSession.default.updateApplicationContext(context) }
+    try queue.sync {
+      let value = owner ?? ""
+      if ownerContext["ownerUserId"] as? String != value || value.isEmpty {
+        ownerContext = ["ownerUserId": value]
+      }
+      // A rejected previous outfit must not block setOwner → setAvatarSheet retries.
+      if ownerContext["avatarPNG"] == nil { try publishContext(WCSession.default) }
+    }
   }
+
+  func setAvatarSheet(owner: String, pngBase64: String) throws {
+    guard WCSession.isSupported() else { return }
+    guard (Int64(owner) ?? 0) > 0, let png = Data(base64Encoded: pngBase64),
+          let source = CGImageSourceCreateWithData(png as CFData, nil),
+          CGImageSourceGetType(source) as String? == "public.png",
+          let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+          properties[kCGImagePropertyPixelWidth] as? Int == 512,
+          properties[kCGImagePropertyPixelHeight] as? Int == 1152,
+          CGImageSourceGetStatus(source) == .statusComplete else {
+      throw NSError(domain: "WatchSync", code: 5)
+    }
+    try queue.sync {
+      guard ownerContext["ownerUserId"] as? String == owner else {
+        throw NSError(domain: "WatchSync", code: 6)
+      }
+      if ownerContext["avatarPNG"] as? Data != png {
+        ownerContext = ["ownerUserId": owner, "avatarPNG": png]
+      }
+      try publishContext(WCSession.default)
+    }
+  }
+
+  // One replaceable snapshot keeps the PNG and owner together even while disconnected.
+  private func publishContext(_ session: WCSession, force: Bool = false) throws {
+    let context = ownerContext
+    guard session.activationState == .activated, session.isPaired, session.isWatchAppInstalled,
+          !context.isEmpty, force || !(session.applicationContext as NSDictionary).isEqual(to: context) else { return }
+    do {
+      try session.updateApplicationContext(context)
+    } catch let error as WCError where error.code == .payloadTooLarge {
+      // Drop the rejected sheet, but still propagate the owner on a newly paired watch.
+      ownerContext = ["ownerUserId": context["ownerUserId"] as? String ?? ""]
+      try session.updateApplicationContext(ownerContext)
+      throw error
+    }
+  }
+
+  func sessionWatchStateDidChange(_ session: WCSession) {
+    queue.async {
+      do { try self.publishContext(session, force: true) }
+      catch { NSLog("[WatchSync] Owner context deferred") }
+    }
+  }
+
   func session(_ session: WCSession, didReceive file: WCSessionFile) {
     do {
       try queue.sync {
@@ -72,7 +128,7 @@ final class PhoneWatchInbox: NSObject, WCSessionDelegate {
   }
   func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
     if error != nil { NSLog("[WatchSync] Activation deferred"); return }
-    if let context = UserDefaults.standard.dictionary(forKey: "watchOwnerContext") { do { try session.updateApplicationContext(context) } catch { NSLog("[WatchSync] Owner context deferred") } }
+    sessionWatchStateDidChange(session)
     queue.async {
       do {
         for url in try FileManager.default.contentsOfDirectory(at: self.directory, includingPropertiesForKeys: nil) where url.pathExtension == "ack" {
@@ -94,6 +150,11 @@ final class RNWatchSyncBridge: RCTEventEmitter {
   @objc(setOwnerUserId:resolver:rejecter:)
   func setOwnerUserId(_ owner: String?, resolve: RCTPromiseResolveBlock, reject: RCTPromiseRejectBlock) {
     do { try PhoneWatchInbox.shared.setOwner(owner); resolve(nil) } catch { reject("watch_owner_failed", "Watch linkage deferred", nil) }
+  }
+  @objc(setAvatarSheet:pngBase64:resolver:rejecter:)
+  func setAvatarSheet(_ owner: String, pngBase64: String, resolve: RCTPromiseResolveBlock, reject: RCTPromiseRejectBlock) {
+    do { try PhoneWatchInbox.shared.setAvatarSheet(owner: owner, pngBase64: pngBase64); resolve(nil) }
+    catch { reject("watch_avatar_failed", "Watch avatar delivery deferred", error) }
   }
   @objc(getPendingRecords:rejecter:)
   func getPendingRecords(_ resolve: RCTPromiseResolveBlock, reject: RCTPromiseRejectBlock) {

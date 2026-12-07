@@ -1,7 +1,9 @@
 package com.hongtaeho.app.watch
 
+import android.util.Base64
 import com.facebook.react.bridge.*
 import com.facebook.react.modules.core.DeviceEventManagerModule
+import com.runtaeho.watchsync.AvatarSheet
 import com.runtaeho.watchsync.WatchRecords
 import com.runtaeho.watchsync.WatchStore
 import com.runtaeho.watchsync.WatchTransport
@@ -18,12 +20,23 @@ class RNWatchSyncBridgeModule(private val context: ReactApplicationContext) : Re
     override fun invalidate() { active = null; super.invalidate() }
 
     @ReactMethod fun setOwnerUserId(userId: String?, promise: Promise) = work(promise) {
-        require(userId == null || userId.toLongOrNull()?.let { it > 0 } == true) { "Invalid owner" }
-        val owner = JSONObject().put("ownerUserId", userId ?: JSONObject.NULL)
-        WatchStore(context).write("owner", owner)
+        WatchStore(context).setOwner(userId)
         WatchUploadScheduler.signalOnWorker(context)
         // Publish is retryable; the private owner is retained even with no paired watch.
         PhoneWatchDataService.retry(context)
+        null
+    }
+    @ReactMethod fun setAvatarSheet(ownerUserId: String, pngBase64: String, promise: Promise) = work(promise) {
+        require(pngBase64.isNotEmpty() && pngBase64.length <= AvatarSheet.MAX_BYTES * 4 / 3 + 4)
+        val store = WatchStore(context)
+        val current = store.read("owner")
+        require(current != null && current.optString("ownerUserId") == ownerUserId && !current.isNull("ownerUserId"))
+        if (current.optString("avatar") != pngBase64) {
+            AvatarSheet.decode(Base64.decode(pngBase64, Base64.DEFAULT)).recycle()
+            store.setAvatar(ownerUserId, pngBase64)
+        }
+        // An earlier publish may have failed after saving the private snapshot.
+        PhoneWatchDataService.publishOwner(context)
         null
     }
     @ReactMethod fun getPendingRecords(promise: Promise) = work(promise) {

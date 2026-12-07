@@ -1,4 +1,5 @@
 import { t } from '~/i18n';
+import type { AvatarAppearance } from '~/features/character/skia/avatarImages';
 /**
  * League 모델
  * 백엔드 API Response와 매핑되는 타입 정의
@@ -68,6 +69,7 @@ export interface LeagueParticipant {
   rank: number;
   nickname: string | null;
   profileImageUrl: string | null;
+  avatar?: AvatarAppearance | null;
   distance: number; // 미터 단위
   isMe: boolean;
   isBot: boolean;

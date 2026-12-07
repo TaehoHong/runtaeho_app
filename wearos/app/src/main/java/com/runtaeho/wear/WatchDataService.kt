@@ -1,38 +1,84 @@
 package com.runtaeho.wear
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.util.Base64
 import android.util.Log
+import com.google.android.gms.tasks.Tasks
 import com.google.android.gms.wearable.*
+import com.runtaeho.watchsync.AvatarSheet
 import com.runtaeho.watchsync.WatchRecords
 import com.runtaeho.watchsync.WatchStore
 import com.runtaeho.watchsync.WatchTransport
+import java.util.concurrent.TimeUnit
 
 class WatchDataService : WearableListenerService() {
     override fun onDataChanged(events: DataEventBuffer) {
         val items = events.filter { it.type == DataEvent.TYPE_CHANGED }.map { it.dataItem.freeze() }
         WatchTransport.executor.execute {
-            items.forEach { receive(applicationContext, it) }
+            items.forEach { item ->
+                if (item.uri.path == WatchTransport.ROOT + "/owner") {
+                    // An older callback may be queued behind a scan or a newer account change.
+                    try {
+                        Tasks.await(Wearable.getDataClient(this).getDataItem(item.uri), 30, TimeUnit.SECONDS)
+                            ?.let { receive(applicationContext, it) }
+                    } catch (_: Exception) { Log.w("WatchSync", "Owner refresh deferred") }
+                } else receive(applicationContext, item)
+            }
             publish(applicationContext)
         }
     }
     override fun onPeerConnected(peer: Node) { retry(applicationContext) }
     override fun onCapabilityChanged(info: CapabilityInfo) { retry(applicationContext) }
     companion object {
+        data class Avatar(val owner: String, val bitmap: Bitmap, val digest: String? = null)
+        @Volatile var avatar: Avatar? = null
+            private set
+
         fun retry(context: Context) {
             WatchTransport.executor.execute {
+                if (avatar == null) restoreAvatar(context)
                 try { WatchTransport.scan(context) { receive(context, it) } }
                 catch (_: Exception) { Log.w("WatchSync", "Watch Data Layer scan deferred") }
                 publish(context)
             }
         }
+        private fun restoreAvatar(context: Context) {
+            // Restore before contacting Play Services so offline starts show the cached outfit.
+            try {
+                val owner = WatchStore(context).read("owner") ?: return
+                if (owner.isNull("ownerUserId") || owner.isNull("avatar")) return
+                val png = Base64.decode(owner.getString("avatar"), Base64.DEFAULT)
+                avatar = Avatar(owner.getString("ownerUserId"), AvatarSheet.decode(png))
+            } catch (_: Exception) { Log.w("WatchSync", "Cached avatar unavailable") }
+        }
+
+        private fun receiveOwner(context: Context, store: WatchStore, item: DataItem) {
+            val owner = WatchTransport.read(context, item) ?: return
+            val userId = if (owner.isNull("ownerUserId")) null else owner.getString("ownerUserId")
+            store.setOwner(userId)
+            if (avatar?.owner != userId) avatar = null
+            if (userId == null) return
+            val asset = DataMapItem.fromDataItem(item).dataMap.getAsset("avatar")
+            if (asset == null) {
+                store.setAvatar(userId, null)
+                avatar = null
+                return
+            }
+            if (asset.digest != null && avatar?.digest == asset.digest) return
+            val png = WatchTransport.readAsset(context, asset, AvatarSheet.MAX_BYTES)
+            val encoded = Base64.encodeToString(png, Base64.NO_WRAP)
+            val bitmap = AvatarSheet.decode(png)
+            store.setAvatar(userId, encoded)
+            avatar = Avatar(userId, bitmap, asset.digest)
+        }
+
         private fun receive(context: Context, item: DataItem) {
             try {
                 val path = item.uri.path.orEmpty()
                 val store = WatchStore(context)
                 if (path == WatchTransport.ROOT + "/owner") {
-                    val owner = WatchTransport.read(context, item) ?: return
-                    if (owner.isNull("ownerUserId") || owner.optString("ownerUserId").toLongOrNull()?.let { it > 0 } == true)
-                        store.write("owner", owner)
+                    receiveOwner(context, store, item)
                 } else if (path.startsWith(WatchTransport.ROOT + "/ack/")) {
                     val ack = WatchTransport.read(context, item) ?: return
                     val id = ack.optString("sessionId")

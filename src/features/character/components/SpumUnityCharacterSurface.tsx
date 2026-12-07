@@ -20,7 +20,6 @@ import {
   ImageFormat,
   MipmapMode,
   Skia,
-  loadData,
   useCanvasRef,
   type SkImage,
 } from '@shopify/react-native-skia';
@@ -29,6 +28,7 @@ import {
   SPUM_RUNTIME_MANIFEST,
   type SpumRuntimeAtlasAssetPath,
 } from '../generated';
+import { loadSpumAtlases, loadSpumImage, toSkiaColor } from '../skia/spumImages';
 import {
   buildSpumUnitySprites,
   getSpumSceneFrame,
@@ -68,29 +68,14 @@ type SceneImages = {
 };
 
 async function loadSceneImages(): Promise<SceneImages> {
-  const loadImageAsset = async (source: number) => {
-    const image = await loadData(source, (data) => Skia.Image.MakeImageFromEncoded(data));
-    if (!image) throw new Error('Unable to decode SPUM scene image');
-    return image;
-  };
-  const [river, ...atlases] = await Promise.all([
-    loadImageAsset(RIVER_ASSET),
-    ...Object.entries(SPUM_RUNTIME_ATLAS_ASSETS).map(async ([path, source]) =>
-      [path, await loadImageAsset(source)] as const
-    ),
-  ]);
-  return { river, atlases: Object.fromEntries(atlases) as SceneImages['atlases'] };
+  const [river, atlases] = await Promise.all([loadSpumImage(RIVER_ASSET), loadSpumAtlases()]);
+  return { river, atlases };
 }
 
 const isAtlasAssetPath = (
   bundledPath: string
 ): bundledPath is SpumRuntimeAtlasAssetPath =>
   Object.prototype.hasOwnProperty.call(SPUM_RUNTIME_ATLAS_ASSETS, bundledPath);
-
-const toSkiaColor = (color: NonNullable<SpumUnitySprite['color']>) =>
-  Skia.Color(
-    `rgba(${Math.round(color.r * 255)}, ${Math.round(color.g * 255)}, ${Math.round(color.b * 255)}, ${color.a})`
-  );
 
 const SpumUnitySpriteView: React.FC<{ sprite: SpumUnitySprite; image: SkImage }> = ({
   sprite,

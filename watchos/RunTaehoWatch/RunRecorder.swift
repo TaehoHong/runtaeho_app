@@ -8,6 +8,8 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
   private static let gpsWarning = "GPS 수신을 확인하세요."
   @Published var record: RunCheckpoint?
   @Published var owner: Int64?
+  @Published private(set) var avatar: WatchAvatar?
+  @Published private(set) var completedAt: Date?
   @Published var errorMessage: String?
   @Published var finishing = false
   @Published var lastServerSaved = false
@@ -54,7 +56,11 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
         errorMessage = "기록이 복구되었습니다. 종료하여 저장하세요."
       }
     } catch { errorMessage = "저장된 기록을 읽지 못했습니다." }
-    owner = UserDefaults.standard.object(forKey: "ownerUserId") as? Int64
+    if let context = UserDefaults.standard.dictionary(forKey: "watchOwnerContext") {
+      updateOwner(context)
+    } else {
+      owner = UserDefaults.standard.object(forKey: "ownerUserId") as? Int64
+    }
     if WCSession.isSupported() { WCSession.default.delegate = self; WCSession.default.activate() }
     timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
       guard let self else { return }
@@ -92,6 +98,7 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
           self.workout = workout; self.builder = builder
           self.route = HKWorkoutRouteBuilder(healthStore: self.health, device: .local())
           let now = Date()
+          self.completedAt = nil
           self.record = RunCheckpoint(ownerUserId: owner, startTimestamp: Int(now.timeIntervalSince1970), activeSince: now)
           self.record?.items = []
           guard self.persist() else { self.record = nil; return }
@@ -183,6 +190,7 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
       }
       try FileManager.default.removeItem(at: checkpoint)
       if errorMessage == Self.gpsWarning { errorMessage = nil }
+      completedAt = value.ownerUserId == owner ? Date() : nil
       record = nil; workout = nil; builder = nil; route = nil; finishing = false; lastServerSaved = false
       transferPending()
       return true
@@ -275,8 +283,19 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
   func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) { DispatchQueue.main.async { self.updateOwner(applicationContext) } }
   private func updateOwner(_ context: [String: Any]) {
     guard let value = context["ownerUserId"] as? String else { return }
-    owner = Int64(value).flatMap { $0 > 0 ? $0 : nil }
-    UserDefaults.standard.set(owner, forKey: "ownerUserId")
+    let nextOwner = Int64(value).flatMap { $0 > 0 ? $0 : nil }
+    let defaults = UserDefaults.standard
+    let previous = defaults.dictionary(forKey: "watchOwnerContext")
+    let png = nextOwner == nil ? nil : context["avatarPNG"] as? Data
+    if owner != nextOwner || previous?["avatarPNG"] as? Data != png {
+      completedAt = nil
+      avatar = png.flatMap(WatchAvatar.init)
+    }
+    owner = nextOwner
+    var cached: [String: Any] = ["ownerUserId": value]
+    cached["avatarPNG"] = png
+    defaults.set(cached, forKey: "watchOwnerContext")
+    defaults.removeObject(forKey: "ownerUserId")
   }
   func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
     DispatchQueue.main.async {

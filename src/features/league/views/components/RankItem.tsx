@@ -4,9 +4,11 @@ import { useAppTranslation } from '~/i18n';
  * 순위표의 개별 항목
  */
 
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { NativeText as Text } from '~/shared/components/typography';
 import { Image } from 'expo-image';
+import type { AvatarAppearance } from '~/features/character/skia/avatarImages';
 import { PRIMARY, GREY } from '~/shared/styles';
 import { formatDistance, type LeagueParticipant } from '../../models';
 import { buildFullImageUrl } from '~/features/user/models/UserDataDto';
@@ -21,6 +23,31 @@ interface RankItemProps {
 export const RANK_ITEM_HEIGHT = 56;
 export const LARGE_RANK_LINE_HEIGHT = 20;
 
+function useParticipantThumbnail(avatar: LeagueParticipant['avatar']) {
+  const [thumbnail, setThumbnail] = useState<{ avatar: AvatarAppearance; uri: string } | null>(null);
+
+  useEffect(() => {
+    if (!avatar) return;
+    let active = true;
+    const load = async () => {
+      try {
+        // Load Skia only when the server supplies an outfit.
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const images = require('~/features/character/skia/avatarImages') as typeof import('~/features/character/skia/avatarImages');
+        const uri = await images.renderAvatarThumbnail(avatar);
+        if (active) setThumbnail({ avatar, uri });
+      } catch {
+        if (active) setThumbnail(null);
+      }
+    };
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [avatar]);
+
+  return thumbnail && thumbnail.avatar === avatar ? thumbnail.uri : null;
+}
 
 export const RankItem = ({ participant, expanded = false, rowHeight = RANK_ITEM_HEIGHT, resultRow = false }: RankItemProps) => {
   const t = useAppTranslation();
@@ -28,10 +55,9 @@ export const RankItem = ({ participant, expanded = false, rowHeight = RANK_ITEM_
   const meText = resultRow ? styles.resultTextMe : styles.textMe;
   const displayName = isMe ? t("나") : (participant.nickname ?? t("익명"));
   const distanceFormatted = formatDistance(participant.distance);
-  const fullImageUrl = buildFullImageUrl(participant?.profileImageUrl);
-  const imageSource = fullImageUrl
-    ? { uri: fullImageUrl }  // 전체 URL로 변환 후 사용
-    : require('assets/images/default-profile-image.png');  // 로컬 파일
+  const thumbnail = useParticipantThumbnail(participant.isBot ? null : participant.avatar);
+  const uri = thumbnail ?? buildFullImageUrl(participant.profileImageUrl);
+  const imageSource = uri ? { uri } : require('assets/images/default-profile-image.png');
 
   const identity = (
     <>
@@ -44,6 +70,7 @@ export const RankItem = ({ participant, expanded = false, rowHeight = RANK_ITEM_
       <View style={[styles.avatarContainer, isMe && styles.avatarContainerMe]}>
         <Image
           source={imageSource}
+          recyclingKey={String(participant.id)}
           style={styles.avatarImage}
           contentFit="cover"
           cachePolicy="memory-disk"

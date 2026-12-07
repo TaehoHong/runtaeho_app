@@ -12,6 +12,7 @@
 | 운동 측정·파일 저장·전송 | [RunRecorder](../RunTaehoWatch/RunRecorder.swift) | [RunRecorder](../RunTaehoWatch/RunRecorder.swift) | [기록·전송 계약](../../src/features/watchSync/README.md) | HealthKit/CoreLocation/CoreMotion·현재 세션·체크포인트 파일 저장/복구·전송 |
 | 체크포인트 모델·완료 페이로드 | [RunCheckpoint](../RunTaehoWatch/RunCheckpoint.swift) | [RunCheckpoint](../RunTaehoWatch/RunCheckpoint.swift) | [체크포인트 테스트](../Tests/RunCheckpointTests.swift) | 소유자·UUID·측정 원본·활동 시간과 완료 페이로드 검증 |
 | 구간 센서 | [RunCheckpoint](../RunTaehoWatch/RunCheckpoint.swift) / [RunRecorder](../RunTaehoWatch/RunRecorder.swift) | addSensor / captureSegment | [체크포인트 테스트](../Tests/RunCheckpointTests.swift) | 구간 샘플·거리/활동 시간 기준점을 체크포인트에 보존하고 완료 JSON의 optional items로 전달한다. 내부 누적 필드는 업로드하지 않는다. 합계·타임라인을 완료 전에 검증하며 상세 없는 이전 체크포인트도 읽는다. |
+| 아바타 | [WatchAvatar](../RunTaehoWatch/WatchAvatar.swift) / [RunView](../RunTaehoWatch/RunTaehoWatchApp.swift) | [RunRecorder](../RunTaehoWatch/RunRecorder.swift) / [폰 브리지](../../ios/WatchSync/RNWatchSyncBridge.swift) | [프레임 테스트](../Tests/WatchAvatarTests.swift) | 계정과 PNG를 하나의 WatchConnectivity application context로 수신하고 캐시한다. 현재 계정과 운동 소유자가 다르면 운동 화면에서 숨긴다. |
 | 표시·설정 | [WatchDisplaySettings](../RunTaehoWatch/WatchDisplaySettings.swift) | [WatchDisplaySettings](../RunTaehoWatch/WatchDisplaySettings.swift) | [표시 설정 테스트](../Tests/WatchDisplaySettingsTests.swift) | 단위·표시 설정과 측정/전송 값의 분리 |
 | 백그라운드 진입 | [WatchAppDelegate](../RunTaehoWatch/WatchAppDelegate.swift) | [WatchAppDelegate](../RunTaehoWatch/WatchAppDelegate.swift) | [실행 경로 원본](../../src/features/watchSync/README.md) | 플랫폼 백그라운드와 전송 수명주기 |
 | 빌드·프로필 | [project.pbxproj](../RunTaehoWatch.xcodeproj/project.pbxproj) / [Info.plist](../RunTaehoWatch/Info.plist) / [entitlements](../RunTaehoWatch/RunTaehoWatch.entitlements) | [app-profiles.json](../../scripts/app-profiles.json) | [빌드 프로필 확인](../Tests/verify-built-profile.py) | 지원 설정·식별자·권한·폰 참조 |
@@ -42,7 +43,7 @@
 | 대상 | 명령·조건 원본 | 검증 범위 |
 | --- | --- | --- |
 | 독립 빌드·프로필 | [README — Build and open](../README.md#build-and-open) / [프로필 확인 스크립트](../Tests/verify-built-profile.py) | scheme·SDK·산출물 Info.plist와 공통 프로필 대응 |
-| Foundation 호스트 프로그램 | [README — Host regressions](../README.md#host-regressions) | RunCheckpoint·WatchDisplaySettings 타입의 동작 |
+| Swift 호스트 프로그램 | [README — Host regressions](../README.md#host-regressions) | RunCheckpoint·WatchDisplaySettings 동작과 아바타 프레임 순서·재생 시간 |
 | 폰 참조·버전 연계 | [README — Companion integration](../README.md#companion-integration) | 폰 프로젝트 참조·버전 설정 |
 
 ## 생성물과 환경 경로

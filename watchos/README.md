@@ -2,7 +2,7 @@
 
 Independent native watchOS development project in the mobile repository.
 `RunTaehoWatch/` owns the application sources, Info.plist and entitlements;
-`Tests/` contains the existing Foundation host regressions.
+`Tests/` contains the Swift host regressions.
 The watch project builds directly with Xcode and Apple SDKs, without Pods,
 node_modules, Expo, Unity or a Node runtime.
 
@@ -52,6 +52,66 @@ a compatible watch. Minimum watchOS is 9.0; team remains `3F893P33SC`.
 HealthKit entitlements and health, location and motion usage descriptions remain
 with the watch app.
 
+## Watch avatar
+
+The iPhone sends the current owner and a transparent PNG together in the latest
+WatchConnectivity application context. Both devices cache the snapshot. Logging
+out or switching accounts clears the prior image. Activation and pairing or
+installation changes republish the current snapshot. The watch can animate its
+cached sheet offline. It hides the image during a run owned by another account.
+
+The sheet contains 4 columns × 9 rows of 128 px cells. Each motion uses 12
+consecutive cells in row-major order. Home and pause loop IDLE in 1.2 seconds,
+running loops MOVE in 0.8 seconds, and finishing a locally stored run plays
+ATTACK once for one second. Inactive or dimmed screens and Reduce Motion use a
+still frame. Missing images keep the existing controls and metrics usable.
+
+For paired Simulator checks, include the matching WatchLocal app under
+`Watch/` in a local copy of the iOS app installed on the paired phone. Installing
+just the independent watch target can leave the phone reporting that the watch
+app is absent.
+
+### Paired Simulator check
+
+Boot a paired iPhone and Apple Watch. From the mobile repository root, set
+`PHONE_UDID` and `WATCH_UDID` to their identifiers from `xcrun simctl list pairs`.
+Use the Local and WatchLocal schemes. This temporary embedding applies only to
+the simulator copy. The phone target and distribution settings stay as configured.
+
+```sh
+qa_dir="$(mktemp -d /tmp/runtaeho-watch-pair.XXXXXX)"
+RUNTAEHO_PLATFORM=ios SENTRY_DISABLE_AUTO_UPLOAD=true xcodebuild -workspace ios/app.xcworkspace -scheme Local -configuration Debug -destination "id=$PHONE_UDID" -derivedDataPath build/local/ios build
+xcodebuild -project watchos/RunTaehoWatch.xcodeproj -scheme WatchLocal -configuration Debug -destination "id=$WATCH_UDID" -derivedDataPath "$qa_dir/watch" build
+phone_app="$qa_dir/RunTaeho.app"
+watch_app="$qa_dir/watch/Build/Products/Debug-watchsimulator/RunTaehoWatch.app"
+ditto build/local/ios/Build/Products/Debug-iphonesimulator/RunTaeho.app "$phone_app"
+mkdir -p "$phone_app/Watch"
+ditto "$watch_app" "$phone_app/Watch/RunTaehoWatch.app"
+codesign --force --sign - --preserve-metadata=identifier,entitlements,flags "$phone_app"
+xcrun simctl install "$PHONE_UDID" "$phone_app"
+xcrun simctl install "$WATCH_UDID" "$watch_app"
+xcrun simctl launch "$WATCH_UDID" com.runtaeho.runtaeho.dev.watchkitapp
+```
+
+Start Metro in a separate terminal from the repository root.
+
+```sh
+EXPO_PACKAGER_PROXY_URL=http://localhost:18752 EXPO_PUBLIC_UI_QA=1 RUNTAEHO_PLATFORM=ios npm start -- --localhost --port 18752
+```
+
+Open the development client, wait for it to load, then open the local fixture.
+
+```sh
+xcrun simctl openurl "$PHONE_UDID" 'runtaeho-dev://expo-development-client/?url=http%3A%2F%2Flocalhost%3A18752'
+xcrun simctl openurl "$PHONE_UDID" 'runtaeho-dev://qa?scenario=populated'
+```
+
+Compare the watch with the saved phone outfit. Start, pause, resume and finish
+on the watch, checking the avatar and all four metric slots. Relaunch the watch
+with the phone offline to verify cached playback. Reconnect, open
+`runtaeho-dev://qa?scenario=guest` on the phone and check the avatar disappears.
+See [local UI QA](../docs/ui-qa.md) for fixture cleanup.
+
 ## Host regressions
 
 From the same directory, using the Swift compiler shipped with Xcode:
@@ -61,10 +121,12 @@ swiftc -module-cache-path /tmp/runtaeho-watch-test-modules RunTaehoWatch/RunChec
 /tmp/runtaeho-watch-checkpoint-tests
 swiftc -module-cache-path /tmp/runtaeho-watch-test-modules RunTaehoWatch/WatchDisplaySettings.swift RunTaehoWatch/RunCheckpoint.swift Tests/WatchDisplaySettingsTests.swift -o /tmp/runtaeho-watch-display-tests
 /tmp/runtaeho-watch-display-tests
+swiftc -module-cache-path /tmp/runtaeho-watch-test-modules RunTaehoWatch/WatchAvatar.swift Tests/WatchAvatarTests.swift -o /tmp/runtaeho-watch-avatar-tests
+/tmp/runtaeho-watch-avatar-tests
 ```
 
 These exercise checkpoint recovery, wire validation, settings persistence,
-metric cycling/conversion and live-value display rules. They do not emulate
+metric cycling/conversion, live-value display rules, sprite ordering and animation timing. They do not emulate
 HealthKit, CoreMotion, paired transfers, haptics or OS background execution.
 Paired-device recording and delivery still need hardware validation.
 

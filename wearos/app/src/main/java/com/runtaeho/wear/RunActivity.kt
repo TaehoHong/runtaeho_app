@@ -28,6 +28,10 @@ class RunActivity : Activity() {
     private lateinit var status: TextView
     private var primary: Button? = null
     private var end: Button? = null
+    private var avatarHost: TextView? = null
+    private var avatar: RunAvatarDrawable? = null
+    private var celebrateUntil = 0L
+    private var resumed = false
     private val tiles = mutableListOf<TextView>()
     private val handler = Handler(Looper.getMainLooper())
     private val store by lazy { WatchStore(this) }
@@ -61,8 +65,17 @@ class RunActivity : Activity() {
         outState.putBoolean("startRequested", startRequested)
         super.onSaveInstanceState(outState)
     }
-    override fun onResume() { super.onResume(); handler.post(refresh) }
-    override fun onPause() { handler.removeCallbacks(refresh); super.onPause() }
+    override fun onResume() { super.onResume(); resumed = true; handler.post(refresh) }
+    override fun onPause() {
+        resumed = false
+        avatar?.stop()
+        handler.removeCallbacks(refresh)
+        super.onPause()
+    }
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) updateAvatar() else avatar?.stop()
+    }
     @SuppressLint("GestureBackNavigation") // API30-32 fallback; API33+ dispatcher registered above.
     @Deprecated("Legacy physical back support")
     override fun onBackPressed() { navigateBack() }
@@ -75,6 +88,9 @@ class RunActivity : Activity() {
         }
     }
     private fun show(next: Page) {
+        avatar?.stop()
+        avatar = null
+        avatarHost = null
         page = next; tiles.clear(); primary = null; end = null
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
@@ -107,10 +123,12 @@ class RunActivity : Activity() {
         if (next == Page.RUN) content.addView(status)
         renderMetrics()
         if (next == Page.RUN || next == Page.LAYOUT) content.post { renderMetrics() }
+        updateAvatar()
     }
     private fun home() {
         content.gravity = Gravity.CENTER
-        content.addView(text("야외 러닝", 18f, white), params(48))
+        avatarHost = text("야외 러닝", 18f, white)
+        content.addView(avatarHost, params(48))
         primary = button("▶ 시작", true) { requestStart() }.also {
             content.addView(it, params(48).apply { topMargin = dp(8f) })
         }
@@ -133,6 +151,7 @@ class RunActivity : Activity() {
                 else -> send("RECOVER")
             }
         }.apply { textSize = 22f }
+        avatarHost = tiles[1]
         end = button("종료", false) { send("END") }.apply { textSize = 12f }
         controls.addView(primary, LinearLayout.LayoutParams(0, dp(48f), 1f).apply { marginEnd = dp(8f) })
         controls.addView(end, LinearLayout.LayoutParams(dp(52f), dp(48f)))
@@ -218,12 +237,43 @@ class RunActivity : Activity() {
     }
     private fun refreshRecord() {
         try {
+            val previous = displayedRun
             displayedRun = store.read("active")
             if (page == Page.HOME && displayedRun != null) show(Page.RUN)
-            else if (page == Page.RUN && displayedRun == null) show(Page.HOME)
+            else if (page == Page.RUN && displayedRun == null) {
+                val completed = store.read("status")?.optString("completedSessionId")
+                if (!completed.isNullOrEmpty() && completed == previous?.optString("sessionId") &&
+                    previous.optString("ownerUserId") == WatchDataService.avatar?.owner) {
+                    celebrateUntil = SystemClock.uptimeMillis() + RunAvatarDrawable.Motion.FINISH.durationMs
+                }
+                show(Page.HOME)
+            }
+            updateAvatar()
             renderMetrics()
         } catch (_: Exception) { status.text = "기록을 읽을 수 없습니다"; status.visibility = View.VISIBLE }
     }
+    private fun updateAvatar() {
+        val host = avatarHost ?: return
+        val cached = WatchDataService.avatar
+        val sheet = cached?.takeIf { displayedRun == null || displayedRun?.optString("ownerUserId") == it.owner }?.bitmap
+        if (avatar?.sheet !== sheet) {
+            avatar?.stop()
+            avatar = sheet?.let { RunAvatarDrawable(it) }
+            val size = dp(48f)
+            avatar?.setBounds(0, 0, size, size)
+            host.setCompoundDrawables(avatar, null, null, null)
+        }
+        if (!resumed || !hasWindowFocus() || !getSystemService(PowerManager::class.java).isInteractive) {
+            avatar?.stop()
+            return
+        }
+        avatar?.play(when {
+            displayedRun?.optString("state") == "ACTIVE" -> RunAvatarDrawable.Motion.MOVE
+            page == Page.HOME && SystemClock.uptimeMillis() < celebrateUntil -> RunAvatarDrawable.Motion.FINISH
+            else -> RunAvatarDrawable.Motion.IDLE
+        })
+    }
+
     private fun renderMetrics() {
         if (page == Page.RUN || page == Page.LAYOUT) {
             val now = System.currentTimeMillis()
@@ -240,7 +290,8 @@ class RunActivity : Activity() {
                 measuringPaint.textSize = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 10f, resources.displayMetrics)
                 val unitWidth = measuringPaint.measureText(unitText)
                 val estimatedWidth = resources.configuration.screenWidthDp - if (resources.configuration.isScreenRound) 60f * scale else 32f
-                val available = (view.width.takeIf { it > 0 } ?: dp(estimatedWidth / if (slot >= 2) 2 else 1)) - dp(2f)
+                val tileWidth = view.width.takeIf { it > 0 } ?: dp(estimatedWidth / if (slot >= 2) 2 else 1)
+                val available = tileWidth - view.compoundPaddingLeft - view.compoundPaddingRight - dp(2f)
                 val fit = MetricLineFit.scale(numberWidth, unitWidth, available.toFloat())
                 val numberSize = (preferredSize * fit).toInt().coerceAtLeast(1)
                 val unitSize = (10f * fit).toInt().coerceAtLeast(1)

@@ -1,6 +1,7 @@
 package com.runtaeho.watchsync
 
 import android.content.Context
+import android.util.Base64
 import com.google.android.gms.tasks.Tasks
 import com.google.android.gms.wearable.*
 import org.json.JSONObject
@@ -18,17 +19,26 @@ object WatchTransport {
         Tasks.await(Wearable.getDataClient(context).putDataItem(request.asPutDataRequest().setUrgent()), 30, TimeUnit.SECONDS)
     }
 
+    fun putOwner(context: Context, owner: JSONObject) {
+        val request = PutDataMapRequest.create("$ROOT/owner")
+        val metadata = JSONObject().put("ownerUserId", owner.get("ownerUserId"))
+        request.dataMap.putString("json", metadata.toString())
+        if (!owner.isNull("avatar")) {
+            request.dataMap.putAsset("avatar", Asset.createFromBytes(Base64.decode(owner.getString("avatar"), Base64.DEFAULT)))
+        }
+        Tasks.await(Wearable.getDataClient(context).putDataItem(request.asPutDataRequest().setUrgent()), 30, TimeUnit.SECONDS)
+    }
+
+    fun readAsset(context: Context, asset: Asset, limit: Int): ByteArray {
+        val response = Tasks.await(Wearable.getDataClient(context).getFdForAsset(asset), 30, TimeUnit.SECONDS)
+        return response.inputStream.use { it.readBytesBounded(limit) }
+    }
+
     fun read(context: Context, item: DataItem): JSONObject? {
         val map = DataMapItem.fromDataItem(item).dataMap
         val asset = map.getAsset("record")
-        return if (asset != null) {
-            val response = Tasks.await(Wearable.getDataClient(context).getFdForAsset(asset), 30, TimeUnit.SECONDS)
-            response.inputStream.use { stream ->
-                // A bounded asset protects the phone from accidental unbounded input.
-                val bytes = stream.readBytesBounded(32 * 1024 * 1024)
-                JSONObject(String(bytes, Charsets.UTF_8))
-            }
-        } else map.getString("json")?.let(::JSONObject)
+        return if (asset != null) JSONObject(String(readAsset(context, asset, 32 * 1024 * 1024), Charsets.UTF_8))
+        else map.getString("json")?.let(::JSONObject)
     }
 
     private fun java.io.InputStream.readBytesBounded(limit: Int): ByteArray {
@@ -37,7 +47,7 @@ object WatchTransport {
         while (true) {
             val count = read(buffer)
             if (count == -1) break
-            require(output.size() + count <= limit) { "Watch record exceeds size limit" }
+            require(output.size() + count <= limit) { "Watch asset exceeds size limit" }
             output.write(buffer, 0, count)
         }
         return output.toByteArray()

@@ -93,3 +93,21 @@ it('provides a recoverable HTTP failure for the error state without blocking fix
   await expect(request('/league/current')).rejects.toMatchObject({ response: { status: 503 } });
   expect((await request('/league/current')).data).toMatchObject({ tierName: 'SILVER', totalParticipants: 12 });
 });
+
+it('uses the saved outfit in the league list and result and leaves a bot without an avatar', async () => {
+  const before = (await request('/league/current')).data.participants;
+  expect(before[0].avatar).not.toEqual(before[1].avatar);
+  configureQaScenario('league-result');
+  await request('/avatars/900001', 'put', { itemIds: [101, 201], hairColor: '#4169E1' });
+  const after = (await request('/league/current')).data.participants;
+  expect(after[2].avatar).toEqual({
+    hairColor: '#4169E1',
+    equippedItems: [
+      { id: 101, name: 'New_Hair_01', itemTypeId: 1, unityFilePath: 'Assets/05.Resource/Hair/' },
+      { id: 201, name: 'New_Cloth_01', itemTypeId: 2, unityFilePath: 'Assets/05.Resource/Cloth/' },
+    ],
+  });
+  const result = (await request('/league/result')).data.participants;
+  expect(result[2].avatar).toEqual(after[2].avatar);
+  expect(result).toContainEqual(expect.objectContaining({ isBot: true, avatar: null }));
+});

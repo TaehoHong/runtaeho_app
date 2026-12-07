@@ -28,6 +28,18 @@ public final class WatchRegressionTests {
         File root = Files.createTempDirectory("watch-regression-").toFile();
         try {
             WatchStore store = newStore(root);
+            store.setOwner("11");
+            check(store.setAvatar("11", "sheet-a"), "first sheet is saved");
+            store.setOwner("11");
+            check(!newStore(root).setAvatar("11", "sheet-a"), "same owner and repeated sheet survive restart without a rewrite");
+            store.setOwner("22");
+            check(!store.read("owner").has("avatar"), "switch clears previous sheet");
+            boolean staleSheetRejected = false;
+            try { store.setAvatar("11", "late-sheet"); } catch (IllegalArgumentException expected) { staleSheetRejected = true; }
+            check(staleSheetRejected && !store.read("owner").has("avatar"), "late sheet cannot replace new account");
+            store.setAvatar("22", "sheet-b");
+            store.setOwner(null);
+            check(newStore(root).read("owner").isNull("ownerUserId") && !store.read("owner").has("avatar"), "logout clears persisted sheet");
             JSONObject original = record();
             check(store.retainIncoming(original), "new inbox record retained");
             store.write("owner", new JSONObject().put("ownerUserId", 22));

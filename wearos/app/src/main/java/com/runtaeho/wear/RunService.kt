@@ -313,7 +313,8 @@ class RunService : Service(), ExerciseUpdateCallback, LocationListener {
             return
         }
         store.write("pending-" + record.getString("sessionId"), payload)
-        store.write("status", JSONObject().put("message", "저장됨 · 휴대폰 연결 시 자동 전송"))
+        store.write("status", JSONObject().put("message", "저장됨 · 휴대폰 연결 시 자동 전송")
+            .put("completedSessionId", record.getString("sessionId")))
         store.remove("active")
         run = null
         WatchDataService.retry(this)

@@ -21,6 +21,7 @@ class PhoneWatchDataService : WearableListenerService() {
     companion object {
         fun retry(context: Context, externalWake: Boolean = false) {
             WatchTransport.executor.execute {
+                if (externalWake) publishedOwner = null
                 try { WatchTransport.scan(context) { receive(context, it) } }
                 catch (_: Exception) { Log.w("WatchSync", "Data Layer scan deferred") }
                 publish(context)
@@ -51,11 +52,23 @@ class PhoneWatchDataService : WearableListenerService() {
                 WatchUploadScheduler.ensureOnWorker(context)
             } catch (_: Exception) { Log.w("WatchSync", "Watch upload wake deferred") }
         }
+        // Accessed only by WatchTransport.executor. Identical durable DataItems
+        // already reach peers paired later, even when JS is no longer running.
+        private var publishedOwner: String? = null
+        fun publishOwner(context: Context) {
+            val owner = WatchStore(context).read("owner") ?: return
+            val snapshot = owner.toString()
+            if (snapshot == publishedOwner) return
+            publishedOwner = null
+            WatchTransport.putOwner(context, owner)
+            publishedOwner = snapshot
+        }
         private fun publish(context: Context) {
             try {
-                val store = WatchStore(context)
-                store.read("owner")?.let { WatchTransport.put(context, "/owner", it) }
-                store.entries("ack-").forEach { WatchTransport.put(context, "/ack/" + it.getString("sessionId"), it) }
+                publishOwner(context)
+            } catch (_: Exception) { Log.w("WatchSync", "Owner publication deferred") }
+            try {
+                WatchStore(context).entries("ack-").forEach { WatchTransport.put(context, "/ack/" + it.getString("sessionId"), it) }
             } catch (_: Exception) { Log.w("WatchSync", "Data Layer publication deferred") }
         }
     }
