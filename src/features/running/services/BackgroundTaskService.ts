@@ -390,7 +390,7 @@ export class BackgroundTaskService {
   ): Promise<void> {
     try {
       // 권한 상태만 확인한다.
-      // 권한 요청 UI는 RunningStartView/PermissionManager에서만 담당해야 한다.
+      // 권한 요청 UI는 RunningStartPanel/PermissionManager에서만 담당해야 한다.
       const { status: foregroundStatus } = await Location.getForegroundPermissionsAsync();
       if (foregroundStatus !== 'granted') {
         throw new Error('Foreground location permission required');

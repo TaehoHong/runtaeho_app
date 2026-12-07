@@ -33,9 +33,10 @@
 | RUN-LIFE-001 | useRunningLifecycle 시작 성공 | Given 권한 허용, When start, Then GPS/pedometer 초기화 | 인증/상태전이 | /Users/hongtaeho/running/runtaeho_app/src/features/running/__tests__/useRunningLifecycle.test.tsx | PASS | startGps/initSegment 호출 + stopTracking 미호출 부정 단정 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
 | RUN-LIFE-002 | useRunningLifecycle 종료 실패 fallback | Given end API 실패, When end, Then offline upload fallback | 오류 복구 | /Users/hongtaeho/running/runtaeho_app/src/features/running/__tests__/useRunningLifecycle.test.tsx | PASS | offline queue 호출 + 실패 예외 분리 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
 | RUN-LIFE-003 | useRunningLifecycle 경계 종료 | Given 거리 10m 미만, When end, Then end API 스킵 | 경계값 | /Users/hongtaeho/running/runtaeho_app/src/features/running/__tests__/useRunningLifecycle.test.tsx | PASS | `endRunning` mutation 미호출 부정 단정 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
-| RUN-SCREEN-001 | RunningStartView 시작 성공 | Given 권한 허용, When 시작 버튼, Then Running 상태 전환 | UI 분기 | /Users/hongtaeho/running/runtaeho_app/src/features/running/__tests__/RunningStartView.test.tsx | PASS | `setRunningState` 호출 검증 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
-| RUN-SCREEN-002 | RunningStartView 권한 거부 | Given 권한 거부, When 시작 버튼, Then 권한 모달 표시 | UI 분기 | /Users/hongtaeho/running/runtaeho_app/src/features/running/__tests__/RunningStartView.test.tsx | PASS | modal 표시 + start 호출 부정 단정 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
-| RUN-SCREEN-003 | RunningStartView 예외 | Given `startRunning` throw, When 시작, Then 상태 전환 유지 | 오류 복구 | /Users/hongtaeho/running/runtaeho_app/src/features/running/__tests__/RunningStartView.test.tsx | PASS | exception 상황에서도 상태 전환 단정 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
+| RUN-SCREEN-001 | RunningStartPanel 시작 성공 | Given 화면 활성, When 시작 버튼, Then lifecycle 시작 작업 호출 | UI 분기 | /Users/hongtaeho/running/runtaeho_app/src/features/running/__tests__/RunningStartPanel.test.tsx | PASS | lifecycle이 전이를 소유하고 패널은 상태를 쓰지 않는지 확인 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
+| RUN-SCREEN-002 | RunningStartPanel 권한 거부 | Given lifecycle의 권한 거부 결과, When 시작 버튼, Then 권한 모달 표시 | UI 분기 | /Users/hongtaeho/running/runtaeho_app/src/features/running/__tests__/RunningStartPanel.test.tsx | PASS | 권한 모달 표시와 Stopped 상태를 확인 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
+| RUN-SCREEN-003 | RunningStartPanel 예외 | Given `startRunning` throw, When 시작, Then 상태 전환 유지 | 오류 복구 | /Users/hongtaeho/running/runtaeho_app/src/features/running/__tests__/RunningStartPanel.test.tsx | PASS | exception 상황에서도 상태 전환 단정 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
+| RUN-SCREEN-004 | 러닝 조작 접근성 | Given 한국어 또는 일본어, When 조작 조회, Then 버튼 이름과 비활성 상태 노출 | 접근성 | src/features/running/__tests__/RunningControls.accessibility.test.tsx | PASS | 버튼 이름·역할·상태와 실행 중 언어 전환 | PASS | PASS | 역할로 버튼 조회 | 탭 동작과 선택을 공개 인터페이스에서 검증 |
 
 ## League
 | Scenario ID | 기능명 | Given/When/Then | Risk Type | Test File | Pass 여부 | 검증 근거(assert 핵심) | Validity | Fit | Validity 근거 | Fit 근거 |
@@ -49,9 +50,9 @@
 | LEAGUE-QUERY-001 | leagueQueries current fetch | Given enabled true, When query, Then current league fetch | 상태전이 | /Users/hongtaeho/running/runtaeho_app/src/features/league/__tests__/leagueQueries.test.tsx | PASS | query data + service 호출 검증 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
 | LEAGUE-QUERY-002 | leagueQueries disabled | Given enabled false, When unchecked-result query, Then fetch skip | 오류 복구 | /Users/hongtaeho/running/runtaeho_app/src/features/league/__tests__/leagueQueries.test.tsx | PASS | API 미호출 부정 단정 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
 | LEAGUE-QUERY-003 | leagueQueries mutation invalidation | Given join/confirm 성공, When mutation, Then 캐시 invalidation | 회귀(캐시) | /Users/hongtaeho/running/runtaeho_app/src/features/league/__tests__/leagueQueries.test.tsx | PASS | invalidate/clear 호출 검증 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
-| LEAGUE-SCREEN-001 | LeagueView 가입 전 | Given not joined, When render, Then 가입 전 UI 렌더 | UI 분기 | /Users/hongtaeho/running/runtaeho_app/src/features/league/__tests__/LeagueView.test.tsx | PASS | not-joined 문구/컴포넌트 검증 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
-| LEAGUE-SCREEN-002 | LeagueView 로딩/에러 | Given loading 또는 error, When render, Then 각 상태 UI 표시 | UI 분기 | /Users/hongtaeho/running/runtaeho_app/src/features/league/__tests__/LeagueView.test.tsx | PASS | loading/error 문구 분기 검증 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
-| LEAGUE-SCREEN-003 | LeagueView 가입 후 | Given formatted data, When render, Then dashboard 위젯 표시 | 회귀(UI) | /Users/hongtaeho/running/runtaeho_app/src/features/league/__tests__/LeagueView.test.tsx | PASS | 핵심 위젯 존재 + 비정상 상태 부정 단정 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
+| LEAGUE-SCREEN-001 | LeagueScreen 가입 전 | Given not joined, When render, Then 가입 전 UI 렌더 | UI 분기 | /Users/hongtaeho/running/runtaeho_app/src/features/league/__tests__/LeagueView.test.tsx | PASS | not-joined 문구/컴포넌트 검증 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
+| LEAGUE-SCREEN-002 | LeagueScreen 로딩/에러 | Given loading 또는 error, When render, Then 각 상태 UI 표시 | UI 분기 | /Users/hongtaeho/running/runtaeho_app/src/features/league/__tests__/LeagueView.test.tsx | PASS | loading/error 문구 분기 검증 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
+| LEAGUE-SCREEN-003 | LeagueScreen 가입 후 | Given formatted data, When render, Then dashboard 위젯 표시 | 회귀(UI) | /Users/hongtaeho/running/runtaeho_app/src/features/league/__tests__/LeagueView.test.tsx | PASS | 핵심 위젯 존재 + 비정상 상태 부정 단정 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
 
 ## User
 | Scenario ID | 기능명 | Given/When/Then | Risk Type | Test File | Pass 여부 | 검증 근거(assert 핵심) | Validity | Fit | Validity 근거 | Fit 근거 |
@@ -91,22 +92,23 @@
 | STAT-DATE-001 | dateHelpers 기간 시작/이동 | Given 기준일, When start/next 계산, Then 주/월/년 기준일 정확 | 상태전이 | /Users/hongtaeho/running/runtaeho_app/src/features/statistics/__tests__/dateHelpers.test.ts | PASS | startOfWeek/month/year + direction 분기 검증 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
 | STAT-DATE-002 | dateHelpers 미래/라벨 분기 | Given 미래/현재 날짜, When future/label 계산, Then true/false 및 라벨 정확 | UI 분기 | /Users/hongtaeho/running/runtaeho_app/src/features/statistics/__tests__/dateHelpers.test.ts | PASS | WEEK/MONTH/YEAR + unknown default 검증 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
 | STAT-DATE-003 | dateHelpers 기간 종료 경계 | Given 윤년 월말/연말, When endOfPeriod, Then 23:59:59 경계 정확 | 경계값 | /Users/hongtaeho/running/runtaeho_app/src/features/statistics/__tests__/dateHelpers.test.ts | PASS | day/hour/min/sec + default lastDay 검증 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
-| STAT-CALC-001 | statisticsCalculator 필터/그룹 | Given 다기간 레코드, When filter/group, Then period key/포함범위 정확 | 회귀(집계) | /Users/hongtaeho/running/runtaeho_app/src/features/statistics/__tests__/statisticsCalculator.test.ts | PASS | weekly/monthly/yearly/default 분기 검증 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
-| STAT-CALC-002 | statisticsCalculator personal/trend | Given 기록 집합, When personal/trend 계산, Then best record/증감률 정확 | 상태전이 | /Users/hongtaeho/running/runtaeho_app/src/features/statistics/__tests__/statisticsCalculator.test.ts | PASS | fastest pace null 경계 + trend 100% 분기 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
-| STAT-CALC-003 | statisticsCalculator goal progress | Given 목표값/누락목표, When progress 계산, Then 퍼센트 또는 0 반환 | 경계값 | /Users/hongtaeho/running/runtaeho_app/src/features/statistics/__tests__/statisticsCalculator.test.ts | PASS | 각 progress >0 및 missing goals 0 부정 단정 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
+| STAT-CALC-001 | statisticsCalculator 필터/그룹 | Given 다기간 레코드, When filter/group, Then period key/포함범위 정확 | 회귀(집계) | 이전 테스트 제거 | 현재 미검증 | weekly/monthly/yearly/default 분기 검증 | — | — | — | — |
+| STAT-CALC-002 | statisticsCalculator personal/trend | Given 기록 집합, When personal/trend 계산, Then best record/증감률 정확 | 상태전이 | 이전 테스트 제거 | 현재 미검증 | fastest pace null 경계 + trend 100% 분기 | — | — | — | — |
+| STAT-CALC-003 | statisticsCalculator goal progress | Given 목표값/누락목표, When progress 계산, Then 퍼센트 또는 0 반환 | 경계값 | 이전 테스트 제거 | 현재 미검증 | 각 progress >0 및 missing goals 0 부정 단정 | — | — | — | — |
 | STAT-QUERY-001 | statisticsQueries stable key | Given Date params, When hook, Then ISO queryKey 생성 | 회귀(캐시) | /Users/hongtaeho/running/runtaeho_app/src/features/statistics/__tests__/statisticsQueries.test.tsx | PASS | `queryKeys.statistics.summary` 정확 일치 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
 | STAT-QUERY-002 | statisticsQueries options | Given enabled false, When hook, Then query disabled + placeholder 유지 | 상태전이 | /Users/hongtaeho/running/runtaeho_app/src/features/statistics/__tests__/statisticsQueries.test.tsx | PASS | enabled false + `keepPreviousData` 검증 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
 | STAT-QUERY-003 | statisticsQueries queryFn | Given queryFn 실행, When service 호출, Then params 원형 전달 | 오류 복구 | /Users/hongtaeho/running/runtaeho_app/src/features/statistics/__tests__/statisticsQueries.test.tsx | PASS | service 인자 검증 + 변형 없음 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
+| STAT-SCREEN-001 | 통계 새로고침 수명 | Given Health 동기화 대기, When 화면 이탈 또는 계정 교체, Then 이전 완료가 현재 UI와 조회를 바꾸지 않음 | 화면·세션 경합 | src/features/statistics/__tests__/StatisticsScreen.refresh.test.tsx | PASS | 늦은 알림·재조회 차단과 pull spinner 격리 | PASS | PASS | 지연 응답을 테스트에서 제어 | 공개 갱신 동작 검증 |
 
 ## Feature Gate Results
 | Feature | Unit 실행 | Coverage 대상 | Coverage 결과 | 시나리오 검증 |
 |---|---|---|---|---|
 | auth | PASS | 기존 auth 대상 테스트 세트 | 통과(기존 게이트 유지) | PASS |
-| running | PASS | runningService/useRunningSegments/useRunningLifecycle/RunningStartView | Statements 96.8 / Branches 60.86 | PASS |
-| league | PASS | League model/useLeagueViewModel/leagueQueries/LeagueView | Statements 91.34 / Branches 85.96 | PASS |
+| running | PASS | runningService/useRunningSegments/useRunningLifecycle/RunningStartPanel | Statements 96.8 / Branches 60.86 | PASS |
+| league | PASS | League model/useLeagueViewModel/leagueQueries/LeagueScreen | Statements 91.34 / Branches 85.96 | PASS |
 | user | PASS | userService/userQueries/useAccountConnection/SettingsView | Statements 89.6 / Branches 72.3 | PASS |
 | point | PASS | Point model/pointQueries/PointViewModel/PointHistoryView | Statements 91.94 / Branches 92.3 | PASS |
-| statistics | PASS | dateHelpers/statisticsCalculator/statisticsQueries | 재측정 안 함 (StatisticsView 테스트 삭제) | PASS |
+| statistics | PASS | dateHelpers/statisticsModel/statisticsQueries/StatisticsScreen | 재측정 안 함 | 현재 테스트 기준 PASS |
 
 ## Lifecycle (Cross-Feature: AppStateProvider + Running)
 | Scenario ID | 기능명 | Given/When/Then | Risk Type | Test File | Pass 여부 | 검증 근거(assert 핵심) | Validity | Fit | Validity 근거 | Fit 근거 |

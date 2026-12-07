@@ -1,8 +1,8 @@
 import React from 'react';
+import { i18n } from '~/i18n';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ShoesListView } from '../views/ShoesListView';
-import { TouchableOpacity } from 'react-native';
 import AddShoeRoute from '../../../../app/shoes/add-shoe';
 import { AddShoeView } from '../views/AddShoeView';
 
@@ -12,11 +12,10 @@ jest.mock('expo-router', () => ({
   router: { back: () => mockBack() },
   useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]),
 }));
-jest.mock('../services', () => ({
+jest.mock('../services/shoeQueries', () => ({
   useAddShoe: () => ({ mutateAsync: mockAdd, isPending: false }),
-  shoeService: { addShoe: (...args: unknown[]) => mockAdd(...args) },
 }));
-jest.mock('../viewmodels', () => ({
+jest.mock('../hooks/useShoeViewModel', () => ({
   useShoeViewModel: () => ({
     handleAddShoe: (brand: string, model: string, targetDistance: number, isMain: boolean) =>
       mockAdd({ brand, model, targetDistance, isMain }),
@@ -62,10 +61,10 @@ it('blocks same-turn duplicate submissions before pending state updates', async 
   mockAdd.mockReturnValue(new Promise(() => {}));
   render(<AddShoeRoute />);
   fill();
-  const button = screen.UNSAFE_getAllByType(TouchableOpacity).find((node) => node.props.onPress && node.props.disabled !== undefined)!;
+  const button = screen.getByRole('button', { name: '신발 저장하기' });
   act(() => {
-    button.props.onPress();
-    button.props.onPress();
+    fireEvent.press(button);
+    fireEvent.press(button);
   });
   expect(mockAdd).toHaveBeenCalledTimes(1);
 });
@@ -79,6 +78,23 @@ it('keeps route failure visible and allows retry without closing', async () => {
   expect(mockBack).not.toHaveBeenCalled();
   fireEvent.press(screen.getByText('신발 저장하기'));
   await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+});
+
+it('translates an existing route submit failure when the language changes', async () => {
+  mockAdd.mockRejectedValueOnce(new Error('offline'));
+  render(<AddShoeRoute />);
+  fill();
+  fireEvent.press(screen.getByText('신발 저장하기'));
+  await screen.findByText('신발 추가에 실패했습니다. 다시 시도해주세요.');
+
+  try {
+    await act(async () => { await i18n.changeLanguage('ja'); });
+    expect(screen.getByText('シューズを追加できませんでした。もう一度お試しください。')).toBeOnTheScreen();
+    expect(screen.queryByText('신발 추가에 실패했습니다. 다시 시도해주세요.')).toBeNull();
+    expect(mockBack).not.toHaveBeenCalled();
+  } finally {
+    await act(async () => { await i18n.changeLanguage('ko'); });
+  }
 });
 
 it('preserves list-only live numeric validation', () => {
@@ -157,7 +173,20 @@ it('keeps the submitted shoe unchanged while pending and restores editing after 
 
 it('opens the existing shoe form from the empty-state action', () => {
   render(<ShoesListView />);
-  fireEvent.press(screen.getByRole('button', { name: '신발 추가' }));
+  fireEvent.press(screen.getByText('신발 추가'));
   expect(screen.getByLabelText('브랜드')).toBeOnTheScreen();
   expect(screen.getByLabelText('모델명')).toBeOnTheScreen();
+});
+
+it('updates the list form’s visible distance error when the language changes', async () => {
+  render(<AddShoeView />);
+  fill('1.5');
+  expect(screen.getByText('목표 거리는 숫자로만 입력이 가능해요.')).toBeOnTheScreen();
+
+  try {
+    await act(async () => { await i18n.changeLanguage('ja'); });
+    expect(screen.getByText('目標距離は数字で入力してください。')).toBeOnTheScreen();
+  } finally {
+    await act(async () => { await i18n.changeLanguage('ko'); });
+  }
 });

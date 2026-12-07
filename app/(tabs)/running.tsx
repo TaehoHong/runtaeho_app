@@ -1,16 +1,16 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { RunningView } from '~/features/running/views/RunningView';
+import { RunningScreen } from '~/features/running/screens/running/RunningScreen';
 
 /**
  * 러닝 화면
  */
-export default function RunningScreen() {
+export default function RunningRoute() {
   console.log('🏃 [RUNNING_SCREEN] 러닝 화면 렌더링');
 
   return (
     <View style={styles.container} testID="running-screen">
-      <RunningView />
+      <RunningScreen />
     </View>
   );
 }

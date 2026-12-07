@@ -39,7 +39,7 @@ jest.mock('~/features/running/hooks/useOfflineSync', () => {
   return hookModule.exports;
 });
 
-jest.mock('~/shared/services/AppResetService', () => ({
+jest.mock('~/services/AppResetService', () => ({
   resetAllAppData: jest.fn(), waitForLogout: jest.fn().mockResolvedValue(undefined),
 }));
 
@@ -51,7 +51,7 @@ jest.mock('react-native', () => {
 jest.mock('~/features/healthImport/native/HealthImportBridge', () => ({
   healthImportBridge: { isAvailable: jest.fn(), getPermissionStatus: jest.fn(), readRunningWorkoutChanges: jest.fn() },
 }));
-jest.mock('~/shared/services/TokenRefreshInterceptor', () => ({
+jest.mock('~/services/TokenRefreshInterceptor', () => ({
   tokenRefreshInterceptor: {
     validateAndRefreshIfNeeded: jest.fn().mockResolvedValue(undefined),
     handleResponseError: (error: unknown) => Promise.reject(error),

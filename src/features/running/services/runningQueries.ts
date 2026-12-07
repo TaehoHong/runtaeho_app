@@ -5,7 +5,7 @@ import { getSessionSnapshot, isSessionCurrent, type SessionSnapshot } from '~/fe
  */
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { RunningRecord } from '~/features/running/models';
+import type { RunningRecord } from '../models/RunningRecord';
 import type { CursorResult } from '~/shared/utils/dto/CursorResult';
 import { queryKeys } from '../../../services/queryClient';
 import {
@@ -15,6 +15,7 @@ import {
 } from './runningService';
 import { pointService } from '~/features/point/services/pointService';
 import { completeRunningRecord } from './runningCompletion';
+import { offlineStorageService } from './OfflineStorageService';
 
 /**
  * 러닝 시작
@@ -84,11 +85,12 @@ export const useUpdateRunningRecordShoe = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (params: UpdateRunningRecordShoeParams) =>
-      runningService.updateRunningRecordShoe(params),
-    onSuccess: (updatedRecord, variables) => {
+    mutationFn: ({ session, ...params }: UpdateRunningRecordShoeParams & { session: SessionSnapshot }) =>
+      offlineStorageService.updateRunningRecordShoe(params, session),
+    onSuccess: (updatedRecord, { runningRecordId, session }) => {
+      if (!isSessionCurrent(session)) return;
       queryClient.setQueryData(
-        queryKeys.running.detail(variables.runningRecordId),
+        queryKeys.running.detail(runningRecordId),
         updatedRecord
       );
 

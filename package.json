@@ -40,6 +40,8 @@
     "ios:release": "npm run build:dev:ios",
     "web": "expo start --web",
     "lint": "expo lint",
+    "check:changed": "node scripts/check-code-style.cjs",
+    "format:changed": "node scripts/check-code-style.cjs --write",
     "build:dev:ios": "bash ./scripts/deploy-store.sh --profile development --platform ios --no-submit",
     "build:dev:android": "bash ./scripts/deploy-store.sh --profile development --platform android --no-submit",
     "build:prod:ios": "bash ./scripts/deploy-store.sh --platform ios --no-submit",
@@ -147,6 +149,7 @@
     "jest-expo": "~56.0.6",
     "patch-package": "^8.0.1",
     "pngjs": "^7.0.0",
+    "prettier": "3.9.1",
     "react-test-renderer": "19.2.3",
     "typescript": "~5.9.2"
   },

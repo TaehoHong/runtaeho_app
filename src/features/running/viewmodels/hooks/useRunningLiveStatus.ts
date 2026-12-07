@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import { RunningState } from '~/stores/app/appStore';
 import { getSessionSnapshot, isSessionCurrent } from '~/features/auth/stores/authStore';
-import type { EndRunningRecord, RunningRecord } from '../../models';
+import type { EndRunningRecord } from '../../models/EndRunningRecord';
+import type { RunningRecord } from '../../models/RunningRecord';
 import {
   runningLiveStatusService,
   type RunningLiveStatusCommand,
@@ -19,9 +20,9 @@ interface UseRunningLiveStatusProps {
   distance: number;
   elapsedTime: number;
   stats: RunningStats;
-  startRunning: () => Promise<RunningRecord>;
+  startRunning: (isRequested?: () => boolean) => Promise<RunningRecord>;
   pauseRunning: () => void;
-  resumeRunning: () => void;
+  resumeRunning: () => boolean;
   endRunning: (restored?: RestoredRunningEnd) => Promise<EndRunningRecord | null>;
   resetRunning: () => void;
 }
@@ -163,8 +164,8 @@ export const useRunningLiveStatus = ({
     [buildSnapshot, publishSnapshot]
   );
 
-  const wrappedStartRunning = useCallback(async () => {
-    const record = await startRunning();
+  const wrappedStartRunning = useCallback(async (isRequested?: () => boolean) => {
+    const record = await startRunning(isRequested);
     const snapshot = runningLiveStatusService.createSnapshot({
       record,
       runningState: RunningState.Running,
@@ -184,8 +185,7 @@ export const useRunningLiveStatus = ({
   }, [pauseRunning, updateNow]);
 
   const wrappedResumeRunning = useCallback(() => {
-    resumeRunning();
-    void updateNow(RunningState.Running);
+    if (resumeRunning()) void updateNow(RunningState.Running);
   }, [resumeRunning, updateNow]);
 
   const wrappedEndRunning = useCallback(
@@ -232,8 +232,7 @@ export const useRunningLiveStatus = ({
         if (liveState.runningState !== RunningState.Paused || !liveState.currentRecord) {
           return true;
         }
-        actionsRef.current.resumeRunning();
-        await updateNow(RunningState.Running);
+        if (actionsRef.current.resumeRunning()) await updateNow(RunningState.Running);
         return true;
       }
 

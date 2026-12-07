@@ -1,0 +1,225 @@
+import { getSessionSnapshot, isSessionCurrent } from '~/features/auth/stores/authStore';
+import { t, useAppTranslation } from '~/i18n';
+import { Text } from '~/shared/components/typography';
+import { useScreenLifetime } from '~/shared/hooks/useScreenLifetime';
+import { SessionSupersededError } from '~/utils/storage/errors';
+import { useState, useMemo, useRef } from 'react';
+import { View, StyleSheet, ScrollView, Dimensions, Alert, ActivityIndicator } from 'react-native';
+import { router } from 'expo-router';
+import { useUserStore } from '~/stores/user/userStore';
+import { ShoeSnapCarousel } from '../../components/ShoeSnapCarousel';
+import { CompleteButton } from './CompleteButton';
+import { ShareButton } from './ShareButton';
+import { AddShoeCard } from './AddShoeCard';
+import { useRunning } from '../../contexts/RunningContext';
+import { buildFinishedRunSummary } from '../../models/finishedRunSummary';
+import { confirmFinishedRun } from '../../services/confirmFinishedRun';
+import { useActiveShoeChoices } from '~/features/shoes/hooks/useActiveShoeChoices';
+import { useBottomActionOffset } from '~/shared/hooks';
+import { GREY } from '~/shared/styles';
+import { RunningFinishedSummary } from './RunningFinishedSummary';
+import { useFinishedRunShare } from './useFinishedRunShare';
+
+const { width } = Dimensions.get('window');
+
+/**
+ * 러닝 완료 화면
+ * 결과 데이터와 저장 버튼 표시
+ */
+export function RunningFinishedScreen() {
+  const translate = useAppTranslation();
+  const captureScreen = useScreenLifetime();
+  const scrollContentPaddingBottom = useBottomActionOffset(32);
+  const {
+    currentRecord,
+    wasRunTooShort,
+    resetRunning,
+    distance,
+    stats,
+    elapsedTime,
+    locations,
+    currentSegmentItems,
+  } = useRunning();
+
+  // 신발 데이터 가져오기
+  const { shoes, mainShoe, isLoadingShoes, hasError: hasShoeError, retry } = useActiveShoeChoices();
+  const isWaitingForShoeChoices =
+    isLoadingShoes && !wasRunTooShort && currentRecord?.acceptanceStatus !== 'DUPLICATE';
+  const [shoeSelection, setShoeSelection] = useState<{
+    recordId: number | undefined;
+    shoeId: number;
+  } | null>(null);
+  const [isUpdating, setIsUpdating] = useState(false);
+  const confirmationRef = useRef(false);
+  const { shareRun, cancelShare } = useFinishedRunShare({
+    recordId: currentRecord?.id,
+    locations,
+    currentSegmentItems,
+  });
+
+  // 사용자 포인트 (Single Source of Truth: userStore)
+  const totalPoints = useUserStore((state) => state.totalPoint);
+
+  const availableShoes = useMemo(() => shoes.filter((shoe) => shoe.isEnabled), [shoes]);
+  const recordId = currentRecord?.id;
+  const explicitShoeId = shoeSelection?.recordId === recordId ? shoeSelection?.shoeId : undefined;
+  const selectedShoeId = hasShoeError
+    ? null
+    : (availableShoes.find((shoe) => shoe.id === explicitShoeId)?.id ??
+      mainShoe?.id ??
+      availableShoes.find((shoe) => shoe.id === currentRecord?.shoeId)?.id ??
+      null);
+
+  const finalSummary = useMemo(
+    () =>
+      buildFinishedRunSummary({
+        record: currentRecord,
+        liveDistanceMeters: distance,
+        elapsedSec: elapsedTime,
+        liveHeartRate: stats.bpm ?? null,
+        nowMs: Date.now(),
+      }),
+    [currentRecord, distance, elapsedTime, stats.bpm],
+  );
+
+  function handleShoeSelect(shoeId: number) {
+    setShoeSelection({ recordId, shoeId });
+  }
+
+  const handleShare = async () => {
+    if (confirmationRef.current) return;
+    await shareRun({
+      distance: finalSummary.distanceMeters,
+      durationSec: finalSummary.durationSec,
+      pace: finalSummary.pace,
+      startTimestamp: finalSummary.startTimestamp,
+      earnedPoints: finalSummary.earnedPoints,
+    });
+  };
+
+  async function handleComplete() {
+    if (confirmationRef.current || isWaitingForShoeChoices) return;
+    cancelShare();
+    const session = getSessionSnapshot();
+    const isFocused = captureScreen();
+
+    confirmationRef.current = true;
+    setIsUpdating(true);
+    try {
+      const result = await confirmFinishedRun({
+        record: currentRecord,
+        distanceMeters: finalSummary.distanceMeters,
+        wasRunTooShort,
+        shoeId: selectedShoeId,
+        session,
+      });
+      if (!isSessionCurrent(session)) return;
+      if (result === 'missing-record') {
+        if (isFocused()) Alert.alert(t('오류'), t('러닝 기록을 찾을 수 없습니다.'));
+        return;
+      }
+      const shouldNavigate = isFocused();
+      resetRunning();
+      if (shouldNavigate) router.replace('/(tabs)/league');
+    } catch (error) {
+      if (error instanceof SessionSupersededError || !isFocused() || !isSessionCurrent(session))
+        return;
+      console.error('[RunningFinishedScreen] 러닝 완료 처리 실패:', error);
+      Alert.alert(t('오류'), t('러닝 데이터 저장에 실패했습니다.'));
+    } finally {
+      confirmationRef.current = false;
+      if (isSessionCurrent(session)) setIsUpdating(false);
+    }
+  }
+
+  return (
+    <View style={styles.container}>
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: scrollContentPaddingBottom },
+        ]}
+      >
+        <RunningFinishedSummary
+          distanceMeters={finalSummary.distanceMeters}
+          durationSec={finalSummary.durationSec}
+          heartRate={finalSummary.heartRate}
+          earnedPoints={finalSummary.earnedPoints}
+          isSettlementPending={currentRecord?.acceptanceStatus === 'PENDING'}
+          totalPoints={totalPoints}
+        />
+
+        {/* 신발 선택 영역 - 조건부 렌더링 */}
+        {isLoadingShoes ? (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="small" color={GREY[800]} />
+          </View>
+        ) : hasShoeError ? (
+          <View style={styles.loadingContainer}>
+            <Text>{translate('신발 목록을 불러오지 못했어요.')}</Text>
+            <Text
+              accessibilityRole="button"
+              onPress={() => {
+                void retry();
+              }}
+            >
+              {translate('다시 시도')}
+            </Text>
+          </View>
+        ) : availableShoes.length > 0 ? (
+          <View style={styles.shoeCarousel}>
+            <ShoeSnapCarousel
+              shoes={availableShoes}
+              selectedShoeId={selectedShoeId}
+              mainShoeId={mainShoe?.id ?? null}
+              onShoeSelect={handleShoeSelect}
+              disabled={isUpdating}
+            />
+          </View>
+        ) : (
+          <AddShoeCard />
+        )}
+
+        {/* 버튼 영역 */}
+        <View style={styles.buttonRow}>
+          <ShareButton onPress={handleShare} disabled={isUpdating} />
+          <CompleteButton
+            onPress={handleComplete}
+            disabled={isUpdating || isWaitingForShoeChoices}
+          />
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    width: width,
+    flex: 1,
+    justifyContent: 'flex-start',
+  },
+  scrollView: {
+    flex: 1,
+    width: '100%',
+  },
+  scrollContent: {
+    gap: 16,
+    paddingHorizontal: 16,
+  },
+  shoeCarousel: {
+    paddingVertical: 12,
+  },
+  loadingContainer: {
+    paddingVertical: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  buttonRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 24,
+    marginTop: 24,
+  },
+});

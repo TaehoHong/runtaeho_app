@@ -1,5 +1,5 @@
-import { RunningRecordDetailView } from '~/features/running/views/RunningRecordDetailView';
+import { RunningRecordDetailScreen } from '~/features/running/screens/runningRecordDetail/RunningRecordDetailScreen';
 
-export default function RunningRecordDetailScreen() {
-  return <RunningRecordDetailView />;
+export default function RunningRecordDetailRoute() {
+  return <RunningRecordDetailScreen />;
 }

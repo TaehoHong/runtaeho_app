@@ -157,34 +157,40 @@ export const createPatchShoeDto = (
   ...updates,
 });
 
+export type ShoeValidationErrorKey =
+  | '브랜드를 입력해주세요.'
+  | '모델명을 입력해주세요.'
+  | '목표 거리는 0 이상이어야 합니다.'
+  | '총 거리는 0 이상이어야 합니다.';
+
 /**
  * 신발 유효성 검증
  */
 export const validateShoe = (shoe: Partial<Shoe>): {
   isValid: boolean;
-  errors: string[];
+  errorKeys: ShoeValidationErrorKey[];
 } => {
-  const errors: string[] = [];
+  const errorKeys: ShoeValidationErrorKey[] = [];
 
   if (!shoe.brand || shoe.brand.trim().length === 0) {
-    errors.push(t("브랜드를 입력해주세요."));
+    errorKeys.push('브랜드를 입력해주세요.');
   }
 
   if (!shoe.model || shoe.model.trim().length === 0) {
-    errors.push(t("모델명을 입력해주세요."));
+    errorKeys.push('모델명을 입력해주세요.');
   }
 
   if (shoe.targetDistance !== undefined && shoe.targetDistance < 0) {
-    errors.push(t("목표 거리는 0 이상이어야 합니다."));
+    errorKeys.push('목표 거리는 0 이상이어야 합니다.');
   }
 
   if (shoe.totalDistance !== undefined && shoe.totalDistance < 0) {
-    errors.push(t("총 거리는 0 이상이어야 합니다."));
+    errorKeys.push('총 거리는 0 이상이어야 합니다.');
   }
 
   return {
-    isValid: errors.length === 0,
-    errors,
+    isValid: errorKeys.length === 0,
+    errorKeys,
   };
 };
 

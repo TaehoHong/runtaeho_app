@@ -1,7 +1,7 @@
 import { queryClient, queryKeys } from '~/services/queryClient';
 import { getSessionSnapshot, isSessionCurrent, type SessionSnapshot } from '~/features/auth/stores/authStore';
 import { SessionSupersededError } from '~/utils/storage/errors';
-import { runningService } from './runningService';
+import { runningService, type UpdateRunningRecordShoeParams } from './runningService';
 import { getRunningRejectionCode, isRunningRejectionCode, type RunningRejectionCode } from './runningRejection';
 /**
  * Offline Storage Service
@@ -9,7 +9,7 @@ import { getRunningRejectionCode, isRunningRejectionCode, type RunningRejectionC
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { EndRunningRecord } from '../models';
+import type { EndRunningRecord } from '../models/EndRunningRecord';
 import type { RunningRecord } from '../models/RunningRecord';
 import type { RunningRecordItem } from '../models/RunningRecordItem';
 
@@ -68,6 +68,7 @@ export class OfflineStorageService {
   private maxRetryCount = 3;
   private writes: Promise<unknown> = Promise.resolve();
   private replay: Promise<unknown> = Promise.resolve();
+  private shoePatches = new Map<number, Promise<unknown>>();
   private activeUploads = new Map<number, SessionSnapshot>();
 
   private assertSession(session: SessionSnapshot): void {
@@ -489,19 +490,65 @@ export class OfflineStorageService {
     }, session);
   }
 
+  private serializeShoePatch<T>(runningRecordId: number, action: () => Promise<T>): Promise<T> {
+    const previous = this.shoePatches.get(runningRecordId) ?? Promise.resolve();
+    const result = previous.then(action);
+    const barrier = result.catch(() => undefined);
+    this.shoePatches.set(runningRecordId, barrier);
+    void barrier.then(() => {
+      if (this.shoePatches.get(runningRecordId) === barrier) this.shoePatches.delete(runningRecordId);
+    });
+    return result;
+  }
+
+  updateRunningRecordShoe(params: UpdateRunningRecordShoeParams, session: SessionSnapshot): Promise<RunningRecord> {
+    const key = STORAGE_KEYS.PENDING_SHOE_PATCHES;
+    // Capture older queue entries before waiting for any in-flight PATCH.
+    const olderIds = this.write(session, async () => {
+      const pending = await this.readQueue<PendingShoePatch>(key);
+      return new Set(pending.filter(patch => patch.ownerUserId === session.userId &&
+        patch.runningRecordId === params.runningRecordId).map(patch => patch.id));
+    });
+    return this.serializeShoePatch(params.runningRecordId, async () => {
+      const ids = await olderIds;
+      this.assertSession(session);
+      const record = await runningService.updateRunningRecordShoe(params, session);
+      if (ids.size > 0 && isSessionCurrent(session)) {
+        await this.write(session, async () => {
+          const pending = await this.readQueue<PendingShoePatch>(key);
+          this.assertSession(session);
+          const remaining = pending.filter(patch => patch.ownerUserId !== session.userId ||
+            patch.runningRecordId !== params.runningRecordId || !ids.has(patch.id));
+          if (remaining.length !== pending.length) {
+            await AsyncStorage.setItem(key, JSON.stringify(remaining));
+          }
+        });
+      }
+      return record;
+    });
+  }
+
   async retryPendingShoePatches(session: SessionSnapshot): Promise<void> {
-    const patches = await this.readQueue<PendingShoePatch>(STORAGE_KEYS.PENDING_SHOE_PATCHES);
+    const key = STORAGE_KEYS.PENDING_SHOE_PATCHES;
+    const patches = await this.readQueue<PendingShoePatch>(key);
     for (const patch of patches) {
       this.assertSession(session);
       if (patch.ownerUserId !== session.userId) continue;
-      const pending = await this.getPendingUploads();
-      const failed = await this.getFailedUploads();
-      this.assertSession(session);
-      if ([...pending, ...failed].some(item => item.runningRecordId === patch.runningRecordId && (item.ownerUserId === session.userId || item.ownerUserId === undefined))) continue;
       try {
-        await runningService.updateRunningRecordShoe({ runningRecordId: patch.runningRecordId, shoeId: patch.shoeId }, session);
-        this.assertSession(session);
-        await this.removeOwned(STORAGE_KEYS.PENDING_SHOE_PATCHES, patch.id, session);
+        const applied = await this.serializeShoePatch(patch.runningRecordId, async () => {
+          const pending = await this.getPendingUploads();
+          const failed = await this.getFailedUploads();
+          const current = await this.readQueue<PendingShoePatch>(key);
+          this.assertSession(session);
+          if (!current.some(item => item.id === patch.id && item.ownerUserId === session.userId)) return false;
+          if ([...pending, ...failed].some(item => item.runningRecordId === patch.runningRecordId &&
+            (item.ownerUserId === session.userId || item.ownerUserId === undefined))) return false;
+          await runningService.updateRunningRecordShoe({ runningRecordId: patch.runningRecordId, shoeId: patch.shoeId }, session);
+          this.assertSession(session);
+          await this.removeOwned(key, patch.id, session);
+          return true;
+        });
+        if (!applied) continue;
         this.assertSession(session);
         await queryClient.invalidateQueries({ queryKey: queryKeys.shoe.all });
         this.assertSession(session);

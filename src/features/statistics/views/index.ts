@@ -2,6 +2,6 @@
  * Statistics Views Barrel Export
  */
 
-export { StatisticsView as StatisticsMainScreen } from './StatisticsView';
+export { StatisticsScreen as StatisticsMainScreen } from '../screens/statistics/StatisticsScreen';
 export * from './components';
 

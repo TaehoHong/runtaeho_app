@@ -6,7 +6,7 @@
  * 네비게이션 전에 store에 저장하고, 화면에서 읽어가는 방식으로 해결
  *
  * 사용 패턴:
- * 1. running-finished.tsx: setShareData() 호출 → router.push()
+ * 1. useFinishedRunShare: setShareData() 호출 → router.push()
  * 2. app/share/editor.tsx: useShareStore()로 데이터 읽기
  * 3. 화면 언마운트 시: clearShareData() 호출
  */

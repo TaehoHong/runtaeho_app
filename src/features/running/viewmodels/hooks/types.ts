@@ -6,12 +6,10 @@ import type { SessionSnapshot } from '~/features/auth/stores/authStore';
  */
 
 import type { MutableRefObject } from 'react';
-import type {
-  RunningRecord,
-  EndRunningRecord,
-  Location,
-  RunningRecordItem,
-} from '../../models';
+import type { RunningRecord } from '../../models/RunningRecord';
+import type { EndRunningRecord } from '../../models/EndRunningRecord';
+import type { Location } from '../../models/Location';
+import type { RunningRecordItem } from '../../models/RunningRecordItem';
 import type { LocationTrackingData } from '../../services/LocationService';
 import type { GpsPaceSignal } from '../../services/gps/GpsFilter';
 import type { PaceAccumulatorState } from '../../services/gps/PaceFusion';
@@ -238,6 +236,7 @@ export interface UseRunningLifecycleReturn {
   // State
   runningState: RunningState;
   currentRecord: RunningRecord | null;
+  wasRunTooShort: boolean;
   startTime: number | null;
   pausedDuration: number;
   getActiveElapsedMs: () => number;
@@ -252,10 +251,10 @@ export interface UseRunningLifecycleReturn {
   isEnding: boolean;
 
   // Actions
-  startRunning: () => Promise<RunningRecord>;
+  startRunning: (isRequested?: () => boolean) => Promise<RunningRecord>;
   pauseRunning: () => void;
   applyAutoPause: () => void;
-  resumeRunning: () => void;
+  resumeRunning: () => boolean;
   endRunning: (restored?: RestoredRunningEnd) => Promise<EndRunningRecord | null>;
   updateCurrentRecord: () => Promise<void>;
   resetRunning: () => void;
@@ -268,6 +267,7 @@ export interface UseRunningViewModelReturn {
   // State
   runningState: RunningState;
   currentRecord: RunningRecord | null;
+  wasRunTooShort: boolean;
   elapsedTime: number;
   distance: number;
   locations: Location[];
@@ -281,7 +281,7 @@ export interface UseRunningViewModelReturn {
   isEnding: boolean;
 
   // Actions
-  startRunning: () => Promise<RunningRecord>;
+  startRunning: (isRequested?: () => boolean) => Promise<RunningRecord>;
   pauseRunning: () => void;
   resumeRunning: () => void;
   endRunning: () => Promise<EndRunningRecord | null>;

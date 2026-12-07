@@ -4,10 +4,9 @@
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../../../services/queryClient';
-import type { AddShoeDto, PatchShoeDto, Shoe } from '../models';
+import type { AddShoeDto, PatchShoeDto, Shoe } from '../models/Shoe';
 import { shoeService } from './shoeService';
 import type { CursorResult } from '~/shared/utils/dto/CursorResult';
-
 
 /**
  * 신발 무한 스크롤
@@ -17,7 +16,7 @@ export const useInfiniteShoes = (
     isEnabled?: boolean | undefined;
     size?: number | undefined;
   },
-  options?: { enabled?: boolean | undefined } | undefined
+  options?: { enabled?: boolean | undefined } | undefined,
 ) => {
   return useInfiniteQuery<CursorResult<Shoe>>({
     queryKey: queryKeys.shoe.list(params),
@@ -28,7 +27,8 @@ export const useInfiniteShoes = (
         size: params.size || 10,
       }),
     initialPageParam: undefined as number | undefined,
-    getNextPageParam: (lastPage: CursorResult<Shoe>) => (lastPage.hasNext ? lastPage.cursor : undefined),
+    getNextPageParam: (lastPage: CursorResult<Shoe>) =>
+      lastPage.hasNext ? lastPage.cursor : undefined,
     ...(options?.enabled !== undefined && { enabled: options.enabled }),
   });
 };
@@ -38,15 +38,14 @@ export const useInfiniteShoes = (
  */
 export const useGetAllShoes = (
   params?: { isEnabled?: boolean | undefined } | undefined,
-  options?: { enabled?: boolean | undefined } | undefined
+  options?: { enabled?: boolean | undefined } | undefined,
 ) => {
   return useQuery<Shoe[]>({
     queryKey: queryKeys.shoe.allShoes(params?.isEnabled),
-    queryFn: () => shoeService.getAllShoes(params),
+    queryFn: ({ signal }) => shoeService.getAllShoes(params, signal),
     ...(options?.enabled !== undefined && { enabled: options.enabled }),
   });
 };
-
 
 /**
  * 신발 추가
@@ -78,7 +77,6 @@ export const usePatchShoe = () => {
     },
   });
 };
-
 
 /**
  * 메인 신발 설정

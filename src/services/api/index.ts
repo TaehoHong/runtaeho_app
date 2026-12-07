@@ -3,7 +3,7 @@
  * 모든 API 관련 모듈을 여기서 export
  */
 
-import { TokenRefreshInterceptor } from '../../shared/services/TokenRefreshInterceptor';
+import { TokenRefreshInterceptor } from '../TokenRefreshInterceptor';
 import './interceptors';
 
 export { apiClient, apiUtils } from './client';

@@ -1,3 +1,4 @@
+import { RunningStartError } from '../../models/RunningStartError';
 import { toSegmentPayload } from '../../services/segmentPayload';
 /**
  * useRunningLifecycle Hook
@@ -18,9 +19,9 @@ import { getSessionSnapshot, isSessionCurrent, useAuthStore, type SessionSnapsho
 import { SessionSupersededError } from '~/utils/storage/errors';
 import { getRunningRejectionCode } from '../../services/runningRejection';
 import { RunningClock } from '../../models/RunningClock';
-import type { RunningRecord, EndRunningRecord } from '../../models';
-import { updateRunningRecord } from '../../models';
-import { useStartRunning, useEndRunning, useUpdateRunningRecord } from '../../services';
+import type { EndRunningRecord } from '../../models/EndRunningRecord';
+import { updateRunningRecord, type RunningRecord } from '../../models/RunningRecord';
+import { useStartRunning, useEndRunning, useUpdateRunningRecord } from '../../services/runningQueries';
 import { runningService } from '../../services/runningService';
 import { pedometerService, type PedometerData } from '../../services/sensors/PedometerService';
 import { offlineStorageService } from '../../services/OfflineStorageService';
@@ -56,6 +57,7 @@ export const useRunningLifecycle = ({
 
   // State
   const [currentRecord, setCurrentRecord] = useState<RunningRecord | null>(null);
+  const [wasRunTooShort, setWasRunTooShort] = useState(false);
   const [startTime, setStartTime] = useState<number | null>(null);
   const [pausedDuration, setPausedDuration] = useState<number>(0);
   const clockRef = useRef(new RunningClock());
@@ -84,17 +86,24 @@ export const useRunningLifecycle = ({
   /**
    * 러닝 시작
    */
-  const performStart = useCallback(async (session: SessionSnapshot, generation: number): Promise<RunningRecord> => {
+  const performStart = useCallback(async (
+    session: SessionSnapshot,
+    generation: number,
+    isRequested: (() => boolean) | undefined,
+  ): Promise<RunningRecord> => {
     const checkCurrent = () => {
       if (generation !== generationRef.current || !isSessionCurrent(session)) throw new SessionSupersededError();
     };
     try {
       checkCurrent();
+      if (isRequested && !isRequested()) throw new RunningStartError('cancelled', 'Running start cancelled');
       const permissionCheck = await permissionManager.checkRequiredPermissions();
       checkCurrent();
+      if (isRequested && !isRequested()) throw new RunningStartError('cancelled', 'Running start cancelled');
       if (!permissionCheck.canStartRunning) {
-        throw new Error(
-          permissionManager.getMissingPermissionsMessage(permissionCheck) || 'Required permissions missing'
+        throw new RunningStartError(
+          'permission',
+          permissionManager.getMissingPermissionsMessage(permissionCheck) || 'Required permissions missing',
         );
       }
 
@@ -102,6 +111,7 @@ export const useRunningLifecycle = ({
       checkCurrent();
       finalRecordRef.current = null;
       endTimeRef.current = null;
+      setWasRunTooShort(false);
       setCurrentRecord(record);
       const startedAt = Date.now();
       clockRef.current.start(startedAt);
@@ -136,6 +146,7 @@ export const useRunningLifecycle = ({
       return record;
     } catch (error) {
       checkCurrent();
+      if (error instanceof RunningStartError && error.reason === 'cancelled') throw error;
       console.error('[useRunningLifecycle] Failed to start running:', error);
 
       resetGpsTracking();
@@ -157,14 +168,14 @@ export const useRunningLifecycle = ({
     setRunningState,
   ]);
 
-  const startRunning = useCallback((): Promise<RunningRecord> => {
+  const startRunning = useCallback((isRequested?: () => boolean): Promise<RunningRecord> => {
     if (startOperationRef.current) return startOperationRef.current;
     if (currentRecord && runningState !== RunningState.Stopped) return Promise.resolve(currentRecord);
     setIsStarting(true);
     const session = getSessionSnapshot();
     sessionRef.current = session;
     const generation = generationRef.current;
-    const operation = Promise.resolve().then(() => performStart(session, generation)).finally(() => {
+    const operation = Promise.resolve().then(() => performStart(session, generation, isRequested)).finally(() => {
       if (startOperationRef.current === operation) {
         startOperationRef.current = null;
         setIsStarting(false);
@@ -205,7 +216,7 @@ export const useRunningLifecycle = ({
    * 러닝 재개
    */
   const resumeRunning = useCallback(() => {
-    if (endOperationRef.current || endTimeRef.current !== null || currentRecord?.endTimestamp !== undefined) return;
+    if (endOperationRef.current || endTimeRef.current !== null || currentRecord?.endTimestamp !== undefined) return false;
     const pauseStartedAt = pauseStartTimeRef.current;
     if (pauseStartedAt !== null) {
       const now = Date.now();
@@ -220,6 +231,7 @@ export const useRunningLifecycle = ({
     resumeGpsTracking();
     setRunningState(RunningState.Running);
     console.log('[useRunningLifecycle] Running resumed');
+    return true;
   }, [currentRecord, resumeGpsTracking, setRunningState]);
 
   /**
@@ -286,6 +298,7 @@ export const useRunningLifecycle = ({
 
         // 4. 10m 미만이면 API 호출 없이 완료 화면으로 전환
         if (finalDistance < 10) {
+          setWasRunTooShort(true);
           console.log('[useRunningLifecycle] 거리 10m 미만, API 호출 스킵');
           setRunningState(RunningState.Finished);
           await backgroundTaskService.clearBackgroundData().catch(() => {
@@ -443,6 +456,7 @@ export const useRunningLifecycle = ({
     setIsStarting(false);
     setIsEnding(false);
     setRunningState(RunningState.Stopped);
+    setWasRunTooShort(false);
     setCurrentRecord(null);
     setStartTime(null);
     clockRef.current.reset();
@@ -486,6 +500,7 @@ export const useRunningLifecycle = ({
     // State
     runningState,
     currentRecord,
+    wasRunTooShort,
     startTime,
     pausedDuration,
     getActiveElapsedMs,

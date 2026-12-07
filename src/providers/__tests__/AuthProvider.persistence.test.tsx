@@ -24,7 +24,7 @@ jest.mock('~/features/auth/strategies/AuthStrategyFactory', () => ({
   AuthStrategyFactory: { getStrategy: jest.fn() },
 }));
 jest.mock('~/config/sentry', () => ({ setUserContext: jest.fn() }));
-jest.mock('~/shared/services/AppResetService', () => ({ waitForLogout: jest.fn().mockResolvedValue(undefined) }));
+jest.mock('~/services/AppResetService', () => ({ waitForLogout: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('~/features/watchSync/useWatchSync', () => ({ useWatchSync: jest.fn() }));
 const mockSyncOfflineData = jest.fn();
 jest.mock('~/features/running/hooks/useOfflineSync', () => ({

@@ -157,6 +157,70 @@ describe('useRunningLiveStatus', () => {
     expect(mockService.clearPendingCommand).toHaveBeenCalledWith('command-1');
   });
 
+  it.each(['phone', 'lock screen'] as const)(
+    'does not publish or persist a rejected resume from the %s',
+    async (source) => {
+      const props = buildProps({
+        runningState: RunningState.Paused,
+        currentRecord: { ...createRecord(), endTimestamp: 1735689720 },
+        resumeRunning: jest.fn().mockReturnValue(false),
+      });
+      const { result } = renderHook(() => useRunningLiveStatus(props));
+      await act(async () => undefined);
+      mockService.updateLiveStatus.mockClear();
+      mockService.persistSession.mockClear();
+
+      await act(async () => {
+        if (source === 'phone') {
+          result.current.resumeRunning();
+        } else {
+          await result.current.drainPendingCommand({
+            id: 'retry-resume',
+            action: 'resume',
+            createdAtMs: 1000,
+          });
+        }
+      });
+
+      expect(props.resumeRunning).toHaveBeenCalledTimes(1);
+      expect(mockService.updateLiveStatus).not.toHaveBeenCalled();
+      expect(mockService.persistSession).not.toHaveBeenCalled();
+      if (source === 'lock screen') {
+        expect(mockService.clearPendingCommand).toHaveBeenCalledWith('retry-resume');
+      }
+    },
+  );
+
+  it('publishes and persists a successful lock screen resume', async () => {
+    const { result } = renderHook(() =>
+      useRunningLiveStatus(
+        buildProps({
+          runningState: RunningState.Paused,
+          currentRecord: createRecord(),
+          resumeRunning: jest.fn().mockReturnValue(true),
+        }),
+      ),
+    );
+    await act(async () => undefined);
+    mockService.updateLiveStatus.mockClear();
+    mockService.persistSession.mockClear();
+
+    await act(async () => {
+      await result.current.drainPendingCommand({
+        id: 'resume-success',
+        action: 'resume',
+        createdAtMs: 1000,
+      });
+    });
+
+    expect(mockService.updateLiveStatus).toHaveBeenCalledWith(
+      expect.objectContaining({ state: 'running' }),
+    );
+    expect(mockService.persistSession).toHaveBeenCalledWith(
+      expect.objectContaining({ state: 'running' }),
+    );
+  });
+
   it('uses a persisted session when stop is drained after currentRecord is lost', async () => {
     const restoredRecord = createRecord(77);
     mockService.loadSession.mockResolvedValue({

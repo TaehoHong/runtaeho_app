@@ -17,7 +17,7 @@ import { HAIR_COLORS } from '../models/avatarConstants';
 jest.mock('~/features/unity/services/UnityService', () => ({
   unityService: { syncAvatar: jest.fn().mockResolvedValue(undefined) },
 }));
-jest.mock('~/shared/services/TokenRefreshInterceptor', () => ({
+jest.mock('~/services/TokenRefreshInterceptor', () => ({
   tokenRefreshInterceptor: {
     validateAndRefreshIfNeeded: jest.fn().mockResolvedValue(undefined),
     handleResponseError: (error: unknown) => Promise.reject(error),

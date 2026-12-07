@@ -2,8 +2,9 @@ import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { useAuth } from '~/features/auth/hooks/useAuth';
-import { useAuthStore, waitForAuthHydration } from '~/features/auth/stores/authStore';
+import { useAuthStore } from '~/features/auth/stores/authStore';
 import { UI_QA_ENABLED } from '~/qa/config';
+import { waitForAuthSessionHydration } from '~/services/authSessionHydration';
 import { Text } from '~/shared/components/typography';
 
 /** Local QA entry: runtaeho-dev://qa?scenario=populated . No production login path. */
@@ -17,7 +18,7 @@ export default function QaEntry() {
     void (async () => {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const fixture = require('~/qa/fixtures') as typeof import('~/qa/fixtures');
-      await waitForAuthHydration();
+      await waitForAuthSessionHydration();
       if (!active) return;
       fixture.configureQaScenario(scenario);
       if (scenario === 'guest') { await logout(); router.replace('/auth/login'); return; }

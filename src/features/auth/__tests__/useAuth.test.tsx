@@ -27,7 +27,7 @@ jest.mock('~/config/sentry', () => ({
   setUserContext: jest.fn(),
 }));
 
-jest.mock('~/shared/services/AppResetService', () => ({
+jest.mock('~/services/AppResetService', () => ({
   resetAllAppData: jest.fn(),
   waitForLogout: jest.fn().mockResolvedValue(undefined),
 }));

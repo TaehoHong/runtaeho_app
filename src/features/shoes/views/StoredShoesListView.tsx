@@ -3,7 +3,6 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
-  Modal,
   RefreshControl,
   StyleSheet,
   TouchableOpacity,
@@ -14,10 +13,12 @@ import { SwipeListView } from 'react-native-swipe-list-view';
 import { TopScreenSafeAreaView } from '~/shared/components';
 import { Text } from '~/shared/components/typography';
 import { Icon } from '~/shared/components/ui';
-import { GREY, PRIMARY, RED } from '~/shared/styles';
+import { GREY, RED } from '~/shared/styles';
 import { RunningStatusFormat } from '~/shared/utils/formatters';
-import type { ShoeViewModel } from '../models';
-import { useShoeViewModel } from '../viewmodels';
+import type { ShoeViewModel } from '../models/Shoe';
+import { useShoeActionConfirmation } from '../hooks/useShoeActionConfirmation';
+import { useShoeViewModel } from '../hooks/useShoeViewModel';
+import { StoredShoeActionDialog, type StoredShoeConfirmation } from './StoredShoeActionDialog';
 
 /**
  * 신발 보관함 화면
@@ -28,21 +29,14 @@ interface StoredShoesListViewProps {
 
 export const StoredShoesListView: React.FC<StoredShoesListViewProps> = ({ onClose }) => {
   useAppLanguage();
-  const {
-    shoeViewModels,
-    isLoading,
-    enableShoe,
-    deleteShoe,
-    refreshShoes,
-  } = useShoeViewModel();
+  const { shoeViewModels, isLoading, enableShoe, deleteShoe, refreshShoes } = useShoeViewModel();
 
   // UI 전용 로컬 상태
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [selectedShoe, setSelectedShoe] = useState<ShoeViewModel | null>(null);
-  const [showTakeOutModal, setShowTakeOutModal] = useState(false);
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
-
-  console.log('📦 [StoredShoesListView] 렌더링, 보관 신발 개수:', shoeViewModels.filter(s => s.isAchieved).length);
+  const { dialog, showConfirmation, cancelConfirmation, confirmShoeAction } =
+    useShoeActionConfirmation<StoredShoeConfirmation>(({ action, shoe }) =>
+      action === 'restore' ? enableShoe(shoe.id) : deleteShoe(shoe.id),
+    );
 
   // 새로고침
   const handleRefresh = async () => {
@@ -51,95 +45,51 @@ export const StoredShoesListView: React.FC<StoredShoesListViewProps> = ({ onClos
     setIsRefreshing(false);
   };
 
-  // 꺼내기 처리 (isEnabled: true)
-  const handleTakeOut = async (shoe: ShoeViewModel) => {
-    setSelectedShoe(shoe);
-    setShowTakeOutModal(true);
-  };
-
-  const confirmTakeOut = async () => {
-    if (!selectedShoe) return;
-
-    try {
-      await enableShoe(selectedShoe.id);
-      setShowTakeOutModal(false);
-      console.log('✅ [StoredShoesListView] 신발 꺼내기 완료:', selectedShoe.displayName);
-    } catch (error) {
-      console.error('❌ [StoredShoesListView] 신발 꺼내기 실패:', error);
-    }
-  };
-
-  // 삭제 처리
-  const handleDelete = async (shoe: ShoeViewModel) => {
-    setSelectedShoe(shoe);
-    setShowDeleteModal(true);
-  };
-
-  const confirmDelete = async () => {
-    if (!selectedShoe) return;
-
-    try {
-      await deleteShoe(selectedShoe.id);
-      setShowDeleteModal(false);
-      console.log('✅ [StoredShoesListView] 신발 삭제 완료:', selectedShoe.displayName);
-    } catch (error) {
-      console.error('❌ [StoredShoesListView] 신발 삭제 실패:', error);
-    }
-  };
-
   // 보관된 신발만 필터링 (isAchieved는 !isEnabled와 동일)
   const storedShoes = shoeViewModels.filter((shoe) => shoe.isAchieved);
 
   return (
     <SafeAreaProvider>
-    <TopScreenSafeAreaView style={styles.container}>
-      {/* 헤더 */}
-      <Header onClose={onClose} />
+      <TopScreenSafeAreaView style={styles.container}>
+        {/* 헤더 */}
+        <Header onClose={onClose} />
 
-      {/* 메인 컨텐츠 */}
-      {isLoading ? (
-        <LoadingState />
-      ) : (
-        <SwipeListView
-          data={storedShoes}
-          keyExtractor={(item) => `stored-shoe-${item.id}`}
-          renderItem={({ item }) => <ShoeCard shoe={item} />}
-          renderHiddenItem={({ item }) => (
-            <HiddenActionButtons
-              onTakeOut={() => handleTakeOut(item)}
-              onDelete={() => handleDelete(item)}
-            />
-          )}
-          ListEmptyComponent={<EmptyState />}
-          refreshControl={
-            <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />
-          }
-          contentContainerStyle={
-            storedShoes.length === 0 ? styles.emptyListContent : styles.listContent
-          }
-          showsVerticalScrollIndicator={false}
-          rightOpenValue={-120} // 버튼 2개(57*2) + 간격 1개(6) = 120
-          disableRightSwipe
-          closeOnRowPress
-          closeOnScroll
+        {/* 메인 컨텐츠 */}
+        {isLoading ? (
+          <LoadingState />
+        ) : (
+          <SwipeListView
+            data={storedShoes}
+            keyExtractor={(item) => `stored-shoe-${item.id}`}
+            renderItem={({ item }) => <ShoeCard shoe={item} />}
+            renderHiddenItem={({ item }) => (
+              <HiddenActionButtons
+                shoeName={item.displayName}
+                onTakeOut={() => showConfirmation({ action: 'restore', shoe: item })}
+                onDelete={() => showConfirmation({ action: 'delete', shoe: item })}
+              />
+            )}
+            ListEmptyComponent={<EmptyState />}
+            refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />}
+            contentContainerStyle={
+              storedShoes.length === 0 ? styles.emptyListContent : styles.listContent
+            }
+            showsVerticalScrollIndicator={false}
+            rightOpenValue={-120} // 버튼 2개(57*2) + 간격 1개(6) = 120
+            disableRightSwipe
+            closeOnRowPress
+            closeOnScroll
+          />
+        )}
+
+        <StoredShoeActionDialog
+          confirmation={dialog?.confirmation ?? null}
+          visible={dialog !== null && dialog.status !== 'hidden'}
+          isConfirming={dialog?.status === 'confirming'}
+          onConfirm={confirmShoeAction}
+          onCancel={cancelConfirmation}
         />
-      )}
-
-      {/* 모달들 */}
-      <TakeOutConfirmModal
-        visible={showTakeOutModal}
-        shoeName={selectedShoe?.displayName || ''}
-        onConfirm={confirmTakeOut}
-        onCancel={() => setShowTakeOutModal(false)}
-      />
-
-      <DeleteConfirmModal
-        visible={showDeleteModal}
-        shoeName={selectedShoe?.displayName || ''}
-        onConfirm={confirmDelete}
-        onCancel={() => setShowDeleteModal(false)}
-      />
-    </TopScreenSafeAreaView>
+      </TopScreenSafeAreaView>
     </SafeAreaProvider>
   );
 };
@@ -159,13 +109,18 @@ const Header: React.FC<HeaderProps> = ({ onClose }) => {
   return (
     <View style={styles.header}>
       {onClose ? (
-        <TouchableOpacity onPress={onClose} style={styles.backButton}>
+        <TouchableOpacity
+          onPress={onClose}
+          style={styles.backButton}
+          accessibilityRole="button"
+          accessibilityLabel={t('뒤로 가기')}
+        >
           <Ionicons name="chevron-back" size={24} color={GREY[900]} />
         </TouchableOpacity>
       ) : (
         <View style={styles.backButton} />
       )}
-      <Text style={styles.headerTitle}>{t("신발 보관함")}</Text>
+      <Text style={styles.headerTitle}>{t('신발 보관함')}</Text>
       <View style={styles.placeholder} />
     </View>
   );
@@ -188,7 +143,7 @@ const ShoeCard: React.FC<ShoeCardProps> = ({ shoe }) => {
       <View style={styles.shoeItemInfo}>
         <Text style={styles.shoeItemName}>{shoe.displayName}</Text>
         <View style={styles.shoeItemDistance}>
-          <Text style={styles.shoeItemDistanceLabel}>{t("누적 거리")}</Text>
+          <Text style={styles.shoeItemDistanceLabel}>{t('누적 거리')}</Text>
           <Text style={styles.shoeItemDistanceValue}>
             {RunningStatusFormat.distance(shoe.totalDistance, { fractionDigits: 1 })}
           </Text>
@@ -203,22 +158,34 @@ const ShoeCard: React.FC<ShoeCardProps> = ({ shoe }) => {
  * Figma: 좌측 스와이프 시 삭제(빨강) + 꺼내기(회색) 버튼
  */
 interface HiddenActionButtonsProps {
+  shoeName: string;
   onTakeOut: () => void;
   onDelete: () => void;
 }
 
 const HiddenActionButtons: React.FC<HiddenActionButtonsProps> = ({
+  shoeName,
   onTakeOut,
   onDelete,
 }) => {
-  useAppLanguage();
+  const t = useAppTranslation();
   return (
     <View style={styles.hiddenActionsContainer}>
-      <TouchableOpacity style={styles.actionButtonDelete} onPress={onDelete}>
+      <TouchableOpacity
+        style={styles.actionButtonDelete}
+        onPress={onDelete}
+        accessibilityRole="button"
+        accessibilityLabel={t('{{shoeName}} 삭제', { shoeName })}
+      >
         <Icon name="treshcan" size={24} />
       </TouchableOpacity>
 
-      <TouchableOpacity style={styles.actionButtonTakeOut} onPress={onTakeOut}>
+      <TouchableOpacity
+        style={styles.actionButtonTakeOut}
+        onPress={onTakeOut}
+        accessibilityRole="button"
+        accessibilityLabel={t('{{shoeName}} 보관함에서 꺼내기', { shoeName })}
+      >
         <Icon name="unpack" size={24} />
       </TouchableOpacity>
     </View>
@@ -232,7 +199,11 @@ const EmptyState: React.FC = () => {
   const t = useAppTranslation();
   return (
     <View style={styles.emptyState}>
-      <Text style={styles.emptyStateText}>{t("보관된 신발이 없어요.")}{'\n'}{t("신발을 보관하면 여기에 표시됩니다!")}</Text>
+      <Text style={styles.emptyStateText}>
+        {t('보관된 신발이 없어요.')}
+        {'\n'}
+        {t('신발을 보관하면 여기에 표시됩니다!')}
+      </Text>
     </View>
   );
 };
@@ -246,101 +217,6 @@ const LoadingState: React.FC = () => {
     <View style={styles.loadingState}>
       <ActivityIndicator size="large" color={GREY[800]} />
     </View>
-  );
-};
-
-/**
- * 꺼내기 확인 모달
- */
-interface TakeOutConfirmModalProps {
-  visible: boolean;
-  shoeName: string;
-  onConfirm: () => void;
-  onCancel: () => void;
-}
-
-const TakeOutConfirmModal: React.FC<TakeOutConfirmModalProps> = ({
-  visible,
-  shoeName,
-  onConfirm,
-  onCancel,
-}) => {
-  const t = useAppTranslation();
-  return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onCancel}
-    >
-      <View style={styles.modalOverlay}>
-        <View style={styles.modalContainer}>
-          <Text style={styles.modalMessage}>
-            {shoeName}{t(" 를")}{'\n'}{t("신발 보관함에서 꺼내시겠어요?")}</Text>
-          <View style={styles.modalButtons}>
-            <TouchableOpacity
-              style={[styles.modalButton, styles.modalButtonCancel]}
-              onPress={onCancel}
-            >
-              <Text style={styles.modalButtonCancelText}>{t("취소")}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.modalButton, styles.modalButtonConfirm]}
-              onPress={onConfirm}
-            >
-              <Text style={styles.modalButtonText}>{t("확인")}</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </View>
-    </Modal>
-  );
-};
-
-/**
- * 삭제 확인 모달
- */
-interface DeleteConfirmModalProps {
-  visible: boolean;
-  shoeName: string;
-  onConfirm: () => void;
-  onCancel: () => void;
-}
-
-const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
-  visible,
-  shoeName,
-  onConfirm,
-  onCancel,
-}) => {
-  const t = useAppTranslation();
-  return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onCancel}
-    >
-      <View style={styles.modalOverlay}>
-        <View style={styles.modalContainer}>
-          <Text style={styles.modalMessage}>{t("신발을 삭제하면 복구할 수 없어요!")}{'\n'}{t("해당 신발을 영구 삭제 하시겠어요?")}</Text>
-          <View style={styles.modalButtons}>
-            <TouchableOpacity
-              style={[styles.modalButton, styles.modalButtonCancel]}
-              onPress={onCancel}
-            >
-              <Text style={styles.modalButtonCancelText}>{t("취소")}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.modalButton, styles.modalButtonDelete]}
-              onPress={onConfirm}
-            >
-              <Text style={styles.modalButtonText}>{t("삭제")}</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </View>
-    </Modal>
   );
 };
 
@@ -491,62 +367,5 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-  },
-
-  // ===== 모달 =====
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  modalContainer: {
-    backgroundColor: GREY.WHITE,
-    borderRadius: 16,
-    padding: 20,
-    marginHorizontal: 26,
-    width: 324,
-    gap: 16,
-  },
-  modalMessage: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: GREY[900],
-    fontFamily: 'Pretendard',
-    textAlign: 'center',
-    lineHeight: 24,
-    paddingVertical: 12,
-  },
-  modalButtons: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  modalButton: {
-    flex: 1,
-    alignItems: 'center',
-    borderRadius: 8,
-    justifyContent: 'center',
-    paddingVertical: 14,
-  },
-  modalButtonCancel: {
-    backgroundColor: GREY[50],
-  },
-  modalButtonConfirm: {
-    backgroundColor: PRIMARY[600],
-  },
-  modalButtonDelete: {
-    backgroundColor: RED[400],
-  },
-  modalButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: GREY.WHITE,
-    fontFamily: 'Pretendard',
-  },
-  modalButtonCancelText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: GREY[800],
-    fontFamily: 'Pretendard',
   },
 });

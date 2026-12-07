@@ -129,6 +129,8 @@ function RootLayout() {
                       name="league"
                       options={{
                         headerShown: false,
+                        // The parent stack can also dismiss the league navigator.
+                        gestureEnabled: false,
                         contentStyle: { backgroundColor: 'transparent' },
                       }}
                     />

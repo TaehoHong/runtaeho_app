@@ -1,13 +1,13 @@
 import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
 import { apiClient } from '../client';
 import { reportError } from '~/config/sentry';
-import { tokenRefreshInterceptor } from '~/shared/services/TokenRefreshInterceptor';
+import { tokenRefreshInterceptor } from '~/services/TokenRefreshInterceptor';
 import { useAuthStore } from '~/features/auth/stores/authStore';
 import { ErrorService } from '~/shared/services/ErrorService';
 
 jest.mock('~/config/sentry', () => ({ reportError: jest.fn(), addBreadcrumb: jest.fn() }));
 jest.mock('~/utils/storage', () => ({ tokenStorage: {} }));
-jest.mock('~/shared/services/AppResetService', () => ({ resetAllAppData: jest.fn() }));
+jest.mock('~/services/AppResetService', () => ({ resetAllAppData: jest.fn() }));
 
 beforeEach(() => {
   jest.clearAllMocks();

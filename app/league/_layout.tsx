@@ -7,8 +7,15 @@ import { Stack } from 'expo-router/stack';
 export default function LeagueLayout() {
   return (
     <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="result" />
-      <Stack.Screen name="result-detail" options={{ animation: 'none', contentStyle: { backgroundColor: 'transparent' } }} />
+      <Stack.Screen name="result" options={{ gestureEnabled: false }} />
+      <Stack.Screen
+        name="result-detail"
+        options={{
+          gestureEnabled: false,
+          animation: 'none',
+          contentStyle: { backgroundColor: 'transparent' },
+        }}
+      />
     </Stack>
   );
 }

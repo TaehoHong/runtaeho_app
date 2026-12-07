@@ -1,6 +1,6 @@
 import React, { useEffect, type ReactNode, useCallback, useRef } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
-import { useAppStore, ViewState } from '~/stores';
+import { useAppStore, ViewState } from '~/stores/app/appStore';
 import { useAuthStore, getSessionSnapshot, isSessionCurrent, type SessionSnapshot } from '~/features/auth/stores/authStore';
 import { useUserStore } from '~/stores/user/userStore';
 import { pointService } from '~/features/point/services/pointService';

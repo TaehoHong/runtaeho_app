@@ -1,7 +1,8 @@
 import { t, useAppLanguage } from '~/i18n';
 import { useState, useRef } from 'react';
-import { useAuthStore, isLoginAttemptCurrent, waitForAuthHydration } from '../stores/authStore';
-import { waitForLogout } from '~/shared/services/AppResetService';
+import { useAuthStore, isLoginAttemptCurrent } from '../stores/authStore';
+import { waitForLogout } from '~/services/AppResetService';
+import { waitForAuthSessionHydration } from '~/services/authSessionHydration';
 import { SessionSupersededError } from '~/utils/storage/errors';
 import { Alert } from 'react-native';
 import { AuthMessages } from '../constants/AuthMessages';
@@ -86,7 +87,7 @@ export const useAuthSignIn = () => {
 
     try {
       await waitForLogout();
-      await waitForAuthHydration();
+      await waitForAuthSessionHydration();
       const attempt = useAuthStore.getState().beginLoginAttempt();
       // 1. Strategy 패턴으로 OAuth 인증 코드 획득
       const strategy = AuthStrategyFactory.getStrategy(provider);

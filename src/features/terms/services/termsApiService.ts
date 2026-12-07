@@ -7,7 +7,7 @@ import type {
   TermsResponse,
   TermsAgreementRequests,
 } from '../models/types';
-import { API_ENDPOINTS } from '~/services/api';
+import { API_ENDPOINTS } from '~/services/api/config';
 
 class TermsApiService {
   /**

@@ -1,0 +1,208 @@
+import { useAppTranslation } from '~/i18n';
+import { useCallback, useState } from 'react';
+import {
+  ActivityIndicator,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { Period, PeriodDirection } from '../../models/types';
+import { calculateNextReferenceDate } from '../../models/dateHelpers';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useStatisticsViewModel } from '../../viewmodels/StatisticViewModel';
+import { DateFilterTabs } from '../../views/components/DateFilterTabs';
+import { SwipeablePeriodChart } from '../../views/components/SwipeablePeriodChart';
+import { RunningRecordList } from '../../views/components/RunningRecordList';
+import { StatisticsSummaryCard } from '../../views/components/StatisticsSummaryCard';
+import { StatisticsErrorBoundary } from '../../views/components/StatisticsErrorBoundary';
+import { PRIMARY, GREY } from '~/shared/styles';
+import { getMainTabBarScrollContentPaddingBottom } from '~/shared/utils/safeAreaPolicy';
+import { useStatisticsRefresh } from './useStatisticsRefresh';
+
+export function StatisticsScreen() {
+  const t = useAppTranslation();
+  const [selectedPeriod, setSelectedPeriod] = useState<Period>(Period.MONTH);
+  const [referenceDate, setReferenceDate] = useState<Date>(new Date());
+  const [isTrendComparisonEnabled, setIsTrendComparisonEnabled] = useState(true);
+  const insets = useSafeAreaInsets();
+  const { fontScale } = useWindowDimensions();
+
+  const {
+    summary,
+    chartData,
+    isLoading,
+    isInitialLoading,
+    isBackgroundFetching,
+    hasError,
+    hasValidData,
+    error,
+    handleRefresh,
+    currentPeriodRange,
+    // 프리페치 데이터
+    prevChartData,
+    nextChartData,
+    prevReferenceDate,
+    nextReferenceDate,
+    prevIsEmpty,
+    nextIsEmpty,
+  } = useStatisticsViewModel(selectedPeriod, referenceDate);
+
+  const { isManualRefreshing, handleManualRefresh } = useStatisticsRefresh(handleRefresh);
+
+  // 기간 변경 핸들러 - period가 변경되면 referenceDate를 오늘로 리셋
+  const onPeriodChange = (period: Period) => {
+    setSelectedPeriod(period);
+    setReferenceDate(new Date()); // 탭 전환 시 오늘로 리셋
+  };
+
+  // 스와이프 기간 변경 핸들러
+  const handleSwipePeriodChange = useCallback(
+    (direction: PeriodDirection) => {
+      setReferenceDate((prev) => calculateNextReferenceDate(prev, selectedPeriod, direction));
+    },
+    [selectedPeriod],
+  );
+
+  // 데이터 상태 계산
+  const isEmpty = !hasValidData;
+
+  // 컨텐츠 렌더링 함수
+  const renderContent = () => {
+    // 로딩 상태 (초기 로딩)
+    if (isLoading && !hasValidData) {
+      return (
+        <View style={styles.centerContainer}>
+          <ActivityIndicator size="large" color={PRIMARY[600]} />
+          <Text style={styles.loadingText}>{t('통계를 불러오는 중...')}</Text>
+        </View>
+      );
+    }
+
+    // 에러 상태 (초기 로딩 실패)
+    if (hasError && !hasValidData) {
+      return (
+        <View style={styles.centerContainer}>
+          <Text style={styles.errorText}>{t('데이터를 불러올 수 없습니다')}</Text>
+          <Text style={styles.errorSubText}>{error?.message || t('네트워크를 확인해주세요')}</Text>
+        </View>
+      );
+    }
+
+    // 정상 데이터 또는 Empty 상태
+    return (
+      <>
+        {/* 상단: 날짜 필터 탭 */}
+        <DateFilterTabs selected={selectedPeriod} onSelect={onPeriodChange} />
+
+        {/* 선택 기간 총 거리 요약 */}
+        {isEmpty ? (
+          <StatisticsSummaryCard runCount={0} totalDistance={0} averagePace={0} />
+        ) : (
+          summary && (
+            <StatisticsSummaryCard
+              runCount={summary.runCount}
+              totalDistance={summary.totalDistance}
+              averagePace={summary.averagePace || 0}
+            />
+          )
+        )}
+
+        {/* 기간별 차트 (스와이프 가능) */}
+        <SwipeablePeriodChart
+          data={isEmpty ? [] : chartData}
+          comparisonData={prevChartData}
+          period={selectedPeriod}
+          isEmpty={isEmpty}
+          referenceDate={referenceDate}
+          onSwipePeriodChange={handleSwipePeriodChange}
+          isInitialLoading={isInitialLoading}
+          isBackgroundFetching={isBackgroundFetching}
+          isTrendComparisonEnabled={isTrendComparisonEnabled}
+          onTrendComparisonToggle={setIsTrendComparisonEnabled}
+          // 프리페치 데이터 전달
+          prevData={prevChartData}
+          prevReferenceDate={prevReferenceDate}
+          prevIsEmpty={prevIsEmpty}
+          nextData={nextChartData}
+          nextReferenceDate={nextReferenceDate}
+          nextIsEmpty={nextIsEmpty}
+        />
+
+        {/* Empty State 또는 러닝 기록 리스트 */}
+        <RunningRecordList
+          startDate={currentPeriodRange.startDate}
+          endDate={currentPeriodRange.endDate}
+          emptyMessage={t('선택한 기간에 러닝 기록이 없어요.')}
+        />
+      </>
+    );
+  };
+
+  return (
+    <View style={styles.screen} testID="statistics-screen">
+      <StatisticsErrorBoundary onRetry={handleRefresh}>
+        <SafeAreaView style={styles.safeArea}>
+          <ScrollView
+            style={styles.container}
+            contentContainerStyle={[
+              styles.scrollContent,
+              { paddingBottom: getMainTabBarScrollContentPaddingBottom(insets.bottom, fontScale) },
+            ]}
+            refreshControl={
+              <RefreshControl refreshing={isManualRefreshing} onRefresh={handleManualRefresh} />
+            }
+          >
+            {renderContent()}
+          </ScrollView>
+        </SafeAreaView>
+      </StatisticsErrorBoundary>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+  },
+  safeArea: {
+    flex: 1,
+    backgroundColor: GREY[50],
+  },
+  container: {
+    flex: 1,
+    backgroundColor: GREY[50],
+  },
+  scrollContent: {
+    flexGrow: 1,
+  },
+  centerContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: GREY[50],
+    padding: 20,
+    minHeight: 400,
+  },
+  loadingText: {
+    marginTop: 16,
+    fontSize: 16,
+    fontWeight: '500',
+    color: GREY[500],
+  },
+  errorText: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: GREY[900],
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  errorSubText: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: GREY[500],
+    textAlign: 'center',
+  },
+});

@@ -1,7 +1,6 @@
 import React from 'react';
 import { screen } from '@testing-library/react-native';
-import { RunningActiveView } from '~/features/running/views/running-active';
-import { RunningPausedView } from '~/features/running/views/running-paused';
+import { RunningTrackingPanel } from '~/features/running/screens/running/RunningTrackingPanel';
 import { renderWithProviders } from '~/test-utils/renderWithProviders';
 
 const mockUseBottomActionOffset = jest.fn();
@@ -13,7 +12,7 @@ jest.mock('~/shared/hooks', () => ({
   useBottomActionOffset: (baseOffset: number) => mockUseBottomActionOffset(baseOffset),
 }));
 
-jest.mock('~/features/running/contexts', () => ({
+jest.mock('~/features/running/contexts/RunningContext', () => ({
   useRunning: () => ({
     pauseRunning: () => mockPauseRunning(),
     resumeRunning: () => mockResumeRunning(),
@@ -21,15 +20,15 @@ jest.mock('~/features/running/contexts', () => ({
   }),
 }));
 
-jest.mock('~/features/running/views/stats-view', () => {
+jest.mock('~/features/running/screens/running/StatsView', () => {
   const React = require('react');
   const { View } = require('react-native');
   return {
-    StatsView: () => React.createElement(View, { testID: 'mock-stats-view' }),
+    StatsView: ({ paceType }: { paceType: string }) => React.createElement(View, { testID: `stats-${paceType}` }),
   };
 });
 
-jest.mock('~/features/running/views/components/main-distance-card', () => {
+jest.mock('~/features/running/components/MainDistanceCard', () => {
   const React = require('react');
   const { View } = require('react-native');
   return {
@@ -37,7 +36,7 @@ jest.mock('~/features/running/views/components/main-distance-card', () => {
   };
 });
 
-jest.mock('~/features/running/views/components/pause-button', () => {
+jest.mock('~/features/running/screens/running/PauseButton', () => {
   const React = require('react');
   const { View } = require('react-native');
   return {
@@ -45,7 +44,7 @@ jest.mock('~/features/running/views/components/pause-button', () => {
   };
 });
 
-jest.mock('~/features/running/views/components/play-button', () => {
+jest.mock('~/features/running/screens/running/PlayButton', () => {
   const React = require('react');
   const { View } = require('react-native');
   return {
@@ -53,7 +52,7 @@ jest.mock('~/features/running/views/components/play-button', () => {
   };
 });
 
-jest.mock('~/features/running/views/components/stop-button', () => {
+jest.mock('~/features/running/screens/running/StopButton', () => {
   const React = require('react');
   const { View } = require('react-native');
   return {
@@ -70,8 +69,8 @@ describe('Running control panel layout alignment', () => {
   it('aligns container and stats spacing between running and paused states', () => {
     renderWithProviders(
       <>
-        <RunningActiveView />
-        <RunningPausedView />
+        <RunningTrackingPanel phase="active" onStop={jest.fn()} />
+        <RunningTrackingPanel phase="paused" onStop={jest.fn()} />
       </>
     );
 
@@ -89,11 +88,24 @@ describe('Running control panel layout alignment', () => {
     expect(screen.getByTestId('running-paused-stats-section')).toHaveStyle({ marginBottom: 16 });
   });
 
+  it('uses instant pace and pause while running, then average pace and resume when paused', () => {
+    const view = renderWithProviders(<RunningTrackingPanel phase="active" onStop={jest.fn()} />);
+    expect(screen.getByTestId('stats-instant')).toBeOnTheScreen();
+    expect(screen.getByTestId('mock-pause-button')).toBeOnTheScreen();
+    expect(screen.queryByTestId('mock-play-button')).toBeNull();
+
+    view.rerender(<RunningTrackingPanel phase="paused" onStop={jest.fn()} />);
+    expect(screen.getByTestId('stats-average')).toBeOnTheScreen();
+    expect(screen.getByTestId('mock-play-button')).toBeOnTheScreen();
+    expect(screen.queryByTestId('mock-pause-button')).toBeNull();
+    expect(screen.getByTestId('mock-stop-button')).toBeOnTheScreen();
+  });
+
   it('uses absolute button layout and consistent bottom offset policy in both states', () => {
     renderWithProviders(
       <>
-        <RunningActiveView />
-        <RunningPausedView />
+        <RunningTrackingPanel phase="active" onStop={jest.fn()} />
+        <RunningTrackingPanel phase="paused" onStop={jest.fn()} />
       </>
     );
 

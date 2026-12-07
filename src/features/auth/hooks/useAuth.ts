@@ -23,7 +23,7 @@ import { tokenStorage } from '~/utils/storage';
 import { useAuthStore, getSessionSnapshot, isSessionCurrent, isSessionGenerationCurrent, isLoginAttemptCurrent, type LoginAttempt } from '../stores/authStore';
 import { SessionSupersededError } from '~/utils/storage/errors';
 import { setUserContext } from '~/config/sentry';
-import { resetAllAppData, waitForLogout } from '~/shared/services/AppResetService';
+import { resetAllAppData, waitForLogout } from '~/services/AppResetService';
 import { queryClient } from '~/services/queryClient';
 import { pointService } from '~/features/point/services/pointService';
 
@@ -141,7 +141,7 @@ export const useAuth = () => {
       if (tokenUtils.verifyToken(accessToken) === TokenStatus.EXPIRED) {
         // Lazy loading avoids the apiClient / refresh coordinator initialization cycle.
         // eslint-disable-next-line @typescript-eslint/no-require-imports
-        const { tokenRefreshInterceptor } = require('~/shared/services/TokenRefreshInterceptor') as typeof import('~/shared/services/TokenRefreshInterceptor');
+        const { tokenRefreshInterceptor } = require('~/services/TokenRefreshInterceptor') as typeof import('~/services/TokenRefreshInterceptor');
         await tokenRefreshInterceptor.refreshTokens();
       }
       return isSessionGenerationCurrent(generation);

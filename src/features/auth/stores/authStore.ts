@@ -5,15 +5,14 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { tokenStorage } from '~/utils/storage';
-import { useUserStore, userStoreHydration } from '~/stores/user/userStore';
+import { useUserStore } from '~/stores/user/userStore';
 import { createPersistHydration } from '~/utils/storage/PersistHydration';
 
 const authStoreHydration = createPersistHydration<AuthState>('AuthStore');
 
-export const waitForAuthHydration = async (): Promise<boolean> => {
-  const restored = await Promise.all([authStoreHydration.wait(), userStoreHydration.wait()]);
-  return restored.every(Boolean);
-};
+export function waitForAuthStoreHydration(): Promise<boolean> {
+  return authStoreHydration.wait();
+}
 
 /**
  * Authentication State
@@ -289,6 +288,7 @@ export const selectIsLoggedIn = () => useAuthStore.getState().isLoggedIn;
 export const selectAuthLoading = () => useAuthStore.getState().isLoading;
 export const selectAuthError = () => useAuthStore.getState().error;
 
+// Session ownership pairs the auth generation with the current user store identity.
 export const getSessionSnapshot = (): SessionSnapshot => ({
   generation: useAuthStore.getState().sessionGeneration,
   userId: useUserStore.getState().currentUser?.id ?? null,

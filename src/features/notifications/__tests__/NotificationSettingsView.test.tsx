@@ -16,7 +16,7 @@ jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn() }, 
 jest.mock('~/shared/components', () => ({ TopScreenSafeAreaView: require('react-native').View }));
 jest.mock('~/shared/components/typography', () => ({ Text: require('react-native').Text }));
 jest.mock('../services/pushRegistration', () => ({ getPushPermission: jest.fn(), requestPushPermission: jest.fn(), syncPushRegistration: jest.fn(), currentTimezone: () => 'Asia/Seoul' }));
-jest.mock('~/shared/services/TokenRefreshInterceptor', () => ({
+jest.mock('~/services/TokenRefreshInterceptor', () => ({
   tokenRefreshInterceptor: {
     validateAndRefreshIfNeeded: jest.fn().mockResolvedValue(undefined),
     handleResponseError: (error: unknown) => Promise.reject(error),

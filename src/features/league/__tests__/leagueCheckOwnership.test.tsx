@@ -5,11 +5,11 @@ import { useAuthStore } from '~/features/auth/stores/authStore';
 import { createUser } from '~/features/user/models/User';
 import { useUserStore } from '~/stores/user/userStore';
 import { useLeagueCheckStore } from '~/stores/league/leagueCheckStore';
-import { tokenRefreshInterceptor } from '~/shared/services/TokenRefreshInterceptor';
+import { tokenRefreshInterceptor } from '~/services/TokenRefreshInterceptor';
 import { useLeagueCheck } from '../hooks/useLeagueCheck';
 import { LeagueResultStatus, LeagueTierType, type LeagueResult } from '../models';
 
-jest.mock('~/shared/services/AppResetService', () => ({ resetAllAppData: jest.fn() }));
+jest.mock('~/services/AppResetService', () => ({ resetAllAppData: jest.fn() }));
 
 const resultA: LeagueResult = {
   previousTier: LeagueTierType.BRONZE, currentTier: LeagueTierType.SILVER,

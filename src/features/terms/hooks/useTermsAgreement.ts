@@ -5,8 +5,8 @@ import { t, useAppLanguage } from '~/i18n';
 
 import { useState } from 'react';
 import { Alert } from 'react-native';
-import { useTermsStore } from '../stores';
-import { termsApiService } from '../services';
+import { useTermsStore } from '../stores/termsStore';
+import { termsApiService } from '../services/termsApiService';
 import { getSessionSnapshot, isSessionGenerationCurrent } from '~/features/auth/stores/authStore';
 import { SessionSupersededError } from '~/utils/storage/errors';
 import { useAuth } from '~/features/auth/hooks/useAuth';
@@ -69,7 +69,7 @@ export const useTermsAgreement = () => {
       if (!isSessionGenerationCurrent(snapshot.generation)) throw new SessionSupersededError();
       // Lazy loading avoids the apiClient / refresh coordinator initialization cycle.
       // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const { tokenRefreshInterceptor } = require('~/shared/services/TokenRefreshInterceptor') as typeof import('~/shared/services/TokenRefreshInterceptor');
+      const { tokenRefreshInterceptor } = require('~/services/TokenRefreshInterceptor') as typeof import('~/services/TokenRefreshInterceptor');
       const tokenResponse = await tokenRefreshInterceptor.refreshAfterConsent();
       if (!isSessionGenerationCurrent(snapshot.generation)) throw new SessionSupersededError();
 

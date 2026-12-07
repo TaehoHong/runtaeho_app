@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { RunningRecord, RunningRecordItem } from '../models';
+import { buildFinishedRunSummary } from '../models/finishedRunSummary';
+import { confirmFinishedRun } from '../services/confirmFinishedRun';
 import { offlineStorageService } from '../services/OfflineStorageService';
 import { useRunningLifecycle } from '../viewmodels/hooks/useRunningLifecycle';
 import { DEFAULT_RUNNING_STATS, type UseRunningLifecycleProps } from '../viewmodels/hooks/types';
@@ -32,7 +34,7 @@ jest.mock('~/services/PermissionManager', () => ({
   },
 }));
 
-jest.mock('~/features/running/services', () => ({
+jest.mock('~/features/running/services/runningQueries', () => ({
   useStartRunning: () => ({ mutateAsync: mockStartRunning, isPending: false }),
   useEndRunning: () => ({ mutateAsync: mockEndRunning, isPending: false }),
   useUpdateRunningRecord: () => ({ mutateAsync: jest.fn() }),
@@ -508,6 +510,45 @@ describe('useRunningLifecycle offline persistence', () => {
     expect(await offlineStorageService.getPendingSegmentCount()).toBe(0);
     expect(useAppStore.getState().runningState).toBe(RunningState.Finished);
   });
+  it('confirms a 9.6 m run without shoe or league work even though it displays 10 m', async () => {
+    const { result } = renderHook(() =>
+      useRunningLifecycle(
+        createProps({
+          distance: 9.6,
+          stopGpsTracking: async () => ({ distance: 9.6, locations: [] }),
+        }),
+      ),
+    );
+    await startTestRun(result.current.startRunning);
+    await act(async () => {
+      expect(await result.current.endRunning()).toBeNull();
+    });
+
+    const summary = buildFinishedRunSummary({
+      record: result.current.currentRecord,
+      liveDistanceMeters: 9.6,
+      elapsedSec: 120,
+      liveHeartRate: null,
+      nowMs: Date.now(),
+    });
+    expect(summary.distanceMeters).toBe(10);
+    const queueShoe = jest.spyOn(offlineStorageService, 'addPendingShoePatch');
+
+    await expect(
+      confirmFinishedRun({
+        record: result.current.currentRecord,
+        distanceMeters: summary.distanceMeters,
+        wasRunTooShort: result.current.wasRunTooShort,
+        shoeId: 11,
+        session: { generation: 1, userId: 1 },
+      }),
+    ).resolves.toBe('confirmed');
+
+    expect(mockEndRunning).not.toHaveBeenCalled();
+    expect(queueShoe).not.toHaveBeenCalled();
+    expect(mockGetCurrentLeague).not.toHaveBeenCalled();
+  });
+
   it('coalesces two starts before permission checks finish', async () => {
     const { result } = renderHook(() => useRunningLifecycle(createProps()));
     await act(async () => {

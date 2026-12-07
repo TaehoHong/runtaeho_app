@@ -26,7 +26,7 @@ jest.mock('~/features/user/services/userService', () => ({
   userService: { getUserData: jest.fn() },
 }));
 jest.mock('~/config/sentry', () => ({ setUserContext: jest.fn() }));
-jest.mock('~/shared/services/AppResetService', () => ({
+jest.mock('~/services/AppResetService', () => ({
   waitForLogout: jest.fn().mockResolvedValue(undefined),
 }));
 jest.mock('~/features/watchSync/useWatchSync', () => ({ useWatchSync: jest.fn() }));

@@ -1,21 +1,28 @@
 import React from 'react';
 import { act, render } from '@testing-library/react-native';
 import { BackHandler } from 'react-native';
+import { Stack } from 'expo-router/stack';
+import LeagueLayout from '@/league/_layout';
 import LeagueResultScreen from '@/league/result';
 import LeagueResultDetailScreen from '@/league/result-detail';
 
 let mockFocused = true;
-const mockSetOptions = jest.fn();
 const mockHandlers = new Set<() => boolean | null | undefined>();
 jest.mock('expo-router', () => ({
-  useNavigation: () => ({ setOptions: mockSetOptions }),
   useLocalSearchParams: () => ({ resultData: '{}' }),
   useFocusEffect: (effect: React.EffectCallback) => {
     require('react').useEffect(() => mockFocused ? effect() : undefined, [mockFocused, effect]);
   },
 }));
+jest.mock('expo-router/stack', () => ({
+  Stack: Object.assign(
+    ({ children }: React.PropsWithChildren) => children,
+    { Screen: () => null },
+  ),
+}));
 jest.mock('~/features/league/models/parseLeagueResult', () => ({ parseLeagueResult: () => ({ resultStatus: 'MAINTAINED' }) }));
-jest.mock('~/features/league/views', () => ({ LeagueResultView: () => null, LeagueResultDetailView: () => null }));
+jest.mock('~/features/league/views/LeagueResultView', () => ({ LeagueResultView: () => null }));
+jest.mock('~/features/league/views/LeagueResultDetailView', () => ({ LeagueResultDetailView: () => null }));
 
 beforeEach(() => {
   mockFocused = true;
@@ -26,6 +33,20 @@ beforeEach(() => {
   });
 });
 afterEach(() => { jest.restoreAllMocks(); });
+
+it('disables the native back gesture when each result screen is registered', () => {
+  const layout = render(<LeagueLayout />);
+  const screens = layout.UNSAFE_getAllByType(Stack.Screen);
+  const result = screens.find(screen => screen.props.name === 'result');
+  const detail = screens.find(screen => screen.props.name === 'result-detail');
+
+  expect(result?.props.options).toMatchObject({ gestureEnabled: false });
+  expect(detail?.props.options).toMatchObject({
+    gestureEnabled: false,
+    animation: 'none',
+    contentStyle: { backgroundColor: 'transparent' },
+  });
+});
 
 it.each([
   ['result', LeagueResultScreen],

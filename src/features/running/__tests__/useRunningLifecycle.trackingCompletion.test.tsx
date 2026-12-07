@@ -17,7 +17,7 @@ import { useRunningLifecycle } from '../viewmodels/hooks/useRunningLifecycle';
 import { DEFAULT_RUNNING_STATS, type PaceSnapshot } from '../viewmodels/hooks/types';
 
 const mockEndRunning = jest.fn();
-jest.mock('~/features/running/services', () => ({
+jest.mock('~/features/running/services/runningQueries', () => ({
   useStartRunning: () => ({ mutateAsync: async () => ({ id: 404, startTimestamp: 1735689600 }) }),
   useEndRunning: () => ({ mutateAsync: mockEndRunning }),
   useUpdateRunningRecord: () => ({ mutateAsync: jest.fn() }),

@@ -17,17 +17,14 @@ import { pedometerService } from '../services/sensors/PedometerService';
 
 import { useCallback, useEffect, useRef } from 'react';
 import { RunningState } from '~/stores/app/appStore';
-import { formatRunningRecord } from '../models';
+import { formatRunningRecord } from '../models/RunningRecord';
 
-// Import hooks
-import {
-  useRunningStats,
-  useRunningSegments,
-  useGpsTracking,
-  useUnityCharacterControl,
-  useRunningLifecycle,
-  useRunningLiveStatus,
-} from './hooks';
+import { useRunningStats } from './hooks/useRunningStats';
+import { useRunningSegments } from './hooks/useRunningSegments';
+import { useGpsTracking } from './hooks/useGpsTracking';
+import { useUnityCharacterControl } from './hooks/useUnityCharacterControl';
+import { useRunningLifecycle } from './hooks/useRunningLifecycle';
+import { useRunningLiveStatus } from './hooks/useRunningLiveStatus';
 
 /**
  * Running ViewModel Hook
@@ -109,6 +106,7 @@ export const useRunningViewModel = (isUnityReady: boolean = false) => {
   const {
     runningState,
     currentRecord,
+    wasRunTooShort,
     startTime,
     pausedDuration,
     getActiveElapsedMs,
@@ -256,6 +254,7 @@ export const useRunningViewModel = (isUnityReady: boolean = false) => {
     // State
     runningState,
     currentRecord,
+    wasRunTooShort,
     elapsedTime,
     distance,
     locations,

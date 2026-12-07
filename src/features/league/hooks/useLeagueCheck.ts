@@ -8,7 +8,7 @@
  */
 
 import { useCallback } from 'react';
-import { useLeagueCheckStore } from '../../../stores';
+import { useLeagueCheckStore } from '~/stores/league/leagueCheckStore';
 import { leagueService } from '../services/leagueService';
       
 /**

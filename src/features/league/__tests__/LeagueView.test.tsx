@@ -2,7 +2,7 @@ import { routerMock } from '~/test-utils/mocks/native';
 import { LeagueResultStatus, LeagueTierType } from '~/features/league/models';
 import React from 'react';
 import { act, screen } from '@testing-library/react-native';
-import { LeagueView } from '~/features/league/views/LeagueView';
+import LeagueScreen from '@/(tabs)/league';
 import { renderWithProviders } from '~/test-utils/renderWithProviders';
 import { resetAllStores } from '~/test-utils/resetState';
 import { useLeagueCheckStore } from '~/stores/league/leagueCheckStore';
@@ -17,13 +17,13 @@ const mockRankingSection = jest.fn();
 
 jest.mock('expo-router/react-navigation', () => ({ useIsFocused: () => true }));
 
-jest.mock('~/features/league/hooks', () => ({
+jest.mock('~/features/league/hooks/useLeagueCheck', () => ({
   useLeagueCheck: () => ({
     checkUncheckedLeagueResult: () => mockCheckUncheckedLeagueResult(),
   }),
 }));
 
-jest.mock('~/features/league/viewmodels', () => ({
+jest.mock('~/features/league/viewmodels/useLeagueViewModel', () => ({
   useLeagueViewModel: () => mockUseLeagueViewModel(),
 }));
 
@@ -65,7 +65,7 @@ jest.mock('~/features/league/views/components/RankingSection', () => ({
   },
 }));
 
-describe('LeagueView', () => {
+describe('league tab', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     resetAllStores();
@@ -83,7 +83,7 @@ describe('LeagueView', () => {
   });
 
   it('routes an unchecked result arriving after the initial empty render only once', () => {
-    renderWithProviders(<LeagueView />);
+    renderWithProviders(<LeagueScreen />);
     const pending = {
       previousTier: LeagueTierType.BRONZE, currentTier: LeagueTierType.BRONZE,
       resultStatus: LeagueResultStatus.MAINTAINED, finalRank: 3,
@@ -98,8 +98,9 @@ describe('LeagueView', () => {
   });
 
   it('LEAGUE-SCREEN-001 renders not-joined state when user has no league data', () => {
-    renderWithProviders(<LeagueView />);
+    renderWithProviders(<LeagueScreen />);
 
+    expect(screen.getByTestId('league-screen')).toBeOnTheScreen();
     expect(screen.getByText('league-not-joined')).toBeTruthy();
     expect(mockHandleRefresh).toHaveBeenCalled();
     expect(mockCheckUncheckedLeagueResult).toHaveBeenCalled();
@@ -120,7 +121,7 @@ describe('LeagueView', () => {
       handleRefresh: mockHandleRefresh,
     });
 
-    renderWithProviders(<LeagueView />);
+    renderWithProviders(<LeagueScreen />);
 
     expect(screen.getByText('리그 정보를 불러오는 중...')).toBeTruthy();
     expect(screen.queryByText('league-not-joined')).toBeNull();
@@ -141,7 +142,7 @@ describe('LeagueView', () => {
       handleRefresh: mockHandleRefresh,
     });
 
-    renderWithProviders(<LeagueView />);
+    renderWithProviders(<LeagueScreen />);
 
     expect(screen.getByText('데이터를 불러올 수 없습니다')).toBeTruthy();
     expect(screen.getByText('league-error')).toBeTruthy();
@@ -173,7 +174,7 @@ describe('LeagueView', () => {
       handleRefresh: mockHandleRefresh,
     });
 
-    renderWithProviders(<LeagueView />);
+    renderWithProviders(<LeagueScreen />);
 
     expect(screen.getByText('league-header')).toBeTruthy();
     expect(screen.getByText('my-rank-card')).toBeTruthy();

@@ -100,7 +100,7 @@ apiClient.interceptors.request.use(async (config) => {
     // 사전 토큰 검증 및 갱신 (TokenRefreshInterceptor)
     // Lazy loading avoids the apiClient / refresh coordinator initialization cycle.
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { tokenRefreshInterceptor } = require('~/shared/services/TokenRefreshInterceptor') as typeof import('~/shared/services/TokenRefreshInterceptor');
+    const { tokenRefreshInterceptor } = require('~/services/TokenRefreshInterceptor') as typeof import('~/services/TokenRefreshInterceptor');
     await tokenRefreshInterceptor.validateAndRefreshIfNeeded();
 
     if (!isSessionCurrent(snapshot)) throw new SessionSupersededError();
@@ -121,7 +121,7 @@ apiClient.interceptors.request.use(async (config) => {
 // async request interceptors, so registering during token lookup misses its 401.
 apiClient.interceptors.response.use(response => response, error => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const { tokenRefreshInterceptor } = require('~/shared/services/TokenRefreshInterceptor') as typeof import('~/shared/services/TokenRefreshInterceptor');
+  const { tokenRefreshInterceptor } = require('~/services/TokenRefreshInterceptor') as typeof import('~/services/TokenRefreshInterceptor');
   return tokenRefreshInterceptor.handleResponseError(error);
 });
 

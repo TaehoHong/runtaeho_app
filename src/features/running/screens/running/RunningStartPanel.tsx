@@ -1,0 +1,86 @@
+import { getSessionSnapshot, isSessionCurrent } from '~/features/auth/stores/authStore';
+import { AdBanner } from '~/features/ads/AdBanner';
+import { useRef, useState } from 'react';
+import { ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { getMainTabBarScrollContentPaddingBottom } from '~/shared/utils/safeAreaPolicy';
+import { useScreenLifetime } from '~/shared/hooks/useScreenLifetime';
+import { SessionSupersededError } from '~/utils/storage/errors';
+import { useUserStore } from '~/stores/user/userStore';
+import { StartButton } from './StartButton';
+import { useRunning } from '../../contexts/RunningContext';
+import { RunningStartError } from '../../models/RunningStartError';
+import { PermissionRequestModal } from '~/features/permissions/views/PermissionRequestModal';
+
+/**
+ * 러닝 시작 화면
+ */
+export function RunningStartPanel() {
+  const haveRunningRecord = useUserStore((state) => state.haveRunningRecord);
+
+  const { startRunning, isStarting } = useRunning();
+  const [showPermissionModal, setShowPermissionModal] = useState(false);
+  const startRequested = useRef(false);
+  const captureScreen = useScreenLifetime();
+  const insets = useSafeAreaInsets();
+  const { fontScale } = useWindowDimensions();
+
+  async function handleStartRunning() {
+    if (startRequested.current) return;
+    const isFocused = captureScreen();
+    if (!isFocused()) return;
+    const session = getSessionSnapshot();
+    startRequested.current = true;
+
+    try {
+      await startRunning(isFocused);
+    } catch (error) {
+      if (error instanceof SessionSupersededError || !isFocused() || !isSessionCurrent(session))
+        return;
+      if (error instanceof RunningStartError) {
+        if (error.reason === 'permission') setShowPermissionModal(true);
+        return;
+      }
+      console.error('[RunningStartPanel] 러닝 시작 실패:', error);
+    } finally {
+      startRequested.current = false;
+    }
+  }
+
+  const handlePermissionModalClose = () => {
+    setShowPermissionModal(false);
+  };
+
+  return (
+    <>
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={[
+          styles.container,
+          { paddingBottom: getMainTabBarScrollContentPaddingBottom(insets.bottom, fontScale) },
+        ]}
+      >
+        <AdBanner visible={!isStarting && !showPermissionModal} />
+        <StartButton
+          disabled={isStarting}
+          onPress={handleStartRunning}
+          haveRunningRecord={haveRunningRecord}
+        />
+      </ScrollView>
+      <PermissionRequestModal visible={showPermissionModal} onClose={handlePermissionModalClose} />
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  scrollView: {
+    flex: 1,
+  },
+  container: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 20,
+    paddingTop: 16,
+  },
+});

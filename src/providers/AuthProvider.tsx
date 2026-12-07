@@ -2,10 +2,11 @@ import { useWatchSync } from '~/features/watchSync/useWatchSync';
 import { router } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from '../features/auth/hooks/useAuth';
-import { useAuthStore, getSessionSnapshot, isSessionCurrent, isSessionGenerationCurrent, waitForAuthHydration } from '../features/auth/stores/authStore';
+import { useAuthStore, getSessionSnapshot, isSessionCurrent, isSessionGenerationCurrent } from '../features/auth/stores/authStore';
 import { isAgreedOnTermsFromToken } from '~/features/auth/utils/jwtUtils';
 import { useOfflineSync } from '../features/running/hooks/useOfflineSync';
-import { useAppStore, ViewState } from '~/stores';
+import { waitForAuthSessionHydration } from '~/services/authSessionHydration';
+import { useAppStore, ViewState } from '~/stores/app/appStore';
 import { useUpdateStore } from '~/features/updates';
 
 interface AuthProviderProps {
@@ -52,7 +53,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
    * 3. 토큰 검증 (useAuth hook 사용)
    * 4. 사용자 데이터 복원 (오프라인 재전송은 별도 실행)
    *
-   * NOTE: 리그 결과 확인은 RunningView/LeagueView에서 처리
+   * NOTE: 리그 결과 확인은 RunningScreen/LeagueScreen에서 처리
    */
   const initializeAuthState = useCallback(async (isActive: () => boolean): Promise<boolean> => {
     const generation = useAuthStore.getState().sessionGeneration;
@@ -84,7 +85,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   useEffect(() => {
     let active = true;
     const init = async () => {
-      const restored = await waitForAuthHydration();
+      const restored = await waitForAuthSessionHydration();
       if (!active || !isSessionGenerationCurrent(sessionGeneration)) return;
       const isNewSession = sessionGeneration !== startupGeneration.current;
       setDidRestorePersistedState(restored || isNewSession);
@@ -121,7 +122,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
    * - 로그인 → 러닝탭으로 이동
    * - 로그아웃 → 로그인 화면으로 이동
    *
-   * NOTE: 리그 결과 확인은 RunningView/LeagueView에서 처리
+   * NOTE: 리그 결과 확인은 RunningScreen/LeagueScreen에서 처리
    *
    * 의존성:
    * - isLoggedIn: 로그인 여부
@@ -168,7 +169,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           return;
         }
 
-        // 러닝 탭으로 이동 (리그 결과 확인은 RunningView에서 처리)
+        // 러닝 탭으로 이동 (리그 결과 확인은 RunningScreen에서 처리)
         console.log('✅ [AuthProvider] 로그인 상태 - 러닝 탭으로 이동');
         router.replace('/(tabs)/running');
 
@@ -177,7 +178,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         useAppStore.getState().setAuthenticatedNavigationSession(getSessionSnapshot());
         console.log('✅ [AuthProvider] 네비게이션 성공: /(tabs)/running - Loaded 상태로 전환');
 
-        // ⚠️ 권한 요청은 RunningView에서 Unity 로딩 완료 후 실행
+        // ⚠️ 권한 요청은 RunningScreen에서 Unity 로딩 완료 후 실행
         // (권한 팝업이 앱을 inactive 상태로 만들어 Unity 초기화 실패 방지)
       } else {
         useAppStore.getState().setAuthenticatedNavigationSession(null);

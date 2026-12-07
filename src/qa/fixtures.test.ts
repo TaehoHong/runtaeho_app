@@ -4,9 +4,9 @@ import { configureQaScenario, qaAdapter, qaTokens } from './fixtures';
 import { SilentTokenRefreshService } from '~/features/auth/services/SilentTokenRefreshService';
 import { apiClient } from '~/services/api/client';
 import { useAuthStore } from '~/features/auth/stores/authStore';
-import { tokenRefreshInterceptor } from '~/shared/services/TokenRefreshInterceptor';
+import { tokenRefreshInterceptor } from '~/services/TokenRefreshInterceptor';
 
-jest.mock('~/shared/services/AppResetService', () => ({ resetAllAppData: jest.fn() }));
+jest.mock('~/services/AppResetService', () => ({ resetAllAppData: jest.fn() }));
 
 const request = (url: string, method = 'get', data?: unknown) => qaAdapter({
   url, method, data, headers: new AxiosHeaders(),

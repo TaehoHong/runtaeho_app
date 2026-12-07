@@ -1,21 +1,10 @@
-import { useAppLanguage } from '~/i18n';
 import { useCallback, useEffect, useMemo } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '~/services/queryClient';
-import type { ChartDataPoint, ExtendedStatisticsSummary, RunningChartDto } from '../models';
-import {
-  Period,
-  PeriodDirection,
-  calculateNextReferenceDate,
-  isFutureDate,
-  getStartOfWeek,
-  getStartOfMonth,
-  getStartOfYear,
-  getEndOfPeriod,
-  parseChartDate,
-} from '../models';
-import { useGetStatisticsSummary } from '../services';
-import { RunningStatusFormat } from '~/shared/utils/formatters';
+import type { ChartDataPoint, ExtendedStatisticsSummary, RunningChartDto } from '../models/types';
+import { Period, PeriodDirection } from '../models/types';
+import { calculateNextReferenceDate, isFutureDate, getStartOfWeek, getStartOfMonth, getStartOfYear, getEndOfPeriod } from '../models/dateHelpers';
+import { useGetStatisticsSummary } from '../services/statisticsQueries';
 
 /**
  * Period에 따라 시작/종료 날짜 계산
@@ -68,7 +57,6 @@ export const useStatisticsViewModel = (
   period: Period = Period.MONTH,
   referenceDate: Date = new Date()
 ) => {
-  const language = useAppLanguage();
   const queryClient = useQueryClient();
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   // Period에 따른 날짜 범위 계산 (현재 기간)
@@ -196,35 +184,6 @@ export const useStatisticsViewModel = (
     return [];
   }, [nextSummary]);
 
-  // 통계 요약 정보 포맷팅
-  const formattedSummary = useMemo(() => {
-    if (!finalStats) return null;
-
-    return {
-      ...finalStats,
-      totalDistanceFormatted: RunningStatusFormat.distance(finalStats.totalDistance),
-      totalDurationFormatted: RunningStatusFormat.duration(finalStats.totalDuration),
-      averagePaceFormatted: RunningStatusFormat.pace(finalStats.averagePace),
-      totalCaloriesFormatted: RunningStatusFormat.calories(finalStats.totalCalories),
-    };
-  }, [finalStats]);
-
-  // 차트 데이터 포맷팅
-  const formattedChartData = useMemo(() => {
-    if (!chartData || chartData.length === 0) return null;
-
-    return chartData.map((point: ChartDataPoint) => ({
-      ...point,
-      formattedDate: parseChartDate(point.datetime).toLocaleDateString(language === 'ja' ? 'ja-JP' : 'ko-KR', {
-        month: 'short',
-        day: 'numeric',
-      }),
-      formattedDistance: RunningStatusFormat.distance(point.distance, { fractionDigits: 1 }),
-      formattedDuration: RunningStatusFormat.duration(point.durationSec),
-      formattedPace: RunningStatusFormat.pace((point.paceSec * 1000) / 60), // 초/미터 → 분/km
-    }));
-  }, [chartData, language]);
-
   // 새로고침 핸들러
   const handleRefresh = useCallback(async () => {
     await Promise.all([
@@ -245,9 +204,7 @@ export const useStatisticsViewModel = (
   return {
     // 데이터
     summary: finalStats,
-    formattedSummary,
     chartData,
-    formattedChartData,
     currentPeriodRange: {
       startDate: startDateTime,
       endDate: endDateTime,

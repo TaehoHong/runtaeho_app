@@ -21,7 +21,7 @@ jest.mock('expo-sensors', () => ({
 jest.mock('~/services/PermissionManager', () => ({
   permissionManager: { checkRequiredPermissions: async () => ({ canStartRunning: true }) },
 }));
-jest.mock('../services', () => ({
+jest.mock('../services/runningQueries', () => ({
   useStartRunning: () => ({ mutateAsync: async () => ({ id: 71, startTimestamp: 0 }) }),
   useEndRunning: () => ({ mutateAsync: (...args: unknown[]) => mockEndRunning(...args) }),
   useUpdateRunningRecord: () => ({ mutateAsync: jest.fn() }),

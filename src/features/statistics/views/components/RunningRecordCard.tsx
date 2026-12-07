@@ -14,7 +14,7 @@ import { formatRecordDate } from '~/shared/utils/dateUtils';
 import { RunningStatusFormat } from '~/shared/utils/formatters';
 import { GREY } from '~/shared/styles';
 import { getNumberFontStyle } from '~/shared/components/typography/fontUtils';
-import { getRunningRecordSourceLabel, RunningRecordSource } from '~/features/running/views/components/RunningRecordSource';
+import { getRunningRecordSourceLabel, RunningRecordSource } from '~/features/running/components/RunningRecordSource';
 
 interface RunningRecordCardProps {
   record: RunningRecord;

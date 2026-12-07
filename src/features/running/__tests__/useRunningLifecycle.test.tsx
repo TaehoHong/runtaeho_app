@@ -35,7 +35,7 @@ jest.mock('~/services/PermissionManager', () => ({
   },
 }));
 
-jest.mock('~/features/running/services', () => ({
+jest.mock('~/features/running/services/runningQueries', () => ({
   useStartRunning: () => ({
     mutateAsync: (...args: unknown[]) => mockStartRunningMutation(...args),
     isPending: false,
@@ -214,6 +214,35 @@ describe('useRunningLifecycle', () => {
     expect(mocks.initializeSegmentTracking).toHaveBeenCalledTimes(1);
     expect(useAppStore.getState().runningState).toBe(RunningState.Running);
     expect(mockLocationStopTracking).not.toHaveBeenCalled();
+  });
+
+  it('does not start a record when the start screen loses focus during the permission check', async () => {
+    let grantPermissions!: (permissions: { canStartRunning: boolean }) => void;
+    mockCheckRequiredPermissions.mockImplementationOnce(
+      () => new Promise(resolve => { grantPermissions = resolve; }),
+    );
+    mockStartRunningMutation.mockResolvedValue(createRunningRecord(101));
+    const { props, mocks } = buildHookProps();
+    const { result } = renderHook(() => useRunningLifecycle(props));
+    let isFocused = true;
+    let start!: Promise<unknown>;
+
+    await act(async () => {
+      start = result.current.startRunning(() => isFocused);
+      void start.catch(() => undefined);
+    });
+
+    expect(mockCheckRequiredPermissions).toHaveBeenCalledTimes(1);
+    isFocused = false;
+    await act(async () => {
+      grantPermissions({ canStartRunning: true });
+      await start.catch(() => undefined);
+    });
+
+    expect(mockStartRunningMutation).not.toHaveBeenCalled();
+    await expect(start).rejects.toThrow('Running start cancelled');
+    expect(mocks.startGpsTracking).not.toHaveBeenCalled();
+    expect(useAppStore.getState().runningState).toBe(RunningState.Stopped);
   });
 
   it('rejects missing motion permission without starting GPS', async () => {

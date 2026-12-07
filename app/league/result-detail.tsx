@@ -7,32 +7,14 @@
  * - 반드시 '확인' 버튼을 눌러야 함
  */
 
-import { useCallback, useEffect } from 'react';
-import { BackHandler } from 'react-native';
-import { useLocalSearchParams, Redirect, useNavigation, useFocusEffect } from 'expo-router';
-import { LeagueResultDetailView } from '~/features/league/views';
+import { Redirect, useLocalSearchParams } from 'expo-router';
+import { useLeagueResultBackGuard } from '~/features/league/hooks/useLeagueResultBackGuard';
+import { LeagueResultDetailView } from '~/features/league/views/LeagueResultDetailView';
 import { parseLeagueResult } from '~/features/league/models/parseLeagueResult';
 
 export default function LeagueResultDetailScreen() {
   const params = useLocalSearchParams<{ resultData?: string; participantId?: string }>();
-  const navigation = useNavigation();
-
-  // 뒤로가기 블록 (스와이프 제스처 차단)
-  useEffect(() => {
-    navigation.setOptions({
-      gestureEnabled: false, // iOS 스와이프 뒤로가기 차단
-    });
-  }, [navigation]);
-
-  // 뒤로가기 블록 (Android 하드웨어 백버튼 차단)
-  useFocusEffect(useCallback(() => {
-    const backHandler = BackHandler.addEventListener('hardwareBackPress', () => {
-      console.log('[LEAGUE_RESULT_DETAIL] 뒤로가기 차단됨');
-      return true; // true 반환하면 기본 동작 차단
-    });
-
-    return () => backHandler.remove();
-  }, []));
+  useLeagueResultBackGuard();
 
   const result = parseLeagueResult(params.resultData);
   if (!result) {

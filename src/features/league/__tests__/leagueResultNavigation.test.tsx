@@ -1,8 +1,8 @@
 import React from 'react';
 import { act, render, waitFor } from '@testing-library/react-native';
 import { routerMock } from '~/test-utils/mocks/native';
-import { LeagueView } from '../views/LeagueView';
-import { RunningView } from '~/features/running/views/RunningView';
+import LeagueScreen from '@/(tabs)/league';
+import { RunningScreen } from '~/features/running/screens/running/RunningScreen';
 import { useAppStore, RunningState } from '~/stores/app/appStore';
 import { useLeagueCheckStore } from '~/stores/league/leagueCheckStore';
 import { useAuthStore } from '~/features/auth/stores/authStore';
@@ -24,7 +24,7 @@ jest.mock('expo-router', () => ({
   useRouter: () => require('~/test-utils/mocks/native').routerMock,
   useFocusEffect: (effect: React.EffectCallback) => require('expo-router/react-navigation').useFocusEffect(effect),
 }));
-jest.mock('~/shared/services/TokenRefreshInterceptor', () => ({
+jest.mock('~/services/TokenRefreshInterceptor', () => ({
   tokenRefreshInterceptor: {
     validateAndRefreshIfNeeded: jest.fn().mockResolvedValue(undefined),
     handleResponseError: (error: unknown) => Promise.reject(error),
@@ -43,8 +43,8 @@ jest.mock('~/features/healthImport/hooks/useHealthPermissionModal', () => ({
 }));
 jest.mock('~/features/healthImport/components/HealthPermissionModal', () => ({ HealthPermissionModal: () => null }));
 jest.mock('~/features/running/contexts/RunningContext', () => ({ RunningProvider: ({ children }: React.PropsWithChildren) => children }));
-jest.mock('~/features/running/views/components/ControlPanelView', () => ({ ControlPanelView: () => null }));
-jest.mock('~/features/league/viewmodels', () => ({
+jest.mock('~/features/running/screens/running/RunningControlPanel', () => ({ RunningControlPanel: () => null }));
+jest.mock('~/features/league/viewmodels/useLeagueViewModel', () => ({
   useLeagueViewModel: () => ({ formattedData: null, handleRefresh: mockRefresh }),
 }));
 const mockRefresh = jest.fn();
@@ -58,8 +58,8 @@ let requestCount = 0;
 const originalAdapter = apiClient.defaults.adapter;
 function Screens({ focused }: { focused: 'running' | 'league' | 'other' | 'both' }) {
   return <>
-    <mockFocusContext.Provider value={focused === 'running' || focused === 'both'}><RunningView /></mockFocusContext.Provider>
-    <mockFocusContext.Provider value={focused === 'league' || focused === 'both'}><LeagueView /></mockFocusContext.Provider>
+    <mockFocusContext.Provider value={focused === 'running' || focused === 'both'}><RunningScreen /></mockFocusContext.Provider>
+    <mockFocusContext.Provider value={focused === 'league' || focused === 'both'}><LeagueScreen /></mockFocusContext.Provider>
   </>;
 }
 beforeEach(() => {
