@@ -8,6 +8,8 @@
 
 ## 코드 구조와 소유권
 
+휴대폰 코드·파일 기준은 [08. 휴대폰 코드·파일 컨벤션](docs/08-code-conventions.md)을 따른다.
+
 - 앱 실행 진입은 `index.js`, 라우팅은 `app/`, 기능별 화면·모델·서비스·훅은 `src/features/`, 공통 UI·토큰은 `src/shared/`가 소유한다.
 - 현재 가장 가까운 모듈의 구조와 명명 방식을 따른다. TypeScript 경로·엄격 옵션은 [runtaeho_app/tsconfig.json](tsconfig.json)이 소유한다.
 - 인증 상태·세션 스냅샷은 `authStore`, 갱신 조정은 `TokenRefreshInterceptor`, 갱신 요청은 `SilentTokenRefreshService`, 인증 API 호출은 `apiClient`, 토큰 저장은 `src/utils/storage/index.ts`의 `tokenStorage`를 사용한다.
