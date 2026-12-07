@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		B4E711D54FA0490BA63A1A12 /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B4E711D54FA0490BA63A1A11 /* Images.xcassets */; };
 		38784905B55B236B0E33B31E /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1D79A6C3E9F7C8EBD0712048 /* Foundation.framework */; };
 		672AF5851CC9DC36DCC2E8E6 /* RunTaehoWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 404BD0A7B6B6729A27C31C98 /* RunTaehoWatchApp.swift */; };
 		7A4F5980FB74FBBE9B5746E8 /* RunRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEF708DE53D6B5BE48437258 /* RunRecorder.swift */; };
@@ -17,6 +18,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		B4E711D54FA0490BA63A1A11 /* Images.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Images.xcassets; path = ../ios/app/Images.xcassets; sourceTree = SOURCE_ROOT; };
 		1D79A6C3E9F7C8EBD0712048 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
 		67353159A32982D0AA05B6C0 /* WatchAvatar.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchAvatar.swift; sourceTree = "<group>"; };
 		2117CAD2BCBD0E323A0AD7AF /* WatchDisplaySettings.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchDisplaySettings.swift; sourceTree = "<group>"; };
@@ -62,6 +64,7 @@
 		64328F02A82E2EAB1D792F47 /* RunTaehoWatch */ = {
 			isa = PBXGroup;
 			children = (
+				B4E711D54FA0490BA63A1A11 /* Images.xcassets */,
 				A28914C78D2A10BC46D17018 /* Info.plist */,
 				6608E970BDA9B6233F6BC069 /* RunCheckpoint.swift */,
 				CEF708DE53D6B5BE48437258 /* RunRecorder.swift */,
@@ -157,6 +160,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B4E711D54FA0490BA63A1A12 /* Images.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -185,7 +189,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
 				CODE_SIGN_ENTITLEMENTS = RunTaehoWatch/RunTaehoWatch.entitlements;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 14;
 				DEVELOPMENT_TEAM = 3F893P33SC;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = RunTaehoWatch/Info.plist;
@@ -195,7 +199,7 @@
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "야외 러닝 거리와 경로를 기록합니다.";
 				INFOPLIST_KEY_WKApplication = YES;
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.runtaeho.runtaeho;
-				MARKETING_VERSION = 1.14.0;
+				MARKETING_VERSION = 1.15.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.runtaeho.runtaeho.watchkitapp;
 				PRODUCT_NAME = RunTaehoWatch;
 				SDKROOT = watchos;
@@ -265,7 +269,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
 				CODE_SIGN_ENTITLEMENTS = RunTaehoWatch/RunTaehoWatch.entitlements;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 14;
 				DEVELOPMENT_TEAM = 3F893P33SC;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = RunTaehoWatch/Info.plist;
@@ -275,7 +279,7 @@
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "야외 러닝 거리와 경로를 기록합니다.";
 				INFOPLIST_KEY_WKApplication = YES;
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.runtaeho.runtaeho.dev;
-				MARKETING_VERSION = 1.14.0;
+				MARKETING_VERSION = 1.15.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.runtaeho.runtaeho.dev.watchkitapp;
 				PRODUCT_NAME = RunTaehoWatch;
 				SDKROOT = watchos;
@@ -344,7 +348,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
 				CODE_SIGN_ENTITLEMENTS = RunTaehoWatch/RunTaehoWatch.entitlements;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 14;
 				DEVELOPMENT_TEAM = 3F893P33SC;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = RunTaehoWatch/Info.plist;
@@ -354,7 +358,7 @@
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "야외 러닝 거리와 경로를 기록합니다.";
 				INFOPLIST_KEY_WKApplication = YES;
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.runtaeho.runtaeho.dev;
-				MARKETING_VERSION = 1.14.0;
+				MARKETING_VERSION = 1.15.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.runtaeho.runtaeho.dev.watchkitapp;
 				PRODUCT_NAME = RunTaehoWatch;
 				SDKROOT = watchos;

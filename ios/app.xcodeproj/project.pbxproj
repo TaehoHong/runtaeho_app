@@ -692,7 +692,7 @@
 				CODE_SIGN_ENTITLEMENTS = app/app.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 14;
 				DEVELOPMENT_TEAM = 3F893P33SC;
 				ENABLE_BITCODE = NO;
 				GCC_PREPROCESSOR_DEFINITIONS = (
@@ -707,7 +707,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.14.0;
+				MARKETING_VERSION = 1.15.0;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
@@ -743,7 +743,7 @@
 				CODE_SIGN_ENTITLEMENTS = app/app.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 14;
 				DEVELOPMENT_TEAM = 3F893P33SC;
 				INFOPLIST_FILE = app/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "$(APP_NAME)";
@@ -753,7 +753,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.14.0;
+				MARKETING_VERSION = 1.15.0;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
@@ -788,7 +788,7 @@
 				CODE_SIGN_ENTITLEMENTS = app/app.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 14;
 				DEVELOPMENT_TEAM = 3F893P33SC;
 				INFOPLIST_FILE = app/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "$(APP_NAME)";
@@ -798,7 +798,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.14.0;
+				MARKETING_VERSION = 1.15.0;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
@@ -833,8 +833,8 @@
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = RunningLiveStatusWidget/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				CURRENT_PROJECT_VERSION = 13;
-				MARKETING_VERSION = 1.14.0;
+				CURRENT_PROJECT_VERSION = 14;
+				MARKETING_VERSION = 1.15.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.runtaeho.runtaeho.RunningLiveStatusWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -855,8 +855,8 @@
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = RunningLiveStatusWidget/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				CURRENT_PROJECT_VERSION = 13;
-				MARKETING_VERSION = 1.14.0;
+				CURRENT_PROJECT_VERSION = 14;
+				MARKETING_VERSION = 1.15.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.runtaeho.runtaeho.dev.RunningLiveStatusWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -876,8 +876,8 @@
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = RunningLiveStatusWidget/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				CURRENT_PROJECT_VERSION = 13;
-				MARKETING_VERSION = 1.14.0;
+				CURRENT_PROJECT_VERSION = 14;
+				MARKETING_VERSION = 1.15.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.runtaeho.runtaeho.dev.RunningLiveStatusWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;

@@ -1,7 +1,7 @@
 {
   "ios": {
-    "version": "1.14.0",
-    "runtimeVersion": "1.14.0"
+    "version": "1.15.0",
+    "runtimeVersion": "1.15.0"
   },
   "android": {
     "version": "1.15.0",

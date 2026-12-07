@@ -15,6 +15,7 @@
 | 아바타 | [WatchAvatar](../RunTaehoWatch/WatchAvatar.swift) / [RunView](../RunTaehoWatch/RunTaehoWatchApp.swift) | [RunRecorder](../RunTaehoWatch/RunRecorder.swift) / [폰 브리지](../../ios/WatchSync/RNWatchSyncBridge.swift) | [프레임 테스트](../Tests/WatchAvatarTests.swift) | 계정과 PNG를 하나의 WatchConnectivity application context로 수신하고 캐시한다. 현재 계정과 운동 소유자가 다르면 운동 화면에서 숨긴다. |
 | 표시·설정 | [WatchDisplaySettings](../RunTaehoWatch/WatchDisplaySettings.swift) | [WatchDisplaySettings](../RunTaehoWatch/WatchDisplaySettings.swift) | [표시 설정 테스트](../Tests/WatchDisplaySettingsTests.swift) | 단위·표시 설정과 측정/전송 값의 분리 |
 | 백그라운드 진입 | [WatchAppDelegate](../RunTaehoWatch/WatchAppDelegate.swift) | [WatchAppDelegate](../RunTaehoWatch/WatchAppDelegate.swift) | [실행 경로 원본](../../src/features/watchSync/README.md) | 플랫폼 백그라운드와 전송 수명주기 |
+| 앱 아이콘 | [공유 AppIcon](../../ios/app/Images.xcassets/AppIcon.appiconset/Contents.json) | [워치 Resources](../RunTaehoWatch.xcodeproj/project.pbxproj) | 빌드된 앱의 Assets.car와 CFBundleIcons 확인 | 폰과 공유하는 카탈로그의 watch 및 watch-marketing 항목 |
 | 빌드·프로필 | [project.pbxproj](../RunTaehoWatch.xcodeproj/project.pbxproj) / [Info.plist](../RunTaehoWatch/Info.plist) / [entitlements](../RunTaehoWatch/RunTaehoWatch.entitlements) | [app-profiles.json](../../scripts/app-profiles.json) | [빌드 프로필 확인](../Tests/verify-built-profile.py) | 지원 설정·식별자·권한·폰 참조 |
 
 ## Shared Capability Catalog
