@@ -1,14 +1,33 @@
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router/react-navigation';
 import { View, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { EquippedItemsMap, Item } from '~/features/avatar';
 import { UNITY_PREVIEW } from '~/features/avatar';
-import { UnityLoadingState } from '~/features/unity/components/UnityLoadingState';
+import { UnityPlaceholder } from '~/features/unity/components/UnityPlaceholder';
+import { GREY } from '~/shared/styles';
 import { unityService } from '~/features/unity/services/UnityService';
 import { useUnityBootstrap } from '~/features/unity/hooks';
 import { useUnityStore } from '~/stores/unity/unityStore';
 import { doesViewportMeasurementMatch } from '~/features/unity/components/viewportMeasurementGuard';
+
+const LOADING_FEEDBACK_DELAY_MS = 150;
+
+function PendingAvatar() {
+  const [showFeedback, setShowFeedback] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setShowFeedback(true), LOADING_FEEDBACK_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
+  // 직전 화면의 캐릭터가 비치지 않도록 첫 프레임이 준비될 때까지 가린다.
+  return (
+    <View style={styles.pending}>
+      {showFeedback && <UnityPlaceholder variant="avatar" />}
+    </View>
+  );
+}
 
 interface Props {
   equippedItems: EquippedItemsMap;
@@ -43,6 +62,7 @@ export const AvatarPreview: React.FC<Props> = ({ equippedItems, hairColor }) => 
     isInitialAvatarSynced,
     isUnityStarted,
   } = useUnityBootstrap({
+    startDelay: 0,
     waitForAvatar: true,  // isGameObjectReady && isAvatarReady 모두 체크
     timeout: 5000,        // 5초 타임아웃
     getInitialAvatarPayload,
@@ -165,21 +185,18 @@ export const AvatarPreview: React.FC<Props> = ({ equippedItems, hairColor }) => 
     syncUnityViewport();
   }, [isUnityStarted, syncUnityViewport, insets.top, insets.bottom, insets.left, insets.right]);
 
+  const isPreviewReady = isInitialAvatarSynced && isUnitySurfaceVisible && isAvatarViewportReady;
+
   return (
     <View style={styles.container}>
-      <UnityLoadingState
-        isLoading={!isInitialAvatarSynced || !isUnitySurfaceVisible || !isAvatarViewportReady}
-        variant="avatar"
-        minDisplayTime={300}
-      >
-        <View
-          ref={unityViewportRef}
-          style={styles.unity}
-          testID="avatar-preview-viewport"
-          onLayout={syncUnityViewport}
-          collapsable={false}
-        />
-      </UnityLoadingState>
+      <View
+        ref={unityViewportRef}
+        style={styles.unity}
+        testID="avatar-preview-viewport"
+        onLayout={syncUnityViewport}
+        collapsable={false}
+      />
+      {!isPreviewReady && <PendingAvatar />}
     </View>
   );
 };
@@ -191,6 +208,10 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     backgroundColor: 'transparent',
     overflow: 'hidden',
+  },
+  pending: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: GREY.WHITE,
   },
   unity: {
     width: '100%',

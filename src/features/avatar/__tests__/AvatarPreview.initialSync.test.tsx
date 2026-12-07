@@ -1,5 +1,5 @@
 import React from 'react';
-import { screen, waitFor } from '@testing-library/react-native';
+import { act, screen, waitFor } from '@testing-library/react-native';
 import type { EquippedItemsMap, Item } from '~/features/avatar';
 import { AvatarPreview } from '~/features/avatar/views/components/AvatarPreview';
 import { renderWithProviders } from '~/test-utils/renderWithProviders';
@@ -10,7 +10,6 @@ const mockUseUnityBootstrap = jest.fn();
 const mockUseFocusEffect = jest.fn();
 const mockSetActiveViewport = jest.fn();
 const mockClearActiveViewport = jest.fn();
-const mockUnityLoadingState = jest.fn();
 let mockIsSurfaceVisible = true;
 let mockActiveViewport: UnityViewport | null;
 let mockRenderedViewport: RenderedUnityViewport | null;
@@ -47,15 +46,6 @@ jest.mock('~/stores/unity/unityStore', () => ({
       activeViewport: mockActiveViewport,
       renderedViewport: mockRenderedViewport,
     }),
-}));
-
-jest.mock('~/features/unity/components/UnityLoadingState', () => ({
-  UnityLoadingState: (props: { children?: React.ReactNode; isLoading: boolean }) => {
-    mockUnityLoadingState(props);
-    const React = require('react');
-    const { View } = require('react-native');
-    return React.createElement(View, null, props.children);
-  },
 }));
 
 function createHairItem(id: number): Item {
@@ -122,33 +112,63 @@ describe('AvatarPreview initial sync', () => {
     });
   });
 
-  it('keeps the loading placeholder active until the Unity surface is visible', () => {
-    mockIsSurfaceVisible = false;
-
-    renderWithProviders(
-      <AvatarPreview equippedItems={{ 1: createHairItem(1) }} hairColor="#000000" />
-    );
-
-    const lastCall =
-      mockUnityLoadingState.mock.calls[mockUnityLoadingState.mock.calls.length - 1]?.[0];
-
-    expect(lastCall?.isLoading).toBe(true);
-  });
-
-  it('keeps the placeholder until this avatar viewport is rendered, even if Unity is already ready', () => {
-    mockActiveViewport = { owner: 'running', frame: { x: 0, y: 0, width: 400, height: 400 } };
-    mockRenderedViewport = { ...mockActiveViewport };
+  describe('preview loading feedback', () => {
     const props = { equippedItems: { 1: createHairItem(1) }, hairColor: '#000000' };
-    const { rerender } = renderWithProviders(<AvatarPreview {...props} />);
-    expect(mockUnityLoadingState.mock.lastCall?.[0].isLoading).toBe(true);
+    const advance = (ms: number) => act(() => { jest.advanceTimersByTime(ms); });
 
-    mockActiveViewport = { owner: 'avatar', frame: { x: 20, y: 100, width: 300, height: 300 } };
-    mockRenderedViewport = null;
-    rerender(<AvatarPreview {...props} />);
-    expect(mockUnityLoadingState.mock.lastCall?.[0].isLoading).toBe(true);
+    beforeEach(() => { jest.useFakeTimers(); });
+    afterEach(() => { jest.useRealTimers(); });
 
-    mockRenderedViewport = { ...mockActiveViewport };
-    rerender(<AvatarPreview {...props} />);
-    expect(mockUnityLoadingState.mock.lastCall?.[0].isLoading).toBe(false);
+    it('starts immediately and cancels feedback when the surface becomes ready quickly', () => {
+      mockIsSurfaceVisible = false;
+      const { rerender } = renderWithProviders(<AvatarPreview {...props} />);
+      expect(mockUseUnityBootstrap).toHaveBeenCalledWith(expect.objectContaining({ startDelay: 0 }));
+      expect(screen.getByTestId('avatar-preview-viewport')).toBeTruthy();
+      advance(149);
+      expect(screen.queryByRole('progressbar')).toBeNull();
+
+      mockIsSurfaceVisible = true;
+      rerender(<AvatarPreview {...props} />);
+      advance(500);
+      expect(screen.queryByRole('progressbar')).toBeNull();
+    });
+
+    it('waits for both the surface and the initial outfit even when the viewport matches', () => {
+      mockIsSurfaceVisible = false;
+      const { rerender } = renderWithProviders(<AvatarPreview {...props} />);
+      advance(150);
+      expect(screen.getByRole('progressbar')).toBeTruthy();
+
+      mockIsSurfaceVisible = true;
+      mockUseUnityBootstrap.mockReturnValueOnce({
+        canSendMessage: true,
+        isInitialAvatarSynced: false,
+        isUnityStarted: true,
+      });
+      rerender(<AvatarPreview {...props} />);
+      expect(screen.getByRole('progressbar')).toBeTruthy();
+
+      rerender(<AvatarPreview {...props} />);
+      expect(screen.queryByRole('progressbar')).toBeNull();
+    });
+
+    it('shows feedback only for a slow viewport and removes it as soon as the frame matches', () => {
+      mockActiveViewport = { owner: 'running', frame: { x: 0, y: 0, width: 400, height: 400 } };
+      mockRenderedViewport = { ...mockActiveViewport };
+      const { rerender } = renderWithProviders(<AvatarPreview {...props} />);
+      advance(149);
+      expect(screen.queryByRole('progressbar')).toBeNull();
+      advance(1);
+      expect(screen.getByRole('progressbar')).toBeTruthy();
+
+      mockActiveViewport = { owner: 'avatar', frame: { x: 20, y: 100, width: 300, height: 300 } };
+      mockRenderedViewport = null;
+      rerender(<AvatarPreview {...props} />);
+      expect(screen.getByRole('progressbar')).toBeTruthy();
+
+      mockRenderedViewport = { ...mockActiveViewport };
+      rerender(<AvatarPreview {...props} />);
+      expect(screen.queryByRole('progressbar')).toBeNull();
+    });
   });
 });
