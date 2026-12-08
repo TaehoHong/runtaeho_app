@@ -3,7 +3,7 @@ import { AppState } from 'react-native';
 import { useLocales } from 'expo-localization';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '~/features/auth/stores/authStore';
-import { userConfigurationService } from '~/features/user/services/userConfigurationService';
+import { userConfigurationService } from '~/features/user/api/userConfigurationApi';
 import { queryKeys } from '~/services/queryClient';
 import { useUserStore } from '~/stores/user/userStore';
 import { i18n } from './index';
@@ -43,7 +43,8 @@ export const LanguageProvider = ({ children }: { children: ReactNode }) => {
   }, [authenticated, refetch]);
 
   useEffect(() => {
-    if (isError) console.warn('[Language] Could not refresh account language; keeping the cached preference.');
+    if (isError)
+      console.warn('[Language] Could not refresh account language; keeping the cached preference.');
   }, [isError]);
 
   return <>{children}</>;

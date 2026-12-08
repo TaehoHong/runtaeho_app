@@ -23,7 +23,7 @@ export const getTopScreenEdgesForPlatform = (os: string): Edge[] => {
 export const getBottomOffsetForPlatform = (
   baseOffset: number,
   bottomInset: number,
-  os: string
+  os: string,
 ): number => {
   return os === 'android' ? baseOffset + bottomInset : baseOffset;
 };
@@ -47,6 +47,9 @@ export const getMainTabBarHeight = (bottomInset: number, fontScale = 1): number 
   return MAIN_TAB_BAR_BASE_HEIGHT + labelExtraHeight + getMainTabBarBottomPadding(bottomInset);
 };
 
-export const getMainTabBarScrollContentPaddingBottom = (bottomInset: number, fontScale = 1): number => {
+export const getMainTabBarScrollContentPaddingBottom = (
+  bottomInset: number,
+  fontScale = 1,
+): number => {
   return getMainTabBarHeight(bottomInset, fontScale) + MAIN_TAB_BAR_SCROLL_GAP;
 };

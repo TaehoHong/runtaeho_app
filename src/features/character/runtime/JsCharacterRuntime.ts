@@ -1,19 +1,21 @@
 import type { Item } from '~/features/avatar';
-import { resolveSpumAvatarSprites } from '../avatar';
+import { resolveSpumAvatarSprites } from '../avatar/spumAvatarSpriteResolver';
 import type { CharacterMotion } from './CharacterMotion';
 import {
   bindSpumFrameDrawCommandAtlases,
   bindSpumFrameDrawCommandAssets,
-  buildSpumCharacterFrame,
   buildSpumFrameDrawCommands,
   buildSpumFrameRenderLayers,
-  type SpumCharacterFrame,
-  type SpumCharacterFrameManifest,
   type SpumFrameAtlasManifest,
   type SpumFrameAssetManifest,
   type SpumFrameRenderLayers,
   type SpumFrameSpriteAsset,
-} from '../rendering';
+} from '../rendering/spumFrameDrawCommands';
+import {
+  buildSpumCharacterFrame,
+  type SpumCharacterFrame,
+  type SpumCharacterFrameManifest,
+} from '../rendering/spumCharacterFrame';
 import type {
   CharacterRuntime,
   CharacterRuntimeRecoverConnectionOptions,
@@ -65,13 +67,7 @@ export interface JsCharacterRuntimeOptions {
 
 const MIN_UNITY_SPEED = 3;
 const MAX_UNITY_SPEED = 7;
-const VALID_MOTIONS: readonly CharacterMotion[] = [
-  'IDLE',
-  'MOVE',
-  'ATTACK',
-  'DAMAGED',
-  'DEATH',
-];
+const VALID_MOTIONS: readonly CharacterMotion[] = ['IDLE', 'MOVE', 'ATTACK', 'DAMAGED', 'DEATH'];
 
 const createInitialState = (): JsCharacterRuntimeState => ({
   ready: true,
@@ -180,9 +176,7 @@ export class JsCharacterRuntime implements CharacterRuntime {
       motion: this.frameMotion,
       normalizedTime: this.state.normalizedTime,
       items: this.state.avatar.items,
-      ...(this.state.avatar.hairColor
-        ? { hairColor: this.state.avatar.hairColor }
-        : {}),
+      ...(this.state.avatar.hairColor ? { hairColor: this.state.avatar.hairColor } : {}),
       ...(this.prefabSource ? { prefabSource: this.prefabSource } : {}),
       clearMissingSubSpriteSlots: this.clearMissingSubSpriteSlots,
     });
@@ -195,11 +189,11 @@ export class JsCharacterRuntime implements CharacterRuntime {
 
     const drawCommands = buildSpumFrameDrawCommands(
       frame,
-      this.spriteAssets ? { spriteAssets: this.spriteAssets } : {}
+      this.spriteAssets ? { spriteAssets: this.spriteAssets } : {},
     );
     if (this.spumAtlasManifest) {
       return buildSpumFrameRenderLayers(
-        bindSpumFrameDrawCommandAtlases(drawCommands, this.spumAtlasManifest)
+        bindSpumFrameDrawCommandAtlases(drawCommands, this.spumAtlasManifest),
       );
     }
 
@@ -208,7 +202,7 @@ export class JsCharacterRuntime implements CharacterRuntime {
     }
 
     return buildSpumFrameRenderLayers(
-      bindSpumFrameDrawCommandAssets(drawCommands, this.spumAssetManifest)
+      bindSpumFrameDrawCommandAssets(drawCommands, this.spumAssetManifest),
     );
   }
 
@@ -238,7 +232,7 @@ export class JsCharacterRuntime implements CharacterRuntime {
   }
 
   async waitForReady(
-    _options: CharacterRuntimeWaitForReadyOptions = {}
+    _options: CharacterRuntimeWaitForReadyOptions = {},
   ): Promise<{ ready: boolean; timedOut: boolean }> {
     this.state.ready = true;
     this.emitStateChange();
@@ -247,7 +241,7 @@ export class JsCharacterRuntime implements CharacterRuntime {
 
   async runWhenReady(
     task: () => void | Promise<void>,
-    _options: CharacterRuntimeRunWhenReadyOptions = {}
+    _options: CharacterRuntimeRunWhenReadyOptions = {},
   ): Promise<boolean> {
     await this.waitForReady();
 
@@ -261,7 +255,10 @@ export class JsCharacterRuntime implements CharacterRuntime {
 
   supportsAvatar(items: readonly Item[]): boolean {
     if (!items.length || !this.spumManifest) return true;
-    const { unresolved } = resolveSpumAvatarSprites({ items, itemSprites: this.spumManifest.itemSprites });
+    const { unresolved } = resolveSpumAvatarSprites({
+      items,
+      itemSprites: this.spumManifest.itemSprites,
+    });
     if (!unresolved.length) return true;
     console.warn('[Avatar] Outfit references unavailable SPUM sprites', unresolved);
     return false;
@@ -270,7 +267,7 @@ export class JsCharacterRuntime implements CharacterRuntime {
   async syncAvatar(
     items: Item[],
     hairColor?: string,
-    _options: CharacterRuntimeSyncAvatarOptions = {}
+    _options: CharacterRuntimeSyncAvatarOptions = {},
   ): Promise<'applied' | 'empty' | 'failed'> {
     if (!this.supportsAvatar(items)) return 'failed';
     this.avatarRevision++;
@@ -284,7 +281,7 @@ export class JsCharacterRuntime implements CharacterRuntime {
   }
 
   async recoverConnection(
-    _options: CharacterRuntimeRecoverConnectionOptions = {}
+    _options: CharacterRuntimeRecoverConnectionOptions = {},
   ): Promise<{ valid: boolean; recovered: boolean; usedForceReset: boolean }> {
     this.state.ready = true;
     this.emitStateChange();
@@ -359,9 +356,8 @@ export class JsCharacterRuntime implements CharacterRuntime {
 
     // CharactorManager.SetSpeed divides running speed by ten. Non-running
     // motions play at the animator's normal rate, including idle breathing.
-    const playbackRate = this.frameMotion === 'MOVE' && this.state.speed > 0
-      ? this.state.speed / 10
-      : 1;
+    const playbackRate =
+      this.frameMotion === 'MOVE' && this.state.speed > 0 ? this.state.speed / 10 : 1;
     const nextTime = this.state.normalizedTime + (deltaSeconds * playbackRate) / durationSeconds;
     if (nextTime >= 1 && this.frameMotion !== 'IDLE' && this.frameMotion !== 'MOVE') {
       this.play('IDLE');

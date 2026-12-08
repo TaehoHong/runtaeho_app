@@ -1,5 +1,5 @@
-import { ErrorInquiryView } from '~/features/support';
+import { ErrorInquiryScreen } from '~/features/support';
 
-export default function ErrorInquiryScreen() {
-  return <ErrorInquiryView />;
+export default function ErrorInquiryRoute() {
+  return <ErrorInquiryScreen />;
 }

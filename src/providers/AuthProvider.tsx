@@ -2,7 +2,12 @@ import { useWatchSync } from '~/features/watchSync/useWatchSync';
 import { router } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from '../features/auth/hooks/useAuth';
-import { useAuthStore, getSessionSnapshot, isSessionCurrent, isSessionGenerationCurrent } from '../features/auth/stores/authStore';
+import {
+  useAuthStore,
+  getSessionSnapshot,
+  isSessionCurrent,
+  isSessionGenerationCurrent,
+} from '../features/auth/stores/authStore';
 import { isAgreedOnTermsFromToken } from '~/features/auth/utils/jwtUtils';
 import { useOfflineSync } from '../features/running/hooks/useOfflineSync';
 import { waitForAuthSessionHydration } from '~/services/authSessionHydration';
@@ -24,8 +29,9 @@ interface AuthProviderProps {
 export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const isLoggedIn = useAuthStore((state) => state.isLoggedIn);
   const sessionGeneration = useAuthStore((state) => state.sessionGeneration);
-  const requiresTermsAgreement = useAuthStore((state) =>
-    state.isLoggedIn && !!state.accessToken && !isAgreedOnTermsFromToken(state.accessToken)
+  const requiresTermsAgreement = useAuthStore(
+    (state) =>
+      state.isLoggedIn && !!state.accessToken && !isAgreedOnTermsFromToken(state.accessToken),
   );
   const { verifyAndRefreshToken, refreshUserData, user } = useAuth();
   const userId = user?.id;
@@ -34,15 +40,23 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [isBootstrapComplete, setIsNavigationReady] = useState(false);
   const [didRestorePersistedState, setDidRestorePersistedState] = useState(false);
   const [initializedSession, setInitializedSession] = useState<{
-    generation: number; userId: number | null; canReplay: boolean;
+    generation: number;
+    userId: number | null;
+    canReplay: boolean;
   } | null>(null);
-  const isNavigationReady = isBootstrapComplete && initializedSession?.generation === sessionGeneration;
+  const isNavigationReady =
+    isBootstrapComplete && initializedSession?.generation === sessionGeneration;
   useWatchSync(isNavigationReady);
 
   // OTA 자동 업데이트 완료 여부 확인
   const isAutoUpdateCompleted = useUpdateStore((state) => state.isAutoUpdateCompleted);
 
-  useEffect(() => () => { useAppStore.getState().setAuthenticatedNavigationSession(null); }, []);
+  useEffect(
+    () => () => {
+      useAppStore.getState().setAuthenticatedNavigationSession(null);
+    },
+    [],
+  );
 
   /**
    * 현재 세션의 저장된 인증 상태와 사용자 데이터 복원
@@ -55,32 +69,35 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
    *
    * NOTE: 리그 결과 확인은 RunningScreen/LeagueScreen에서 처리
    */
-  const initializeAuthState = useCallback(async (isActive: () => boolean): Promise<boolean> => {
-    const generation = useAuthStore.getState().sessionGeneration;
-    try {
-      console.log('🔍 [AuthProvider] 저장된 인증 상태 확인 중...');
+  const initializeAuthState = useCallback(
+    async (isActive: () => boolean): Promise<boolean> => {
+      const generation = useAuthStore.getState().sessionGeneration;
+      try {
+        console.log('🔍 [AuthProvider] 저장된 인증 상태 확인 중...');
 
-      // 1. AuthStore에 SecureStorage 토큰 동기화
-      const initializeTokens = useAuthStore.getState().initializeTokens;
-      await initializeTokens();
-      if (!isActive() || !isSessionGenerationCurrent(generation)) return false;
+        // 1. AuthStore에 SecureStorage 토큰 동기화
+        const initializeTokens = useAuthStore.getState().initializeTokens;
+        await initializeTokens();
+        if (!isActive() || !isSessionGenerationCurrent(generation)) return false;
 
-      // 2. 토큰 검증 및 자동 갱신 (useAuth hook)
-      const isTokenValid = await verifyAndRefreshToken();
+        // 2. 토큰 검증 및 자동 갱신 (useAuth hook)
+        const isTokenValid = await verifyAndRefreshToken();
 
-      if (!isActive() || !isSessionGenerationCurrent(generation)) return false;
+        if (!isActive() || !isSessionGenerationCurrent(generation)) return false;
 
-      // 3. 로그인 상태이고 토큰이 유효하면 사용자 데이터 복원
-      if (isTokenValid && useAuthStore.getState().isLoggedIn) {
-        await refreshUserData();
-        return isActive() && isSessionGenerationCurrent(generation);
+        // 3. 로그인 상태이고 토큰이 유효하면 사용자 데이터 복원
+        if (isTokenValid && useAuthStore.getState().isLoggedIn) {
+          await refreshUserData();
+          return isActive() && isSessionGenerationCurrent(generation);
+        }
+        return false;
+      } catch {
+        console.error('⚠️ [AuthProvider] 인증 상태 초기화 실패:');
+        return false;
       }
-      return false;
-    } catch {
-      console.error('⚠️ [AuthProvider] 인증 상태 초기화 실패:');
-      return false;
-    }
-  }, [verifyAndRefreshToken, refreshUserData]);
+    },
+    [verifyAndRefreshToken, refreshUserData],
+  );
 
   useEffect(() => {
     let active = true;
@@ -91,29 +108,38 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       setDidRestorePersistedState(restored || isNewSession);
       if (isNewSession) {
         // 새 로그인은 useAuth가 토큰과 사용자 복원을 완료한 뒤 세션을 교체한다.
-        setInitializedSession({ ...getSessionSnapshot(), canReplay: useAuthStore.getState().isLoggedIn });
+        setInitializedSession({
+          ...getSessionSnapshot(),
+          canReplay: useAuthStore.getState().isLoggedIn,
+        });
         setIsNavigationReady(true);
         return;
       }
       console.log('🔐 [AuthProvider] 인증 상태 초기화 시작');
-      const canReplay = restored && await initializeAuthState(() => active);
+      const canReplay = restored && (await initializeAuthState(() => active));
       if (!active || !isSessionGenerationCurrent(sessionGeneration)) return;
       setInitializedSession({ ...getSessionSnapshot(), canReplay });
       setIsNavigationReady(true);
     };
     void init();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [initializeAuthState, sessionGeneration]);
 
   useEffect(() => {
-    if (!initializedSession?.canReplay || !isSessionCurrent(initializedSession) ||
-        !isLoggedIn || userId == null) return;
+    if (
+      !initializedSession?.canReplay ||
+      !isSessionCurrent(initializedSession) ||
+      !isLoggedIn ||
+      userId == null
+    )
+      return;
     // 재전송 완료는 화면 준비 조건이 아니다. 큐·세션 수명은 useOfflineSync가 소유한다.
     void syncOfflineData().catch((error) => {
       console.error('⚠️ [AuthProvider] 오프라인 데이터 동기화 실패:', error);
     });
   }, [initializedSession, sessionGeneration, isLoggedIn, userId, syncOfflineData]);
-
 
   /**
    * 인증 상태에 따른 네비게이션 제어
@@ -138,7 +164,20 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
    * 4. 약관 미동의 → /auth/terms-agreement
    */
   useEffect(() => {
-    console.log('🔄 [AuthProvider] useEffect 실행 - isLoggedIn:', isLoggedIn, 'requiresTermsAgreement:', requiresTermsAgreement, 'sessionGeneration:', sessionGeneration, 'userId:', userId, 'isNavigationReady:', isNavigationReady, 'isAutoUpdateCompleted:', isAutoUpdateCompleted);
+    console.log(
+      '🔄 [AuthProvider] useEffect 실행 - isLoggedIn:',
+      isLoggedIn,
+      'requiresTermsAgreement:',
+      requiresTermsAgreement,
+      'sessionGeneration:',
+      sessionGeneration,
+      'userId:',
+      userId,
+      'isNavigationReady:',
+      isNavigationReady,
+      'isAutoUpdateCompleted:',
+      isAutoUpdateCompleted,
+    );
 
     // 네비게이션이 준비되지 않았으면 대기
     if (!isNavigationReady) {
@@ -156,7 +195,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       return;
     }
 
-    console.log('🔄 [AuthProvider] 인증 상태 확인 - isLoggedIn:', isLoggedIn, 'requiresTermsAgreement:', requiresTermsAgreement);
+    console.log(
+      '🔄 [AuthProvider] 인증 상태 확인 - isLoggedIn:',
+      isLoggedIn,
+      'requiresTermsAgreement:',
+      requiresTermsAgreement,
+    );
 
     // 로그인 상태에 따라 네비게이션 제어
     try {
@@ -198,7 +242,15 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         setTimeout(() => setIsNavigationReady(true), 200);
       }, 500);
     }
-  }, [isLoggedIn, requiresTermsAgreement, sessionGeneration, userId, isNavigationReady, isAutoUpdateCompleted, didRestorePersistedState]);
+  }, [
+    isLoggedIn,
+    requiresTermsAgreement,
+    sessionGeneration,
+    userId,
+    isNavigationReady,
+    isAutoUpdateCompleted,
+    didRestorePersistedState,
+  ]);
 
   return <>{children}</>;
 };

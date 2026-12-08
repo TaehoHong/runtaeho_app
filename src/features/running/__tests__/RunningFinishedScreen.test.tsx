@@ -49,7 +49,7 @@ jest.mock('~/features/shoes/hooks/useActiveShoeChoices', () => ({
   useActiveShoeChoices: () => mockUseShoeList(),
 }));
 
-jest.mock('~/features/running/services/runningService', () => ({
+jest.mock('~/features/running/api/runningApi', () => ({
   runningService: {
     updateRunningRecord: (...args: unknown[]) => mockUpdateRunningRecord(...args),
     getRunningRecordItems: (...args: unknown[]) => mockGetRunningRecordItems(...args),
@@ -64,7 +64,7 @@ jest.mock('~/features/running/services/OfflineStorageService', () => ({
   },
 }));
 
-jest.mock('~/features/league/services/leagueService', () => ({
+jest.mock('~/features/league/api/leagueApi', () => ({
   leagueService: {
     getCurrentLeague: (...args: unknown[]) => mockGetCurrentLeague(...args),
     joinLeague: (...args: unknown[]) => mockJoinLeague(...args),

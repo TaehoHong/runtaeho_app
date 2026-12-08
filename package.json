@@ -40,6 +40,8 @@
     "ios:release": "npm run build:dev:ios",
     "web": "expo start --web",
     "lint": "expo lint",
+    "check:code": "node scripts/check-code-style.cjs --all",
+    "format:code": "node scripts/check-code-style.cjs --all --write",
     "check:changed": "node scripts/check-code-style.cjs",
     "format:changed": "node scripts/check-code-style.cjs --write",
     "build:dev:ios": "bash ./scripts/deploy-store.sh --profile development --platform ios --no-submit",

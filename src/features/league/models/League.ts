@@ -23,11 +23,14 @@ export enum LeagueTierType {
 /**
  * 티어별 표시 정보
  */
-export const TIER_INFO: Record<LeagueTierType, {
-  displayName: string;
-  color: string;
-  order: number;
-}> = {
+export const TIER_INFO: Record<
+  LeagueTierType,
+  {
+    displayName: string;
+    color: string;
+    order: number;
+  }
+> = {
   [LeagueTierType.BRONZE]: {
     displayName: 'BRONZE',
     color: '#CD7F32',
@@ -115,9 +118,7 @@ export const formatDistance = (meters: number): string => {
  */
 export const getTierType = (tierName: string): LeagueTierType => {
   const tier = tierName.toUpperCase() as LeagueTierType;
-  return Object.values(LeagueTierType).includes(tier)
-    ? tier
-    : LeagueTierType.BRONZE;
+  return Object.values(LeagueTierType).includes(tier) ? tier : LeagueTierType.BRONZE;
 };
 
 /**
@@ -125,10 +126,10 @@ export const getTierType = (tierName: string): LeagueTierType => {
  * 백엔드 PromotionStatus enum과 동일
  */
 export enum LeagueResultStatus {
-  PROMOTED = 'PROMOTED',     // 승급
+  PROMOTED = 'PROMOTED', // 승급
   MAINTAINED = 'MAINTAINED', // 유지
-  RELEGATED = 'RELEGATED',   // 강등
-  REBIRTH = 'REBIRTH',       // 환생 (최고 티어 → 재시작)
+  RELEGATED = 'RELEGATED', // 강등
+  REBIRTH = 'REBIRTH', // 환생 (최고 티어 → 재시작)
 }
 
 /**
@@ -141,7 +142,7 @@ export interface LeagueResult {
   resultStatus: LeagueResultStatus;
   finalRank: number;
   totalParticipants: number;
-  totalDistance: number;       // 미터 단위
+  totalDistance: number; // 미터 단위
   rewardPoints: number | null; // 승급 시에만 존재
   participants: LeagueParticipant[]; // 순위표
 }
@@ -152,28 +153,28 @@ export interface LeagueResult {
 export const getResultMessage = (
   status: LeagueResultStatus,
   tierName: string,
-  translate: typeof t = t
+  translate: typeof t = t,
 ): { title: string; subtitle: string } => {
   switch (status) {
     case LeagueResultStatus.PROMOTED:
       return {
-        title: translate("축하합니다!"),
-        subtitle: translate("{{value0}} 리그로 승급했습니다", { value0: tierName }),
+        title: translate('축하합니다!'),
+        subtitle: translate('{{value0}} 리그로 승급했습니다', { value0: tierName }),
       };
     case LeagueResultStatus.MAINTAINED:
       return {
-        title: translate("수고하셨습니다!"),
-        subtitle: translate("{{value0}} 리그에 잔류합니다", { value0: tierName }),
+        title: translate('수고하셨습니다!'),
+        subtitle: translate('{{value0}} 리그에 잔류합니다', { value0: tierName }),
       };
     case LeagueResultStatus.RELEGATED:
       return {
-        title: translate("아쉽습니다"),
-        subtitle: translate("{{value0}} 리그로 강등되었습니다", { value0: tierName }),
+        title: translate('아쉽습니다'),
+        subtitle: translate('{{value0}} 리그로 강등되었습니다', { value0: tierName }),
       };
     case LeagueResultStatus.REBIRTH:
       return {
-        title: translate("환생!"),
-        subtitle: translate("다시 처음부터 시작합니다"),
+        title: translate('환생!'),
+        subtitle: translate('다시 처음부터 시작합니다'),
       };
   }
 };
@@ -186,7 +187,7 @@ export type PromotionStatus = 'PROMOTION' | 'MAINTAIN' | 'RELEGATION';
 export const getPromotionStatus = (
   myRank: number,
   promotionCutRank: number,
-  relegationCutRank: number
+  relegationCutRank: number,
 ): PromotionStatus => {
   if (myRank <= promotionCutRank) {
     return 'PROMOTION';
@@ -199,10 +200,7 @@ export const getPromotionStatus = (
 /**
  * 프로그레스 바 위치 계산 (0~1 비율)
  */
-export const calculateProgressPosition = (
-  myRank: number,
-  totalParticipants: number
-): number => {
+export const calculateProgressPosition = (myRank: number, totalParticipants: number): number => {
   if (totalParticipants <= 1) return 0;
   return (myRank - 1) / (totalParticipants - 1);
 };

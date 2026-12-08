@@ -12,12 +12,12 @@ import {
 import { Period, PeriodDirection } from '../../models/types';
 import { calculateNextReferenceDate } from '../../models/dateHelpers';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useStatisticsViewModel } from '../../viewmodels/StatisticViewModel';
-import { DateFilterTabs } from '../../views/components/DateFilterTabs';
-import { SwipeablePeriodChart } from '../../views/components/SwipeablePeriodChart';
-import { RunningRecordList } from '../../views/components/RunningRecordList';
-import { StatisticsSummaryCard } from '../../views/components/StatisticsSummaryCard';
-import { StatisticsErrorBoundary } from '../../views/components/StatisticsErrorBoundary';
+import { useStatisticsViewModel } from './useStatisticsViewModel';
+import { DateFilterTabs } from './components/DateFilterTabs';
+import { SwipeablePeriodChart } from './components/SwipeablePeriodChart';
+import { RunningRecordList } from './components/RunningRecordList';
+import { StatisticsSummaryCard } from './components/StatisticsSummaryCard';
+import { StatisticsErrorBoundary } from './components/StatisticsErrorBoundary';
 import { PRIMARY, GREY } from '~/shared/styles';
 import { getMainTabBarScrollContentPaddingBottom } from '~/shared/utils/safeAreaPolicy';
 import { useStatisticsRefresh } from './useStatisticsRefresh';

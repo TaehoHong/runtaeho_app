@@ -1,5 +1,7 @@
 import React from 'react';
-import { act, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { renderWithProviders } from '~/test-utils/renderWithProviders';
+import { LeagueResultDetailScreen } from '../screens/leagueResultDetail/LeagueResultDetailScreen';
 import { routerMock } from '~/test-utils/mocks/native';
 import LeagueScreen from '@/(tabs)/league';
 import { RunningScreen } from '~/features/running/screens/running/RunningScreen';
@@ -17,12 +19,16 @@ jest.mock('expo-router/react-navigation', () => ({
   useFocusEffect: (effect: React.EffectCallback) => {
     const React = require('react');
     const focused = React.useContext(mockFocusContext);
-    React.useEffect(() => { if (focused) return effect(); }, [focused, effect]);
+    React.useEffect(() => {
+      if (focused) return effect();
+    }, [focused, effect]);
   },
 }));
 jest.mock('expo-router', () => ({
+  router: require('~/test-utils/mocks/native').routerMock,
   useRouter: () => require('~/test-utils/mocks/native').routerMock,
-  useFocusEffect: (effect: React.EffectCallback) => require('expo-router/react-navigation').useFocusEffect(effect),
+  useFocusEffect: (effect: React.EffectCallback) =>
+    require('expo-router/react-navigation').useFocusEffect(effect),
 }));
 jest.mock('~/services/TokenRefreshInterceptor', () => ({
   tokenRefreshInterceptor: {
@@ -30,37 +36,72 @@ jest.mock('~/services/TokenRefreshInterceptor', () => ({
     handleResponseError: (error: unknown) => Promise.reject(error),
   },
 }));
-jest.mock('~/features', () => ({ useAuthStore: require('~/features/auth/stores/authStore').useAuthStore }));
+jest.mock('~/features', () => ({
+  useAuthStore: require('~/features/auth/stores/authStore').useAuthStore,
+}));
 jest.mock('~/features/unity/hooks', () => ({
-  useUnityBootstrap: () => ({ isReady: false, isUnityStarted: false, isInitialAvatarSynced: false, startUnity: jest.fn() }),
+  useUnityBootstrap: () => ({
+    isReady: false,
+    isUnityStarted: false,
+    isInitialAvatarSynced: false,
+    startUnity: jest.fn(),
+  }),
 }));
 jest.mock('~/features/unity/services/UnityService', () => ({ unityService: {} }));
 jest.mock('~/shared/hooks/usePermissionRequest', () => ({
-  usePermissionRequest: () => ({ isPermissionChecked: false, requestPermissionsOnFirstLogin: jest.fn() }),
+  usePermissionRequest: () => ({
+    isPermissionChecked: false,
+    requestPermissionsOnFirstLogin: jest.fn(),
+  }),
 }));
 jest.mock('~/features/healthImport/hooks/useHealthPermissionModal', () => ({
-  useHealthPermissionModal: () => ({ visible: false, showIfNeeded: jest.fn(), close: jest.fn(), requestPermission: jest.fn() }),
+  useHealthPermissionModal: () => ({
+    visible: false,
+    showIfNeeded: jest.fn(),
+    close: jest.fn(),
+    requestPermission: jest.fn(),
+  }),
 }));
-jest.mock('~/features/healthImport/components/HealthPermissionModal', () => ({ HealthPermissionModal: () => null }));
-jest.mock('~/features/running/contexts/RunningContext', () => ({ RunningProvider: ({ children }: React.PropsWithChildren) => children }));
-jest.mock('~/features/running/screens/running/RunningControlPanel', () => ({ RunningControlPanel: () => null }));
-jest.mock('~/features/league/viewmodels/useLeagueViewModel', () => ({
+jest.mock('~/features/healthImport/components/HealthPermissionModal', () => ({
+  HealthPermissionModal: () => null,
+}));
+jest.mock('~/features/running/contexts/RunningContext', () => ({
+  RunningProvider: ({ children }: React.PropsWithChildren) => children,
+}));
+jest.mock('~/features/running/screens/running/RunningControlPanel', () => ({
+  RunningControlPanel: () => null,
+}));
+jest.mock('~/features/league/hooks/useLeagueViewModel', () => ({
   useLeagueViewModel: () => ({ formattedData: null, handleRefresh: mockRefresh }),
+}));
+jest.mock('../screens/leagueResultDetail/LeagueResultCharacterView', () => ({
+  LeagueResultCharacterView: () => null,
 }));
 const mockRefresh = jest.fn();
 const pending: LeagueResult = {
-  previousTier: LeagueTierType.BRONZE, currentTier: LeagueTierType.SILVER,
-  resultStatus: LeagueResultStatus.PROMOTED, finalRank: 1, totalParticipants: 12,
-  totalDistance: 1000, rewardPoints: 100, participants: [],
+  previousTier: LeagueTierType.BRONZE,
+  currentTier: LeagueTierType.SILVER,
+  resultStatus: LeagueResultStatus.PROMOTED,
+  finalRank: 1,
+  totalParticipants: 12,
+  totalDistance: 1000,
+  rewardPoints: 100,
+  participants: [],
 };
 let complete!: (value: LeagueResult | null) => void;
 let requestCount = 0;
 const originalAdapter = apiClient.defaults.adapter;
 function Screens({ focused }: { focused: 'running' | 'league' | 'other' | 'both' }) {
-  return <>
-    <mockFocusContext.Provider value={focused === 'running' || focused === 'both'}><RunningScreen /></mockFocusContext.Provider>
-    <mockFocusContext.Provider value={focused === 'league' || focused === 'both'}><LeagueScreen /></mockFocusContext.Provider>
-  </>;
+  return (
+    <>
+      <mockFocusContext.Provider value={focused === 'running' || focused === 'both'}>
+        <RunningScreen />
+      </mockFocusContext.Provider>
+      <mockFocusContext.Provider value={focused === 'league' || focused === 'both'}>
+        <LeagueScreen />
+      </mockFocusContext.Provider>
+    </>
+  );
 }
 beforeEach(() => {
   useAppStore.getState().resetAppState();
@@ -68,9 +109,11 @@ beforeEach(() => {
   useAuthStore.setState({ isLoggedIn: true, accessToken: 'test-token', tokensRevoked: false });
   useUserStore.setState({ currentUser: createUser({ id: 1, nickname: 'User 1' }) });
   requestCount = 0;
-  apiClient.defaults.adapter = async config => {
+  apiClient.defaults.adapter = async (config) => {
     requestCount += 1;
-    const data = await new Promise<LeagueResult | null>(resolve => { complete = resolve; });
+    const data = await new Promise<LeagueResult | null>((resolve) => {
+      complete = resolve;
+    });
     return { config, data, status: 200, statusText: 'OK', headers: {} };
   };
 });
@@ -79,21 +122,31 @@ afterEach(() => {
   else delete apiClient.defaults.adapter;
 });
 
-it.each(['running', 'league', 'both'] as const)('delivers one result with both screens mounted and %s focused', async focused => {
-  const view = render(<Screens focused="league" />);
-  await waitFor(() => expect(requestCount).toBe(1));
-  view.rerender(<Screens focused={focused} />);
-  await act(async () => { complete(pending); });
-  expect(routerMock.push).toHaveBeenCalledTimes(1);
-  expect(routerMock.push).toHaveBeenCalledWith({ pathname: '/league/result', params: { resultData: JSON.stringify(pending) } });
-  expect(useLeagueCheckStore.getState().pendingResult).toBeNull();
-});
+it.each(['running', 'league', 'both'] as const)(
+  'delivers one result with both screens mounted and %s focused',
+  async (focused) => {
+    const view = render(<Screens focused="league" />);
+    await waitFor(() => expect(requestCount).toBe(1));
+    view.rerender(<Screens focused={focused} />);
+    await act(async () => {
+      complete(pending);
+    });
+    expect(routerMock.push).toHaveBeenCalledTimes(1);
+    expect(routerMock.push).toHaveBeenCalledWith({
+      pathname: '/league/result',
+      params: { resultData: JSON.stringify(pending) },
+    });
+    expect(useLeagueCheckStore.getState().pendingResult).toBeNull();
+  },
+);
 
 it('preserves the result while both tabs are hidden and consumes it on focus once', async () => {
   const view = render(<Screens focused="league" />);
   await waitFor(() => expect(requestCount).toBe(1));
   view.rerender(<Screens focused="other" />);
-  await act(async () => { complete(pending); });
+  await act(async () => {
+    complete(pending);
+  });
   expect(routerMock.push).not.toHaveBeenCalled();
   expect(useLeagueCheckStore.getState().pendingResult).toEqual(pending);
   view.rerender(<Screens focused="running" />);
@@ -106,7 +159,9 @@ it('drops the previous session pending result on reset and delivers the new resu
   const view = render(<Screens focused="league" />);
   await waitFor(() => expect(requestCount).toBe(1));
   view.rerender(<Screens focused="other" />);
-  await act(async () => { complete(pending); });
+  await act(async () => {
+    complete(pending);
+  });
   act(() => {
     useAuthStore.getState().logout();
     useAuthStore.setState({ isLoggedIn: true, tokensRevoked: false, accessToken: 'next-token' });
@@ -117,21 +172,86 @@ it('drops the previous session pending result on reset and delivers the new resu
   await waitFor(() => expect(requestCount).toBe(2));
   expect(routerMock.push).not.toHaveBeenCalled();
   const nextResult = { ...pending, finalRank: 2, totalDistance: 2000 };
-  await act(async () => { complete(nextResult); });
+  await act(async () => {
+    complete(nextResult);
+  });
   expect(routerMock.push).toHaveBeenCalledTimes(1);
-  expect(routerMock.push).toHaveBeenCalledWith({ pathname: '/league/result', params: { resultData: JSON.stringify(nextResult) } });
+  expect(routerMock.push).toHaveBeenCalledWith({
+    pathname: '/league/result',
+    params: { resultData: JSON.stringify(nextResult) },
+  });
 });
 
-it.each([RunningState.Running, RunningState.Paused, RunningState.Finished])('preserves the result in %s until a focused screen is Stopped', async runningState => {
-  useAppStore.getState().setRunningState(runningState);
-  const view = render(<Screens focused="league" />);
-  await waitFor(() => expect(requestCount).toBe(1));
-  await act(async () => { complete(pending); });
-  expect(routerMock.push).not.toHaveBeenCalled();
-  expect(useLeagueCheckStore.getState().pendingResult).toEqual(pending);
-  view.rerender(<Screens focused="running" />);
-  expect(routerMock.push).not.toHaveBeenCalled();
-  act(() => useAppStore.getState().setRunningState(RunningState.Stopped));
-  expect(routerMock.push).toHaveBeenCalledTimes(1);
-  expect(useLeagueCheckStore.getState().pendingResult).toBeNull();
-});
+it.each([RunningState.Running, RunningState.Paused, RunningState.Finished])(
+  'preserves the result in %s until a focused screen is Stopped',
+  async (runningState) => {
+    useAppStore.getState().setRunningState(runningState);
+    const view = render(<Screens focused="league" />);
+    await waitFor(() => expect(requestCount).toBe(1));
+    await act(async () => {
+      complete(pending);
+    });
+    expect(routerMock.push).not.toHaveBeenCalled();
+    expect(useLeagueCheckStore.getState().pendingResult).toEqual(pending);
+    view.rerender(<Screens focused="running" />);
+    expect(routerMock.push).not.toHaveBeenCalled();
+    act(() => useAppStore.getState().setRunningState(RunningState.Stopped));
+    expect(routerMock.push).toHaveBeenCalledTimes(1);
+    expect(useLeagueCheckStore.getState().pendingResult).toBeNull();
+  },
+);
+
+it.each([
+  ['automatic', undefined, '/league/result/confirm'],
+  ['notification', 42, '/league/results/42/confirm'],
+] as const)(
+  'returns after a failed %s confirmation and can show the unchecked result again',
+  async (_entry, participantId, confirmUrl) => {
+    const getResult = apiClient.defaults.adapter;
+    if (typeof getResult !== 'function') throw new Error('Expected a test adapter');
+    const post = jest.fn();
+    apiClient.defaults.adapter = async (config) => {
+      if (config.method === 'post') {
+        post(config.url);
+        throw new Error('server unavailable');
+      }
+      return getResult(config);
+    };
+    const quietError = jest.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const tabs = render(<Screens focused={participantId === undefined ? 'league' : 'other'} />);
+      if (participantId === undefined) {
+        await waitFor(() => expect(requestCount).toBe(1));
+        await act(async () => {
+          complete(pending);
+        });
+        expect(routerMock.push).toHaveBeenCalledTimes(1);
+        tabs.rerender(<Screens focused="other" />);
+      }
+      routerMock.push.mockClear();
+
+      const detail = renderWithProviders(
+        <LeagueResultDetailScreen result={pending} participantId={participantId} />,
+      );
+      fireEvent.press(screen.getByRole('button', { name: '확인' }));
+      await waitFor(() => expect(routerMock.back).toHaveBeenCalledTimes(2));
+      expect(post).toHaveBeenCalledWith(confirmUrl);
+      expect(routerMock.push).not.toHaveBeenCalled();
+      detail.unmount();
+
+      const requestsBeforeReturn = requestCount;
+      tabs.rerender(<Screens focused="league" />);
+      await waitFor(() => expect(requestCount).toBe(requestsBeforeReturn + 1));
+      await act(async () => {
+        complete(pending);
+      });
+      expect(routerMock.push).toHaveBeenCalledTimes(1);
+      expect(routerMock.push).toHaveBeenCalledWith({
+        pathname: '/league/result',
+        params: { resultData: JSON.stringify(pending) },
+      });
+    } finally {
+      quietError.mockRestore();
+    }
+  },
+);

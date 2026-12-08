@@ -65,7 +65,7 @@ export const updateUserProfile = (
   updates: {
     nickname?: string;
     profileImageURL?: string;
-  }
+  },
 ): User => ({
   ...user,
   ...(updates.nickname && { nickname: updates.nickname }),
@@ -78,9 +78,7 @@ export const updateUserProfile = (
  */
 export const addUserAccount = (user: User, account: UserAccount): User => {
   // 동일한 provider의 계정이 이미 있는지 확인
-  const existingAccount = user.userAccounts.find(
-    (acc) => acc.provider === account.provider
-  );
+  const existingAccount = user.userAccounts.find((acc) => acc.provider === account.provider);
 
   if (existingAccount) {
     return user; // 이미 존재하는 경우 변경하지 않음

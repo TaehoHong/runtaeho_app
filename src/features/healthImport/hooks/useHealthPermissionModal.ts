@@ -2,7 +2,10 @@ import { getSessionSnapshot, isSessionCurrent } from '~/features/auth/stores/aut
 import { SessionSupersededError } from '~/utils/storage/errors';
 import { Alert } from 'react-native';
 import { t } from '~/i18n';
-import { getRunningRejectionCode, getRunningRejectionMessage } from '~/features/running/services/runningRejection';
+import {
+  getRunningRejectionCode,
+  getRunningRejectionMessage,
+} from '~/features/running/services/runningRejection';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useState } from 'react';
 import { healthImportBridge } from '../native/HealthImportBridge';
@@ -51,9 +54,10 @@ export const useHealthPermissionModal = () => {
       } catch (error) {
         if (!isSessionCurrent(snapshot) || error instanceof SessionSupersededError) return;
         if (error instanceof HealthImportPartialSyncError) showHealthImportRejections(error);
-        const syncError = error instanceof HealthImportPartialSyncError ? error.originalError : error;
+        const syncError =
+          error instanceof HealthImportPartialSyncError ? error.originalError : error;
         const rejectionMessage = getRunningRejectionMessage(syncError);
-        if (rejectionMessage) Alert.alert(t("저장 실패"), rejectionMessage);
+        if (rejectionMessage) Alert.alert(t('저장 실패'), rejectionMessage);
         console.warn('[HealthImport] permission request failed', {
           errorCode: getRunningRejectionCode(syncError) ?? 'health_permission_failed',
         });

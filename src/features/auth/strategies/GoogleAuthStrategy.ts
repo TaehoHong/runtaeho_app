@@ -1,17 +1,11 @@
 import { t } from '~/i18n';
-import {
-  GoogleSignin,
-  statusCodes
-} from '@react-native-google-signin/google-signin';
+import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
 import Constants from 'expo-constants';
 import { type AuthCodeResult } from '../models/AuthResult';
 import { AuthError } from '../models/AuthError';
 import { type AuthProviderStrategy } from './AuthProviderStrategy';
 
-const getConfigValue = (
-  extraValue: unknown,
-  envValue: string | undefined
-): string | undefined => {
+const getConfigValue = (extraValue: unknown, envValue: string | undefined): string | undefined => {
   if (typeof extraValue === 'string' && extraValue.trim().length > 0) {
     return extraValue;
   }
@@ -28,16 +22,16 @@ export class GoogleAuthStrategy implements AuthProviderStrategy {
     const extra = Constants.expoConfig?.extra;
     const googleIosClientId = getConfigValue(
       extra?.googleIosClientId,
-      process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID
+      process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID,
     );
     const googleServerClientId = getConfigValue(
       extra?.googleServerClientId,
-      process.env.EXPO_PUBLIC_GOOGLE_SERVER_CLIENT_ID
+      process.env.EXPO_PUBLIC_GOOGLE_SERVER_CLIENT_ID,
     );
 
     if (!googleServerClientId) {
       throw AuthError.unavailable(
-        t("Google 로그인 설정이 누락되었습니다. 앱을 최신 상태로 업데이트한 뒤 다시 시도해주세요.")
+        t('Google 로그인 설정이 누락되었습니다. 앱을 최신 상태로 업데이트한 뒤 다시 시도해주세요.'),
       );
     }
 
@@ -65,7 +59,7 @@ export class GoogleAuthStrategy implements AuthProviderStrategy {
           userInfo: {
             name: userInfo.data.user.name,
             email: userInfo.data.user.email,
-          }
+          },
         };
       }
 

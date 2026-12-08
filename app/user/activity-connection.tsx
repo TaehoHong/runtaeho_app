@@ -1,3 +1,3 @@
-import { ActivityConnectionView } from '~/features/activity-connection/views/ActivityConnectionView';
+import { ActivityConnectionScreen } from '~/features/activity-connection/screens/ActivityConnectionScreen';
 
-export default ActivityConnectionView;
+export default ActivityConnectionScreen;

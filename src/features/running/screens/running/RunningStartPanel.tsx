@@ -10,7 +10,7 @@ import { useUserStore } from '~/stores/user/userStore';
 import { StartButton } from './StartButton';
 import { useRunning } from '../../contexts/RunningContext';
 import { RunningStartError } from '../../models/RunningStartError';
-import { PermissionRequestModal } from '~/features/permissions/views/PermissionRequestModal';
+import { PermissionRequestModal } from '~/features/permissions/components/PermissionRequestModal';
 
 /**
  * 러닝 시작 화면

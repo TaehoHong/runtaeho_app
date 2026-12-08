@@ -46,9 +46,7 @@ export interface ResolvedSpumAvatarSprite {
   hairColor?: string;
 }
 
-export type UnresolvedSpumAvatarSpriteReason =
-  | 'invalid-item-type'
-  | 'missing-sprite';
+export type UnresolvedSpumAvatarSpriteReason = 'invalid-item-type' | 'missing-sprite';
 
 export interface UnresolvedSpumAvatarSprite {
   itemId: number;
@@ -76,9 +74,7 @@ const spriteKey = (category: string, name: string): string => `${category}/${nam
 
 const extractCategoryFromSourceAssetPath = (sourceAssetPath: string): string | undefined => {
   const segments = sourceAssetPath.replace(/\\/g, '/').split('/').filter(Boolean);
-  const resourceRootIndex = segments.findIndex(
-    (segment) => segment === UNITY_RESOURCE_ROOT
-  );
+  const resourceRootIndex = segments.findIndex((segment) => segment === UNITY_RESOURCE_ROOT);
   if (resourceRootIndex >= 0) {
     return segments[resourceRootIndex + 1];
   }
@@ -92,7 +88,7 @@ const extractCategoryFromSourceAssetPath = (sourceAssetPath: string): string | u
 };
 
 const buildSpriteIndex = (
-  itemSprites: readonly SpumAvatarItemSprite[]
+  itemSprites: readonly SpumAvatarItemSprite[],
 ): Map<string, SpumAvatarItemSprite> => {
   const index = new Map<string, SpumAvatarItemSprite>();
   for (const sprite of itemSprites) {

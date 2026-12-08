@@ -4,7 +4,7 @@ import axios from 'axios';
 import { waitFor } from '@testing-library/react-native';
 import { AppState, Platform } from 'react-native';
 import { apiClient } from '~/services/api/client';
-import { notificationService } from '../services/notificationService';
+import { notificationService } from '../api/notificationApi';
 import { detachPushRegistration, requestPushPermission, syncPushRegistration } from '../services/pushRegistration';
 
 const mockState = { generation: 1, userId: 7, isLoggedIn: true, accessToken: 'old-account-token' };
@@ -17,7 +17,7 @@ jest.mock('~/features/auth/stores/authStore', () => ({
 jest.mock('axios', () => ({ post: jest.fn(), isAxiosError: (error: { isAxiosError?: boolean }) => error?.isAxiosError === true }));
 jest.mock('~/services/api/client', () => ({ apiClient: { put: jest.fn() } }));
 jest.mock('~/services/api/config', () => ({ API_CONFIG: { BASE_URL: 'https://test.invalid/api/v1' } }));
-jest.mock('../services/notificationService', () => ({ notificationService: { configuration: jest.fn(), configure: jest.fn() } }));
+jest.mock('../api/notificationApi', () => ({ notificationService: { configuration: jest.fn(), configure: jest.fn() } }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => '12345678-1234-1234-1234-123456789abc' }));
 jest.mock('expo-constants', () => ({ easConfig: { projectId: 'test-project' } }));
 jest.mock('expo-localization', () => ({ getCalendars: () => [{ timeZone: 'Asia/Seoul' }] }));

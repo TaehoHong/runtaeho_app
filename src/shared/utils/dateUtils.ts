@@ -56,7 +56,13 @@ export const formatRecordDate = (timestamp: number, translate: typeof t = t): st
   const day = date.getDate();
   const hours = String(date.getHours()).padStart(2, '0');
   const minutes = String(date.getMinutes()).padStart(2, '0');
-  return translate("{{value0}}년 {{value1}}월 {{value2}}일 {{value3}}:{{value4}}", { value0: year, value1: month, value2: day, value3: hours, value4: minutes });
+  return translate('{{value0}}년 {{value1}}월 {{value2}}일 {{value3}}:{{value4}}', {
+    value0: year,
+    value1: month,
+    value2: day,
+    value3: hours,
+    value4: minutes,
+  });
 };
 
 /**
@@ -68,7 +74,7 @@ export const formatKoreanDate = (date: Date): string => {
   const year = date.getFullYear();
   const month = date.getMonth() + 1;
   const day = date.getDate();
-  return t("{{value0}}년 {{value1}}월 {{value2}}일", { value0: year, value1: month, value2: day });
+  return t('{{value0}}년 {{value1}}월 {{value2}}일', { value0: year, value1: month, value2: day });
 };
 
 /**
@@ -79,5 +85,5 @@ export const formatKoreanDate = (date: Date): string => {
 export const formatKoreanYearMonth = (date: Date): string => {
   const year = date.getFullYear();
   const month = date.getMonth() + 1;
-  return t("{{value0}}년 {{value1}}월", { value0: year, value1: month });
+  return t('{{value0}}년 {{value1}}월', { value0: year, value1: month });
 };

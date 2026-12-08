@@ -94,7 +94,7 @@ export const RunningStatusFormat = {
   paceFromMetersAndSeconds(
     distanceMeters: NullableNumber,
     durationSeconds: NullableNumber,
-    options: UnitFormatOptions = {}
+    options: UnitFormatOptions = {},
   ): string {
     const distance = toFiniteNumber(distanceMeters);
     const duration = toFiniteNumber(durationSeconds);
@@ -103,7 +103,10 @@ export const RunningStatusFormat = {
       return options.includeUnit === false ? EMPTY_VALUE : `${EMPTY_VALUE}${PACE_UNIT}`;
     }
 
-    return formatPaceSeconds(Math.round((duration / distance) * 1000), options.includeUnit !== false);
+    return formatPaceSeconds(
+      Math.round((duration / distance) * 1000),
+      options.includeUnit !== false,
+    );
   },
 
   paceFromSecondsPerKm(paceSecPerKm: NullableNumber, options: UnitFormatOptions = {}): string {
@@ -111,23 +114,37 @@ export const RunningStatusFormat = {
     const includeUnit = options.includeUnit !== false;
 
     return totalSeconds === null
-      ? includeUnit ? `${EMPTY_VALUE}${PACE_UNIT}` : EMPTY_VALUE
+      ? includeUnit
+        ? `${EMPTY_VALUE}${PACE_UNIT}`
+        : EMPTY_VALUE
       : formatPaceSeconds(totalSeconds, includeUnit);
   },
 
   heartRate(value: NullableNumber, options: UnitFormatOptions = {}): string {
     const roundedValue = toPositiveRoundedInteger(value);
-    return roundedValue === null ? EMPTY_VALUE : options.includeUnit === false ? String(roundedValue) : `${roundedValue} bpm`;
+    return roundedValue === null
+      ? EMPTY_VALUE
+      : options.includeUnit === false
+        ? String(roundedValue)
+        : `${roundedValue} bpm`;
   },
 
   cadence(value: NullableNumber, options: UnitFormatOptions = {}): string {
     const roundedValue = toPositiveRoundedInteger(value);
-    return roundedValue === null ? EMPTY_VALUE : options.includeUnit === false ? String(roundedValue) : `${roundedValue} spm`;
+    return roundedValue === null
+      ? EMPTY_VALUE
+      : options.includeUnit === false
+        ? String(roundedValue)
+        : `${roundedValue} spm`;
   },
 
   calories(value: NullableNumber, options: UnitFormatOptions = {}): string {
     const roundedValue = toPositiveRoundedInteger(value);
-    return roundedValue === null ? EMPTY_VALUE : options.includeUnit === false ? String(roundedValue) : `${roundedValue} kcal`;
+    return roundedValue === null
+      ? EMPTY_VALUE
+      : options.includeUnit === false
+        ? String(roundedValue)
+        : `${roundedValue} kcal`;
   },
 
   speedKmh(value: NullableNumber): string {

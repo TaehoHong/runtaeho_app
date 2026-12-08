@@ -7,26 +7,26 @@
  * 센서 데이터 소스
  */
 export enum DataSource {
-  WEARABLE_WATCH_OS = 'wearable_watch_os',      // Apple Watch
-  WEARABLE_WEAR_OS = 'wearable_wear_os',        // Wear OS
-  WEARABLE_GARMIN = 'wearable_garmin',          // Garmin
-  PHONE_HEALTH_KIT = 'phone_health_kit',        // iOS HealthKit
-  PHONE_GOOGLE_FIT = 'phone_google_fit',        // Android Google Fit
-  PHONE_SENSORS = 'phone_sensors',              // 핸드폰 내장 센서 (가속도계 등)
-  FALLBACK = 'fallback',                        // 계산값
+  WEARABLE_WATCH_OS = 'wearable_watch_os', // Apple Watch
+  WEARABLE_WEAR_OS = 'wearable_wear_os', // Wear OS
+  WEARABLE_GARMIN = 'wearable_garmin', // Garmin
+  PHONE_HEALTH_KIT = 'phone_health_kit', // iOS HealthKit
+  PHONE_GOOGLE_FIT = 'phone_google_fit', // Android Google Fit
+  PHONE_SENSORS = 'phone_sensors', // 핸드폰 내장 센서 (가속도계 등)
+  FALLBACK = 'fallback', // 계산값
 }
 
 /**
  * 센서 데이터 타입
  */
 export interface SensorData {
-  heartRate?: number;         // BPM (beats per minute)
-  cadence?: number;           // 케이던스 (steps per minute)
-  calories?: number;          // 칼로리 (kcal)
-  speed?: number;             // 속도 (km/h)
-  distance?: number;          // 거리 (meters)
-  timestamp: number;          // 측정 시간 (Unix timestamp)
-  source: DataSource;         // 데이터 소스
+  heartRate?: number; // BPM (beats per minute)
+  cadence?: number; // 케이던스 (steps per minute)
+  calories?: number; // 칼로리 (kcal)
+  speed?: number; // 속도 (km/h)
+  distance?: number; // 거리 (meters)
+  timestamp: number; // 측정 시간 (Unix timestamp)
+  source: DataSource; // 데이터 소스
 }
 
 /**
@@ -123,9 +123,9 @@ export interface ISensorService {
    * 칼로리 계산 (소모 칼로리)
    */
   calculateCalories(params: {
-    distance: number;       // meters
-    duration: number;       // seconds
-    weight?: number;        // kg
-    heartRate?: number;     // BPM
+    distance: number; // meters
+    duration: number; // seconds
+    weight?: number; // kg
+    heartRate?: number; // BPM
   }): Promise<number | undefined>;
 }

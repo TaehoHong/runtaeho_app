@@ -68,7 +68,11 @@ class TokenStorageImpl implements ITokenStorage {
     return { accessToken, refreshToken };
   }
 
-  async saveTokens(accessToken: string, refreshToken?: string, options?: TokenWriteOptions): Promise<void> {
+  async saveTokens(
+    accessToken: string,
+    refreshToken?: string,
+    options?: TokenWriteOptions,
+  ): Promise<void> {
     return this.enqueue(async () => {
       const assertCurrent = () => {
         if (options?.isCurrent && !options.isCurrent()) throw new SessionSupersededError();
@@ -78,7 +82,8 @@ class TokenStorageImpl implements ITokenStorage {
       assertCurrent();
       try {
         await secureStorage.save(TOKEN_KEYS.ACCESS_TOKEN, accessToken);
-        if (refreshToken !== undefined) await secureStorage.save(TOKEN_KEYS.REFRESH_TOKEN, refreshToken);
+        if (refreshToken !== undefined)
+          await secureStorage.save(TOKEN_KEYS.REFRESH_TOKEN, refreshToken);
         assertCurrent();
       } catch (error) {
         // Keep the legacy key format for OTA rollback. This compensates failed
@@ -91,7 +96,7 @@ class TokenStorageImpl implements ITokenStorage {
             ? secureStorage.remove(TOKEN_KEYS.REFRESH_TOKEN)
             : secureStorage.save(TOKEN_KEYS.REFRESH_TOKEN, previous.refreshToken),
         ]);
-        if (restored.some(result => result.status === 'rejected')) {
+        if (restored.some((result) => result.status === 'rejected')) {
           throw new SecureStorageError(SecureStorageErrorCode.SAVE_FAILED, 'Token rollback failed');
         }
         throw error;
@@ -100,7 +105,9 @@ class TokenStorageImpl implements ITokenStorage {
     });
   }
 
-  loadTokens() { return this.enqueue(() => this.read()); }
+  loadTokens() {
+    return this.enqueue(() => this.read());
+  }
 
   clearTokens(): Promise<void> {
     return this.enqueue(async () => {
@@ -108,15 +115,21 @@ class TokenStorageImpl implements ITokenStorage {
         secureStorage.remove(TOKEN_KEYS.ACCESS_TOKEN),
         secureStorage.remove(TOKEN_KEYS.REFRESH_TOKEN),
       ]);
-      if (results.some(result => result.status === 'rejected')) {
+      if (results.some((result) => result.status === 'rejected')) {
         throw new SecureStorageError(SecureStorageErrorCode.DELETE_FAILED, 'Token deletion failed');
       }
     });
   }
 
-  async getAccessToken(): Promise<string | null> { return (await this.loadTokens()).accessToken; }
-  async getRefreshToken(): Promise<string | null> { return (await this.loadTokens()).refreshToken; }
-  updateAccessToken(accessToken: string): Promise<void> { return this.saveTokens(accessToken); }
+  async getAccessToken(): Promise<string | null> {
+    return (await this.loadTokens()).accessToken;
+  }
+  async getRefreshToken(): Promise<string | null> {
+    return (await this.loadTokens()).refreshToken;
+  }
+  updateAccessToken(accessToken: string): Promise<void> {
+    return this.saveTokens(accessToken);
+  }
   async hasTokens(): Promise<boolean> {
     const pair = await this.loadTokens();
     return !!(pair.accessToken || pair.refreshToken);

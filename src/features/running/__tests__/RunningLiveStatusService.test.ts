@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { RunningState } from '~/stores/app/appStore';
 import type { RunningRecord } from '../models';
-import { DEFAULT_RUNNING_STATS } from '../viewmodels/hooks/types';
+import { DEFAULT_RUNNING_STATS } from '../models/RunningStats';
 
 const createRecord = (): RunningRecord => ({
   id: 42,

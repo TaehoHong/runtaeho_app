@@ -23,18 +23,30 @@ export enum PointFilter {
  */
 export const PointFilterConfig = {
   [PointFilter.ALL]: {
-    get displayName() { return this.getDisplayName(t); },
-    getDisplayName(translate: typeof t) { return translate("전체"); },
+    get displayName() {
+      return this.getDisplayName(t);
+    },
+    getDisplayName(translate: typeof t) {
+      return translate('전체');
+    },
     value: 'all',
   },
   [PointFilter.EARNED]: {
-    get displayName() { return this.getDisplayName(t); },
-    getDisplayName(translate: typeof t) { return translate("적립"); },
+    get displayName() {
+      return this.getDisplayName(t);
+    },
+    getDisplayName(translate: typeof t) {
+      return translate('적립');
+    },
     value: 'earned',
   },
   [PointFilter.SPENT]: {
-    get displayName() { return this.getDisplayName(t); },
-    getDisplayName(translate: typeof t) { return translate("사용"); },
+    get displayName() {
+      return this.getDisplayName(t);
+    },
+    getDisplayName(translate: typeof t) {
+      return translate('사용');
+    },
     value: 'spent',
   },
 } as const;
@@ -114,15 +126,15 @@ export const formatPointChange = (points: number): string => {
  */
 export const filterPointHistories = (
   histories: PointHistoryViewModel[],
-  filter: PointFilter
+  filter: PointFilter,
 ): PointHistoryViewModel[] => {
   switch (filter) {
     case PointFilter.ALL:
       return histories;
     case PointFilter.EARNED:
-      return histories.filter(h => h.isPositive);
+      return histories.filter((h) => h.isPositive);
     case PointFilter.SPENT:
-      return histories.filter(h => !h.isPositive);
+      return histories.filter((h) => !h.isPositive);
     default:
       return histories;
   }
@@ -159,8 +171,8 @@ export const validatePointHistory = (history: PointHistory): boolean => {
  * 포인트 통계 계산
  */
 export const calculatePointStatistics = (histories: PointHistoryViewModel[]) => {
-  const earnedHistories = histories.filter(h => h.isPositive);
-  const spentHistories = histories.filter(h => !h.isPositive);
+  const earnedHistories = histories.filter((h) => h.isPositive);
+  const spentHistories = histories.filter((h) => !h.isPositive);
 
   const totalEarned = earnedHistories.reduce((sum, h) => sum + h.point, 0);
   const totalSpent = spentHistories.reduce((sum, h) => sum + h.point, 0);
@@ -169,13 +181,13 @@ export const calculatePointStatistics = (histories: PointHistoryViewModel[]) => 
   const today = new Date();
   const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   const todayEarned = earnedHistories
-    .filter(h => h.date >= todayStart)
+    .filter((h) => h.date >= todayStart)
     .reduce((sum, h) => sum + h.point, 0);
 
   // 이번 주 적립된 포인트
   const weekStart = new Date(todayStart.getTime() - 7 * 24 * 60 * 60 * 1000);
   const weeklyEarned = earnedHistories
-    .filter(h => h.date >= weekStart)
+    .filter((h) => h.date >= weekStart)
     .reduce((sum, h) => sum + h.point, 0);
 
   return {
@@ -202,7 +214,7 @@ export const getThreeMonthsAgo = (): Date => {
 export const sortPointHistories = (
   histories: PointHistoryViewModel[],
   sortBy: 'date' | 'point' = 'date',
-  order: 'asc' | 'desc' = 'desc'
+  order: 'asc' | 'desc' = 'desc',
 ): PointHistoryViewModel[] => {
   return [...histories].sort((a, b) => {
     let comparison = 0;

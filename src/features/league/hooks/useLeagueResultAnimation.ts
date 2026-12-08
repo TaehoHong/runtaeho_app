@@ -13,7 +13,7 @@ import type { UnityReadyEvent } from '~/features/unity/bridge/UnityBridge';
 import { unityService } from '~/features/unity/services/UnityService';
 import { useUnityBootstrap } from '~/features/unity/hooks';
 import { useUserStore } from '~/stores/user/userStore';
-import { LeagueResultStatus } from '../models';
+import { LeagueResultStatus } from '../models/League';
 import type { CharacterMotion } from '~/features/unity/types/UnityTypes';
 
 /**
@@ -62,21 +62,14 @@ export const useLeagueResultAnimation = ({
   const animationTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const getInitialAvatarPayload = useCallback(() => {
-    const items = Object.values(equippedItems).filter(
-      (item): item is Item => !!item
-    );
+    const items = Object.values(equippedItems).filter((item): item is Item => !!item);
     return {
       items,
       hairColor,
     };
   }, [equippedItems, hairColor]);
 
-  const {
-    isReady,
-    isUnityStarted,
-    handleUnityReady,
-    isInitialAvatarSynced,
-  } = useUnityBootstrap({
+  const { isReady, isUnityStarted, handleUnityReady, isInitialAvatarSynced } = useUnityBootstrap({
     waitForAvatar: true, // ★ isGameObjectReady && isAvatarReady 모두 체크 (아바타 완성 후 표시)
     timeout: 3000, // 3초 타임아웃 (아바타 로딩 고려)
     startDelay: 0, // LeagueResult는 이미 앱이 실행 중이므로 지연 불필요
@@ -87,7 +80,6 @@ export const useLeagueResultAnimation = ({
    * 결과에 맞는 애니메이션 실행
    */
   const playResultAnimation = useCallback(async () => {
-
     try {
       const motion = getMotionForResult(resultStatus);
       await unityService.setCharacterMotion(motion);

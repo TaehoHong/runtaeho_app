@@ -78,7 +78,6 @@ export const GRADIANT = {
   YELLOW: '#FEDC1F',
 } as const;
 
-
 /**
  * 전체 컬러 익스포트
  */

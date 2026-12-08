@@ -23,7 +23,7 @@ jest.mock('../hooks/useOfflineSync', () => {
   return hookModule.exports;
 });
 
-jest.mock('../services/runningService', () => ({
+jest.mock('../api/runningApi', () => ({
   runningService: {
     saveRunningRecordItems: (...args: unknown[]) => mockSaveItems(...args),
     endRunning: (...args: unknown[]) => mockEndRunning(...args),

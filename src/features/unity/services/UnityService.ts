@@ -53,24 +53,30 @@ export class UnityService {
 
   async waitForReady(options: CharacterRuntimeWaitForReadyOptions = {}) {
     const session = this.session;
-    if (!await this.syncReady() || session !== this.session) {
+    if (!(await this.syncReady()) || session !== this.session) {
       return { ready: false, timedOut: false };
     }
     const startedAt = Date.now();
     while (options.waitForAvatar && !useUnityStore.getState().isAvatarReady) {
       const { currentAvatarPayloadHash, lastFailedAvatarHash } = useUnityStore.getState();
-      if (session !== this.session || (currentAvatarPayloadHash && currentAvatarPayloadHash === lastFailedAvatarHash)) {
+      if (
+        session !== this.session ||
+        (currentAvatarPayloadHash && currentAvatarPayloadHash === lastFailedAvatarHash)
+      ) {
         return { ready: false, timedOut: false };
       }
       if (options.timeoutMs && Date.now() - startedAt >= options.timeoutMs) {
         return { ready: false, timedOut: true };
       }
-      await new Promise(resolve => setTimeout(resolve, options.pollIntervalMs ?? 100));
+      await new Promise((resolve) => setTimeout(resolve, options.pollIntervalMs ?? 100));
     }
     return { ready: session === this.session, timedOut: false };
   }
 
-  async runWhenReady(task: () => void | Promise<void>, options?: CharacterRuntimeWaitForReadyOptions) {
+  async runWhenReady(
+    task: () => void | Promise<void>,
+    options?: CharacterRuntimeWaitForReadyOptions,
+  ) {
     const session = this.session;
     if (!(await this.waitForReady(options)).ready || session !== this.session) return false;
     try {
@@ -86,15 +92,20 @@ export class UnityService {
     return this.latestAvatarPayload;
   }
 
-  async syncAvatar(items: Item[], hairColor?: string, options: CharacterRuntimeSyncAvatarOptions = {}): Promise<AvatarResult> {
+  async syncAvatar(
+    items: Item[],
+    hairColor?: string,
+    options: CharacterRuntimeSyncAvatarOptions = {},
+  ): Promise<AvatarResult> {
     const session = this.session;
     const payload: AvatarPayload = { items, ...(hairColor ? { hairColor } : {}) };
     this.latestAvatarPayload = payload;
     unitySessionController.setCurrentAvatarPayload(payload);
-    if (options.waitForReady !== false && !(await this.waitForReady(options.readyOptions)).ready) return 'failed';
+    if (options.waitForReady !== false && !(await this.waitForReady(options.readyOptions)).ready)
+      return 'failed';
     if (session !== this.session || payload !== this.latestAvatarPayload) return 'failed';
     useUnityStore.getState().setAvatarReady(false);
-    return new Promise(resolve => {
+    return new Promise((resolve) => {
       const request = { payload, session, resolve };
       if (this.activeRequest) {
         this.queuedRequest?.resolve('failed');
@@ -110,10 +121,11 @@ export class UnityService {
     const { payload } = request;
     let result: AvatarResult = 'failed';
     try {
-      const supported = payload.items.every(item => item?.name && item.itemType && item.unityFilePath)
-        && runtime().supportsAvatar(payload.items);
+      const supported =
+        payload.items.every((item) => item?.name && item.itemType && item.unityFilePath) &&
+        runtime().supportsAvatar(payload.items);
       // A retired server item must not trap bootstrap in retries or strip an existing outfit.
-      const displayed = supported ? payload : this.displayedAvatarPayload ?? { items: [] };
+      const displayed = supported ? payload : (this.displayedAvatarPayload ?? { items: [] });
       const submitted = await UnityBridge.changeAvatarAndWait(displayed.items, displayed.hairColor);
       if (submitted && request.session === this.session) {
         this.displayedAvatarPayload = displayed;
@@ -123,13 +135,23 @@ export class UnityService {
           unitySessionController.setCurrentAvatarPayload(displayed);
           useUnityStore.getState().setAvatarReady(true);
         }
-        result = supported ? (payload.items.length || payload.hairColor ? 'applied' : 'empty') : 'unsupported';
+        result = supported
+          ? payload.items.length || payload.hairColor
+            ? 'applied'
+            : 'empty'
+          : 'unsupported';
       }
     } catch (error) {
       console.error('[Avatar] Failed to apply outfit', error);
     } finally {
-      if (result === 'failed' && payload === this.latestAvatarPayload && request.session === this.session) {
-        useUnityStore.getState().markAvatarPayloadFailed(unitySessionController.computeAvatarPayloadHash(payload));
+      if (
+        result === 'failed' &&
+        payload === this.latestAvatarPayload &&
+        request.session === this.session
+      ) {
+        useUnityStore
+          .getState()
+          .markAvatarPayloadFailed(unitySessionController.computeAvatarPayloadHash(payload));
       }
       request.resolve(result);
       if (this.activeRequest === request) {
@@ -162,20 +184,44 @@ export class UnityService {
     await this.syncAvatar(items, hairColor);
   }
 
-  setCharacterSpeed(speed: number) { return runtime().setCharacterSpeed(speed); }
-  stopCharacter() { return runtime().stopCharacter(); }
-  setCharacterMotion(motion: CharacterMotion) { return runtime().setCharacterMotion(motion); }
-  setPoseForSlider(pose: CharacterMotion) { return runtime().setPoseForSlider(pose); }
-  setAnimationNormalizedTime(time: number) { return runtime().setAnimationNormalizedTime(time); }
-  setBackground(scene: string) { return runtime().setBackground(scene); }
-  setBackgroundColor(color: string) { return runtime().setBackgroundColor(color); }
-  setBackgroundFromPhoto(base64: string) { return runtime().setBackgroundFromPhoto(base64); }
+  setCharacterSpeed(speed: number) {
+    return runtime().setCharacterSpeed(speed);
+  }
+  stopCharacter() {
+    return runtime().stopCharacter();
+  }
+  setCharacterMotion(motion: CharacterMotion) {
+    return runtime().setCharacterMotion(motion);
+  }
+  setPoseForSlider(pose: CharacterMotion) {
+    return runtime().setPoseForSlider(pose);
+  }
+  setAnimationNormalizedTime(time: number) {
+    return runtime().setAnimationNormalizedTime(time);
+  }
+  setBackground(scene: string) {
+    return runtime().setBackground(scene);
+  }
+  setBackgroundColor(color: string) {
+    return runtime().setBackgroundColor(color);
+  }
+  setBackgroundFromPhoto(base64: string) {
+    return runtime().setBackgroundFromPhoto(base64);
+  }
 
   // Screens supply Y-up camera coordinates. The mirrored SPUM rig retains the screen rotation direction.
-  setCharacterPosition(x: number, y: number) { return runtime().setCharacterPosition(x, 1 - y); }
-  setCharacterRotation(degrees: number) { return runtime().setCharacterRotation(degrees); }
-  setCharacterScale(scale: number) { return runtime().setCharacterScale(Math.max(0.5, Math.min(2.5, scale))); }
-  setCharacterVisible(visible: boolean) { return runtime().setCharacterVisible(visible); }
+  setCharacterPosition(x: number, y: number) {
+    return runtime().setCharacterPosition(x, 1 - y);
+  }
+  setCharacterRotation(degrees: number) {
+    return runtime().setCharacterRotation(degrees);
+  }
+  setCharacterScale(scale: number) {
+    return runtime().setCharacterScale(Math.max(0.5, Math.min(2.5, scale)));
+  }
+  setCharacterVisible(visible: boolean) {
+    return runtime().setCharacterVisible(visible);
+  }
   async captureAvatar(): Promise<string> {
     return (await runtime().captureAvatar()).replace(/^data:image\/png;base64,/, '');
   }

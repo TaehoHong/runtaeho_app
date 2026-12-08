@@ -1,22 +1,22 @@
 import React from 'react';
 import { Alert, Text } from 'react-native';
 import { act, fireEvent, renderHook, screen, waitFor } from '@testing-library/react-native';
-import { SettingsView } from '~/features/user/views/SettingsView';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { SettingsScreen } from '~/features/user/screens/SettingsScreen';
+import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import { createTestQueryClient } from '~/test-utils/queryClient';
 import { renderWithProviders } from '~/test-utils/renderWithProviders';
 import { createUser } from '~/features/user/models/User';
 import { useUserStore } from '~/stores/user/userStore';
-import { useAuthStore } from '~/features/auth/stores/authStore';
+import { getSessionSnapshot, useAuthStore } from '~/features/auth/stores/authStore';
 import { useLanguageSettings } from '~/features/user/hooks/useLanguageSettings';
-import { userConfigurationService } from '~/features/user/services/userConfigurationService';
+import { userConfigurationService } from '~/features/user/api/userConfigurationApi';
 import type { UserConfiguration } from '~/features/user/models/UserConfiguration';
 import { LanguageProvider } from '../LanguageProvider';
 import { i18n, t, useAppLanguage } from '..';
 
 let mockLocales = [{ languageCode: 'ja' }];
 jest.mock('expo-localization', () => ({ useLocales: () => mockLocales }));
-jest.mock('~/features/user/services/userConfigurationService', () => ({
+jest.mock('~/features/user/api/userConfigurationApi', () => ({
   userConfigurationService: { get: jest.fn(), update: jest.fn() },
 }));
 jest.mock('~/features/auth/hooks/useAuth', () => ({ useAuth: () => ({ logout: jest.fn() }) }));
@@ -93,8 +93,8 @@ it('does not change the preference until the server confirms it', async () => {
   service.update.mockReturnValueOnce(new Promise((resolve) => { resolveSave = resolve; }));
   const { result } = renderSettings();
   let saving!: Promise<UserConfiguration>;
-  act(() => { saving = result.current.mutateAsync('ja'); });
-  await waitFor(() => expect(service.update).toHaveBeenCalledWith({ language: 'ja' }, expect.any(AbortSignal)));
+  act(() => { saving = result.current.mutateAsync({ language: 'ja', snapshot: getSessionSnapshot() }); });
+  await waitFor(() => expect(service.update).toHaveBeenCalledWith({ language: 'ja' }, expect.any(AbortSignal), getSessionSnapshot()));
   expect(useUserStore.getState().userPreferences.language).toBe('system');
   await act(async () => { resolveSave(configuration); await saving; });
   expect(useUserStore.getState().userPreferences.language).toBe('ja');
@@ -104,7 +104,7 @@ it('keeps the existing preference when saving fails and does not retry automatic
   signIn();
   service.update.mockRejectedValueOnce(new Error('offline'));
   const { result } = renderSettings();
-  await act(async () => { await expect(result.current.mutateAsync('ja')).rejects.toThrow('offline'); });
+  await act(async () => { await expect(result.current.mutateAsync({ language: 'ja', snapshot: getSessionSnapshot() })).rejects.toThrow('offline'); });
   expect(useUserStore.getState().userPreferences.language).toBe('system');
   expect(service.update).toHaveBeenCalledTimes(1);
 });
@@ -115,7 +115,7 @@ it('does not restore the old account preference when a save finishes after logou
   service.update.mockReturnValueOnce(new Promise((resolve) => { resolveSave = resolve; }));
   const { result } = renderSettings();
   let saving!: Promise<UserConfiguration>;
-  act(() => { saving = result.current.mutateAsync('ja'); });
+  act(() => { saving = result.current.mutateAsync({ language: 'ja', snapshot: getSessionSnapshot() }); });
   await waitFor(() => expect(service.update).toHaveBeenCalledTimes(1));
   act(() => { useAuthStore.getState().logout(); useUserStore.getState().logout(); });
   expect(service.update.mock.calls[0]?.[1]?.aborted).toBe(true);
@@ -129,7 +129,7 @@ it('applies a confirmed preference after a token refresh within the same account
   service.update.mockReturnValueOnce(new Promise((resolve) => { resolveSave = resolve; }));
   const { result } = renderSettings();
   let saving!: Promise<UserConfiguration>;
-  act(() => { saving = result.current.mutateAsync('ja'); });
+  act(() => { saving = result.current.mutateAsync({ language: 'ja', snapshot: getSessionSnapshot() }); });
   await waitFor(() => expect(service.update).toHaveBeenCalledTimes(1));
   act(() => { useAuthStore.getState().setAccessToken('renewed-test-session'); });
   await act(async () => { resolveSave(configuration); await saving; });
@@ -139,13 +139,13 @@ it('applies a confirmed preference after a token refresh within the same account
 it('switches the settings screen to Japanese after saving the selected radio option', async () => {
   signIn();
   service.get.mockResolvedValue({ ...configuration, language: 'ko' });
-  renderWithProviders(<LanguageProvider><SettingsView /></LanguageProvider>);
+  renderWithProviders(<LanguageProvider><SettingsScreen /></LanguageProvider>);
   await waitFor(() => expect(useUserStore.getState().userPreferences.language).toBe('ko'));
   fireEvent.press(screen.getByTestId('settings-language-menu'));
   fireEvent.press(screen.getByTestId('settings-language-ja'));
   expect(await screen.findByText('設定')).toBeTruthy();
   expect(screen.getByText('アクセス権限')).toBeTruthy();
-  expect(service.update).toHaveBeenCalledWith({ language: 'ja' }, expect.any(AbortSignal));
+  expect(service.update).toHaveBeenCalledWith({ language: 'ja' }, expect.any(AbortSignal), getSessionSnapshot());
 });
 
 it('shows a retry message and keeps the settings screen Korean when saving fails', async () => {
@@ -153,7 +153,7 @@ it('shows a retry message and keeps the settings screen Korean when saving fails
   service.get.mockResolvedValue({ ...configuration, language: 'ko' });
   service.update.mockRejectedValueOnce(new Error('offline'));
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-  renderWithProviders(<LanguageProvider><SettingsView /></LanguageProvider>);
+  renderWithProviders(<LanguageProvider><SettingsScreen /></LanguageProvider>);
   await waitFor(() => expect(useUserStore.getState().userPreferences.language).toBe('ko'));
   fireEvent.press(screen.getByTestId('settings-language-menu'));
   fireEvent.press(screen.getByTestId('settings-language-ja'));
@@ -163,4 +163,25 @@ it('shows a retry message and keeps the settings screen Korean when saving fails
   expect(screen.getByText('설정')).toBeTruthy();
   expect(useUserStore.getState().userPreferences.language).toBe('ko');
   alert.mockRestore();
+});
+
+it('does not send an offline language change after the same account starts a replacement session', async () => {
+  signIn();
+  const snapshot = getSessionSnapshot();
+  onlineManager.setOnline(false);
+  const view = renderSettings();
+  try {
+    act(() => view.result.current.mutate({ language: 'ja', snapshot }));
+    await waitFor(() => expect(view.result.current.isPaused).toBe(true));
+    act(() => {
+      useAuthStore.getState().invalidateSession();
+      onlineManager.setOnline(true);
+    });
+    await waitFor(() => expect(view.result.current.isError).toBe(true));
+    expect(service.update).not.toHaveBeenCalled();
+    expect(useUserStore.getState().userPreferences.language).toBe('system');
+  } finally {
+    view.unmount();
+    onlineManager.setOnline(true);
+  }
 });

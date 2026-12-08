@@ -5,6 +5,10 @@ import ShareEditorPage from '../../../../app/share/editor';
 import { routerMock } from '~/test-utils/mocks/native';
 import { renderWithProviders } from '~/test-utils/renderWithProviders';
 
+jest.mock('expo-router/react-navigation', () => ({
+  useFocusEffect: (effect: () => void | (() => void)) => require('react').useEffect(effect, [effect]),
+}));
+
 jest.mock('~/features/unity/hooks/useUnityExitGuard', () => ({ useUnityExitGuard: jest.fn() }));
 
 const mockClearShareData = jest.fn();
@@ -26,11 +30,12 @@ jest.mock('~/features/share', () => {
 
   return {
     ShareEditorScreen: () => React.createElement(View, { testID: 'share-editor-page-screen' }),
+    useShareStore: require('~/features/share/stores/shareStore').useShareStore,
   };
 });
 
 jest.mock('~/features/share/stores/shareStore', () => ({
-  useShareStore: (
+  useShareStore: Object.assign((
     selector: (state: {
       shareData: typeof mockShareData;
       clearShareData: typeof mockClearShareData;
@@ -38,7 +43,7 @@ jest.mock('~/features/share/stores/shareStore', () => ({
   ) => selector({
     shareData: mockShareData,
     clearShareData: mockClearShareData,
-  }),
+  }), { getState: () => ({ shareData: mockShareData }) }),
 }));
 
 jest.mock('~/features/share/stores/shareEntryTransitionStore', () => ({
@@ -105,4 +110,14 @@ describe('ShareEditorPage navigation policy', () => {
     expect(routerMock.back).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('share-editor-page-screen')).toBeNull();
   });
+  it('replaces an empty initial route when navigation has no history', () => {
+    mockShareData = null;
+    routerMock.canGoBack.mockReturnValueOnce(false);
+    renderWithProviders(<ShareEditorPage />);
+
+    expect(routerMock.back).not.toHaveBeenCalled();
+    expect(routerMock.replace).toHaveBeenCalledWith('/(tabs)/running');
+    expect(hardwareBackPressHandler).toBeNull();
+  });
+
 });

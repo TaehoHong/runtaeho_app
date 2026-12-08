@@ -1,7 +1,4 @@
-export {
-  evaluateSpumAnimationClip,
-  evaluateSpumCurveAtTime,
-} from './spumAnimationEvaluator';
+export { evaluateSpumAnimationClip, evaluateSpumCurveAtTime } from './spumAnimationEvaluator';
 export type {
   EvaluatedSpumAnimationPose,
   EvaluatedSpumNodePose,

@@ -70,7 +70,7 @@ interface UserState {
   currentUser: User | null;
   totalPoint: number;
   profileImgUrl: string | null;
-  haveRunningRecord: boolean,
+  haveRunningRecord: boolean;
 
   // Avatar 정보
   avatarId: number;
@@ -147,13 +147,19 @@ export const useUserStore = create<UserState>()(
 
       // Actions
 
-      
       /**
        * 로그인 데이터 설정
        * 기존: setLoginData reducer
        *
        */
-      setLoginData: ({ user, totalPoint, avatarId, haveRunningRecord, equippedItems, hairColor }) => {
+      setLoginData: ({
+        user,
+        totalPoint,
+        avatarId,
+        haveRunningRecord,
+        equippedItems,
+        hairColor,
+      }) => {
         // Update last login
         user.lastLoginAt = new Date();
 
@@ -241,7 +247,7 @@ export const useUserStore = create<UserState>()(
         if (!currentUser) return;
 
         const accountIndex = currentUser.userAccounts.findIndex(
-          (account) => account.provider === provider
+          (account) => account.provider === provider,
         );
 
         if (accountIndex !== -1) {
@@ -269,7 +275,7 @@ export const useUserStore = create<UserState>()(
         if (!currentUser) return;
 
         const existingIndex = currentUser.userAccounts.findIndex(
-          (acc) => acc.provider === account.provider
+          (acc) => acc.provider === account.provider,
         );
 
         let updatedAccounts = [...currentUser.userAccounts];
@@ -479,9 +485,12 @@ export const useUserStore = create<UserState>()(
        */
       login: (userData) => {
         const user = userDataDtoToUser(userData);
-        
+
         // DEBUG: API 응답 구조 확인
-        console.log('[UserStore] Login - userData.equippedItems:', JSON.stringify(userData.equippedItems, null, 2));
+        console.log(
+          '[UserStore] Login - userData.equippedItems:',
+          JSON.stringify(userData.equippedItems, null, 2),
+        );
 
         // EquippedItemDataDto를 EquippedItemsMap으로 변환
         const convertEquippedItems = (equippedItems: any[]): EquippedItemsMap => {
@@ -502,11 +511,14 @@ export const useUserStore = create<UserState>()(
             };
           });
 
-          console.log('[UserStore] Login - converted equippedItems:', JSON.stringify(result, null, 2));
+          console.log(
+            '[UserStore] Login - converted equippedItems:',
+            JSON.stringify(result, null, 2),
+          );
           return result;
-        };;
+        };
 
-        console.log("userData.haveRunningRecord: ", userData.haveRunningRecord)
+        console.log('userData.haveRunningRecord: ', userData.haveRunningRecord);
 
         get().setLoginData({
           user,
@@ -527,7 +539,11 @@ export const useUserStore = create<UserState>()(
         // Before language selection existed, every installation persisted 'ko'.
         return {
           ...previous,
-          userPreferences: { ...defaultPreferences, ...previous.userPreferences, language: 'system' as const },
+          userPreferences: {
+            ...defaultPreferences,
+            ...previous.userPreferences,
+            language: 'system' as const,
+          },
         };
       },
       storage: createJSONStorage(() => AsyncStorage),
@@ -543,8 +559,8 @@ export const useUserStore = create<UserState>()(
         lastAppVersion: state.lastAppVersion,
         // ❌ accessToken, refreshToken 제거됨 (Keychain에만 저장)
       }),
-    }
-  )
+    },
+  ),
 );
 
 /**
@@ -563,7 +579,7 @@ export const useUserStore = create<UserState>()(
 
 // 복잡한 계산이 필요한 경우만 selector로 제공
 export const selectHasConnectedAccounts = (state: UserState) => {
-  return state.currentUser?.userAccounts.some(acc => acc.isConnected) ?? false;
+  return state.currentUser?.userAccounts.some((acc) => acc.isConnected) ?? false;
 };
 
 export const selectUserLevel = (state: UserState) => {

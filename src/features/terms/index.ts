@@ -3,7 +3,9 @@
  */
 
 export * from './models';
-export * from './services';
+export * from './api/termsApi';
 export * from './stores';
 export * from './hooks';
-export * from './views';
+export * from './screens';
+export { TermsListScreen as TermsListView } from './screens/TermsListScreen';
+export { TermsDetailScreen as TermsDetailView } from './screens/TermsDetailScreen';

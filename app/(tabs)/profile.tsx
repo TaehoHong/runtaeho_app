@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { MyInfoView } from '~/features/user/views/MyInfoView';
+import { MyInfoScreen } from '~/features/user/screens/MyInfoScreen';
 
 /**
  * 내정보(프로필) 화면
@@ -11,7 +11,7 @@ export default function ProfileScreen() {
 
   return (
     <View style={styles.container} testID="profile-screen">
-      <MyInfoView />
+      <MyInfoScreen />
     </View>
   );
 }

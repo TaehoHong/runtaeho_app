@@ -1,9 +1,14 @@
 import React, { useEffect, type ReactNode, useCallback, useRef } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import { useAppStore, ViewState } from '~/stores/app/appStore';
-import { useAuthStore, getSessionSnapshot, isSessionCurrent, type SessionSnapshot } from '~/features/auth/stores/authStore';
+import {
+  useAuthStore,
+  getSessionSnapshot,
+  isSessionCurrent,
+  type SessionSnapshot,
+} from '~/features/auth/stores/authStore';
 import { useUserStore } from '~/stores/user/userStore';
-import { pointService } from '~/features/point/services/pointService';
+import { pointService } from '~/features/point/api/pointApi';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { unityService } from '~/features/unity/services/UnityService';
 import type { Item } from '~/features/avatar';
@@ -76,26 +81,30 @@ export const AppStateProvider: React.FC<AppStateProviderProps> = ({ children }) 
     if (!useAuthStore.getState().isLoggedIn) return;
     const enteredAt = String(Date.now());
     // Serialize only timestamp storage: foreground consumption cannot delete a later write.
-    timestampOperations.current = timestampOperations.current.then(async () => {
-      await AsyncStorage.setItem('backgroundEnterTime', enteredAt);
-    }).catch(() => {
-      console.error('⚠️ [AppStateProvider] 백그라운드 시간 저장 실패:');
-    });
+    timestampOperations.current = timestampOperations.current
+      .then(async () => {
+        await AsyncStorage.setItem('backgroundEnterTime', enteredAt);
+      })
+      .catch(() => {
+        console.error('⚠️ [AppStateProvider] 백그라운드 시간 저장 실패:');
+      });
   }, []);
 
   /**
    * 해당 복귀 시각의 백그라운드 시간을 읽고 소비한다.
    */
   const consumeBackgroundDuration = useCallback((enteredAt: number): Promise<number> => {
-    const duration = timestampOperations.current.then(async () => {
-      const ts = await AsyncStorage.getItem('backgroundEnterTime');
-      await AsyncStorage.removeItem('backgroundEnterTime');
-      const bgMillis = Number(ts);
-      return ts && Number.isFinite(bgMillis) ? (enteredAt - bgMillis) / 1000 : 0;
-    }).catch(() => {
-      console.error('⚠️ [AppStateProvider] 백그라운드 시간 계산 실패:');
-      return 0;
-    });
+    const duration = timestampOperations.current
+      .then(async () => {
+        const ts = await AsyncStorage.getItem('backgroundEnterTime');
+        await AsyncStorage.removeItem('backgroundEnterTime');
+        const bgMillis = Number(ts);
+        return ts && Number.isFinite(bgMillis) ? (enteredAt - bgMillis) / 1000 : 0;
+      })
+      .catch(() => {
+        console.error('⚠️ [AppStateProvider] 백그라운드 시간 계산 실패:');
+        return 0;
+      });
     timestampOperations.current = duration.then(() => {});
     return duration;
   }, []);
@@ -150,56 +159,62 @@ export const AppStateProvider: React.FC<AppStateProviderProps> = ({ children }) 
     // TODO: 백그라운드에서 실패한 API 호출 재시도 등
   }, []);
 
-  const performForegroundTasks = useCallback(async (backgroundDuration: number, snapshot: SessionSnapshot, isCurrent: () => boolean) => {
-    if (!isCurrent()) return;
-    console.log('📋 [AppStateProvider] Handling pending background tasks');
-
-    // ★ 5분 이상 백그라운드 시 Unity 상태 강제 리셋 + 아바타 재적용
-    const needsResync = pendingResync.current && isSessionCurrent(pendingResync.current);
-    if (backgroundDuration > BACKGROUND_SYNC_THRESHOLD_SECONDS || needsResync) {
-      console.log('🎮 [AppStateProvider] 5분 이상 백그라운드 - Unity 상태 리셋');
-
-      // 1. Store 상태 리셋 + Native 동기화
-      await unityService.resetReadyAndResync();
-
-      // 2. 사용자 데이터 동기화
+  const performForegroundTasks = useCallback(
+    async (backgroundDuration: number, snapshot: SessionSnapshot, isCurrent: () => boolean) => {
       if (!isCurrent()) return;
-      await syncUserDataFromServer(snapshot);
+      console.log('📋 [AppStateProvider] Handling pending background tasks');
+
+      // ★ 5분 이상 백그라운드 시 Unity 상태 강제 리셋 + 아바타 재적용
+      const needsResync = pendingResync.current && isSessionCurrent(pendingResync.current);
+      if (backgroundDuration > BACKGROUND_SYNC_THRESHOLD_SECONDS || needsResync) {
+        console.log('🎮 [AppStateProvider] 5분 이상 백그라운드 - Unity 상태 리셋');
+
+        // 1. Store 상태 리셋 + Native 동기화
+        await unityService.resetReadyAndResync();
+
+        // 2. 사용자 데이터 동기화
+        if (!isCurrent()) return;
+        await syncUserDataFromServer(snapshot);
+        if (!isCurrent()) return;
+
+        // 3. Unity 재초기화 완료 후 아바타 재적용
+        await unityService.runWhenReady(
+          async () => {
+            try {
+              if (!isCurrent()) return;
+              const currentState = useUserStore.getState();
+              const items = Object.values(currentState.equippedItems).filter(
+                (item): item is Item => !!item,
+              );
+              const syncResult = await unityService.syncAvatar(items, currentState.hairColor, {
+                waitForReady: false,
+              });
+              console.log(
+                `✅ [AppStateProvider] 아바타 재적용 완료 (${items.length}개, result=${syncResult})`,
+              );
+            } catch {
+              console.error('❌ [AppStateProvider] 아바타 재적용 실패:');
+            }
+          },
+          { waitForAvatar: false, timeoutMs: 3000, forceReadyOnTimeout: true },
+        );
+        if (isCurrent()) pendingResync.current = null;
+      }
+
       if (!isCurrent()) return;
+      // 2. 시스템 권한 상태 재확인
+      await checkSystemPermissions();
 
-      // 3. Unity 재초기화 완료 후 아바타 재적용
-      await unityService.runWhenReady(async () => {
-        try {
-          if (!isCurrent()) return;
-          const currentState = useUserStore.getState();
-          const items = Object.values(currentState.equippedItems).filter(
-            (item): item is Item => !!item
-          );
-          const syncResult = await unityService.syncAvatar(items, currentState.hairColor, {
-            waitForReady: false,
-          });
-          console.log(
-            `✅ [AppStateProvider] 아바타 재적용 완료 (${items.length}개, result=${syncResult})`
-          );
-        } catch {
-          console.error('❌ [AppStateProvider] 아바타 재적용 실패:');
-        }
-      }, { waitForAvatar: false, timeoutMs: 3000, forceReadyOnTimeout: true });
-      if (isCurrent()) pendingResync.current = null;
-    }
+      if (!isCurrent()) return;
+      // 3. Unity 연동 상태 확인 (앱 업데이트 후 stale 상태 감지/복구)
+      await checkUnityConnection();
 
-    if (!isCurrent()) return;
-    // 2. 시스템 권한 상태 재확인
-    await checkSystemPermissions();
-
-    if (!isCurrent()) return;
-    // 3. Unity 연동 상태 확인 (앱 업데이트 후 stale 상태 감지/복구)
-    await checkUnityConnection();
-
-    if (!isCurrent()) return;
-    // 4. 네트워크 상태 확인 및 대기중인 작업 처리
-    await handlePendingTasks();
-  }, [checkSystemPermissions, checkUnityConnection, handlePendingTasks, syncUserDataFromServer]);
+      if (!isCurrent()) return;
+      // 4. 네트워크 상태 확인 및 대기중인 작업 처리
+      await handlePendingTasks();
+    },
+    [checkSystemPermissions, checkUnityConnection, handlePendingTasks, syncUserDataFromServer],
+  );
 
   /**
    * 앱이 Foreground로 진입할 때 처리
@@ -233,9 +248,10 @@ export const AppStateProvider: React.FC<AppStateProviderProps> = ({ children }) 
       while (pendingForeground.current) {
         const nextCycle = pendingForeground.current;
         pendingForeground.current = null;
-        const isCurrent = () => foregroundCycle.current === nextCycle
-          && useAuthStore.getState().isLoggedIn
-          && isSessionCurrent(nextCycle.snapshot);
+        const isCurrent = () =>
+          foregroundCycle.current === nextCycle &&
+          useAuthStore.getState().isLoggedIn &&
+          isSessionCurrent(nextCycle.snapshot);
         const backgroundDuration = await nextCycle.backgroundDuration;
         if (!isCurrent()) continue;
         try {
@@ -271,7 +287,7 @@ export const AppStateProvider: React.FC<AppStateProviderProps> = ({ children }) 
         tokenSetupDone.current = true;
         console.log('🔔 [AppStateProvider] 토큰 갱신 알림 시스템 설정 완료');
         // TODO: 실제 토큰 갱신 시스템 연동 시 Redux 액션이나 Context API 사용
-      }
+      },
     });
 
     return () => {

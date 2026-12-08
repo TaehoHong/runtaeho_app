@@ -59,12 +59,7 @@ export const createLocationFromPosition = (position: {
  * 두 Location 간의 거리 계산 (Haversine formula)
  */
 export const calculateDistance = (loc1: Location, loc2: Location): number => {
-  return calculateHaversineDistance(
-    loc1.latitude,
-    loc1.longitude,
-    loc2.latitude,
-    loc2.longitude
-  );
+  return calculateHaversineDistance(loc1.latitude, loc1.longitude, loc2.latitude, loc2.longitude);
 };
 
 /**

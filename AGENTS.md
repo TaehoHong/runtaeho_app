@@ -20,7 +20,7 @@
 
 ## 화면과 네이티브 구성
 
-폰 화면은 [디자인 원본](../docs/04-design-rules.md)과 현재 shared 컴포넌트·토큰을 따른다. 아이콘 전용 조작의 접근성 이름·역할·상태와 검증 기준은 [08. 휴대폰 코드·파일 컨벤션](docs/08-code-conventions.md)을 따른다. SPUM 렌더러와 네이티브 프로젝트의 빌드·배포 관계는 [배포 가이드](docs/deployment.md)를 기준으로 확인한다. 변경한 앱 TypeScript의 린트·내부 import와 적용 대상의 포맷은 `npm run check:changed` 또는 명시한 파일 목록으로 확인한다. 실제 npm 명령은 `package.json`을 따른다.
+폰 화면은 [디자인 원본](../docs/04-design-rules.md)과 현재 shared 컴포넌트·토큰을 따른다. 아이콘 전용 조작의 접근성 이름·역할·상태와 검증 기준은 [08. 휴대폰 코드·파일 컨벤션](docs/08-code-conventions.md)을 따른다. SPUM 렌더러와 네이티브 프로젝트의 빌드·배포 관계는 [배포 가이드](docs/deployment.md)를 기준으로 확인한다. 변경한 앱 TypeScript의 린트·내부 import와 적용 대상의 포맷은 `npm run check:changed` 또는 명시한 파일 목록으로 확인한다. 전체 수기 구현 스타일 검사는 `npm run check:code`를 사용한다. 실제 npm 명령은 `package.json`을 따른다.
 
 ## Declared Verification Commands
 

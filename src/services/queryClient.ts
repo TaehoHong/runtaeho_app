@@ -29,13 +29,17 @@ export const queryClient = new QueryClient({
 export const queryKeys = {
   activityConnections: {
     all: ['activityConnections'] as const,
-    connection: (providerId: string, userId: number | null, generation: number) => ['activityConnections', providerId, 'connection', userId, generation] as const,
+    connection: (providerId: string, userId: number | null, generation: number) =>
+      ['activityConnections', providerId, 'connection', userId, generation] as const,
   },
   notifications: {
     all: ['notifications'] as const,
-    inbox: (userId: number | undefined, language: string, type?: 'NOTICE') => ['notifications', 'inbox', userId, language, type] as const,
-    detail: (userId: number | undefined, id: number, language: string) => ['notifications', 'detail', userId, id, language] as const,
-    configuration: (userId: number | undefined) => ['notifications', 'configuration', userId] as const,
+    inbox: (userId: number | undefined, language: string, type?: 'NOTICE') =>
+      ['notifications', 'inbox', userId, language, type] as const,
+    detail: (userId: number | undefined, id: number, language: string) =>
+      ['notifications', 'detail', userId, id, language] as const,
+    configuration: (userId: number | undefined) =>
+      ['notifications', 'configuration', userId] as const,
   },
   // Auth 관련 Query Keys
   auth: {
@@ -56,22 +60,13 @@ export const queryKeys = {
   // Running 관련 Query Keys
   running: {
     all: ['running'] as const,
-    list: (filters?: {
-      cursor?: number;
-      size?: number;
-      startDate?: Date;
-      endDate?: Date;
-    }) => ['running', 'list', filters] as const,
+    list: (filters?: { cursor?: number; size?: number; startDate?: Date; endDate?: Date }) =>
+      ['running', 'list', filters] as const,
     detail: (id: number) => ['running', id] as const,
-    infinite: (filters?: {
-      size?: number;
-      startDate?: Date;
-      endDate?: Date;
-    }) => ['running', 'infinite', filters] as const,
-    fullList: (filters?: {
-      startDate: Date;
-      endDate?: Date;
-    }) => ['running', 'fullList', filters] as const,
+    infinite: (filters?: { size?: number; startDate?: Date; endDate?: Date }) =>
+      ['running', 'infinite', filters] as const,
+    fullList: (filters?: { startDate: Date; endDate?: Date }) =>
+      ['running', 'fullList', filters] as const,
     items: (id: number) => ['running', id, 'items'] as const,
   },
 
@@ -117,11 +112,15 @@ export const queryKeys = {
   // Shoe 관련 Query Keys
   shoe: {
     all: ['shoe'] as const,
-    list: (filters?: {
-      cursor?: number | undefined;
-      isEnabled?: boolean | undefined;
-      size?: number | undefined;
-    } | undefined) => ['shoe', 'list', filters] as const,
+    list: (
+      filters?:
+        | {
+            cursor?: number | undefined;
+            isEnabled?: boolean | undefined;
+            size?: number | undefined;
+          }
+        | undefined,
+    ) => ['shoe', 'list', filters] as const,
     allShoes: (isEnabled?: boolean | undefined) => ['shoe', 'all', isEnabled] as const,
     detail: (id: number) => ['shoe', id] as const,
     main: ['shoe', 'main'] as const,
@@ -131,29 +130,22 @@ export const queryKeys = {
   statistics: {
     all: ['statistics'] as const,
     // 객체 대신 개별 primitive 값으로 분리하여 캐시 키 안정화
-    summary: (statisticType: string, startDateTime: string, endDateTime: string, timeZone = 'UTC') =>
-      ['statistics', 'summary', statisticType, startDateTime, endDateTime, timeZone] as const,
-    chart: (filters: {
-      period: string;
-      startDate?: string;
-      endDate?: string;
-    }) => ['statistics', 'chart', filters] as const,
-    monthly: (params?: {
-      year?: number;
-      limit?: number;
-    }) => ['statistics', 'monthly', params] as const,
-    weekly: (params?: {
-      year?: number;
-      month?: number;
-      limit?: number;
-    }) => ['statistics', 'weekly', params] as const,
+    summary: (
+      statisticType: string,
+      startDateTime: string,
+      endDateTime: string,
+      timeZone = 'UTC',
+    ) => ['statistics', 'summary', statisticType, startDateTime, endDateTime, timeZone] as const,
+    chart: (filters: { period: string; startDate?: string; endDate?: string }) =>
+      ['statistics', 'chart', filters] as const,
+    monthly: (params?: { year?: number; limit?: number }) =>
+      ['statistics', 'monthly', params] as const,
+    weekly: (params?: { year?: number; month?: number; limit?: number }) =>
+      ['statistics', 'weekly', params] as const,
     yearly: (limit?: number) => ['statistics', 'yearly', limit] as const,
     records: ['statistics', 'records'] as const,
-    trends: (filters: {
-      currentPeriod: string;
-      startDate?: string;
-      endDate?: string;
-    }) => ['statistics', 'trends', filters] as const,
+    trends: (filters: { currentPeriod: string; startDate?: string; endDate?: string }) =>
+      ['statistics', 'trends', filters] as const,
     goals: (params: {
       weeklyDistance?: number;
       monthlyDistance?: number;
@@ -161,20 +153,12 @@ export const queryKeys = {
       weeklyRuns?: number;
       monthlyRuns?: number;
     }) => ['statistics', 'goals', params] as const,
-    comparison: (filters: {
-      period: string;
-      startDate?: string;
-      endDate?: string;
-    }) => ['statistics', 'comparison', filters] as const,
-    consistency: (filters: {
-      period: string;
-      startDate?: string;
-      endDate?: string;
-    }) => ['statistics', 'consistency', filters] as const,
-    timePatterns: (filters?: {
-      startDate?: string;
-      endDate?: string;
-    }) => ['statistics', 'timePatterns', filters] as const,
+    comparison: (filters: { period: string; startDate?: string; endDate?: string }) =>
+      ['statistics', 'comparison', filters] as const,
+    consistency: (filters: { period: string; startDate?: string; endDate?: string }) =>
+      ['statistics', 'consistency', filters] as const,
+    timePatterns: (filters?: { startDate?: string; endDate?: string }) =>
+      ['statistics', 'timePatterns', filters] as const,
     dashboard: (period: string) => ['statistics', 'dashboard', period] as const,
   },
 

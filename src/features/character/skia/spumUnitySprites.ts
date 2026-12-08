@@ -9,14 +9,10 @@
  * 수정하지 않는다.
  */
 
-import { evaluateSpumAnimationClip } from '../animation';
-import {
-  composeUnityNodeMatrices,
-  multiplyMat,
-  type Mat2x3,
-} from '../rendering/spumUnityMatrices';
-import type { SpumFrameRenderLayer } from '../rendering';
-import type { JsCharacterRuntime, JsCharacterRuntimeManifest } from '../runtime';
+import { evaluateSpumAnimationClip } from '../animation/spumAnimationEvaluator';
+import { composeUnityNodeMatrices, multiplyMat, type Mat2x3 } from '../rendering/spumUnityMatrices';
+import type { SpumFrameRenderLayer } from '../rendering/spumFrameDrawCommands';
+import type { JsCharacterRuntime, JsCharacterRuntimeManifest } from '../runtime/JsCharacterRuntime';
 
 export interface SpumUnitySpriteColor {
   r: number;
@@ -94,7 +90,7 @@ const texelToLocalMat = (layer: SpumFrameRenderLayer): Mat2x3 | null => {
 
 const resolveColor = (
   layer: SpumFrameRenderLayer,
-  rendererColor: SpumUnitySpriteColor | undefined
+  rendererColor: SpumUnitySpriteColor | undefined,
 ): SpumUnitySpriteColor | null => {
   // 착색 우선순위: 기능 틴트(hairColor/eyeColor — 유니티에서 렌더러 컬러를 바꾸는
   // 조작에 해당) > 프리팹 renderer color. 알파는 항상 renderer color를 따른다.
@@ -108,9 +104,7 @@ const resolveColor = (
   return null;
 };
 
-export const buildSpumUnitySprites = (
-  options: BuildSpumUnitySpritesOptions
-): SpumUnitySprite[] => {
+export const buildSpumUnitySprites = (options: BuildSpumUnitySpritesOptions): SpumUnitySprite[] => {
   const { runtime, manifest, canvasSize } = options;
 
   const state = runtime.getState();
@@ -133,13 +127,12 @@ export const buildSpumUnitySprites = (
   const rendererColorByPath = new Map<string, SpumUnitySpriteColor>(
     prefab.nodes
       .filter((node) => node.spriteRenderer?.color)
-      .map((node) => [node.path, node.spriteRenderer!.color!])
+      .map((node) => [node.path, node.spriteRenderer!.color!]),
   );
 
   const scene = getSpumSceneFrame(canvasSize.width, canvasSize.height);
   const pixelsPerUnit =
-    (scene.side / SCENE_HEIGHT_IN_UNITS) * CHARACTER_PARENT_SCALE *
-    state.transform.scale;
+    (scene.side / SCENE_HEIGHT_IN_UNITS) * CHARACTER_PARENT_SCALE * state.transform.scale;
   const screenMat: Mat2x3 = {
     a: -COS_TILT * pixelsPerUnit,
     b: -SIN_TILT * pixelsPerUnit,

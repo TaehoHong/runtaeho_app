@@ -39,7 +39,7 @@ export const getStartOfYear = (date: Date): Date => {
 export const calculateNextReferenceDate = (
   currentRef: Date,
   period: Period,
-  direction: PeriodDirection
+  direction: PeriodDirection,
 ): Date => {
   const result = new Date(currentRef);
 
@@ -92,7 +92,7 @@ export const isFutureDate = (date: Date, period: Period): boolean => {
  */
 export const formatPeriodLabel = (
   referenceDate: Date,
-  period: Period
+  period: Period,
 ): { primary: string; secondary: string | undefined } => {
   switch (period) {
     case Period.WEEK: {
@@ -109,23 +109,31 @@ export const formatPeriodLabel = (
       const endMonth = sunday.getMonth() + 1;
       const endDay = sunday.getDate();
 
-      const dateRange = startMonth === endMonth
-        ? t("{{value0}}일~{{value1}}일", { value0: startDay, value1: endDay })
-        : t("{{value0}}일~{{value1}}월{{value2}}일", { value0: startDay, value1: endMonth, value2: endDay });
+      const dateRange =
+        startMonth === endMonth
+          ? t('{{value0}}일~{{value1}}일', { value0: startDay, value1: endDay })
+          : t('{{value0}}일~{{value1}}월{{value2}}일', {
+              value0: startDay,
+              value1: endMonth,
+              value2: endDay,
+            });
 
       return {
-        primary: t("{{value0}}월", { value0: referenceDate.getMonth() + 1 }),
+        primary: t('{{value0}}월', { value0: referenceDate.getMonth() + 1 }),
         secondary: dateRange,
       };
     }
     case Period.MONTH:
       return {
-        primary: t("{{value0}}년 {{value1}}월", { value0: referenceDate.getFullYear(), value1: referenceDate.getMonth() + 1 }),
+        primary: t('{{value0}}년 {{value1}}월', {
+          value0: referenceDate.getFullYear(),
+          value1: referenceDate.getMonth() + 1,
+        }),
         secondary: undefined,
       };
     case Period.YEAR:
       return {
-        primary: t("{{value0}}년", { value0: referenceDate.getFullYear() }),
+        primary: t('{{value0}}년', { value0: referenceDate.getFullYear() }),
         secondary: undefined,
       };
     default:

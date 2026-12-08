@@ -28,19 +28,25 @@ export enum MenuType {
  */
 export const MenuRegistry: Record<MenuType, MenuDisplayableConfig> = {
   [MenuType.USER_ACCOUNT_CONNECTION]: {
-    get menuTitle() { return t("계정 연결"); },
+    get menuTitle() {
+      return t('계정 연결');
+    },
     menuOrder: 1,
     isEnabled: true,
     componentName: 'UserAccountConnectionView',
   },
   [MenuType.TERMS_OF_SERVICE]: {
-    get menuTitle() { return t("이용약관"); },
+    get menuTitle() {
+      return t('이용약관');
+    },
     menuOrder: 2,
     isEnabled: true,
     componentName: 'TermsOfServiceView',
   },
   [MenuType.NOTICE]: {
-    get menuTitle() { return t("공지사항"); },
+    get menuTitle() {
+      return t('공지사항');
+    },
     menuOrder: 3,
     isEnabled: true,
     componentName: 'NoticeView',
@@ -73,6 +79,6 @@ export const getMenuConfig = (menuType: MenuType): MenuDisplayableConfig => {
  */
 export const getMenuTypeByComponentName = (componentName: string): MenuType | undefined => {
   return Object.keys(MenuRegistry).find(
-    (key) => MenuRegistry[key as MenuType].componentName === componentName
+    (key) => MenuRegistry[key as MenuType].componentName === componentName,
   ) as MenuType | undefined;
 };

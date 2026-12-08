@@ -22,7 +22,7 @@ function resolveFromItemImageMap(name: string): ImageSourcePropType | undefined 
  */
 export function resolveAvatarItemImage(
   item: Item,
-  hairColorHex: string
+  hairColorHex: string,
 ): ImageSourcePropType | undefined {
   const normalizedName = stripPngExtension(item.name);
 
@@ -42,8 +42,5 @@ export function resolveAvatarItemImage(
     }
   }
 
-  return (
-    resolveFromItemImageMap(normalizedName) ??
-    resolveFromItemImageMap(item.name)
-  );
+  return resolveFromItemImageMap(normalizedName) ?? resolveFromItemImageMap(item.name);
 }

@@ -45,8 +45,8 @@ interface AuthState {
 
   // Actions
   setLoggedIn: (isLoggedIn: boolean) => void;
-  setAccessToken: (accessToken: string) => void
-  setRefreshToken: (refreshToken: string) => void
+  setAccessToken: (accessToken: string) => void;
+  setRefreshToken: (refreshToken: string) => void;
   setLoading: (isLoading: boolean) => void;
   setError: (error: string | null) => void;
   clearError: () => void;
@@ -76,7 +76,10 @@ export const useAuthStore = create<AuthState>()(
       },
       invalidateSession: () => {
         const generation = get().sessionGeneration + 1;
-        set({ sessionGeneration: generation, loginAttemptGeneration: get().loginAttemptGeneration + 1 });
+        set({
+          sessionGeneration: generation,
+          loginAttemptGeneration: get().loginAttemptGeneration + 1,
+        });
         return generation;
       },
       // Initial State
@@ -96,7 +99,7 @@ export const useAuthStore = create<AuthState>()(
           isLoggedIn,
           ...(isLoggedIn ? { tokensRevoked: false } : {}),
         }),
-      
+
       setAccessToken: (accessToken) =>
         set({
           accessToken,
@@ -173,7 +176,7 @@ export const useAuthStore = create<AuthState>()(
       initializeTokens: async () => {
         if (get().tokensRevoked) return;
         const generation = get().sessionGeneration;
-        if (!await authStoreHydration.wait() || get().sessionGeneration !== generation) return;
+        if (!(await authStoreHydration.wait()) || get().sessionGeneration !== generation) return;
         try {
           console.log('🔐 [AuthStore] Initializing tokens from SecureStorage...');
           const { accessToken, refreshToken } = await tokenStorage.loadTokens();
@@ -271,14 +274,16 @@ export const useAuthStore = create<AuthState>()(
       name: 'auth-storage', // AsyncStorage key
       onRehydrateStorage: authStoreHydration.onRehydrateStorage,
       storage: createJSONStorage(() => AsyncStorage),
-      merge: (persistedState, currentState) => currentState.tokensRevoked
-        ? currentState : { ...currentState, ...persistedState as Partial<AuthState> },
+      merge: (persistedState, currentState) =>
+        currentState.tokensRevoked
+          ? currentState
+          : { ...currentState, ...(persistedState as Partial<AuthState>) },
       // isLoggedIn만 persist
       partialize: (state) => ({
         isLoggedIn: state.isLoggedIn,
       }),
-    }
-  )
+    },
+  ),
 );
 
 /**
@@ -303,5 +308,8 @@ export const isSessionGenerationCurrent = (generation: number): boolean =>
 
 export const isLoginAttemptCurrent = (attempt: LoginAttempt): boolean => {
   const state = useAuthStore.getState();
-  return state.sessionGeneration === attempt.generation && state.loginAttemptGeneration === attempt.attempt;
+  return (
+    state.sessionGeneration === attempt.generation &&
+    state.loginAttemptGeneration === attempt.attempt
+  );
 };

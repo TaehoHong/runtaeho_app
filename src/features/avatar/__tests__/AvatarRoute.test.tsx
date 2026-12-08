@@ -6,12 +6,12 @@ import { renderWithProviders } from '~/test-utils/renderWithProviders';
 
 jest.mock('~/features/unity/hooks/useUnityExitGuard', () => ({ useUnityExitGuard: jest.fn() }));
 
-jest.mock('~/features/avatar/views', () => {
+jest.mock('~/features/avatar/screens/avatar/AvatarScreen', () => {
   const React = require('react');
   const { TouchableOpacity, View } = require('react-native');
 
   return {
-    AvatarView: ({ onClose }: { onClose: () => void }) =>
+    AvatarScreen: ({ onClose }: { onClose: () => void }) =>
       React.createElement(
         TouchableOpacity,
         { testID: 'avatar-route-close', onPress: onClose },

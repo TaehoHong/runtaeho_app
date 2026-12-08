@@ -4,14 +4,19 @@
  */
 
 // Views
-export { ShareEditorScreen } from './views/ShareEditorScreen';
-export * from './views/components';
+export { ShareEditorScreen } from './screens/shareEditor/ShareEditorScreen';
+export * from './screens/shareEditor/components';
 
 // ViewModels
-export { useShareEditor } from './viewmodels/useShareEditor';
+export { useShareEditor } from './screens/shareEditor/hooks/useShareEditor';
 
 // Services
-export { captureAndShare, captureViewAsImage, shareImage, shareService } from './services/shareService';
+export {
+  captureAndShare,
+  captureViewAsImage,
+  shareImage,
+  shareService,
+} from './services/shareService';
 
 // Stores
 export { useShareStore } from './stores/shareStore';

@@ -1,5 +1,5 @@
 const { execFileSync } = require('node:child_process');
-const { lstatSync, readFileSync, writeFileSync } = require('node:fs');
+const { lstatSync, readdirSync, readFileSync, writeFileSync } = require('node:fs');
 const path = require('node:path');
 const { parseArgs } = require('node:util');
 const { ESLint } = require('eslint');
@@ -7,6 +7,9 @@ const prettier = require('prettier');
 
 const cwd = path.resolve(__dirname, '..');
 const sourceFile = /^(app|src)\/.*\.(ts|tsx)$/;
+const generatedFile = /\.generated\.tsx?$/;
+const testFile =
+  /(^src\/test-utils(?:\/|$)|\/(?:__tests__|__mocks__)(?:\/|$)|\.(?:test|spec)\.tsx?$)/;
 
 function git(...args) {
   return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
@@ -55,7 +58,7 @@ function changedFiles(base) {
   }
   const deletedSources = new Map();
   for (const file of deleted) {
-    if (!sourceFile.test(file)) continue;
+    if (!isHandwrittenSource(file)) continue;
     const source = previousSource(base, previousPaths.get(file) ?? file);
     if (source !== undefined) deletedSources.set(source, previousPaths.get(file) ?? file);
   }
@@ -72,10 +75,24 @@ function changedFiles(base) {
   return previousPaths;
 }
 
+function isHandwrittenSource(file) {
+  return sourceFile.test(file) && !generatedFile.test(file);
+}
+
 function isSourceFile(file) {
   return (
-    sourceFile.test(file) && lstatSync(path.join(cwd, file), { throwIfNoEntry: false })?.isFile()
+    isHandwrittenSource(file) &&
+    lstatSync(path.join(cwd, file), { throwIfNoEntry: false })?.isFile()
   );
+}
+
+function implementationFiles(directory) {
+  return readdirSync(path.join(cwd, directory), { withFileTypes: true }).flatMap((entry) => {
+    const file = `${directory}/${entry.name}`;
+    if (testFile.test(file)) return [];
+    if (entry.isDirectory()) return implementationFiles(file);
+    return entry.isFile() && isHandwrittenSource(file) ? [file] : [];
+  });
 }
 
 function previousSource(base, file) {
@@ -95,7 +112,9 @@ function selectFiles(paths, previousPaths) {
     .filter((file) => {
       const valid = isSourceFile(file);
       if (explicit && !valid) {
-        throw new Error(`Expected an existing TypeScript file under app/ or src/: ${file}`);
+        throw new Error(
+          `Expected an existing handwritten TypeScript file under app/ or src/: ${file}`,
+        );
       }
       return valid;
     })
@@ -104,17 +123,22 @@ function selectFiles(paths, previousPaths) {
 
 async function main() {
   const { values, positionals } = parseArgs({
-    options: { base: { type: 'string' }, write: { type: 'boolean' } },
+    options: { all: { type: 'boolean' }, base: { type: 'string' }, write: { type: 'boolean' } },
     allowPositionals: true,
   });
-  if (positionals.length > 0 && values.base !== undefined) {
-    throw new Error('Use either --base or explicit file paths.');
+  if (
+    (positionals.length > 0 && values.base !== undefined) ||
+    (values.all && (positionals.length > 0 || values.base !== undefined))
+  ) {
+    throw new Error('Use only one of --all, --base, or explicit file paths.');
   }
-  const base = positionals.length === 0 ? comparisonBase(values.base) : undefined;
+  const base = !values.all && positionals.length === 0 ? comparisonBase(values.base) : undefined;
   const previousPaths = base === undefined ? new Map() : changedFiles(base);
-  const files = selectFiles(positionals, previousPaths);
+  const files = values.all
+    ? ['app', 'src'].flatMap(implementationFiles).sort()
+    : selectFiles(positionals, previousPaths);
   if (files.length === 0) {
-    console.log('No changed app/ or src/ TypeScript files.');
+    console.log('No matching app/ or src/ TypeScript files.');
     return;
   }
 
@@ -157,7 +181,12 @@ async function main() {
     cwd,
     overrideConfig: {
       files: ['src/features/**/*.{ts,tsx}'],
-      ignores: ['**/index.{ts,tsx}', '**/__tests__/**', '**/*.test.{ts,tsx}'],
+      ignores: [
+        '**/index.{ts,tsx}',
+        '**/__tests__/**',
+        '**/__mocks__/**',
+        '**/*.{test,spec}.{ts,tsx}',
+      ],
       rules: {
         'import/no-restricted-paths': [
           'error',

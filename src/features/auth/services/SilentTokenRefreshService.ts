@@ -8,7 +8,10 @@ export interface TokenPair {
 }
 
 export class RefreshTokenExpiredError extends Error {
-  constructor() { super('RefreshTokenExpired'); this.name = 'RefreshTokenExpiredError'; }
+  constructor() {
+    super('RefreshTokenExpired');
+    this.name = 'RefreshTokenExpiredError';
+  }
 }
 
 export class SilentTokenRefreshService {
@@ -21,11 +24,13 @@ export class SilentTokenRefreshService {
     return this.instance;
   }
 
-  static resetForTest(): void { this.instance = new SilentTokenRefreshService(); }
+  static resetForTest(): void {
+    this.instance = new SilentTokenRefreshService();
+  }
 
   async performSilentRefresh(refreshToken?: string): Promise<TokenPair> {
     // One flight must never switch to another account's token between retries.
-    const token = refreshToken ?? await tokenStorage.getRefreshToken();
+    const token = refreshToken ?? (await tokenStorage.getRefreshToken());
     if (!token) throw new Error('RefreshTokenNotFound');
     assertQaTokenIsLocal(UI_QA_ENABLED, token);
     if (UI_QA_ENABLED) {
@@ -36,8 +41,11 @@ export class SilentTokenRefreshService {
       try {
         return await this.refreshTokens(token);
       } catch (error) {
-        if (error instanceof RefreshTokenExpiredError ||
-            (error instanceof Error && error.message === 'RefreshTokenExpired')) throw error;
+        if (
+          error instanceof RefreshTokenExpiredError ||
+          (error instanceof Error && error.message === 'RefreshTokenExpired')
+        )
+          throw error;
         console.warn('[AuthRefresh] transient failure', { attempt });
         if (attempt < this.MAX_RETRY_COUNT) await this.delay(2 ** attempt * 1000);
       }
@@ -57,16 +65,27 @@ export class SilentTokenRefreshService {
       if (response.status === 401 || response.status === 403) throw new RefreshTokenExpiredError();
       if (!response.ok) throw new Error('RefreshFailed');
       const data: unknown = await response.json();
-      if (!data || typeof data !== 'object' ||
-          !('accessToken' in data) || typeof data.accessToken !== 'string' || !data.accessToken ||
-          !('refreshToken' in data) || typeof data.refreshToken !== 'string' || !data.refreshToken) {
+      if (
+        !data ||
+        typeof data !== 'object' ||
+        !('accessToken' in data) ||
+        typeof data.accessToken !== 'string' ||
+        !data.accessToken ||
+        !('refreshToken' in data) ||
+        typeof data.refreshToken !== 'string' ||
+        !data.refreshToken
+      ) {
         throw new Error('InvalidRefreshResponse');
       }
       return { accessToken: data.accessToken, refreshToken: data.refreshToken };
-    } finally { clearTimeout(timeout); }
+    } finally {
+      clearTimeout(timeout);
+    }
   }
 
-  private delay(ms: number): Promise<void> { return new Promise(resolve => setTimeout(resolve, ms)); }
+  private delay(ms: number): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
 }
 
 export const silentTokenRefreshService = SilentTokenRefreshService.getInstance();

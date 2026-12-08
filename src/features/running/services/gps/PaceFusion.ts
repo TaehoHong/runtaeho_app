@@ -1,4 +1,5 @@
-import type { PaceData, PaceSignal, PaceSnapshot } from '../../viewmodels/hooks/types';
+import type { PaceData, PaceSnapshot } from '../../models/RunningStats';
+import type { GpsPaceSignal as PaceSignal } from './GpsFilter';
 import { getReliableGpsSpeed } from './GpsFilter';
 
 export interface PaceFusionConfig {
@@ -71,8 +72,10 @@ export const createInitialPaceFusionState = (): PaceFusionState => ({
 const MAX_CONTINUOUS_SIGNAL_GAP_SECONDS = 2;
 
 const resultFromState = (nextState: PaceFusionState): PaceFusionResult => {
-  const totalSeconds = nextState.lastPaceSecondsPerKm === null
-    ? 0 : Math.max(1, Math.round(nextState.lastPaceSecondsPerKm));
+  const totalSeconds =
+    nextState.lastPaceSecondsPerKm === null
+      ? 0
+      : Math.max(1, Math.round(nextState.lastPaceSecondsPerKm));
   return {
     pace: { minutes: Math.floor(totalSeconds / 60), seconds: totalSeconds % 60, totalSeconds },
     fusedSpeedMps: nextState.emaSpeedMps ?? 0,
@@ -84,11 +87,13 @@ const resultFromState = (nextState: PaceFusionState): PaceFusionResult => {
 export const calculateDistanceWindowSpeed = (
   snapshots: PaceSnapshot[],
   nowMs: number,
-  windowMs: number = 5000
+  windowMs: number = 5000,
 ): number | null => {
-  const windowSnapshots = snapshots.filter((snapshot) =>
-    Number.isFinite(snapshot.distance) && snapshot.timestamp >= nowMs - windowMs &&
-    snapshot.timestamp <= nowMs
+  const windowSnapshots = snapshots.filter(
+    (snapshot) =>
+      Number.isFinite(snapshot.distance) &&
+      snapshot.timestamp >= nowMs - windowMs &&
+      snapshot.timestamp <= nowMs,
   );
   const oldest = windowSnapshots[0];
   const newest = windowSnapshots[windowSnapshots.length - 1];
@@ -104,28 +109,38 @@ export const calculateDistanceWindowSpeed = (
 export const fuseInstantPace = (
   input: PaceFusionInput,
   previousState: PaceFusionState,
-  config: PaceFusionConfig = DEFAULT_PACE_FUSION_CONFIG
+  config: PaceFusionConfig = DEFAULT_PACE_FUSION_CONFIG,
 ): PaceFusionResult => {
   const signal = input.paceSignal;
   const expiryMs = config.signalExpirySeconds * 1000;
-  const expired = previousState.lastUsableTimestampMs !== null &&
+  const expired =
+    previousState.lastUsableTimestampMs !== null &&
     input.nowMs - previousState.lastUsableTimestampMs >= expiryMs;
-  const state = expired ? {
-    ...createInitialPaceFusionState(),
-    lastTimestampMs: previousState.lastTimestampMs,
-  } : previousState;
+  const state = expired
+    ? {
+        ...createInitialPaceFusionState(),
+        lastTimestampMs: previousState.lastTimestampMs,
+      }
+    : previousState;
 
   // UI ticks may repeat a sample, but only a new GPS measurement changes the filter.
-  if (!signal || !Number.isFinite(signal.timestampMs) || signal.timestampMs > input.nowMs ||
-      input.nowMs - signal.timestampMs >= expiryMs ||
-      (state.lastTimestampMs !== null && signal.timestampMs <= state.lastTimestampMs)) {
+  if (
+    !signal ||
+    !Number.isFinite(signal.timestampMs) ||
+    signal.timestampMs > input.nowMs ||
+    input.nowMs - signal.timestampMs >= expiryMs ||
+    (state.lastTimestampMs !== null && signal.timestampMs <= state.lastTimestampMs)
+  ) {
     return resultFromState(state);
   }
 
-  const distanceSpeed = signal.distanceObservationValid === false ? null : input.distanceWindowSpeedMps;
-  const speedMps = getReliableGpsSpeed(signal) ??
+  const distanceSpeed =
+    signal.distanceObservationValid === false ? null : input.distanceWindowSpeedMps;
+  const speedMps =
+    getReliableGpsSpeed(signal) ??
     (distanceSpeed !== null && Number.isFinite(distanceSpeed) && distanceSpeed >= 0
-      ? distanceSpeed : null);
+      ? distanceSpeed
+      : null);
   if (speedMps === null) {
     return resultFromState({
       ...state,
@@ -138,34 +153,49 @@ export const fuseInstantPace = (
     });
   }
 
-  const deltaSec = state.lastUsableTimestampMs === null ? 0 :
-    (signal.timestampMs - state.lastUsableTimestampMs) / 1000;
-  const hasUnavailableObservation = state.lastUsableTimestampMs !== null &&
+  const deltaSec =
+    state.lastUsableTimestampMs === null
+      ? 0
+      : (signal.timestampMs - state.lastUsableTimestampMs) / 1000;
+  const hasUnavailableObservation =
+    state.lastUsableTimestampMs !== null &&
     signal.lastPaceUnavailableTimestampMs !== undefined &&
     signal.lastPaceUnavailableTimestampMs > state.lastUsableTimestampMs &&
     signal.lastPaceUnavailableTimestampMs <= signal.timestampMs;
-  const isContinuous = state.lastUsableTimestampMs !== null &&
+  const isContinuous =
+    state.lastUsableTimestampMs !== null &&
     state.lastTimestampMs === state.lastUsableTimestampMs &&
     !hasUnavailableObservation &&
-    deltaSec > 0 && deltaSec <= MAX_CONTINUOUS_SIGNAL_GAP_SECONDS;
+    deltaSec > 0 &&
+    deltaSec <= MAX_CONTINUOUS_SIGNAL_GAP_SECONDS;
   const change = speedMps - (state.emaSpeedMps ?? speedMps);
-  const changeDirection = Math.abs(change) >= config.speedChangeThresholdMps ? Math.sign(change) : 0;
-  const changeStreak = changeDirection === 0 ? 0 :
-    isContinuous && changeDirection === state.changeDirection ? state.changeStreak + 1 : 1;
+  const changeDirection =
+    Math.abs(change) >= config.speedChangeThresholdMps ? Math.sign(change) : 0;
+  const changeStreak =
+    changeDirection === 0
+      ? 0
+      : isContinuous && changeDirection === state.changeDirection
+        ? state.changeStreak + 1
+        : 1;
   const tau = changeStreak >= 2 ? config.responsiveSmoothingSeconds : config.smoothingSeconds;
   const alpha = 1 - Math.exp(-deltaSec / tau);
-  let emaSpeedMps = state.emaSpeedMps === null ? speedMps :
-    state.emaSpeedMps + alpha * (speedMps - state.emaSpeedMps);
+  let emaSpeedMps =
+    state.emaSpeedMps === null
+      ? speedMps
+      : state.emaSpeedMps + alpha * (speedMps - state.emaSpeedMps);
 
-  const stationary = speedMps < config.stationarySpeedMps &&
+  const stationary =
+    speedMps < config.stationarySpeedMps &&
     (signal.distanceDeltaMeters === undefined || signal.distanceDeltaMeters <= 0.5);
   const lastStationaryTimestampMs = state.lastStationaryTimestampMs ?? null;
-  const stationaryAccumulatedSeconds = stationary && isContinuous &&
-    lastStationaryTimestampMs === state.lastUsableTimestampMs
-    ? state.stationaryAccumulatedSeconds + deltaSec : 0;
-  const movingStreak = speedMps > config.movingExitSpeedMps
-    ? (isContinuous ? state.movingStreak : 0) + 1 : 0;
-  let isStationary = state.isStationary || stationaryAccumulatedSeconds >= config.stationaryEnterSeconds;
+  const stationaryAccumulatedSeconds =
+    stationary && isContinuous && lastStationaryTimestampMs === state.lastUsableTimestampMs
+      ? state.stationaryAccumulatedSeconds + deltaSec
+      : 0;
+  const movingStreak =
+    speedMps > config.movingExitSpeedMps ? (isContinuous ? state.movingStreak : 0) + 1 : 0;
+  let isStationary =
+    state.isStationary || stationaryAccumulatedSeconds >= config.stationaryEnterSeconds;
   if (isStationary && movingStreak >= config.movingExitCount) {
     isStationary = false;
     emaSpeedMps = speedMps;
@@ -186,7 +216,7 @@ export const fuseInstantPace = (
 };
 
 export const createInitialPaceAccumulatorState = (
-  seed?: PaceAccumulatorState
+  seed?: PaceAccumulatorState,
 ): PaceAccumulatorState => ({
   fusionState: seed ? { ...seed.fusionState } : createInitialPaceFusionState(),
   distanceSnapshots: seed ? seed.distanceSnapshots.map((snapshot) => ({ ...snapshot })) : [],
@@ -194,39 +224,46 @@ export const createInitialPaceAccumulatorState = (
 
 export const consumePaceSignal = (
   state: PaceAccumulatorState,
-  signal: PaceSignal
+  signal: PaceSignal,
 ): PaceAccumulatorState => {
-  if (!Number.isFinite(signal.timestampMs) ||
-      (state.fusionState.lastTimestampMs !== null &&
-        signal.timestampMs <= state.fusionState.lastTimestampMs)) {
+  if (
+    !Number.isFinite(signal.timestampMs) ||
+    (state.fusionState.lastTimestampMs !== null &&
+      signal.timestampMs <= state.fusionState.lastTimestampMs)
+  ) {
     return state;
   }
 
   const windowMs = DEFAULT_PACE_FUSION_CONFIG.signalExpirySeconds * 1000;
   const distanceSnapshots = state.distanceSnapshots.filter(
-    (snapshot) => snapshot.timestamp >= signal.timestampMs - windowMs
+    (snapshot) => snapshot.timestamp >= signal.timestampMs - windowMs,
   );
-  if (signal.distanceObservationValid !== false && signal.distanceMeters !== undefined &&
-      Number.isFinite(signal.distanceMeters)) {
+  if (
+    signal.distanceObservationValid !== false &&
+    signal.distanceMeters !== undefined &&
+    Number.isFinite(signal.distanceMeters)
+  ) {
     distanceSnapshots.push({ timestamp: signal.timestampMs, distance: signal.distanceMeters });
   }
 
   // Each accepted sample advances fusion in measurement time, including delayed batches.
-  const fused = fuseInstantPace({
-    paceSignal: signal,
-    distanceWindowSpeedMps: calculateDistanceWindowSpeed(
-      distanceSnapshots, signal.timestampMs, windowMs
-    ),
-    nowMs: signal.timestampMs,
-  }, state.fusionState);
+  const fused = fuseInstantPace(
+    {
+      paceSignal: signal,
+      distanceWindowSpeedMps: calculateDistanceWindowSpeed(
+        distanceSnapshots,
+        signal.timestampMs,
+        windowMs,
+      ),
+      nowMs: signal.timestampMs,
+    },
+    state.fusionState,
+  );
 
   return { fusionState: fused.nextState, distanceSnapshots };
 };
 
-export const readPaceAccumulator = (
-  state: PaceAccumulatorState,
-  nowMs: number
-): PaceData => {
+export const readPaceAccumulator = (state: PaceAccumulatorState, nowMs: number): PaceData => {
   // Display expiry must not erase producer history before a delayed batch is consumed.
   return fuseInstantPace({ distanceWindowSpeedMps: null, nowMs }, state.fusionState).pace;
 };

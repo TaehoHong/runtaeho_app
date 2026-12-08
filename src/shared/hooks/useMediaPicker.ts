@@ -1,5 +1,4 @@
-
- import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { mediaPickerService } from '~/services/MediaPickerService';
 import type {
   MediaPickerOptions,
@@ -27,7 +26,7 @@ export const useMediaPicker = (config?: UseMediaPickerConfig): UseMediaPickerRet
       ...defaultOptions,
       ...callOptions,
     }),
-    [defaultOptions]
+    [defaultOptions],
   );
 
   /**
@@ -44,7 +43,7 @@ export const useMediaPicker = (config?: UseMediaPickerConfig): UseMediaPickerRet
       }
       return result;
     },
-    [onSuccess, onError, onCancel]
+    [onSuccess, onError, onCancel],
   );
 
   /**
@@ -61,7 +60,7 @@ export const useMediaPicker = (config?: UseMediaPickerConfig): UseMediaPickerRet
         setIsLoading(false);
       }
     },
-    [mergeOptions, messages, handleResult]
+    [mergeOptions, messages, handleResult],
   );
 
   /**
@@ -78,7 +77,7 @@ export const useMediaPicker = (config?: UseMediaPickerConfig): UseMediaPickerRet
         setIsLoading(false);
       }
     },
-    [mergeOptions, messages, handleResult]
+    [mergeOptions, messages, handleResult],
   );
 
   /**
@@ -89,16 +88,13 @@ export const useMediaPicker = (config?: UseMediaPickerConfig): UseMediaPickerRet
       setIsLoading(true);
       try {
         const mergedOptions = mergeOptions(options);
-        const result = await mediaPickerService.showMediaSourceActionSheet(
-          mergedOptions,
-          messages
-        );
+        const result = await mediaPickerService.showMediaSourceActionSheet(mergedOptions, messages);
         return handleResult(result);
       } finally {
         setIsLoading(false);
       }
     },
-    [mergeOptions, messages, handleResult]
+    [mergeOptions, messages, handleResult],
   );
 
   return useMemo(
@@ -108,6 +104,6 @@ export const useMediaPicker = (config?: UseMediaPickerConfig): UseMediaPickerRet
       pickMedia,
       isLoading,
     }),
-    [pickFromCamera, pickFromGallery, pickMedia, isLoading]
+    [pickFromCamera, pickFromGallery, pickMedia, isLoading],
   );
 };

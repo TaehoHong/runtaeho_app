@@ -149,9 +149,8 @@ export class LocationService {
     };
 
     try {
-      this.watchSubscription = await ExpoLocation.watchPositionAsync(
-        locationOptions,
-        (position) => this.updateLocation(position)
+      this.watchSubscription = await ExpoLocation.watchPositionAsync(locationOptions, (position) =>
+        this.updateLocation(position),
       );
     } catch (error) {
       this.stopTracking();
@@ -228,7 +227,7 @@ export class LocationService {
         maxAccuracyMeters: this.config.maximumAcceptableAccuracy,
         minDistanceMeters: this.config.minimumDistanceForUpdate,
         maxSpeedKmh: this.config.maximumReasonableSpeed,
-      }
+      },
     );
 
     this.gpsFilterState = nextState;
@@ -237,7 +236,7 @@ export class LocationService {
       this.latestPaceSignal = createGpsPaceSignal(
         currentSample,
         filterResult,
-        this.totalDistance + (filterResult.acceptedForDistance ? filterResult.distanceMeters : 0)
+        this.totalDistance + (filterResult.acceptedForDistance ? filterResult.distanceMeters : 0),
       );
       if (this.latestPaceSignal) {
         this.paceState = consumePaceSignal(this.paceState, {
@@ -269,8 +268,8 @@ export class LocationService {
 
       console.log(
         `[LocationService] Distance: ${filterResult.distanceMeters.toFixed(2)}m, ` +
-        `Total: ${this.totalDistance.toFixed(2)}m, ` +
-        `Speed: ${(filterResult.speedMps * 3.6).toFixed(1)} km/h`
+          `Total: ${this.totalDistance.toFixed(2)}m, ` +
+          `Speed: ${(filterResult.speedMps * 3.6).toFixed(1)} km/h`,
       );
       return;
     }
@@ -368,7 +367,7 @@ export class LocationService {
    */
   private notifyTrackingDataUpdate(): void {
     const data = this.getCurrentTrackingData();
-    this.trackingDataCallbacks.forEach(callback => callback(data));
+    this.trackingDataCallbacks.forEach((callback) => callback(data));
   }
 
   /**

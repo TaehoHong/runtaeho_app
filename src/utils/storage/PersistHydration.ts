@@ -5,7 +5,9 @@ export const createPersistHydration = <State>(name: string) => {
     wait: () => completion,
     onRehydrateStorage: () => {
       let finish!: (succeeded: boolean) => void;
-      completion = new Promise<boolean>((resolve) => { finish = resolve; });
+      completion = new Promise<boolean>((resolve) => {
+        finish = resolve;
+      });
       return (_state?: State, error?: unknown) => {
         if (error) console.warn(`[${name}] Persisted state restoration failed`);
         finish(!error);

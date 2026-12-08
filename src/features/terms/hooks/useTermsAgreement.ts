@@ -1,147 +1,104 @@
-import { t, useAppLanguage } from '~/i18n';
-/**
- * 약관 동의 Hook
- */
-
-import { useState } from 'react';
+import { isAxiosError } from 'axios';
+import { useEffect, useRef, useState } from 'react';
 import { Alert } from 'react-native';
-import { useTermsStore } from '../stores/termsStore';
-import { termsApiService } from '../services/termsApiService';
-import { getSessionSnapshot, isSessionGenerationCurrent } from '~/features/auth/stores/authStore';
-import { SessionSupersededError } from '~/utils/storage/errors';
 import { useAuth } from '~/features/auth/hooks/useAuth';
+import { getSessionSnapshot, isSessionGenerationCurrent } from '~/features/auth/stores/authStore';
+import { t } from '~/i18n';
+import { SessionSupersededError } from '~/utils/storage/errors';
+import type { AssignedTerms } from '../models/types';
+import { termsApiService } from '../api/termsApi';
+import { useTermsStore } from '../stores/termsStore';
 
-export const useTermsAgreement = () => {
-  useAppLanguage();
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const { agreements, canProceed, reset: resetTermsStore } = useTermsStore();
+export const useTermsAgreement = (documents: AssignedTerms | null) => {
+  const [submitting, setSubmitting] = useState<AssignedTerms | null>(null);
+  const pending = useRef<AssignedTerms | null>(null);
   const { completeLogin } = useAuth();
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
-  /**
-   * 약관 동의 제출 및 토큰 재발행
-   *
-   * 약관 동의 API → 토큰 재발행 (isAgreedOnTerms=true) → completeLogin()
-   * 라우팅은 AuthProvider가 자동 처리
-   */
   const submitAgreement = async (): Promise<void> => {
-    // 1. 필수 약관 동의 확인
-    if (!canProceed()) {
-      Alert.alert(
-        t("필수 약관 동의"),
-        t("모든 필수 약관에 동의해야 합니다.\n(서비스 이용약관, 개인정보 처리방침, 위치기반서비스 이용약관)")
-      );
-      return;
-    }
+    if (!documents || pending.current === documents) return;
+    const store = useTermsStore.getState();
+    const request = store.getAgreementRequest(documents);
+    if (!request) return;
 
-    const snapshot = getSessionSnapshot();
-    setIsSubmitting(true);
+    const session = getSessionSnapshot();
+    const isCurrent = () =>
+      isSessionGenerationCurrent(session.generation) &&
+      useTermsStore.getState().termsData === documents;
 
+    pending.current = documents;
+    setSubmitting(documents);
+    let hasSavedAgreement = store.hasSavedAgreement;
     try {
-      console.log('📝 [TERMS_AGREEMENT] 약관 동의 제출 시작');
-
-      // 2. termsData에서 term ID 추출하여 약관 동의 요청 생성
-      const termsData = useTermsStore.getState().termsData;
-
-      if (!termsData || !termsData.terms || termsData.terms.length === 0) {
-        throw new Error(t("약관 정보를 불러오지 못했습니다."));
+      if (!hasSavedAgreement) {
+        await termsApiService.agreeToTerms(request, session);
+        if (!isCurrent()) return;
+        hasSavedAgreement = true;
+        store.markAgreementSaved(documents, request);
       }
-
-      // 3. 약관 동의 API 호출 (DB 업데이트)
-      // 모든 약관에 대해 동의 정보 전송
-      await termsApiService.agreeToTerms({
-        requests: termsData.terms.map(term => {
-          // TermType을 AgreementState 키로 매핑
-          const agreementKey = term.type === 'SERVICE' ? 'terms'
-            : term.type === 'PRIVATE' ? 'privacy'
-            : 'location';
-
-          return {
-            termId: term.id,
-            isAgreed: agreements[agreementKey],
-          };
-        }),
-      });
-
-      console.log('✅ [TERMS_AGREEMENT] 약관 동의 저장 완료');
-
-      // 4. 토큰 재발행 API 호출 (isAgreedOnTerms=true 토큰 발급)
-      if (!isSessionGenerationCurrent(snapshot.generation)) throw new SessionSupersededError();
       // Lazy loading avoids the apiClient / refresh coordinator initialization cycle.
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const { tokenRefreshInterceptor } = require('~/services/TokenRefreshInterceptor') as typeof import('~/services/TokenRefreshInterceptor');
+      const { tokenRefreshInterceptor } =
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        require('~/services/TokenRefreshInterceptor') as typeof import('~/services/TokenRefreshInterceptor');
       const tokenResponse = await tokenRefreshInterceptor.refreshAfterConsent();
-      if (!isSessionGenerationCurrent(snapshot.generation)) throw new SessionSupersededError();
-
-      console.log('✅ [TERMS_AGREEMENT] 토큰 재발행 완료 (isAgreedOnTerms=true)');
-
-      // 5. 약관 스토어 먼저 초기화 (화면 언마운트 시 에러 방지)
-      resetTermsStore();
-
-      // 6. 로그인 완료 처리 (사용자 데이터 조회 + Store/Token 저장)
+      if (!isCurrent()) return;
       await completeLogin(tokenResponse.accessToken, tokenResponse.refreshToken);
-
-      console.log('✅ [TERMS_AGREEMENT] 약관 동의 완료 (AuthProvider가 라우팅 처리)');
-
-    } catch (error: any) {
-      if (error instanceof SessionSupersededError || !isSessionGenerationCurrent(snapshot.generation)) return;
-      console.error('[Terms] agreement failed', { status: error.response?.status });
-
-      if (error.response?.status === 401) {
-        // 토큰 만료
+      if (isCurrent()) store.reset();
+    } catch (error) {
+      if (error instanceof SessionSupersededError || !isCurrent() || !mounted.current) return;
+      const response = isAxiosError<{ code?: string }>(error) ? error.response : undefined;
+      const status = response?.status;
+      const code = response?.data?.code;
+      console.error('[Terms] agreement failed', { status });
+      if (status === 401) {
+        Alert.alert(t('인증 만료'), t('인증이 만료되었습니다. 다시 로그인해주세요.'));
+      } else if (hasSavedAgreement) {
+        Alert.alert(t('오류'), t('약관 동의가 저장되었습니다. 로그인을 다시 시도해주세요.'), [
+          { text: t('다시 시도'), onPress: submitAgreement },
+          { text: t('취소'), style: 'cancel' },
+        ]);
+      } else if (status === 400) {
+        Alert.alert(t('오류'), t('필수 약관에 모두 동의해야 합니다.'));
+      } else if (status === 409) {
+        if (code === 'TERM_AGREEMENT_CHANGED' || code === 'TERM_AGREEMENT_STATE_CHANGED') {
+          void store.fetchTermsContent();
+          if (code === 'TERM_AGREEMENT_CHANGED') {
+            Alert.alert(
+              t('약관 업데이트'),
+              t('약관이 업데이트되었습니다. 새 약관을 확인해주세요.'),
+            );
+          } else {
+            Alert.alert(
+              t('약관 동의 상태 변경'),
+              t('저장된 약관 동의 상태가 변경되었습니다. 다시 확인해주세요.'),
+            );
+          }
+        } else {
+          store.markUnavailable(documents);
+        }
+      } else if (!status || status === 408 || status >= 500) {
+        // The server may have committed despite the missing success response.
+        void store.fetchTermsContent();
         Alert.alert(
-          t("인증 만료"),
-          t("인증이 만료되었습니다. 다시 로그인해주세요.")
-        );
-      } else if (error.response?.status === 400) {
-        // 필수 약관 미동의
-        Alert.alert(t("오류"), error.response.data.message || t("필수 약관에 모두 동의해야 합니다."));
-      } else if (error.response?.status === 409) {
-        // 약관 버전 불일치
-        Alert.alert(
-          t("약관 업데이트"),
-          t("약관이 업데이트되었습니다. 새 약관을 확인해주세요."),
-          [
-            {
-              text: t("확인"),
-              onPress: async () => {
-                // 약관 재로드
-                await useTermsStore.getState().fetchTermsContent();
-                // 약관 동의 상태 초기화
-                useTermsStore.getState().resetAgreements();
-              },
-            },
-          ]
-        );
-      } else if (error.code === 'NETWORK_ERROR' || !error.response) {
-        // 네트워크 오류
-        Alert.alert(
-          t("네트워크 오류"),
-          t("인터넷 연결을 확인하고 다시 시도해주세요."),
-          [
-            { text: t("재시도"), onPress: submitAgreement },
-            { text: t("취소"), style: 'cancel' },
-          ]
+          t('오류'),
+          t('약관 동의 결과를 확인하지 못했습니다. 현재 동의 상태를 다시 확인합니다.'),
         );
       } else {
-        // 기타 오류
-        Alert.alert(
-          t("오류"),
-          t("일시적인 오류가 발생했습니다. 잠시 후 다시 시도해주세요."),
-          [
-            { text: t("재시도"), onPress: submitAgreement },
-            { text: t("취소"), style: 'cancel' },
-          ]
-        );
+        Alert.alert(t('오류'), t('일시적인 오류가 발생했습니다. 잠시 후 다시 시도해주세요.'));
       }
     } finally {
-      setIsSubmitting(false);
+      if (pending.current === documents) {
+        pending.current = null;
+        if (mounted.current) setSubmitting(null);
+      }
     }
   };
 
-  return {
-    isSubmitting,
-    canProceed: canProceed(),
-    submitAgreement,
-  };
+  return { isSubmitting: submitting !== null && submitting === documents, submitAgreement };
 };

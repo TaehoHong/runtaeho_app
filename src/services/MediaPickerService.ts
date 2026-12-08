@@ -16,10 +16,7 @@ import type {
   MediaPickerResult,
   PermissionMessages,
 } from '~/shared/types/media';
-import {
-  DEFAULT_PERMISSION_MESSAGES,
-  DEFAULT_MEDIA_PICKER_OPTIONS,
-} from '~/shared/types/media';
+import { DEFAULT_PERMISSION_MESSAGES, DEFAULT_MEDIA_PICKER_OPTIONS } from '~/shared/types/media';
 
 /**
  * ImagePicker에 전달할 옵션 (undefined 없음)
@@ -54,17 +51,17 @@ export class MediaPickerService {
   private showPermissionDeniedAlert(
     canAskAgain: boolean,
     requestMessage: string,
-    deniedMessage: string
+    deniedMessage: string,
   ): void {
     if (!canAskAgain) {
       // 영구 거부된 경우: 설정으로 이동 버튼 표시
-      Alert.alert(t("권한 필요"), deniedMessage, [
-        { text: t("취소"), style: 'cancel' },
-        { text: t("설정으로 이동"), onPress: () => Linking.openSettings() },
+      Alert.alert(t('권한 필요'), deniedMessage, [
+        { text: t('취소'), style: 'cancel' },
+        { text: t('설정으로 이동'), onPress: () => Linking.openSettings() },
       ]);
     } else {
       // 일시적 거부: 안내 메시지만 표시
-      Alert.alert(t("권한 필요"), requestMessage);
+      Alert.alert(t('권한 필요'), requestMessage);
     }
   }
 
@@ -104,7 +101,7 @@ export class MediaPickerService {
    */
   async launchCamera(
     options?: MediaPickerOptions,
-    messages?: PermissionMessages
+    messages?: PermissionMessages,
   ): Promise<MediaPickerResult> {
     const mergedOptions = this.mergeOptions(options);
     const mergedMessages = this.mergeMessages(messages);
@@ -117,7 +114,7 @@ export class MediaPickerService {
         this.showPermissionDeniedAlert(
           permission.canAskAgain,
           mergedMessages.cameraRequest,
-          mergedMessages.cameraDenied
+          mergedMessages.cameraDenied,
         );
         return {
           success: false,
@@ -169,7 +166,7 @@ export class MediaPickerService {
       };
     } catch (error) {
       console.error('[MediaPickerService] Camera launch failed:', error);
-      Alert.alert(t("오류"), t("사진 촬영 중 오류가 발생했습니다."));
+      Alert.alert(t('오류'), t('사진 촬영 중 오류가 발생했습니다.'));
       return {
         success: false,
         uri: null,
@@ -184,7 +181,7 @@ export class MediaPickerService {
    */
   async launchImageLibrary(
     options?: MediaPickerOptions,
-    messages?: PermissionMessages
+    messages?: PermissionMessages,
   ): Promise<MediaPickerResult> {
     const mergedOptions = this.mergeOptions(options);
     const mergedMessages = this.mergeMessages(messages);
@@ -197,7 +194,7 @@ export class MediaPickerService {
         this.showPermissionDeniedAlert(
           permission.canAskAgain,
           mergedMessages.galleryRequest,
-          mergedMessages.galleryDenied
+          mergedMessages.galleryDenied,
         );
         return {
           success: false,
@@ -250,7 +247,7 @@ export class MediaPickerService {
       };
     } catch (error) {
       console.error('[MediaPickerService] Image library launch failed:', error);
-      Alert.alert(t("오류"), t("사진을 불러오는 중 오류가 발생했습니다."));
+      Alert.alert(t('오류'), t('사진을 불러오는 중 오류가 발생했습니다.'));
       return {
         success: false,
         uri: null,
@@ -269,29 +266,29 @@ export class MediaPickerService {
     options?: MediaPickerOptions,
     messages?: PermissionMessages,
     actionSheetTitle?: string,
-    actionSheetMessage?: string
+    actionSheetMessage?: string,
   ): Promise<MediaPickerResult> {
     return new Promise((resolve) => {
       Alert.alert(
-        actionSheetTitle ?? t("사진 선택"),
-        actionSheetMessage ?? t("사진을 어떻게 추가하시겠습니까?"),
+        actionSheetTitle ?? t('사진 선택'),
+        actionSheetMessage ?? t('사진을 어떻게 추가하시겠습니까?'),
         [
           {
-            text: t("카메라로 촬영"),
+            text: t('카메라로 촬영'),
             onPress: async () => {
               const result = await this.launchCamera(options, messages);
               resolve(result);
             },
           },
           {
-            text: t("앨범에서 선택"),
+            text: t('앨범에서 선택'),
             onPress: async () => {
               const result = await this.launchImageLibrary(options, messages);
               resolve(result);
             },
           },
           {
-            text: t("취소"),
+            text: t('취소'),
             style: 'cancel',
             onPress: () => {
               resolve({
@@ -302,7 +299,7 @@ export class MediaPickerService {
               });
             },
           },
-        ]
+        ],
       );
     });
   }

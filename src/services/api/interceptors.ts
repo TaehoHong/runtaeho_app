@@ -1,12 +1,13 @@
-
-
 import { AxiosError, isCancel, type AxiosInstance, type AxiosRequestConfig } from 'axios';
 import { API_CONFIG } from './config';
 import { reportError, addBreadcrumb } from '~/config/sentry';
 
 const getApiOperation = (config?: AxiosRequestConfig) => {
   // Only known resource names are diagnostic labels; identifiers and query values never are.
-  const resource = config?.url?.match(/^\/(?:api\/v1\/)?(running|users|avatars|items|user-items|shoes|league|leagues|garmin|notifications|inquiries|auth|oauth|app)(?:\/|\?|$)/)?.[1] ?? 'api';
+  const resource =
+    config?.url?.match(
+      /^\/(?:api\/v1\/)?(running|users|avatars|items|user-items|shoes|league|leagues|garmin|notifications|inquiries|auth|oauth|app)(?:\/|\?|$)/,
+    )?.[1] ?? 'api';
   return `${config?.method?.toUpperCase() ?? 'REQUEST'} ${resource}`;
 };
 
@@ -40,10 +41,13 @@ export const httpResponseLogging = (client: AxiosInstance) => {
       }
 
       const status = error.response?.status;
-      const expected = isCancel(error) ||
+      const expected =
+        isCancel(error) ||
         ['SessionSupersededError', 'RefreshTokenExpiredError'].includes(error.name) ||
-        error.code === 'ERR_NETWORK' || error.message === 'Network Error' ||
-        status === 400 || status === 422;
+        error.code === 'ERR_NETWORK' ||
+        error.message === 'Network Error' ||
+        status === 400 ||
+        status === 422;
 
       if (!expected && !reported.has(error)) {
         // Nested auth retries can reject through this interceptor twice.
@@ -59,7 +63,7 @@ export const httpResponseLogging = (client: AxiosInstance) => {
       }
 
       return Promise.reject(error);
-    }
+    },
   );
 };
 
@@ -78,14 +82,10 @@ export const httpRequestLogging = (client: AxiosInstance) => {
     }
 
     // Sentry Breadcrumb 추가
-    addBreadcrumb(
-      `API Request: ${getApiOperation(config)}`,
-      'http',
-      {
-        method: config.method,
-        operation: getApiOperation(config),
-      }
-    );
+    addBreadcrumb(`API Request: ${getApiOperation(config)}`, 'http', {
+      method: config.method,
+      operation: getApiOperation(config),
+    });
 
     return config;
   });

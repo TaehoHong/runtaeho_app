@@ -13,14 +13,14 @@ export const ItemTypeId = {
   PANTS: 3,
 } as const;
 
-export type ItemTypeIdValue = typeof ItemTypeId[keyof typeof ItemTypeId];
+export type ItemTypeIdValue = (typeof ItemTypeId)[keyof typeof ItemTypeId];
 
 /**
  * 아이템 카테고리 모델 (백엔드 ItemType 엔티티)
  */
 export interface ItemType {
-  id: number;        // 1, 2, 3
-  name: string;      // "머리", "의상", "바지"
+  id: number; // 1, 2, 3
+  name: string; // "머리", "의상", "바지"
 }
 
 /**
@@ -35,23 +35,32 @@ export const ItemStatus = {
   NOT_OWNED: 'NOT_OWNED',
 } as const;
 
-export type ItemStatusValue = typeof ItemStatus[keyof typeof ItemStatus];
+export type ItemStatusValue = (typeof ItemStatus)[keyof typeof ItemStatus];
 
 /**
  * 아이템 모델 (백엔드 Item 엔티티와 동일)
  */
 export interface Item {
+  grade?: 'COMMON' | 'RARE' | 'EPIC' | 'LEGENDARY';
+  tier?: Item['grade'];
+  displayName?: string;
+  description?: string | null;
+  catalogNumber?: string;
+  isFree?: boolean;
+  collection?: string;
+  setName?: string;
+  acquisitionEnded?: boolean;
   id: number;
-  itemType: ItemType;           // ⭐ 객체 (id + name)
+  itemType: ItemType; // ⭐ 객체 (id + name)
   name: string;
   unityFilePath: string;
   filePath: string;
-  point: number;                // 가격
-  createdAt: string;
-  isOwned?: boolean;            // 백엔드 제공: 사용자 보유 여부
+  point: number; // 가격
+  createdAt?: string;
+  isOwned?: boolean; // 백엔드 제공: 사용자 보유 여부
 
   // 프론트엔드 전용 (optional)
-  status?: ItemStatusValue;     // 착용 상태 (계산된 값)
+  status?: ItemStatusValue; // 착용 상태 (계산된 값)
 }
 
 /**
@@ -107,7 +116,7 @@ export const createItem = (
   name: string,
   unityFilePath: string,
   filePath: string,
-  point: number
+  point: number,
 ): Item => ({
   id,
   itemType,
@@ -123,7 +132,7 @@ export const createItem = (
  */
 export const formatItem = (item: Item) => ({
   ...item,
-  displayName: item.name,
+  displayName: item.displayName ?? item.name,
   formattedPoint: `${item.point.toLocaleString()}P`,
   categoryName: item.itemType.name,
   isAffordable: (userPoints: number) => userPoints >= item.point,
@@ -140,7 +149,12 @@ export const formatUserItem = (userItem: UserItem) => ({
     ? new Date(userItem.expireDateTime).getTime() - Date.now() < 7 * 24 * 60 * 60 * 1000 // 7일
     : false,
   remainingDays: userItem.expireDateTime
-    ? Math.max(0, Math.ceil((new Date(userItem.expireDateTime).getTime() - Date.now()) / (24 * 60 * 60 * 1000)))
+    ? Math.max(
+        0,
+        Math.ceil(
+          (new Date(userItem.expireDateTime).getTime() - Date.now()) / (24 * 60 * 60 * 1000),
+        ),
+      )
     : null,
 });
 
@@ -160,9 +174,8 @@ export const validateItem = (item: Item): boolean => {
  * 아이템 타입별 필터링
  */
 export const filterItemsByType = (items: Item[], itemTypeId: number): Item[] => {
-  return items.filter(item => item.itemType.id === itemTypeId);
+  return items.filter((item) => item.itemType.id === itemTypeId);
 };
-
 
 /**
  * itemTypeId를 ItemType 객체로 변환
@@ -171,13 +184,12 @@ export const filterItemsByType = (items: Item[], itemTypeId: number): Item[] => 
  */
 export const getItemTypeById = (itemTypeId: number): ItemType => {
   const typeMap: Record<number, ItemType> = {
-    1: { id: 1, name: t("머리") },
-    2: { id: 2, name: t("의상") },
-    3: { id: 3, name: t("바지") },
+    1: { id: 1, name: t('머리') },
+    2: { id: 2, name: t('의상') },
+    3: { id: 3, name: t('바지') },
   };
-  return typeMap[itemTypeId] || { id: itemTypeId, name: t("알 수 없음") };
+  return typeMap[itemTypeId] || { id: itemTypeId, name: t('알 수 없음') };
 };
-
 
 export function isItemType(value: unknown): value is ItemType {
   if (typeof value !== 'object' || value === null) return false;

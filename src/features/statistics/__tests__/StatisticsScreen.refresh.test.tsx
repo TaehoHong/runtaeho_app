@@ -27,7 +27,7 @@ jest.mock('~/features/healthImport/services/healthImportService', () => ({
   healthImportService: { sync: jest.fn() },
 }));
 
-jest.mock('~/features/statistics/viewmodels/StatisticViewModel', () => ({
+jest.mock('~/features/statistics/screens/statistics/useStatisticsViewModel', () => ({
   useStatisticsViewModel: () => ({
     handleRefresh: mockRefresh,
     isLoading: true,

@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { systemInfoManager } from '../SystemInfoManager';
-import { getAppVersion } from '~/features/forceUpdate/services/forceUpdateService';
+import { getAppVersion } from '~/features/forceUpdate/api/forceUpdateApi';
 
 jest.mock('expo-constants', () => ({
   __esModule: true,

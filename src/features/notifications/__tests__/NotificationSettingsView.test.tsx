@@ -8,8 +8,8 @@ import { queryKeys } from '~/services/queryClient';
 import { useAuthStore } from '~/features/auth/stores/authStore';
 import { useUserStore } from '~/stores/user/userStore';
 import { createUser } from '~/features/user/models/User';
-import { NotificationSettingsView } from '../views/NotificationViews';
-import type { NotificationConfiguration } from '../services/notificationService';
+import { NotificationSettingsScreen } from '../screens/NotificationSettingsScreen';
+import type { NotificationConfiguration } from '../api/notificationApi';
 import { getPushPermission, requestPushPermission, syncPushRegistration } from '../services/pushRegistration';
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn() }, useFocusEffect: (effect: () => void) => require('react').useEffect(effect, []) }));
@@ -45,7 +45,7 @@ let alert: jest.SpyInstance;
 
 function setup() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
-  return { ...render(<QueryClientProvider client={client}><NotificationSettingsView /></QueryClientProvider>), client };
+  return { ...render(<QueryClientProvider client={client}><NotificationSettingsScreen /></QueryClientProvider>), client };
 }
 
 beforeEach(() => {

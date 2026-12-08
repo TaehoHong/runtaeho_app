@@ -13,7 +13,6 @@
 //   createRunningRecord,
 // } from '~/features/running/models';
 
-
 // /**
 //  * Running API Service
 //  * 기존 runningApi.endpoints를 함수로 변환

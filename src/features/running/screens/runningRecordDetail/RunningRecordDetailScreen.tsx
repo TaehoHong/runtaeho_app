@@ -18,7 +18,7 @@ import {
   useGetRunningRecord,
   useGetRunningRecordItems,
   useUpdateRunningRecordShoe,
-} from '../../services/runningQueries';
+} from '../../queries/runningQueries';
 import { runningRecordItemsToLocations } from '../../utils/routeLocations';
 import { ConnectedShoeCard } from './ConnectedShoeCard';
 import { KilometerSplitsList } from './KilometerSplitsList';

@@ -2,7 +2,7 @@ import React from 'react';
 import { screen } from '@testing-library/react-native';
 import { Platform } from 'react-native';
 import { AuthProviderType } from '~/features/auth/models/AuthType';
-import { Login } from '~/features/auth/views/login';
+import { LoginScreen } from '~/features/auth/screens/LoginScreen';
 import { renderWithProviders } from '~/test-utils/renderWithProviders';
 import { resetAllStores } from '~/test-utils/resetState';
 
@@ -40,7 +40,7 @@ describe('Login view', () => {
   });
 
   it('renders Google login button when update state is done', () => {
-    renderWithProviders(<Login />);
+    renderWithProviders(<LoginScreen />);
 
     expect(screen.getByTestId('login-screen')).toBeTruthy();
     expect(screen.getByTestId('login-google-button')).toBeTruthy();
@@ -58,7 +58,7 @@ describe('Login view', () => {
           signInWithGoogle: jest.fn(),
           signInWithApple: jest.fn(),
         });
-        renderWithProviders(<Login />);
+        renderWithProviders(<LoginScreen />);
         const selected = pendingProvider === AuthProviderType.APPLE ? 'apple' : 'google';
         const otherLabel = pendingProvider === AuthProviderType.APPLE
           ? 'Google로 시작하기' : 'Apple로 시작하기';

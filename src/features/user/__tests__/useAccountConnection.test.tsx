@@ -29,7 +29,7 @@ jest.mock('@invertase/react-native-apple-authentication', () => ({
   },
 }));
 
-jest.mock('~/features/user/services/userService', () => ({
+jest.mock('~/features/user/api/userApi', () => ({
   userService: {
     connectAccount: (...args: unknown[]) => mockConnectAccountApi(...args),
     disconnectAccount: (...args: unknown[]) => mockDisconnectAccountApi(...args),

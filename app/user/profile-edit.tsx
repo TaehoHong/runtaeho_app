@@ -2,8 +2,8 @@
  * 프로필 편집 페이지
  */
 
-import { ProfileEditView } from '~/features/user/views';
+import { ProfileEditScreen } from '~/features/user/screens';
 
 export default function ProfileEditPage() {
-  return <ProfileEditView />;
+  return <ProfileEditScreen />;
 }

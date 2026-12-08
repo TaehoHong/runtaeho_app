@@ -11,13 +11,13 @@ import { locationService } from '../services/LocationService';
 import { offlineStorageService } from '../services/OfflineStorageService';
 import { createInitialGpsFilterState } from '../services/gps/GpsFilter';
 import { createInitialPaceAccumulatorState } from '../services/gps/PaceFusion';
-import { useGpsTracking } from '../viewmodels/hooks/useGpsTracking';
-import { useRunningSegments } from '../viewmodels/hooks/useRunningSegments';
-import { useRunningLifecycle } from '../viewmodels/hooks/useRunningLifecycle';
-import { DEFAULT_RUNNING_STATS, type PaceSnapshot } from '../viewmodels/hooks/types';
+import { useGpsTracking } from '../hooks/tracking/useGpsTracking';
+import { useRunningSegments } from '../hooks/tracking/useRunningSegments';
+import { useRunningLifecycle } from '../hooks/tracking/useRunningLifecycle';
+import { DEFAULT_RUNNING_STATS, type PaceSnapshot } from '../models/RunningStats';
 
 const mockEndRunning = jest.fn();
-jest.mock('~/features/running/services/runningQueries', () => ({
+jest.mock('~/features/running/queries/runningQueries', () => ({
   useStartRunning: () => ({ mutateAsync: async () => ({ id: 404, startTimestamp: 1735689600 }) }),
   useEndRunning: () => ({ mutateAsync: mockEndRunning }),
   useUpdateRunningRecord: () => ({ mutateAsync: jest.fn() }),
@@ -25,10 +25,10 @@ jest.mock('~/features/running/services/runningQueries', () => ({
 jest.mock('~/services/PermissionManager', () => ({
   permissionManager: { checkRequiredPermissions: async () => ({ canStartRunning: true }) },
 }));
-jest.mock('~/features/league/services/leagueService', () => ({
+jest.mock('~/features/league/api/leagueApi', () => ({
   leagueService: { getCurrentLeague: async () => null },
 }));
-jest.mock('~/features/running/services/runningService', () => ({
+jest.mock('~/features/running/api/runningApi', () => ({
   runningService: { saveRunningRecordItems: jest.fn() },
 }));
 jest.mock('~/features/running/services/sensors/PedometerService', () => ({

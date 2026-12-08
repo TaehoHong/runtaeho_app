@@ -17,11 +17,7 @@ export const AddShoeCard: React.FC = () => {
   };
 
   return (
-    <TouchableOpacity
-      style={styles.collapsedCard}
-      onPress={handlePress}
-      activeOpacity={0.8}
-    >
+    <TouchableOpacity style={styles.collapsedCard} onPress={handlePress} activeOpacity={0.8}>
       {/* 상단 회색 배경 영역 */}
       <View style={styles.topContainer}>
         <View style={styles.iconAndTextContainer}>
@@ -30,13 +26,13 @@ export const AddShoeCard: React.FC = () => {
             <Icon name="confirm" size={24} tintColor={GREY.WHITE} />
           </View>
           {/* "신발 추가하기" 텍스트 */}
-          <Text style={styles.title}>{t("신발 추가하기")}</Text>
+          <Text style={styles.title}>{t('신발 추가하기')}</Text>
         </View>
       </View>
 
       {/* 하단 안내 문구 */}
       <View style={styles.descriptionContainer}>
-        <Text style={styles.description}>{t("신발을 추가하여 마일리지를 관리해보세요.")}</Text>
+        <Text style={styles.description}>{t('신발을 추가하여 마일리지를 관리해보세요.')}</Text>
       </View>
     </TouchableOpacity>
   );

@@ -1,12 +1,15 @@
 import type { Item } from '~/features/avatar';
-import type { CharacterMotion } from '../runtime';
+import type { CharacterMotion } from '../runtime/CharacterMotion';
 import {
   resolveSpumAvatarSprites,
   type ResolvedSpumAvatarSprite,
   type SpumAvatarItemSprite,
   type UnresolvedSpumAvatarSprite,
-} from '../avatar';
-import { evaluateSpumAnimationClip, type SpumAnimationClip } from '../animation';
+} from '../avatar/spumAvatarSpriteResolver';
+import {
+  evaluateSpumAnimationClip,
+  type SpumAnimationClip,
+} from '../animation/spumAnimationEvaluator';
 import {
   applySpumAvatarSpritesToRenderList,
   type SpumAvatarRenderPart,
@@ -42,7 +45,7 @@ export interface SpumCharacterFrame {
 
 const selectPrefab = (
   prefabs: readonly SpumPrefabForRender[],
-  prefabSource?: string
+  prefabSource?: string,
 ): SpumPrefabForRender => {
   if (prefabs.length === 0) {
     throw new Error('SPUM prefab manifest is empty');

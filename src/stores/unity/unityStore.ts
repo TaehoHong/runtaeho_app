@@ -81,28 +81,20 @@ export interface UnitySessionDebugCounters {
 
 const VIEWPORT_FRAME_EPSILON = 0.5;
 
-const areViewportFramesEqual = (
-  left: UnityViewportFrame,
-  right: UnityViewportFrame
-): boolean =>
+const areViewportFramesEqual = (left: UnityViewportFrame, right: UnityViewportFrame): boolean =>
   matchViewportFrames(left, right, VIEWPORT_FRAME_EPSILON);
 
-const areActiveViewportsEqual = (
-  left: UnityViewport | null,
-  right: UnityViewport
-): boolean =>
-  !!left
-  && left.owner === right.owner
-  && (left.borderRadius ?? 0) === (right.borderRadius ?? 0)
-  && areViewportFramesEqual(left.frame, right.frame);
+const areActiveViewportsEqual = (left: UnityViewport | null, right: UnityViewport): boolean =>
+  !!left &&
+  left.owner === right.owner &&
+  (left.borderRadius ?? 0) === (right.borderRadius ?? 0) &&
+  areViewportFramesEqual(left.frame, right.frame);
 
 const areRenderedViewportsEqual = (
   left: RenderedUnityViewport | null,
-  right: RenderedUnityViewport
+  right: RenderedUnityViewport,
 ): boolean =>
-  !!left
-  && left.owner === right.owner
-  && areViewportFramesEqual(left.frame, right.frame);
+  !!left && left.owner === right.owner && areViewportFramesEqual(left.frame, right.frame);
 
 /**
  * Unity State Interface
@@ -165,7 +157,7 @@ interface UnityState {
   setSessionStatus: (
     status: UnitySessionStatus,
     reason: string,
-    owner?: UnityViewport['owner'] | null
+    owner?: UnityViewport['owner'] | null,
   ) => void;
   bumpReattachToken: () => void;
   publishUnityReadyEvent: (event: Omit<UnityReadyEventSnapshot, 'version' | 'timestamp'>) => void;
@@ -275,20 +267,21 @@ export const useUnityStore = create<UnityState>((set) => ({
   setActiveViewport: (activeViewport) =>
     set((state) => {
       if (
-        state.isUnityViewVisible
-        && areActiveViewportsEqual(state.activeViewport, activeViewport)
-        && !state.pendingViewportExit?.releaseRequested
+        state.isUnityViewVisible &&
+        areActiveViewportsEqual(state.activeViewport, activeViewport) &&
+        !state.pendingViewportExit?.releaseRequested
       ) {
         return state;
       }
 
       return {
         activeViewport,
-        pendingViewportExit: state.pendingViewportExit
-          && !state.pendingViewportExit.releaseRequested
-          && state.pendingViewportExit.viewport.owner === activeViewport.owner
-          ? { ...state.pendingViewportExit, viewport: activeViewport }
-          : null,
+        pendingViewportExit:
+          state.pendingViewportExit &&
+          !state.pendingViewportExit.releaseRequested &&
+          state.pendingViewportExit.viewport.owner === activeViewport.owner
+            ? { ...state.pendingViewportExit, viewport: activeViewport }
+            : null,
         isUnityViewVisible: true,
         lastInteraction: new Date().toISOString(),
       };
@@ -401,10 +394,10 @@ export const useUnityStore = create<UnityState>((set) => ({
       };
 
       if (
-        lastTransition
-        && lastTransition.status === sessionStatus
-        && lastTransition.reason === reason
-        && lastTransition.owner === resolvedOwner
+        lastTransition &&
+        lastTransition.status === sessionStatus &&
+        lastTransition.reason === reason &&
+        lastTransition.owner === resolvedOwner
       ) {
         return state;
       }
@@ -476,11 +469,9 @@ export const useUnityStore = create<UnityState>((set) => ({
 export const selectIsUnityReady = (state: UnityState) =>
   state.isConnected && !state.isLoading && !state.error;
 
-export const selectCharacterSpeed = (state: UnityState) =>
-  state.characterState?.speed ?? 0;
+export const selectCharacterSpeed = (state: UnityState) => state.characterState?.speed ?? 0;
 
-export const selectCharacterMotion = (state: UnityState) =>
-  state.characterState?.motion ?? 'IDLE';
+export const selectCharacterMotion = (state: UnityState) => state.characterState?.motion ?? 'IDLE';
 
 /**
  * ★ Unity 전체 준비 상태 Selector
@@ -494,5 +485,4 @@ export const selectIsFullyReady = (state: UnityState) =>
  * ★ GameObject만 준비된 상태 Selector
  * 아바타 적용 전이지만 메시지 전송 가능
  */
-export const selectCanSendMessage = (state: UnityState) =>
-  state.isGameObjectReady && !state.error;
+export const selectCanSendMessage = (state: UnityState) => state.isGameObjectReady && !state.error;

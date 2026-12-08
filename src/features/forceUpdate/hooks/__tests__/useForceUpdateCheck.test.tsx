@@ -1,11 +1,11 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
 import { useForceUpdateCheck } from '../useForceUpdateCheck';
-import { checkVersionFromServer } from '../../services/forceUpdateService';
+import { checkVersionFromServer } from '../../api/forceUpdateApi';
 import { useForceUpdateStore } from '../../stores/forceUpdateStore';
 import { ForceUpdateStatus } from '../../models/ForceUpdateState';
 import { RunningState, useAppStore } from '~/stores/app/appStore';
-jest.mock('../../services/forceUpdateService', () => ({ checkVersionFromServer: jest.fn() }));
+jest.mock('../../api/forceUpdateApi', () => ({ checkVersionFromServer: jest.fn() }));
 const check = jest.mocked(checkVersionFromServer);
 
 describe('foreground version check race', () => {

@@ -1,6 +1,6 @@
 import React, { useCallback } from 'react';
 import { router } from 'expo-router';
-import { AvatarView } from '~/features/avatar/views';
+import { AvatarScreen } from '~/features/avatar/screens/avatar/AvatarScreen';
 import { useUnityExitGuard } from '~/features/unity/hooks/useUnityExitGuard';
 
 export default function AvatarPage() {
@@ -9,5 +9,5 @@ export default function AvatarPage() {
     router.back();
   }, []);
 
-  return <AvatarView onClose={handleClose} />;
+  return <AvatarScreen onClose={handleClose} />;
 }

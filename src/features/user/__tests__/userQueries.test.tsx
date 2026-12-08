@@ -8,12 +8,12 @@ import {
   useGetCurrentUser,
   useGetUserById,
   useGetUserData,
-} from '~/features/user/services/userQueries';
-import { userService } from '~/features/user/services/userService';
+} from '~/features/user/queries/userQueries';
+import { userService } from '~/features/user/api/userApi';
 import { queryKeys } from '~/services/queryClient';
 import { createTestQueryClient } from '~/test-utils/queryClient';
 
-jest.mock('~/features/user/services/userService', () => ({
+jest.mock('~/features/user/api/userApi', () => ({
   userService: {
     getUserById: jest.fn(),
     getUserData: jest.fn(),

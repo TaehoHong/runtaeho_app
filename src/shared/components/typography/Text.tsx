@@ -4,10 +4,7 @@ import { getFontFamily, getAndroidFontStyle, fontStyles } from './fontUtils';
 
 /** 기본 시스템 폰트를 유지하며 명시된 폰트만 플랫폼에 맞게 처리합니다. */
 export const NativeText: React.FC<TextProps> = ({ style, ...props }) => (
-  <RNText
-    {...props}
-    style={[style, getAndroidFontStyle(StyleSheet.flatten(style) ?? {})]}
-  />
+  <RNText {...props} style={[style, getAndroidFontStyle(StyleSheet.flatten(style) ?? {})]} />
 );
 
 /**
@@ -19,16 +16,7 @@ export const Text: React.FC<TextProps> = ({ style, ...props }) => {
   const fontWeight = flatStyle?.fontWeight;
   const fontFamily = getFontFamily(fontWeight);
 
-  return (
-    <NativeText
-      {...props}
-      style={[
-        fontStyles.default,
-        { fontFamily },
-        style,
-      ]}
-    />
-  );
+  return <NativeText {...props} style={[fontStyles.default, { fontFamily }, style]} />;
 };
 
 /**

@@ -5,7 +5,12 @@ import { slide } from '@ssgoi/react-native/view-transitions';
 const config = {
   transitions: [
     { from: '/user/app-info', to: '/user/licenses', bidirectional: true, transition: slide() },
-    { from: '/user/terms-list', to: '/user/terms-detail', bidirectional: true, transition: slide() },
+    {
+      from: '/user/terms-list',
+      to: '/user/terms-detail',
+      bidirectional: true,
+      transition: slide(),
+    },
   ],
 } satisfies SsgoiConfig;
 

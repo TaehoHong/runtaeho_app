@@ -25,24 +25,31 @@ export const UnityPlaceholder: React.FC<UnityPlaceholderProps> = ({ variant }) =
   const [bounds, setBounds] = useState({ width: 375, height: 380 });
   const [labelHeight, setLabelHeight] = useState(24);
   const showText = variant === 'running';
-  const artworkSize = Math.max(0, Math.min(
-    164,
-    bounds.width - 32,
-    bounds.height - 55 - (showText ? 32 + labelHeight : 0)
-  ));
+  const artworkSize = Math.max(
+    0,
+    Math.min(164, bounds.width - 32, bounds.height - 55 - (showText ? 32 + labelHeight : 0)),
+  );
   const float = useSharedValue(0);
   const sweep = useSharedValue(0);
 
   useEffect(() => {
     // Reanimated의 기본 System 설정으로 동작 줄이기에서는 반복하지 않는다.
-    float.value = withRepeat(withTiming(-5, {
-      duration: 800,
-      easing: Easing.inOut(Easing.ease),
-    }), -1, true);
-    sweep.value = withRepeat(withTiming(44, {
-      duration: 1300,
-      easing: Easing.inOut(Easing.ease),
-    }), -1, true);
+    float.value = withRepeat(
+      withTiming(-5, {
+        duration: 800,
+        easing: Easing.inOut(Easing.ease),
+      }),
+      -1,
+      true,
+    );
+    sweep.value = withRepeat(
+      withTiming(44, {
+        duration: 1300,
+        easing: Easing.inOut(Easing.ease),
+      }),
+      -1,
+      true,
+    );
 
     return () => {
       cancelAnimation(float);
@@ -60,7 +67,9 @@ export const UnityPlaceholder: React.FC<UnityPlaceholderProps> = ({ variant }) =
   return (
     <View
       style={styles.container}
-      onLayout={({ nativeEvent: { layout } }) => setBounds({ width: layout.width, height: layout.height })}
+      onLayout={({ nativeEvent: { layout } }) =>
+        setBounds({ width: layout.width, height: layout.height })
+      }
       accessible
       accessibilityRole="progressbar"
       accessibilityLabel={t('캐릭터 로딩 중')}
@@ -77,7 +86,12 @@ export const UnityPlaceholder: React.FC<UnityPlaceholderProps> = ({ variant }) =
           <View style={styles.inset} />
           <View style={styles.shadow} />
           <Animated.View style={characterStyle}>
-            <Image source={ICONS.avatar} style={styles.character} resizeMode="contain" accessible={false} />
+            <Image
+              source={ICONS.avatar}
+              style={styles.character}
+              resizeMode="contain"
+              accessible={false}
+            />
           </Animated.View>
         </View>
       </View>

@@ -62,14 +62,20 @@ export default function TabLayout() {
         tabBarActiveTintColor: '#45DA31',
         tabBarInactiveTintColor: '#B4B4B4',
         tabBarLabelStyle,
-        ...(Platform.OS === 'android' ? { tabBarLabel: ({ children, color }: { children: string; color: ColorValue }) => (
-          <Label
-            tintColor={color}
-            adjustsFontSizeToFit
-            minimumFontScale={0.7}
-            style={[fonts.medium, tabBarLabelStyle, { maxWidth: '100%' }]}
-          >{children}</Label>
-        ) } : {}),
+        ...(Platform.OS === 'android'
+          ? {
+              tabBarLabel: ({ children, color }: { children: string; color: ColorValue }) => (
+                <Label
+                  tintColor={color}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.7}
+                  style={[fonts.medium, tabBarLabelStyle, { maxWidth: '100%' }]}
+                >
+                  {children}
+                </Label>
+              ),
+            }
+          : {}),
         // iOS와 동일한 애니메이션 효과
         animation: 'none',
       }}
@@ -77,41 +83,33 @@ export default function TabLayout() {
       <Tabs.Screen
         name="statistics"
         options={{
-          title: t("통계"),
+          title: t('통계'),
           tabBarButtonTestID: 'tab-statistics',
-          tabBarIcon: ({ color, size }) => (
-            <Icon name="chart" size={size} tintColor={color} />
-          ),
+          tabBarIcon: ({ color, size }) => <Icon name="chart" size={size} tintColor={color} />,
         }}
       />
       <Tabs.Screen
         name="running"
         options={{
-          title: t("러닝"),
+          title: t('러닝'),
           tabBarButtonTestID: 'tab-running',
-          tabBarIcon: ({ color, size }) => (
-            <Icon name="shoe" size={size} tintColor={color} />
-          ),
+          tabBarIcon: ({ color, size }) => <Icon name="shoe" size={size} tintColor={color} />,
         }}
       />
       <Tabs.Screen
         name="league"
         options={{
-          title: t("리그"),
+          title: t('리그'),
           tabBarButtonTestID: 'tab-league',
-          tabBarIcon: ({ color, size }) => (
-            <Icon name="league" size={size} tintColor={color} />
-          ),
+          tabBarIcon: ({ color, size }) => <Icon name="league" size={size} tintColor={color} />,
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
-          title: t("내정보"),
+          title: t('내정보'),
           tabBarButtonTestID: 'tab-profile',
-          tabBarIcon: ({ color, size }) => (
-            <Icon name="myinfo" size={size} tintColor={color} />
-          ),
+          tabBarIcon: ({ color, size }) => <Icon name="myinfo" size={size} tintColor={color} />,
         }}
       />
     </Tabs>

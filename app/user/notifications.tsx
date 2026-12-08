@@ -1,1 +1,1 @@
-export { NotificationInboxView as default } from '~/features/notifications/views/NotificationViews';
+export { NotificationInboxScreen as default } from '~/features/notifications/screens/NotificationInboxScreen';

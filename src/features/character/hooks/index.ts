@@ -1,6 +1,4 @@
-export {
-  useCharacterBootstrap,
-} from './useCharacterBootstrap';
+export { useCharacterBootstrap } from './useCharacterBootstrap';
 export type {
   CharacterBootstrapPhase,
   CharacterReadyEvent,

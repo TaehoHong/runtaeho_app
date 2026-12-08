@@ -1,47 +1,65 @@
 import React, { type PropsWithChildren } from 'react';
 import { act, fireEvent, renderHook, screen, waitFor } from '@testing-library/react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { useAvatarViewModel } from '../viewmodels/useAvatarViewModel';
-import { avatarService } from '../services/avatarService';
-import { pointService } from '~/features/point/services/pointService';
+import { useAvatarViewModel } from '../hooks/useAvatarViewModel';
+import { avatarService } from '../api/avatarApi';
+import { pointService } from '~/features/point/api/pointApi';
 import { unityService } from '~/features/unity/services/UnityService';
 import { useUserStore } from '~/stores/user/userStore';
 import { createTestQueryClient } from '~/test-utils/queryClient';
 import { ItemStatus, type Item } from '../models/Item';
 import type { Avatar } from '../models/Avatar';
-import { AvatarView } from '../views/AvatarView';
+import { AvatarScreen } from '../screens/avatar/AvatarScreen';
 import { renderWithProviders } from '~/test-utils/renderWithProviders';
 import { createUser } from '~/features/user/models/User';
-import { getSessionSnapshot } from '~/features/auth/stores/authStore';
-import { Alert } from 'react-native';
+import { getSessionSnapshot, useAuthStore } from '~/features/auth/stores/authStore';
+import { Alert, FlatList } from 'react-native';
 
 jest.mock('expo-router/react-navigation', () => ({
   useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]),
 }));
 
-jest.mock('../services/avatarService', () => ({
-  avatarService: { getItems: jest.fn(), purchaseItems: jest.fn(), updateEquippedItems: jest.fn() },
+jest.mock('../api/avatarApi', () => ({
+  avatarService: {
+    getItems: jest.fn(),
+    getCatalogItems: jest.fn(),
+    getCatalogProgress: jest.fn(),
+    purchaseItems: jest.fn(),
+    updateEquippedItems: jest.fn(),
+  },
 }));
-jest.mock('~/features/point/services/pointService', () => {
-  const actual = jest.requireActual('~/features/point/services/pointService');
+jest.mock('~/features/point/api/pointApi', () => {
+  const actual = jest.requireActual('~/features/point/api/pointApi');
   actual.pointService.getUserPoint = jest.fn();
   return actual;
 });
 jest.mock('~/features/unity/services/UnityService', () => ({
   unityService: { syncAvatar: jest.fn().mockResolvedValue(undefined) },
 }));
-jest.mock('../views/components/AvatarPreview', () => ({
+jest.mock('../screens/avatar/AvatarPreview', () => ({
   AvatarPreview: () => null,
 }));
 
 const hair: Item = {
-  id: 1, itemType: { id: 1, name: '머리' }, name: 'Normal_Hair9',
-  unityFilePath: 'Hair/Normal_Hair9', filePath: '', point: 0, createdAt: '', isOwned: true,
+  id: 1,
+  itemType: { id: 1, name: '머리' },
+  name: 'Normal_Hair9',
+  unityFilePath: 'Hair/Normal_Hair9',
+  filePath: '',
+  point: 0,
+  createdAt: '',
+  isOwned: true,
 };
 const paidHair: Item = { ...hair, id: 2, name: 'New_Hair_02', point: 1000, isOwned: false };
 const cloth: Item = { ...hair, id: 3, itemType: { id: 2, name: '의상' } };
 const paidCloth: Item = { ...cloth, id: 4, name: 'New_Cloth_02', point: 1000, isOwned: false };
-const avatar: Avatar = { id: 1, userId: 1, isMain: true, hairColor: '#000000', items: [hair, cloth] };
+const avatar: Avatar = {
+  id: 1,
+  userId: 1,
+  isMain: true,
+  hairColor: '#000000',
+  items: [hair, cloth],
+};
 
 function setup() {
   const client = createTestQueryClient();
@@ -52,60 +70,109 @@ function setup() {
 }
 
 beforeEach(() => {
+  useAuthStore.setState({ isLoggedIn: true, accessToken: 'test-token', tokensRevoked: false });
   useUserStore.setState({
     currentUser: createUser({ id: 1, nickname: 'User 1' }),
-    avatarId: 1, equippedItems: { 1: hair, 2: cloth }, hairColor: '#000000', totalPoint: 2500,
+    avatarId: 1,
+    equippedItems: { 1: hair, 2: cloth },
+    hairColor: '#000000',
+    totalPoint: 2500,
   });
   jest.mocked(avatarService.getItems).mockImplementation(async ({ itemTypeId }) => ({
-    content: itemTypeId === 1 ? [hair, paidHair] : [cloth, paidCloth], cursor: 4, hasNext: false,
+    content:
+      itemTypeId === undefined
+        ? [hair, paidHair, cloth, paidCloth]
+        : itemTypeId === 1
+          ? [hair, paidHair]
+          : [cloth, paidCloth],
+    cursor: 4,
+    hasNext: false,
   }));
+  jest.mocked(avatarService.getCatalogItems).mockImplementation(async () => ({
+    content: [hair, paidHair],
+    cursor: 2,
+    hasNext: false,
+  }));
+  jest.mocked(avatarService.getCatalogProgress).mockResolvedValue({
+    totalCount: 56,
+    ownedCount: 18,
+    byItemType: [
+      { itemType: hair.itemType, totalCount: 32, ownedCount: 10 },
+      { itemType: cloth.itemType, totalCount: 12, ownedCount: 5 },
+    ],
+  });
   jest.mocked(avatarService.purchaseItems).mockResolvedValue(undefined);
   jest.mocked(avatarService.updateEquippedItems).mockResolvedValue(avatar);
   jest.mocked(pointService.getUserPoint).mockResolvedValue({ userId: 1, point: 500 });
 });
 
-it('shows all items in catalog order and separates the try-on from the equipped item', async () => {
+it('separates the try-on from the equipped item', () => {
   const { result } = setup();
-  await waitFor(() => expect(result.current.currentCategoryItems.map(item => item.id)).toEqual([1, 2]));
   act(() => result.current.selectItem(paidHair));
-  expect(result.current.currentCategoryItems[0]?.status).toBe(ItemStatus.EQUIPPED);
-  expect(result.current.currentCategoryItems[1]?.status).toBe(ItemStatus.NOT_OWNED);
-  expect(result.current.currentCategoryItems.map(item => item.id)).toEqual([1, 2]);
+  expect(result.current.resolveListItem(hair).status).toBe(ItemStatus.EQUIPPED);
+  expect(result.current.resolveListItem(paidHair).status).toBe(ItemStatus.NOT_OWNED);
   expect(result.current.previewItems[1]?.id).toBe(2);
   expect(result.current.totalPurchasePrice).toBe(1000);
 });
 
-it('purchases selections from both categories without reordering the catalog', async () => {
+it('purchases selections from both categories', async () => {
   const { result } = setup();
-  await waitFor(() => expect(result.current.currentCategoryItems).toHaveLength(2));
   act(() => {
     result.current.selectItem(paidHair);
     result.current.selectCategory(1);
+    result.current.selectItem(paidCloth);
   });
-  await waitFor(() => expect(result.current.currentCategoryItems[0]?.id).toBe(3));
-  act(() => result.current.selectItem(paidCloth));
   expect(result.current.totalPurchasePrice).toBe(2000);
   expect(result.current.remainingPoints).toBe(500);
   await act(async () => result.current.confirmPurchase());
-  expect(avatarService.purchaseItems).toHaveBeenCalledWith({ itemIds: [2, 4] }, getSessionSnapshot());
+  expect(avatarService.purchaseItems).toHaveBeenCalledWith(
+    { itemIds: [2, 4] },
+    getSessionSnapshot(),
+  );
   expect(useUserStore.getState().equippedItems[1]?.id).toBe(2);
   expect(useUserStore.getState().equippedItems[2]?.id).toBe(4);
   expect(result.current.hasChanges).toBe(false);
-  expect(result.current.currentCategoryItems.map(item => item.id)).toEqual([3, 4]);
-  expect(result.current.currentCategoryItems[1]?.status).toBe(ItemStatus.EQUIPPED);
+  expect(result.current.resolveListItem(paidCloth).status).toBe(ItemStatus.EQUIPPED);
 });
 
-it('appends later catalog pages without grouping by ownership', async () => {
+it('loads the next dressing page on scroll and retains server order', async () => {
   const nextOwnedHair = { ...hair, id: 5, name: 'New_Hair_05' };
   const nextPaidHair = { ...paidHair, id: 6, name: 'New_Hair_06' };
-  jest.mocked(avatarService.getItems).mockImplementation(async ({ cursor }) => cursor == null
-    ? { content: [paidHair, hair], cursor: 2, hasNext: true }
-    : { content: [nextOwnedHair, nextPaidHair], cursor: 6, hasNext: false });
-  const { result } = setup();
-  await waitFor(() => expect(result.current.currentCategoryItems.map(item => item.id)).toEqual([2, 1]));
-  await act(async () => { await result.current.fetchNextPage(); });
-  await waitFor(() => expect(result.current.currentCategoryItems.map(item => item.id)).toEqual([2, 1, 5, 6]));
-  expect(result.current.hasNextPage).toBe(false);
+  jest
+    .mocked(avatarService.getItems)
+    .mockImplementation(async ({ cursor }) =>
+      cursor == null
+        ? { content: [paidHair, hair], cursor: 2, hasNext: true }
+        : { content: [nextOwnedHair, nextPaidHair], cursor: 6, hasNext: false },
+    );
+  const view = renderWithProviders(<AvatarScreen onClose={jest.fn()} />);
+  try {
+    await screen.findByLabelText('New_Hair_02, 1,000 P');
+    expect(avatarService.getItems).toHaveBeenCalledTimes(1);
+    expect(avatarService.getCatalogItems).not.toHaveBeenCalled();
+    const grid = () => screen.UNSAFE_getByType(FlatList);
+    expect(grid().props.data.map((item: Item) => item.id)).toEqual([2, 1]);
+    fireEvent(grid(), 'onEndReached', { distanceFromEnd: 40 });
+    expect(avatarService.getItems).toHaveBeenCalledTimes(1);
+    fireEvent.scroll(grid(), {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 50 },
+        contentSize: { width: 350, height: 400 },
+        layoutMeasurement: { width: 350, height: 350 },
+      },
+    });
+    fireEvent(grid(), 'onEndReached', { distanceFromEnd: 0 });
+    await waitFor(() =>
+      expect(grid().props.data.map((item: Item) => item.id)).toEqual([2, 1, 5, 6]),
+    );
+    expect(
+      jest.mocked(avatarService.getItems).mock.calls.map(([request]) => request.cursor),
+    ).toEqual([null, 2]);
+    fireEvent(grid(), 'onEndReached', { distanceFromEnd: 0 });
+    expect(avatarService.getItems).toHaveBeenCalledTimes(2);
+  } finally {
+    view.unmount();
+  }
 });
 
 it('preserves selections when points are insufficient and restores the original preview on cancel', async () => {
@@ -120,7 +187,9 @@ it('preserves selections when points are insufficient and restores the original 
   act(() => result.current.cancelChanges());
   expect(result.current.previewItems[1]?.id).toBe(1);
   expect(result.current.hasChanges).toBe(false);
-  expect(unityService.syncAvatar).toHaveBeenCalledWith([hair, cloth], '#000000', { waitForReady: true });
+  expect(unityService.syncAvatar).toHaveBeenCalledWith([hair, cloth], '#000000', {
+    waitForReady: true,
+  });
 });
 
 it('retries only equipping after a successful purchase and an equip failure', async () => {
@@ -130,7 +199,9 @@ it('retries only equipping after a successful purchase and an equip failure', as
   await act(async () => result.current.confirmPurchase());
   expect(result.current.shouldShowPurchaseButton).toBe(false);
   expect(result.current.showPurchaseModal).toBe(false);
-  expect(result.current.actionError).toBe('구매는 완료됐지만 적용하지 못했어요. 다시 적용해주세요.');
+  expect(result.current.actionError).toBe(
+    '구매는 완료됐지만 적용하지 못했어요. 다시 적용해주세요.',
+  );
   expect(useUserStore.getState().equippedItems[1]?.id).toBe(1);
   jest.mocked(avatarService.updateEquippedItems).mockResolvedValue(avatar);
   await act(async () => result.current.confirmChanges());
@@ -141,17 +212,25 @@ it('retries only equipping after a successful purchase and an equip failure', as
 
 it('blocks duplicate confirmation while the purchase is in flight', async () => {
   let completePurchase!: () => void;
-  jest.mocked(avatarService.purchaseItems).mockImplementation(() => new Promise<void>(resolve => {
-    completePurchase = resolve;
-  }));
+  jest.mocked(avatarService.purchaseItems).mockImplementation(
+    () =>
+      new Promise<void>((resolve) => {
+        completePurchase = resolve;
+      }),
+  );
   const { result } = setup();
   act(() => result.current.selectItem(paidHair));
   let first!: Promise<void>;
-  act(() => { first = result.current.confirmPurchase(); });
+  act(() => {
+    first = result.current.confirmPurchase();
+  });
   await waitFor(() => expect(avatarService.purchaseItems).toHaveBeenCalledTimes(1));
   await act(async () => result.current.confirmPurchase());
   expect(avatarService.purchaseItems).toHaveBeenCalledTimes(1);
-  await act(async () => { completePurchase(); await first; });
+  await act(async () => {
+    completePurchase();
+    await first;
+  });
 });
 
 it('does not automatically repeat a failed purchase or equip unpurchased items', async () => {
@@ -169,9 +248,12 @@ it('does not automatically repeat a failed purchase or equip unpurchased items',
 it('allows spending the exact balance and excludes an item replaced by an owned selection', async () => {
   useUserStore.setState({ totalPoint: 1000 });
   const { result } = setup();
-  act(() => { result.current.selectItem(paidHair); result.current.selectItem(paidCloth); });
+  act(() => {
+    result.current.selectItem(paidHair);
+    result.current.selectItem(paidCloth);
+  });
   act(() => result.current.selectItem(cloth));
-  expect(result.current.itemsToPurchase.map(item => item.id)).toEqual([2]);
+  expect(result.current.itemsToPurchase.map((item) => item.id)).toEqual([2]);
   act(() => result.current.attemptPurchase());
   expect(result.current.remainingPoints).toBe(0);
   expect(result.current.showPurchaseModal).toBe(true);
@@ -180,23 +262,35 @@ it('allows spending the exact balance and excludes an item replaced by an owned 
 
 it('keeps multi-part selections visible and opens their categories from the fixed summary before purchase', async () => {
   jest.useFakeTimers();
-  const view = renderWithProviders(<AvatarView onClose={jest.fn()} />);
+  const view = renderWithProviders(<AvatarScreen onClose={jest.fn()} />);
   try {
-    await act(async () => { await jest.runOnlyPendingTimersAsync(); });
+    await act(async () => {
+      await jest.runOnlyPendingTimersAsync();
+    });
     expect(screen.getByText('착용 중')).toBeTruthy();
     expect(screen.queryByRole('tab', { name: '전체' })).toBeNull();
     expect(screen.queryByRole('tab', { name: '보유' })).toBeNull();
     fireEvent.press(screen.getByRole('button', { name: 'New_Hair_02, 1,000 P' }));
     fireEvent.press(screen.getByText('의상'));
-    await act(async () => { await jest.runOnlyPendingTimersAsync(); });
+    await act(async () => {
+      await jest.runOnlyPendingTimersAsync();
+    });
     fireEvent.press(screen.getByRole('button', { name: 'New_Cloth_02, 1,000 P' }));
     expect(screen.getByText('선택 2개')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: '선택한 머리 수정' }));
-    await act(async () => { await jest.runOnlyPendingTimersAsync(); });
-    expect(screen.getByRole('button', { name: 'New_Hair_02, 1,000 P', selected: true })).toBeTruthy();
+    await act(async () => {
+      await jest.runOnlyPendingTimersAsync();
+    });
+    expect(
+      screen.getByRole('button', { name: 'New_Hair_02, 1,000 P', selected: true }),
+    ).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: '선택한 의상 수정' }));
-    await act(async () => { await jest.runOnlyPendingTimersAsync(); });
-    expect(screen.getByRole('button', { name: 'New_Cloth_02, 1,000 P', selected: true })).toBeTruthy();
+    await act(async () => {
+      await jest.runOnlyPendingTimersAsync();
+    });
+    expect(
+      screen.getByRole('button', { name: 'New_Cloth_02, 1,000 P', selected: true }),
+    ).toBeTruthy();
     expect(screen.getByText('2,000 P')).toBeTruthy();
     fireEvent.press(screen.getByText('구매 후 적용'));
     expect(screen.getByText('-2,000 P')).toBeTruthy();
@@ -211,20 +305,171 @@ it('keeps multi-part selections visible and opens their categories from the fixe
 it('keeps an unapplied selection until the user confirms discarding it', async () => {
   const onClose = jest.fn();
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-  const view = renderWithProviders(<AvatarView onClose={onClose} />);
+  const view = renderWithProviders(<AvatarScreen onClose={onClose} />);
   try {
-    await waitFor(() => expect(screen.getByRole('button', { name: 'New_Hair_02, 1,000 P' })).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'New_Hair_02, 1,000 P' })).toBeTruthy(),
+    );
     fireEvent.press(screen.getByRole('button', { name: 'New_Hair_02, 1,000 P' }));
     fireEvent.press(screen.getByRole('button', { name: '이전 화면으로' }));
     expect(alert.mock.calls[0]?.[0]).toBe('변경사항을 버릴까요?');
     expect(onClose).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'New_Hair_02, 1,000 P', selected: true })).toBeTruthy();
-    act(() => alert.mock.calls[0]?.[2]?.find(button => button.text === '버리기')?.onPress?.());
+    expect(
+      screen.getByRole('button', { name: 'New_Hair_02, 1,000 P', selected: true }),
+    ).toBeTruthy();
+    act(() => alert.mock.calls[0]?.[2]?.find((button) => button.text === '버리기')?.onPress?.());
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(avatarService.purchaseItems).not.toHaveBeenCalled();
-    expect(unityService.syncAvatar).toHaveBeenCalledWith([hair, cloth], '#000000', { waitForReady: true });
+    expect(unityService.syncAvatar).toHaveBeenCalledWith([hair, cloth], '#000000', {
+      waitForReady: true,
+    });
   } finally {
     view.unmount();
     alert.mockRestore();
+  }
+});
+
+it('pages the book independently and keeps progress and pending changes', async () => {
+  jest.mocked(avatarService.getCatalogItems).mockImplementation(async ({ cursor, itemTypeId }) =>
+    itemTypeId === 2
+      ? { content: [cloth], cursor: 3, hasNext: false }
+      : cursor == null
+        ? { content: [hair], cursor: 1, hasNext: true }
+        : {
+            content: [{ ...paidHair, displayName: '양갈래 만두머리', catalogNumber: 'HR2' }],
+            cursor: 2,
+            hasNext: false,
+          },
+  );
+  const view = renderWithProviders(<AvatarScreen onClose={jest.fn()} />);
+  try {
+    fireEvent.press(await screen.findByLabelText('New_Hair_02, 1,000 P'));
+    fireEvent.press(screen.getByLabelText('도감'));
+    expect(await screen.findByText('18 / 56개 수집')).toBeTruthy();
+    expect(screen.getByText('머리 10 / 32개 수집')).toBeTruthy();
+    expect(screen.queryByLabelText('양갈래 만두머리, 미획득')).toBeNull();
+    expect(avatarService.getCatalogItems).toHaveBeenCalledTimes(1);
+    await screen.findByLabelText('Normal_Hair9, 보유');
+    const grids = screen.UNSAFE_getAllByType(FlatList);
+    fireEvent(grids[grids.length - 1]!, 'onEndReached', { distanceFromEnd: 0 });
+    expect(avatarService.getCatalogItems).toHaveBeenCalledTimes(1);
+    fireEvent.press(await screen.findByRole('button', { name: '더 보기' }));
+    expect(await screen.findByLabelText('양갈래 만두머리, 미획득')).toBeTruthy();
+    expect(screen.getByText('18 / 56개 수집')).toBeTruthy();
+    expect(avatarService.getCatalogProgress).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('획득 종료')).toBeNull();
+    expect(screen.queryByText('미획득')).toBeNull();
+    expect(screen.queryByText('HR2')).toBeNull();
+    fireEvent.press(screen.getByLabelText('4열로 보기'));
+    expect(screen.getByLabelText('5열로 보기')).toBeTruthy();
+    fireEvent.press(screen.getByRole('tab', { name: '의상' }));
+    expect(screen.getByText('의상 5 / 12개 수집')).toBeTruthy();
+    await waitFor(() =>
+      expect(jest.mocked(avatarService.getCatalogItems).mock.lastCall?.[0]).toEqual(
+        expect.objectContaining({ itemTypeId: 2, cursor: null }),
+      ),
+    );
+    expect(avatarService.getItems).toHaveBeenCalledTimes(1);
+    expect(avatarService.getCatalogProgress).toHaveBeenCalledTimes(1);
+    fireEvent.press(screen.getByLabelText('이전 화면으로'));
+    expect(
+      screen.getByRole('button', { name: 'New_Hair_02, 1,000 P', selected: true }),
+    ).toBeTruthy();
+  } finally {
+    view.unmount();
+  }
+});
+
+it('applies only the last selected grade and preserves a selection outside the filtered list', async () => {
+  jest.mocked(avatarService.getItems).mockImplementation(async ({ tier }) => ({
+    content: tier ? [hair] : [hair, { ...paidHair, collection: '봄', setName: '벚꽃' }],
+    cursor: tier ? 1 : 2,
+    hasNext: false,
+  }));
+  const view = renderWithProviders(<AvatarScreen onClose={jest.fn()} />);
+  try {
+    fireEvent.press(await screen.findByLabelText('New_Hair_02, 1,000 P'));
+    expect(screen.queryByRole('tab', { name: '세트' })).toBeNull();
+    fireEvent.press(screen.getByLabelText('필터'));
+    expect(screen.queryByText('컬렉션')).toBeNull();
+    expect(screen.queryByText('세트')).toBeNull();
+    for (const label of ['미보유', '영웅', '희귀', '적용'])
+      fireEvent.press(screen.getByText(label));
+    await waitFor(() => {
+      const request = jest.mocked(avatarService.getItems).mock.lastCall?.[0];
+      expect(request).toEqual(
+        expect.objectContaining({ tier: 'RARE', ownership: 'UNOWNED', cursor: null }),
+      );
+      expect(screen.queryByLabelText('New_Hair_02, 1,000 P')).toBeNull();
+    });
+    expect(screen.getByText('1,000 P')).toBeTruthy();
+    fireEvent.press(screen.getByText('구매 후 적용'));
+    expect(screen.getByText('-1,000 P')).toBeTruthy();
+    expect(avatarService.purchaseItems).not.toHaveBeenCalled();
+  } finally {
+    view.unmount();
+  }
+});
+
+it('keeps the two sort states independent and restores book controls when reopened', async () => {
+  const view = renderWithProviders(<AvatarScreen onClose={jest.fn()} />);
+  try {
+    await screen.findByLabelText('New_Hair_02, 1,000 P');
+    fireEvent.press(screen.getByLabelText('정렬'));
+    expect(screen.getByRole('radio', { name: '기본' })).toBeTruthy();
+    expect(screen.getByText('등급순')).toBeTruthy();
+    expect(screen.queryByText('최신 출시순')).toBeNull();
+    fireEvent.press(screen.getByText('가격순'));
+    fireEvent.press(screen.getByText('내림차순'));
+    fireEvent.press(screen.getByText('적용'));
+    await waitFor(() =>
+      expect(jest.mocked(avatarService.getItems).mock.lastCall?.[0]).toEqual(
+        expect.objectContaining({ sort: 'PRICE', direction: 'DESC', cursor: null }),
+      ),
+    );
+
+    fireEvent.press(screen.getByLabelText('도감'));
+    await screen.findByText('18 / 56개 수집');
+    expect(jest.mocked(avatarService.getCatalogItems).mock.lastCall?.[0]).toEqual(
+      expect.objectContaining({ sort: 'DEFAULT', direction: 'ASC', cursor: null }),
+    );
+    fireEvent.press(screen.getByLabelText('정렬'));
+    fireEvent.press(screen.getByText('가격순'));
+    fireEvent.press(screen.getByText('적용'));
+    await waitFor(() =>
+      expect(jest.mocked(avatarService.getCatalogItems).mock.lastCall?.[0]).toEqual(
+        expect.objectContaining({ sort: 'PRICE', direction: 'ASC', cursor: null }),
+      ),
+    );
+    expect(screen.getByText('18 / 56개 수집')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('이전 화면으로'));
+    expect(screen.getByLabelText('정렬')).toHaveAccessibilityValue({ text: '가격순 내림차순' });
+
+    fireEvent.press(screen.getByLabelText('도감'));
+    fireEvent.press(screen.getByRole('tab', { name: '의상' }));
+    fireEvent.press(screen.getByLabelText('필터'));
+    fireEvent.press(screen.getByRole('button', { name: '미보유' }));
+    fireEvent.press(screen.getByRole('button', { name: '희귀' }));
+    fireEvent.press(screen.getByRole('button', { name: '적용' }));
+    await waitFor(() =>
+      expect(jest.mocked(avatarService.getCatalogItems).mock.lastCall?.[0]).toEqual(
+        expect.objectContaining({
+          itemTypeId: 2,
+          sort: 'PRICE',
+          direction: 'ASC',
+          ownership: 'UNOWNED',
+          tier: 'RARE',
+        }),
+      ),
+    );
+    fireEvent.press(screen.getByLabelText('이전 화면으로'));
+    fireEvent.press(screen.getByLabelText('도감'));
+    expect(screen.getByRole('tab', { name: '의상', selected: true })).toBeTruthy();
+    expect(screen.getByLabelText('정렬')).toHaveAccessibilityValue({ text: '가격순 오름차순' });
+    fireEvent.press(screen.getByLabelText('필터'));
+    expect(screen.getByRole('button', { name: '미보유', selected: true })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '희귀', selected: true })).toBeTruthy();
+  } finally {
+    view.unmount();
   }
 });

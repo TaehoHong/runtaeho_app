@@ -2,10 +2,12 @@ import React from 'react';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { JsCharacterRuntime } from '../runtime/JsCharacterRuntime';
 import { SPUM_RUNTIME_MANIFEST, SPUM_RUNTIME_ATLAS_MANIFEST } from '../generated';
-import { SpumUnityCharacterSurface } from './SpumUnityCharacterSurface';
+import { getGeneratedJsSkiaCharacterRuntime } from '../runtime';
+import { captureSpumScenePicture, SpumUnityCharacterSurface } from './SpumUnityCharacterSurface';
 
 const mockImageLoads = jest.fn();
 const mockGroup = jest.fn();
+const mockDrawAsPicture = jest.fn();
 const mockImage = { width: () => 1024, height: () => 1024 };
 const mockCanvasRef = { current: { redraw: jest.fn() } };
 
@@ -13,6 +15,8 @@ jest.mock('@shopify/react-native-skia', () => {
   const React = require('react');
   const { View } = require('react-native');
   return {
+    drawAsPicture: (...args: unknown[]) => mockDrawAsPicture(...args),
+    Fill: ({ color }: { color: string }) => <View testID={color} />,
     Canvas: ({ children }: { children?: React.ReactNode }) => <View>{children}</View>,
     Group: (props: { children?: React.ReactNode; origin?: unknown }) => {
       mockGroup(props);
@@ -44,6 +48,27 @@ const makeRuntime = () => new JsCharacterRuntime({
 describe('SpumUnityCharacterSurface', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+  });
+
+  it('renders the runtime scene selected when capture starts, even if it changes before drawing', async () => {
+    const runtime = getGeneratedJsSkiaCharacterRuntime();
+    const picture = { dispose: jest.fn() };
+    mockDrawAsPicture.mockImplementation(async scene => {
+      render(scene);
+      return picture;
+    });
+
+    await runtime.setCharacterVisible(false);
+    await runtime.setBackgroundColor('#112233');
+    const capture = captureSpumScenePicture({ width: 1080, height: 1350 });
+    await runtime.setBackgroundColor('#445566');
+
+    await expect(capture).resolves.toBe(picture);
+    expect(screen.getByTestId('#112233')).toBeOnTheScreen();
+    expect(screen.queryByTestId('#445566')).toBeNull();
+    expect(mockDrawAsPicture).toHaveBeenCalledWith(expect.anything(), {
+      x: 0, y: 0, width: 1080, height: 1350,
+    });
   });
 
   it('retains loaded atlas images when only the animation time changes', async () => {

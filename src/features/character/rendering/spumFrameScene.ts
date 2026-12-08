@@ -79,7 +79,7 @@ const roundFloat = (value: number): number => {
 
 const getCanvasAnchor = (
   layer: SpumFrameRenderLayer,
-  options: BuildSpumFrameSceneOptions
+  options: BuildSpumFrameSceneOptions,
 ): SpumFrameScenePoint => ({
   x: roundFloat(options.origin.x + layer.worldTransform.position.x * options.pixelsPerUnit),
   y: roundFloat(options.origin.y - layer.worldTransform.position.y * options.pixelsPerUnit),
@@ -87,7 +87,7 @@ const getCanvasAnchor = (
 
 const buildSceneSprite = (
   layer: SpumFrameRenderLayer,
-  options: BuildSpumFrameSceneOptions
+  options: BuildSpumFrameSceneOptions,
 ): SpumFrameSceneSprite | null => {
   if (!layer.pivot) {
     return null;
@@ -123,7 +123,7 @@ const buildSceneSprite = (
 
 export const buildSpumFrameScene = (
   renderLayers: SpumFrameRenderLayers,
-  options: BuildSpumFrameSceneOptions
+  options: BuildSpumFrameSceneOptions,
 ): SpumFrameScene => {
   const sprites: SpumFrameSceneSprite[] = [];
   const missingSceneGeometry: SpumFrameSceneGeometryIssue[] = [];

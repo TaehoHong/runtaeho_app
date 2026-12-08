@@ -3,10 +3,10 @@ import { renderHook, waitFor, act } from '@testing-library/react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createTestQueryClient } from '~/test-utils/queryClient';
 import { queryKeys } from '~/services/queryClient';
-import { runningService } from '~/features/running/services/runningService';
-import { useRunningRecordList } from '../viewmodels/useRunningRecordList';
+import { runningService } from '~/features/running/api/runningApi';
+import { useRunningRecordList } from '../screens/statistics/useRunningRecordList';
 
-jest.mock('~/features/running/services/runningService', () => ({ runningService: { getRunningRecords: jest.fn() } }));
+jest.mock('~/features/running/api/runningApi', () => ({ runningService: { getRunningRecords: jest.fn() } }));
 it('running invalidation refetches period lists and page sizes keep separate cache entries', async () => {
   const client = createTestQueryClient();
   const request = jest.mocked(runningService.getRunningRecords);

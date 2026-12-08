@@ -9,10 +9,10 @@
 
 import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useLeagueResultBackGuard } from '~/features/league/hooks/useLeagueResultBackGuard';
-import { LeagueResultView } from '~/features/league/views/LeagueResultView';
+import { LeagueResultScreen } from '~/features/league/screens/LeagueResultScreen';
 import { parseLeagueResult } from '~/features/league/models/parseLeagueResult';
 
-export default function LeagueResultScreen() {
+export default function LeagueResultRoute() {
   const params = useLocalSearchParams<{ resultData?: string; participantId?: string }>();
   useLeagueResultBackGuard();
 
@@ -24,5 +24,5 @@ export default function LeagueResultScreen() {
 
   console.log('🏆 [LEAGUE_RESULT] 리그 결과 화면 렌더링', result.resultStatus);
 
-  return <LeagueResultView result={result} participantId={params.participantId} />;
+  return <LeagueResultScreen result={result} participantId={params.participantId} />;
 }

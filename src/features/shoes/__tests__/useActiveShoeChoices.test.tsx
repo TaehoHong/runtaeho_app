@@ -5,7 +5,7 @@ import { createTestQueryClient } from '~/test-utils/queryClient';
 import type { CursorResult } from '~/shared/utils/dto/CursorResult';
 import { useActiveShoeChoices } from '../hooks/useActiveShoeChoices';
 import type { Shoe } from '../models/Shoe';
-import { shoeService } from '../services/shoeService';
+import { shoeService } from '../api/shoeApi';
 
 const daily: Shoe = {
   id: 21,

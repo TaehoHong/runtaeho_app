@@ -5,7 +5,9 @@ export const isUiQaEnabled = (dev: boolean, environment?: string, flag?: string)
   dev && environment === 'local' && flag === '1';
 
 export const UI_QA_ENABLED = isUiQaEnabled(
-  __DEV__, Constants.expoConfig?.extra?.env, process.env.EXPO_PUBLIC_UI_QA
+  __DEV__,
+  Constants.expoConfig?.extra?.env,
+  process.env.EXPO_PUBLIC_UI_QA,
 );
 
 if (__DEV__ && process.env.EXPO_PUBLIC_UI_QA === '1') {

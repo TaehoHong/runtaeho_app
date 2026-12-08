@@ -46,7 +46,7 @@ function extractManifestInfo(manifest: unknown): UpdateManifest | null {
  */
 export async function checkForUpdate(): Promise<UpdateCheckResult> {
   if (qaStartupUpdates) {
-    await new Promise(resolve => setTimeout(resolve, 2000));
+    await new Promise((resolve) => setTimeout(resolve, 2000));
     return { isAvailable: false };
   }
   if (!isUpdatesEnabled()) {
@@ -80,7 +80,7 @@ export async function checkForUpdate(): Promise<UpdateCheckResult> {
  * @param onProgress 진행률 콜백 (선택)
  */
 export async function downloadUpdate(
-  onProgress?: (progress: UpdateProgress) => void
+  onProgress?: (progress: UpdateProgress) => void,
 ): Promise<void> {
   if (!isUpdatesEnabled()) {
     console.log('[Updates] Updates not enabled in development mode');

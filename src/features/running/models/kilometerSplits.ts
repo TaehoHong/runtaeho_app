@@ -1,4 +1,4 @@
-import type { RunningRecordItemResponse } from '../services/runningService';
+import type { RunningRecordItemResponse } from '../api/runningApi';
 
 const SPLIT_DISTANCE_METERS = 1000;
 const DISTANCE_EPSILON = 0.000001;
@@ -34,7 +34,7 @@ const createAccumulator = (): SplitAccumulator => ({
 const buildSplit = (
   accumulator: SplitAccumulator,
   splitNumber: number,
-  isPartial: boolean
+  isPartial: boolean,
 ): KilometerSplit => {
   const distanceMeters = Math.round(accumulator.distanceMeters);
   const durationSec = Math.round(accumulator.durationSec);
@@ -43,15 +43,16 @@ const buildSplit = (
     splitNumber,
     distanceMeters,
     durationSec,
-    paceSecPerKm: distanceMeters > 0
-      ? Math.round(durationSec / (distanceMeters / SPLIT_DISTANCE_METERS))
-      : 0,
-    heartRate: accumulator.heartRateWeightSec > 0
-      ? Math.round(accumulator.heartRateWeightedSum / accumulator.heartRateWeightSec)
-      : null,
-    cadence: accumulator.cadenceWeightSec > 0
-      ? Math.round(accumulator.cadenceWeightedSum / accumulator.cadenceWeightSec)
-      : null,
+    paceSecPerKm:
+      distanceMeters > 0 ? Math.round(durationSec / (distanceMeters / SPLIT_DISTANCE_METERS)) : 0,
+    heartRate:
+      accumulator.heartRateWeightSec > 0
+        ? Math.round(accumulator.heartRateWeightedSum / accumulator.heartRateWeightSec)
+        : null,
+    cadence:
+      accumulator.cadenceWeightSec > 0
+        ? Math.round(accumulator.cadenceWeightedSum / accumulator.cadenceWeightSec)
+        : null,
     isPartial,
   };
 };
@@ -59,7 +60,7 @@ const buildSplit = (
 const addSensorContribution = (
   accumulator: SplitAccumulator,
   item: RunningRecordItemResponse,
-  chunkDurationSec: number
+  chunkDurationSec: number,
 ) => {
   if (item.heartRate > 0) {
     accumulator.heartRateWeightedSum += item.heartRate * chunkDurationSec;
@@ -72,9 +73,7 @@ const addSensorContribution = (
   }
 };
 
-export const buildKilometerSplits = (
-  items: RunningRecordItemResponse[]
-): KilometerSplit[] => {
+export const buildKilometerSplits = (items: RunningRecordItemResponse[]): KilometerSplit[] => {
   const splits: KilometerSplit[] = [];
   let accumulator = createAccumulator();
   let splitNumber = 1;

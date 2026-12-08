@@ -4,18 +4,10 @@ import { useUnityStore } from '~/stores/unity/unityStore';
 import { unityService } from '../services/UnityService';
 import { unitySessionController } from '../services/UnitySessionController';
 import type { UnityReadyEvent } from '../bridge/UnityBridge';
-import {
-  useUnityReadiness,
-  type UseUnityReadinessOptions,
-} from './useUnityReadiness';
+import { useUnityReadiness, type UseUnityReadinessOptions } from './useUnityReadiness';
 
 export type UnityBootstrapPhase =
-  | 'idle'
-  | 'waiting-ready'
-  | 'waiting-payload'
-  | 'syncing-avatar'
-  | 'done'
-  | 'error';
+  'idle' | 'waiting-ready' | 'waiting-payload' | 'syncing-avatar' | 'done' | 'error';
 
 export type InitialAvatarPayload = { items: Item[]; hairColor?: string } | null;
 const AVATAR_SYNC_RETRY_DELAY_MS = 300;
@@ -39,12 +31,9 @@ export interface UseUnityBootstrapResult {
 }
 
 export const useUnityBootstrap = (
-  options: UseUnityBootstrapOptions = {}
+  options: UseUnityBootstrapOptions = {},
 ): UseUnityBootstrapResult => {
-  const {
-    getInitialAvatarPayload = () => null,
-    ...readinessOptions
-  } = options;
+  const { getInitialAvatarPayload = () => null, ...readinessOptions } = options;
 
   const {
     isReady,
@@ -76,7 +65,7 @@ export const useUnityBootstrap = (
   const lastReattachReadyAtRef = useRef(0);
   const attemptReattachResyncRef = useRef<() => void>(() => {});
   const lastHandledReadyEventVersionRef = useRef(
-    useUnityStore.getState().lastUnityReadyEvent?.version ?? 0
+    useUnityStore.getState().lastUnityReadyEvent?.version ?? 0,
   );
 
   const clearRetrySchedule = useCallback(() => {
@@ -104,10 +93,10 @@ export const useUnityBootstrap = (
 
   const attemptReattachResync = useCallback(() => {
     if (
-      !pendingReattachResyncRef.current
-      || reattachSyncInFlightRef.current
-      || !hasSyncedSuccessfullyRef.current
-      || !canSendMessage
+      !pendingReattachResyncRef.current ||
+      reattachSyncInFlightRef.current ||
+      !hasSyncedSuccessfullyRef.current ||
+      !canSendMessage
     ) {
       return;
     }
@@ -129,7 +118,10 @@ export const useUnityBootstrap = (
     void unityService
       .syncAvatar(payload.items, payload.hairColor, { waitForReady: false })
       .then((result) => {
-        if (unitySessionController.computeAvatarPayloadHash(payload) !== useUnityStore.getState().currentAvatarPayloadHash) {
+        if (
+          unitySessionController.computeAvatarPayloadHash(payload) !==
+          useUnityStore.getState().currentAvatarPayloadHash
+        ) {
           clearReattachRetrySchedule();
           pendingReattachResyncRef.current = false;
           return;
@@ -150,24 +142,22 @@ export const useUnityBootstrap = (
       .finally(() => {
         reattachSyncInFlightRef.current = false;
       });
-  }, [
-    canSendMessage,
-    clearReattachRetrySchedule,
-    getInitialAvatarPayload,
-    scheduleReattachRetry,
-  ]);
+  }, [canSendMessage, clearReattachRetrySchedule, getInitialAvatarPayload, scheduleReattachRetry]);
 
-  const scheduleRetry = useCallback((requestId: number) => {
-    clearRetrySchedule();
-    retryScheduledRef.current = true;
-    retryTimerRef.current = setTimeout(() => {
-      if (requestIdRef.current !== requestId) {
-        return;
-      }
-      retryScheduledRef.current = false;
-      setBootstrapPhase('waiting-ready');
-    }, AVATAR_SYNC_RETRY_DELAY_MS);
-  }, [clearRetrySchedule]);
+  const scheduleRetry = useCallback(
+    (requestId: number) => {
+      clearRetrySchedule();
+      retryScheduledRef.current = true;
+      retryTimerRef.current = setTimeout(() => {
+        if (requestIdRef.current !== requestId) {
+          return;
+        }
+        retryScheduledRef.current = false;
+        setBootstrapPhase('waiting-ready');
+      }, AVATAR_SYNC_RETRY_DELAY_MS);
+    },
+    [clearRetrySchedule],
+  );
 
   useEffect(() => {
     attemptReattachResyncRef.current = attemptReattachResync;
@@ -190,7 +180,7 @@ export const useUnityBootstrap = (
         attemptReattachResyncRef.current();
       }
     },
-    [baseHandleUnityReady]
+    [baseHandleUnityReady],
   );
 
   useEffect(() => {
@@ -256,10 +246,10 @@ export const useUnityBootstrap = (
 
   useEffect(() => {
     if (
-      (awaitingSupersedingAvatar && bootstrapPhase !== 'waiting-ready')
-      || hasSyncedSuccessfullyRef.current
-      || inFlightRef.current
-      || retryScheduledRef.current
+      (awaitingSupersedingAvatar && bootstrapPhase !== 'waiting-ready') ||
+      hasSyncedSuccessfullyRef.current ||
+      inFlightRef.current ||
+      retryScheduledRef.current
     ) {
       return;
     }
@@ -299,7 +289,10 @@ export const useUnityBootstrap = (
           return;
         }
 
-        if (unitySessionController.computeAvatarPayloadHash(payload) !== useUnityStore.getState().currentAvatarPayloadHash) {
+        if (
+          unitySessionController.computeAvatarPayloadHash(payload) !==
+          useUnityStore.getState().currentAvatarPayloadHash
+        ) {
           setAwaitingSupersedingAvatar(true);
           return;
         }
@@ -331,7 +324,14 @@ export const useUnityBootstrap = (
         }
         inFlightRef.current = false;
       });
-  }, [awaitingSupersedingAvatar, bootstrapPhase, canSendMessage, clearRetrySchedule, getInitialAvatarPayload, scheduleRetry]);
+  }, [
+    awaitingSupersedingAvatar,
+    bootstrapPhase,
+    canSendMessage,
+    clearRetrySchedule,
+    getInitialAvatarPayload,
+    scheduleRetry,
+  ]);
 
   useEffect(() => {
     if (!awaitingSupersedingAvatar || !currentAvatarHash) return;
@@ -346,7 +346,15 @@ export const useUnityBootstrap = (
     } else {
       scheduleRetry(requestIdRef.current);
     }
-  }, [appliedAvatarHash, awaitingSupersedingAvatar, avatarReady, clearRetrySchedule, currentAvatarHash, failedAvatarHash, scheduleRetry]);
+  }, [
+    appliedAvatarHash,
+    awaitingSupersedingAvatar,
+    avatarReady,
+    clearRetrySchedule,
+    currentAvatarHash,
+    failedAvatarHash,
+    scheduleRetry,
+  ]);
 
   useEffect(() => {
     return () => {

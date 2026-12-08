@@ -25,7 +25,7 @@ export const waitForLogout = async (): Promise<void> => {
 
 export const resetAllAppData = (
   queryClient: QueryClient,
-  reason: 'manual' | 'auth-expired' = 'manual'
+  reason: 'manual' | 'auth-expired' = 'manual',
 ): Promise<void> => {
   if (logoutBarrier && !cleanupFailed) {
     if (reason === 'manual') clearAllRequested = true;
@@ -51,8 +51,11 @@ export const resetAllAppData = (
       pushCleanup,
       tokenCleanup,
       (async () => {
-        try { await GoogleSignin.signOut(); }
-        catch { console.warn('[AppReset] Google sign-out failed'); }
+        try {
+          await GoogleSignin.signOut();
+        } catch {
+          console.warn('[AppReset] Google sign-out failed');
+        }
         if (clearAllRequested) await AsyncStorage.clear();
         else {
           await AsyncStorage.multiRemove(['auth-storage', 'user-storage', 'backgroundEnterTime']);
@@ -61,14 +64,19 @@ export const resetAllAppData = (
         }
       })(),
     ]);
-    if (results.some(result => result.status === 'rejected')) {
+    if (results.some((result) => result.status === 'rejected')) {
       throw new Error('Session cleanup failed');
     }
   })();
   // Keep a failed barrier: do not permit a new login over undeleted credentials.
   logoutBarrier = operation;
-  void operation.then(() => {
-    if (logoutBarrier === operation) logoutBarrier = null;
-  }, () => { cleanupFailed = true; });
+  void operation.then(
+    () => {
+      if (logoutBarrier === operation) logoutBarrier = null;
+    },
+    () => {
+      cleanupFailed = true;
+    },
+  );
   return operation;
 };

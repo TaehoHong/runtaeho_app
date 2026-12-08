@@ -7,7 +7,7 @@ import { useShareStore } from '~/features/share/stores/shareStore';
 import { useScreenLifetime } from '~/shared/hooks/useScreenLifetime';
 import type { Location } from '../../models/Location';
 import type { RunningRecordItem } from '../../models/RunningRecordItem';
-import { runningService } from '../../services/runningService';
+import { runningService } from '../../api/runningApi';
 import { normalizeRouteLocations, runningRecordItemsToLocations } from '../../utils/routeLocations';
 
 interface FinishedRunShareOptions {

@@ -28,7 +28,7 @@ export interface SVGPathData {
 export function gpsToSVGPath(
   locations: Location[],
   viewBox: { width: number; height: number },
-  padding: number = 20
+  padding: number = 20,
 ): SVGPathData | null {
   // 최소 2개 이상의 좌표 필요
   if (locations.length < 2) {

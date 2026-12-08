@@ -20,7 +20,7 @@
 - 새 코드에서 HTTP 호출과 DTO 매핑은 `api/`, 쿼리·mutation과 캐시 처리는 `queries/`, UI 상태·부수효과 결합은 `hooks/`, 도메인 규칙·타입은 `models/`, 비 React 작업 조정은 `services/`를 사용한다. 기존 `viewmodels/`·`services/`는 수정 대상의 책임을 확인하면서 옮긴다.
 - 렌더링으로 계산할 수 있는 값은 렌더링에서 계산하고 사용자 행동은 이벤트 핸들러에서 다룬다. React Compiler가 활성화돼 있다. 수동 memo는 외부 소비자가 참조 안정성에 의존하거나 성능 근거가 있을 때 유지한다. 제거할 때 effect 의존성, 네이티브 props, 언어 전환을 확인한다.
 - props와 반환값은 컴파일러가 추론하기 어려운 공개 경계에 우선 타입을 둔다. 외부 입력과 route 파라미터는 사용 전에 검증한다. 구체적인 스타일은 컴포넌트 가까이 두고 여러 화면의 의미 있는 스타일만 기존 토큰에 올린다.
-- ESLint는 기존 Expo 설정과 `npm run lint`를 사용한다. 포맷과 기능 변경은 검토할 때 구분하고 [변경 파일 스타일 검사](#변경-파일-스타일-검사)로 적용 범위를 확인한다.
+- ESLint는 기존 Expo 설정과 `npm run lint`를 사용한다. 포맷과 기능 변경은 검토할 때 구분하고 [변경 파일 스타일 검사](#변경-파일-스타일-검사)로 변경 파일과 전체 구현의 적용 범위를 확인한다.
 
 ## 검토 신호
 
@@ -47,11 +47,15 @@
 
 ## 변경 파일 스타일 검사
 
-명령은 휴대폰 앱 폴더에서 실행한다. 기본 검사는 Git 변경의 기존 Expo ESLint와 내부 직접 import를 확인한다. [Prettier 설정](../.prettierrc.json)은 새 파일과 비교 기준에서 이미 해당 형식이던 파일에 적용한다. Git에서 확인한 이동과 내용 그대로의 미스테이징 이동은 이전 파일 형식으로 판정한다. 검사가 기존 형식 경로를 출력하면 명시 경로로 포맷을 확인하거나 적용할 수 있다.
+명령은 휴대폰 앱 폴더에서 실행한다. 모든 모드에서 `.generated.ts`와 `.generated.tsx`를 제외한다. 디렉터리명이 `generated`여도 그 안에 있는 수기 파일은 검사 대상이다. 기본 검사는 Git 변경의 기존 Expo ESLint와 내부 직접 import를 확인한다. [Prettier 설정](../.prettierrc.json)은 새 파일과 비교 기준에서 이미 해당 형식이던 파일에 적용한다. Git에서 확인한 이동과 내용 그대로의 미스테이징 이동은 이전 파일 형식으로 판정한다. 검사가 기존 형식 경로를 출력하면 명시 경로로 포맷을 확인하거나 적용할 수 있다.
 
 | 명령 | 대상과 동작 |
 | --- | --- |
+| `npm run check:code` | `app/`과 `src/`의 수기 TypeScript 라우트와 구현을 Prettier·Expo ESLint·같은 기능 내부 직접 import 기준으로 검사한다. Git 메타데이터 없이 실행할 수 있다. |
+| `npm run format:code` | 전체 검사와 같은 범위에 Prettier를 적용한다. |
 | `npm run check:changed` | HEAD 기준으로 stage된 파일, 작업 트리 변경 및 추적되지 않은 `app/`·`src/`의 TS·TSX를 검사한다. |
 | `npm run check:changed -- --base <기준 브랜치>` | HEAD와 기준 브랜치의 공통 조상 이후 변경 및 현재 작업 트리를 검사한다. |
 | `npm run check:changed -- 'app/(tabs)/running.tsx'` | 지정한 파일의 포맷과 린트를 검사한다. 명시 파일 모드는 Git 메타데이터 없이 사용할 수 있다. |
 | `npm run format:changed -- <파일 경로…>` | 지정 범위에 Prettier를 적용한다. 검사와 같은 기본 범위 및 `--base` 선택도 지원한다. |
+
+전체 모드에서는 `__tests__/`·`__mocks__/`, `.test.ts(x)`·`.spec.ts(x)`와 `src/test-utils/`를 제외한다. 변경 또는 명시 파일 모드에서는 해당 테스트 파일을 선택할 수 있다.

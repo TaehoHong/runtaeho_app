@@ -53,21 +53,12 @@ export const CharacterPlaceholder: React.FC<CharacterPlaceholderProps> = ({ vari
   return (
     <View style={[styles.container, { backgroundColor }]}>
       <View style={styles.content}>
-        <CharacterSilhouette
-          size={variant === 'avatar' ? 100 : 80}
-          color={GREY[300]}
-        />
+        <CharacterSilhouette size={variant === 'avatar' ? 100 : 80} color={GREY[300]} />
 
-        {showText && (
-          <Text style={styles.loadingText}>캐릭터 로딩 중</Text>
-        )}
+        {showText && <Text style={styles.loadingText}>캐릭터 로딩 중</Text>}
 
         {showSpinner && (
-          <ActivityIndicator
-            size="small"
-            color={PRIMARY[600]}
-            style={styles.spinner}
-          />
+          <ActivityIndicator size="small" color={PRIMARY[600]} style={styles.spinner} />
         )}
       </View>
     </View>

@@ -1,7 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { UnityView } from './UnityView';
-import { areWindowOriginsEqual, toHostLocalFrame, type WindowOrigin } from './globalUnityHostLayout';
+import {
+  areWindowOriginsEqual,
+  toHostLocalFrame,
+  type WindowOrigin,
+} from './globalUnityHostLayout';
 import { doesViewportMeasurementMatch } from './viewportMeasurementGuard';
 import { useUnitySessionController } from '../hooks/useUnitySessionController';
 import { useUnityStore, type UnityViewport } from '~/stores/unity/unityStore';
@@ -55,7 +59,7 @@ export const GlobalUnityHost: React.FC = () => {
 
         const nextOrigin = { x, y };
         setOverlayWindowOrigin((currentOrigin) =>
-          areWindowOriginsEqual(currentOrigin, nextOrigin) ? currentOrigin : nextOrigin
+          areWindowOriginsEqual(currentOrigin, nextOrigin) ? currentOrigin : nextOrigin,
         );
       });
     });
@@ -77,11 +81,11 @@ export const GlobalUnityHost: React.FC = () => {
       hostRef.current?.measureInWindow((x, y, width, height) => {
         const currentViewport = useUnityStore.getState().activeViewport;
         if (
-          !currentViewport
-          || measureToken !== renderedViewportMeasureTokenRef.current
-          || width <= MIN_HOST_SIZE
-          || height <= MIN_HOST_SIZE
-          || !doesViewportMeasurementMatch(currentViewport, resolvedViewport)
+          !currentViewport ||
+          measureToken !== renderedViewportMeasureTokenRef.current ||
+          width <= MIN_HOST_SIZE ||
+          height <= MIN_HOST_SIZE ||
+          !doesViewportMeasurementMatch(currentViewport, resolvedViewport)
         ) {
           return;
         }
@@ -146,7 +150,11 @@ export const GlobalUnityHost: React.FC = () => {
         <UnityView
           style={styles.unityView}
           reattachToken={reattachToken}
-          renderingEnabled={isLoggedIn && !isBackgrounded && (!!activeViewport || !isGameObjectReady || !isAvatarReady)}
+          renderingEnabled={
+            isLoggedIn &&
+            !isBackgrounded &&
+            (!!activeViewport || !isGameObjectReady || !isAvatarReady)
+          }
           onUnityReady={handleUnityReady}
           onUnityError={handleUnityError}
         />

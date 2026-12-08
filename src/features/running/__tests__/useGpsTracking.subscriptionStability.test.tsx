@@ -1,12 +1,9 @@
 import type { MutableRefObject } from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
-import {
-  DEFAULT_RUNNING_STATS,
-  type RunningStats,
-  type UseGpsTrackingProps,
-} from '~/features/running/viewmodels/hooks/types';
-import { useGpsTracking } from '~/features/running/viewmodels/hooks/useGpsTracking';
+import { DEFAULT_RUNNING_STATS, type RunningStats } from '../models/RunningStats';
+import type { UseGpsTrackingProps } from '~/features/running/hooks/tracking/types';
+import { useGpsTracking } from '~/features/running/hooks/tracking/useGpsTracking';
 import { RunningState, useAppStore } from '~/stores/app/appStore';
 import { resetAllStores } from '~/test-utils/resetState';
 

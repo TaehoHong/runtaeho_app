@@ -9,7 +9,7 @@
  * - TokenRefreshInterceptor: 401 자동 처리 + 요청 큐
  */
 
-import { authApiService } from './authApiService';
+import { authApiService } from '../api/authApi';
 import { AuthProviderType } from '../models/AuthType';
 import { type TokenDto, AuthenticationError } from '../models/UserAuthData';
 
@@ -44,7 +44,6 @@ export class AuthenticationService {
 
     console.log(`🔐 [AUTH-${authId}] ${provider} 토큰 요청 시작`);
     console.log(`   Provider: ${provider}`);
-
 
     const startTime = Date.now();
 

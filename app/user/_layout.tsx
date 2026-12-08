@@ -8,7 +8,7 @@ import { useLayoutEffect } from 'react';
 export default function UserLayout() {
   const navigation = useNavigation();
   const segments = useSegments();
-  const isMotionScreen = segments.some(segment => segment === '(motion)');
+  const isMotionScreen = segments.some((segment) => segment === '(motion)');
 
   useLayoutEffect(() => {
     navigation.setOptions({ gestureEnabled: !isMotionScreen });

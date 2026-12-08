@@ -58,11 +58,7 @@ export class ErrorService {
   /**
    * 에러 처리 메인 메서드
    */
-  handleError(
-    error: any,
-    context?: Record<string, any>,
-    showToUser: boolean = true
-  ): ErrorInfo {
+  handleError(error: any, context?: Record<string, any>, showToUser: boolean = true): ErrorInfo {
     const errorInfo = this.parseError(error, context);
     this.logError(errorInfo);
 
@@ -79,7 +75,7 @@ export class ErrorService {
   private parseError(error: any, context?: Record<string, any>): ErrorInfo {
     let type = ErrorType.UNKNOWN;
     let level = ErrorLevel.ERROR;
-    let message = t("알 수 없는 오류가 발생했습니다.");
+    let message = t('알 수 없는 오류가 발생했습니다.');
 
     // Network 에러
     if (error.name === 'NetworkError' || error.code === 'NETWORK_ERROR') {
@@ -98,7 +94,7 @@ export class ErrorService {
       } else if (status >= 400 && status < 500) {
         type = ErrorType.VALIDATION;
         level = ErrorLevel.WARNING;
-        message = error.message || error.response?.data?.message || t("입력 정보를 확인해주세요.");
+        message = error.message || error.response?.data?.message || t('입력 정보를 확인해주세요.');
       } else if (status >= 500) {
         type = ErrorType.SERVER;
         level = ErrorLevel.ERROR;
@@ -109,7 +105,7 @@ export class ErrorService {
     else if (error.type === 'BUSINESS_ERROR') {
       type = ErrorType.BUSINESS_LOGIC;
       level = ErrorLevel.INFO;
-      message = error.message || t("처리할 수 없는 요청입니다.");
+      message = error.message || t('처리할 수 없는 요청입니다.');
     }
     // 기타 에러
     else if (error.message) {
@@ -131,13 +127,20 @@ export class ErrorService {
    */
   private logError(errorInfo: ErrorInfo): void {
     // API failures are already reported safely by the terminal response interceptor.
-    if ((errorInfo.level === ErrorLevel.ERROR || errorInfo.level === ErrorLevel.CRITICAL) &&
-        !isAxiosError(errorInfo.originalError)) {
-      reportError(errorInfo.originalError instanceof Error ? errorInfo.originalError : new Error('App operation failed'), {
-        type: errorInfo.type,
-        operation: errorInfo.context?.errorBoundary ? 'ui.render' : 'app.operation',
-        errorBoundary: Boolean(errorInfo.context?.errorBoundary),
-      });
+    if (
+      (errorInfo.level === ErrorLevel.ERROR || errorInfo.level === ErrorLevel.CRITICAL) &&
+      !isAxiosError(errorInfo.originalError)
+    ) {
+      reportError(
+        errorInfo.originalError instanceof Error
+          ? errorInfo.originalError
+          : new Error('App operation failed'),
+        {
+          type: errorInfo.type,
+          operation: errorInfo.context?.errorBoundary ? 'ui.render' : 'app.operation',
+          errorBoundary: Boolean(errorInfo.context?.errorBoundary),
+        },
+      );
     }
 
     // 에러 히스토리에 추가
@@ -179,17 +182,15 @@ export class ErrorService {
 
       case ErrorLevel.ERROR:
         // Alert로 명확하게 표시
-        Alert.alert(t("오류"), errorInfo.message, [{ text: t("확인") }]);
+        Alert.alert(t('오류'), errorInfo.message, [{ text: t('확인') }]);
         break;
 
       case ErrorLevel.CRITICAL:
         // 크리티컬 에러는 앱 재시작 권유
         Alert.alert(
-          t("심각한 오류"),
-          t("앱에 심각한 문제가 발생했습니다. 앱을 다시 시작해주세요."),
-          [
-            { text: t("확인"), style: 'destructive' }
-          ]
+          t('심각한 오류'),
+          t('앱에 심각한 문제가 발생했습니다. 앱을 다시 시작해주세요.'),
+          [{ text: t('확인'), style: 'destructive' }],
         );
         break;
     }
@@ -218,7 +219,7 @@ export class ErrorService {
    * 특정 타입의 에러만 필터링해서 반환
    */
   getErrorsByType(type: ErrorType): ErrorInfo[] {
-    return this.errorHistory.filter(error => error.type === type);
+    return this.errorHistory.filter((error) => error.type === type);
   }
 
   /**
@@ -253,11 +254,7 @@ export const useErrorHandler = () => {
   useAppLanguage();
   const errorService = ErrorService.getInstance();
 
-  const handleError = (
-    error: any,
-    context?: Record<string, any>,
-    showToUser: boolean = true
-  ) => {
+  const handleError = (error: any, context?: Record<string, any>, showToUser: boolean = true) => {
     return errorService.handleError(error, context, showToUser);
   };
 

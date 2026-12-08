@@ -9,10 +9,10 @@ import { toSegmentPayload } from '../services/segmentPayload';
  */
 
 import { useCallback } from 'react';
-import { pointService } from '~/features/point/services/pointService';
+import { pointService } from '~/features/point/api/pointApi';
 import { queryClient } from '~/services/queryClient';
 import { completeRunningRecord } from '../services/runningCompletion';
-import type { EndRunningRecord } from '../models';
+import type { EndRunningRecord } from '../models/EndRunningRecord';
 
 /**
  * 오프라인 동기화 결과
@@ -49,66 +49,84 @@ export const useOfflineSync = () => {
     let rewardChanged = false;
     try {
       const { offlineStorageService } = await import('../services/OfflineStorageService');
-      const { runningService } = await import('../services/runningService');
+      const { runningService } = await import('../api/runningApi');
       if (!isSessionCurrent(session)) return null;
       return await offlineStorageService.serializeReplay(async () => {
-      if (!isSessionCurrent(session)) return null;
+        if (!isSessionCurrent(session)) return null;
 
-      const pendingCount = await offlineStorageService.getPendingCount();
+        const pendingCount = await offlineStorageService.getPendingCount();
 
-      const result: SyncResult = {
-        records: { success: 0, failed: 0 },
-        segments: { success: 0, failed: 0 },
-      };
+        const result: SyncResult = {
+          records: { success: 0, failed: 0 },
+          segments: { success: 0, failed: 0 },
+        };
 
-      // 1. 러닝 메인 기록 동기화
-      if (pendingCount > 0) {
-        console.log(`🔄 [useOfflineSync] ${pendingCount}개의 오프라인 러닝 데이터 동기화 시작...`);
+        // 1. 러닝 메인 기록 동기화
+        if (pendingCount > 0) {
+          console.log(
+            `🔄 [useOfflineSync] ${pendingCount}개의 오프라인 러닝 데이터 동기화 시작...`,
+          );
 
-        const recordResult = await offlineStorageService.retryAllPendingUploads(
-          async (record) => {
-            const pointRevision = pointService.captureUserPointRevision();
-            const response = await runningService.endRunning(record, session);
-            completed = { record: response, pointRevision };
-            rewardChanged ||= response.acceptanceStatus === undefined || response.acceptanceStatus === 'ACCEPTED';
-            return response;
-          }, session
-        );
+          const recordResult = await offlineStorageService.retryAllPendingUploads(
+            async (record) => {
+              const pointRevision = pointService.captureUserPointRevision();
+              const response = await runningService.endRunning(record, session);
+              completed = { record: response, pointRevision };
+              rewardChanged ||=
+                response.acceptanceStatus === undefined || response.acceptanceStatus === 'ACCEPTED';
+              return response;
+            },
+            session,
+          );
 
-        result.records = recordResult;
-        console.log(`✅ [useOfflineSync] 러닝 기록 동기화 완료: 성공 ${recordResult.success}, 실패 ${recordResult.failed}`);
+          result.records = recordResult;
+          console.log(
+            `✅ [useOfflineSync] 러닝 기록 동기화 완료: 성공 ${recordResult.success}, 실패 ${recordResult.failed}`,
+          );
 
-        if (recordResult.failed > 0) {
-          console.warn(`⚠️ [useOfflineSync] ${recordResult.failed}개의 데이터 동기화 실패 (재시도 대기 중)`);
+          if (recordResult.failed > 0) {
+            console.warn(
+              `⚠️ [useOfflineSync] ${recordResult.failed}개의 데이터 동기화 실패 (재시도 대기 중)`,
+            );
+          }
         }
-      }
 
-      // 2. 종료 ACK로 이동된 세그먼트까지 같은 동기화에서 전송한다.
-      const pendingSegmentCount = await offlineStorageService.getPendingSegmentCount();
-      if (pendingSegmentCount > 0) {
-        console.log(`🔄 [useOfflineSync] ${pendingSegmentCount}개의 오프라인 세그먼트 동기화 시작...`);
+        // 2. 종료 ACK로 이동된 세그먼트까지 같은 동기화에서 전송한다.
+        const pendingSegmentCount = await offlineStorageService.getPendingSegmentCount();
+        if (pendingSegmentCount > 0) {
+          console.log(
+            `🔄 [useOfflineSync] ${pendingSegmentCount}개의 오프라인 세그먼트 동기화 시작...`,
+          );
 
-        const segmentResult = await offlineStorageService.retryAllPendingSegmentUploads(
-          async (runningRecordId, segments) => {
-            const itemsForServer = segments.map(toSegmentPayload);
+          const segmentResult = await offlineStorageService.retryAllPendingSegmentUploads(
+            async (runningRecordId, segments) => {
+              const itemsForServer = segments.map(toSegmentPayload);
 
-            await runningService.saveRunningRecordItems({
-              runningRecordId,
-              items: itemsForServer,
-            }, session);
-          }, session
-        );
+              await runningService.saveRunningRecordItems(
+                {
+                  runningRecordId,
+                  items: itemsForServer,
+                },
+                session,
+              );
+            },
+            session,
+          );
 
-        result.segments = segmentResult;
-        console.log(`✅ [useOfflineSync] 세그먼트 동기화 완료: 성공 ${segmentResult.success}, 실패 ${segmentResult.failed}`);
+          result.segments = segmentResult;
+          console.log(
+            `✅ [useOfflineSync] 세그먼트 동기화 완료: 성공 ${segmentResult.success}, 실패 ${segmentResult.failed}`,
+          );
 
-        if (segmentResult.failed > 0) {
-          console.warn(`⚠️ [useOfflineSync] ${segmentResult.failed}개의 세그먼트 동기화 실패 (재시도 대기 중)`);
+          if (segmentResult.failed > 0) {
+            console.warn(
+              `⚠️ [useOfflineSync] ${segmentResult.failed}개의 세그먼트 동기화 실패 (재시도 대기 중)`,
+            );
+          }
         }
-      }
 
-      await offlineStorageService.retryPendingShoePatches(session);
-      return pendingCount === 0 && pendingSegmentCount === 0 ? null : result;
+        await offlineStorageService.retryPendingShoePatches(session);
+        return pendingCount === 0 && pendingSegmentCount === 0 ? null : result;
       });
     } catch (error) {
       console.error('❌ [useOfflineSync] 오프라인 데이터 동기화 실패:', error);
@@ -116,7 +134,13 @@ export const useOfflineSync = () => {
     } finally {
       // Queue ACK/segment handoff completes and releases replay before any read.
       if (completed) {
-        await completeRunningRecord(completed.record, session, completed.pointRevision, queryClient, rewardChanged);
+        await completeRunningRecord(
+          completed.record,
+          session,
+          completed.pointRevision,
+          queryClient,
+          rewardChanged,
+        );
       }
     }
   }, []);

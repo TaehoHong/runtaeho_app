@@ -1,6 +1,4 @@
-export {
-  useCharacterViewportStore,
-} from './characterViewportStore';
+export { useCharacterViewportStore } from './characterViewportStore';
 export type {
   CharacterViewport,
   CharacterViewportFrame,

@@ -2,8 +2,8 @@
  * 약관 상세 페이지 (WebView)
  */
 
-import { TermsDetailView } from '~/features/terms/views';
+import { TermsDetailScreen } from '~/features/terms/screens';
 
 export default function TermsDetailPage() {
-  return <TermsDetailView />;
+  return <TermsDetailScreen />;
 }

@@ -6,11 +6,11 @@ import {
   useGetRecentPointHistories,
   useGetUserPoint,
   useInfinitePointHistories,
-} from '~/features/point/services/pointQueries';
-import { pointService } from '~/features/point/services/pointService';
+} from '~/features/point/queries/pointQueries';
+import { pointService } from '~/features/point/api/pointApi';
 import { createTestQueryClient } from '~/test-utils/queryClient';
 
-jest.mock('~/features/point/services/pointService', () => ({
+jest.mock('~/features/point/api/pointApi', () => ({
   pointService: {
     getPointHistories: jest.fn(),
     getUserPoint: jest.fn(),

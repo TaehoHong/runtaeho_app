@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { findMainShoe } from '../models/Shoe';
-import { useInfiniteShoes } from '../services/shoeQueries';
+import { useInfiniteShoes } from '../queries/shoeQueries';
 
 export function useShoeList(isEnabled?: boolean) {
   const query = useInfiniteShoes({ isEnabled, size: 20 });

@@ -5,7 +5,7 @@ import {
   type NativeEventSubscription,
   StyleSheet,
 } from 'react-native';
-import { act, waitFor } from '@testing-library/react-native';
+import { act, cleanup, waitFor } from '@testing-library/react-native';
 import { RunningScreen } from '~/features/running/screens/running/RunningScreen';
 import { RunningState, ViewState, useAppStore } from '~/stores/app/appStore';
 import { useUnityStore } from '~/stores/unity/unityStore';
@@ -109,6 +109,7 @@ describe('RunningScreen unity recovery', () => {
   };
 
   beforeEach(() => {
+    jest.useFakeTimers();
     jest.clearAllMocks();
     useAppStore.getState().resetAppState();
     useUnityStore.getState().resetUnityState();
@@ -119,7 +120,8 @@ describe('RunningScreen unity recovery', () => {
     mockSessionGeneration = 1;
     mockUseIsFocused.mockReturnValue(true);
     mockUseFocusEffect.mockImplementation((callback: () => void | (() => void)) => {
-      callback();
+      const focused = mockUseIsFocused();
+      React.useEffect(() => (focused ? callback() : undefined), [callback, focused]);
     });
     mockUseUnityBootstrap.mockReturnValue({
       isReady: true,
@@ -149,6 +151,10 @@ describe('RunningScreen unity recovery', () => {
   });
 
   afterEach(() => {
+    cleanup();
+    // Drain viewport frames while Jest still owns the native mocks.
+    act(() => jest.runOnlyPendingTimers());
+    jest.useRealTimers();
     jest.restoreAllMocks();
   });
 

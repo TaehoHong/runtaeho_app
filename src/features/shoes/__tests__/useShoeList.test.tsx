@@ -4,10 +4,10 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { createTestQueryClient } from '~/test-utils/queryClient';
 import { useShoeList } from '../hooks/useShoeList';
 import type { Shoe } from '../models';
-import { shoeService } from '../services/shoeService';
+import { shoeService } from '../api/shoeApi';
 import { useShoeViewModel } from '../hooks/useShoeViewModel';
 
-jest.mock('../services/shoeService', () => ({
+jest.mock('../api/shoeApi', () => ({
   shoeService: { getShoesCursor: jest.fn() },
 }));
 

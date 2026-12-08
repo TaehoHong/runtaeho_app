@@ -33,7 +33,7 @@ export const API_CONFIG = {
   // Headers
   DEFAULT_HEADERS: {
     'Content-Type': 'application/json',
-    'Accept': 'application/json',
+    Accept: 'application/json',
   },
 
   // Token Refresh 설정
@@ -65,7 +65,7 @@ export const API_ENDPOINTS = {
   AUTH: {
     OAUTH_GOOGLE: '/oauth/google',
     OAUTH_APPLE: '/oauth/apple',
-    REFRESH: '/auth/refresh'
+    REFRESH: '/auth/refresh',
   },
   USER: {
     BASE: '/users',
@@ -91,11 +91,13 @@ export const API_ENDPOINTS = {
     PURCHASE_AND_EQUIPE_ITEMS: (avatarId: number) => `/avatars/${avatarId}/items`,
   },
   ITEMS: {
-    BASE: '/items'
+    BASE: '/items',
+    CATALOG: '/item-catalog/items',
+    CATALOG_PROGRESS: '/item-catalog/progress',
   },
   USER_ITEMS: {
     BASE: '/user-items',
-    PURCHASE_ITEMS : '/user-items'
+    PURCHASE_ITEMS: '/user-items',
   },
   POINT: {
     BASE: '/users/points',
@@ -107,7 +109,7 @@ export const API_ENDPOINTS = {
     PATCH: (id: number) => `/shoes/${id}`,
     UPDATE_TO_MAIN: (id: number) => `/shoes/${id}/main`,
   },
-  
+
   STATISTICS: {
     SUMMARY: '/running/statistics',
   },

@@ -1,13 +1,13 @@
 import React from 'react';
 import { act, renderHook } from '@testing-library/react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { useLeagueViewModel } from '~/features/league/viewmodels/useLeagueViewModel';
+import { useLeagueViewModel } from '~/features/league/hooks/useLeagueViewModel';
 import { createTestQueryClient } from '~/test-utils/queryClient';
 
 const mockGetCurrentLeague = jest.fn();
 const mockJoinLeagueMutation = jest.fn();
 
-jest.mock('~/features/league/services', () => ({
+jest.mock('~/features/league/queries/leagueQueries', () => ({
   useGetCurrentLeague: () => mockGetCurrentLeague(),
   useJoinLeague: () => ({
     mutateAsync: () => mockJoinLeagueMutation(),

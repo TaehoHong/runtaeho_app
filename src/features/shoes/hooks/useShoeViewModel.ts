@@ -1,7 +1,7 @@
 import { useAppTranslation } from '~/i18n';
 import { useCallback, useMemo, useState } from 'react';
 import { useShoeList } from './useShoeList';
-import { useAddShoe, usePatchShoe, useUpdateToMain } from '../services/shoeQueries';
+import { useAddShoe, usePatchShoe, useUpdateToMain } from '../queries/shoeQueries';
 import {
   type Shoe,
   type PatchShoeDto,

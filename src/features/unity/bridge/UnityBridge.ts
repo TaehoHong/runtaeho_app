@@ -27,7 +27,7 @@ export const UnityBridge = {
   async syncReadyState(): Promise<boolean> {
     const requestedSession = session;
     const runtime = getGeneratedJsSkiaCharacterRuntime();
-    const ready = runtime.isReady() || await runtime.syncReady();
+    const ready = runtime.isReady() || (await runtime.syncReady());
     if (requestedSession !== session) return false;
     if (useUnityStore.getState().isGameObjectReady !== ready) {
       useUnityStore.getState().setGameObjectReady(ready);
@@ -39,7 +39,8 @@ export const UnityBridge = {
     pendingFrame?.finish(false);
     return new Promise<boolean>((resolve, reject) => {
       const request: PendingFrame = {
-        items, hairColor,
+        items,
+        hairColor,
         finish(applied) {
           if (pendingFrame !== request) return;
           clearTimeout(timeout);
@@ -49,21 +50,25 @@ export const UnityBridge = {
       };
       const timeout = setTimeout(() => request.finish(false), 5000);
       pendingFrame = request;
-      getGeneratedJsSkiaCharacterRuntime().syncAvatar(items, hairColor).then(result => {
-        if (result === 'failed') request.finish(false);
-      }).catch(error => {
-        if (pendingFrame !== request) return;
-        clearTimeout(timeout);
-        pendingFrame = undefined;
-        reject(error);
-      });
+      getGeneratedJsSkiaCharacterRuntime()
+        .syncAvatar(items, hairColor)
+        .then((result) => {
+          if (result === 'failed') request.finish(false);
+        })
+        .catch((error) => {
+          if (pendingFrame !== request) return;
+          clearTimeout(timeout);
+          pendingFrame = undefined;
+          reject(error);
+        });
     });
   },
 
   acknowledgeAvatarFrame(items: readonly Item[], hairColor?: string): void {
     const request = pendingFrame;
     if (
-      request && request.hairColor === hairColor &&
+      request &&
+      request.hairColor === hairColor &&
       request.items.length === items.length &&
       request.items.every((item, index) => item === items[index])
     ) {

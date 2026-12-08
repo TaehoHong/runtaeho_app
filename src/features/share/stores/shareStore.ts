@@ -30,7 +30,7 @@ export const useShareStore = create<ShareStore>((set) => ({
 
   setShareData: (data) => {
     console.log(
-      `📤 [ShareStore] 공유 데이터 저장: distance=${data.distance}m, locations=${data.locations?.length ?? 0}개`
+      `📤 [ShareStore] 공유 데이터 저장: distance=${data.distance}m, locations=${data.locations?.length ?? 0}개`,
     );
     set({ shareData: data });
   },

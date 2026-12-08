@@ -1,10 +1,10 @@
 import { screen } from '@testing-library/react-native';
-import { RunningRecordList } from '~/features/statistics/views/components/RunningRecordList';
+import { RunningRecordList } from '~/features/statistics/screens/statistics/components/RunningRecordList';
 import { renderWithProviders } from '~/test-utils/renderWithProviders';
 
 const mockUseRunningRecordList = jest.fn();
 
-jest.mock('~/features/statistics/viewmodels/useRunningRecordList', () => ({
+jest.mock('~/features/statistics/screens/statistics/useRunningRecordList', () => ({
   useRunningRecordList: (...args: unknown[]) => mockUseRunningRecordList(...args),
 }));
 

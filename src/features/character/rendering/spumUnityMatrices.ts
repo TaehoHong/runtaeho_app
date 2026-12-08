@@ -9,7 +9,10 @@
  * 않는다 — 새 렌더 어댑터(renderCharacterUnity)만 이 모듈을 소비한다.
  */
 
-import type { EvaluatedSpumAnimationPose, EvaluatedSpumNodePose } from '../animation';
+import type {
+  EvaluatedSpumAnimationPose,
+  EvaluatedSpumNodePose,
+} from '../animation/spumAnimationEvaluator';
 import type { SpumPrefabNodeForRender, SpumPrefabForRender } from './spumRenderList';
 
 /** 2×3 아핀: x' = a·x + c·y + e, y' = b·x + d·y + f (열벡터 규약) */
@@ -37,7 +40,7 @@ export const multiplyMat = (left: Mat2x3, right: Mat2x3): Mat2x3 => ({
 export const trsMat = (
   position: { x: number; y: number },
   rotationDegrees: number,
-  scale: { x: number; y: number }
+  scale: { x: number; y: number },
 ): Mat2x3 => {
   const radians = (rotationDegrees * Math.PI) / 180;
   const cos = Math.cos(radians);
@@ -80,7 +83,7 @@ export const invertMat = (m: Mat2x3): Mat2x3 | null => {
 
 const getPoseNodeForPath = (
   pose: EvaluatedSpumAnimationPose,
-  nodePath: string
+  nodePath: string,
 ): EvaluatedSpumNodePose | undefined => {
   const exactPoseNode = pose.nodes[nodePath];
   if (exactPoseNode) {
@@ -95,7 +98,7 @@ const getPoseNodeForPath = (
 
 const localMatrixOf = (
   node: SpumPrefabNodeForRender,
-  poseNode: EvaluatedSpumNodePose | undefined
+  poseNode: EvaluatedSpumNodePose | undefined,
 ): Mat2x3 => {
   const position = poseNode?.localPosition ?? node.localPosition ?? { x: 0, y: 0 };
   const scale = poseNode?.localScale ?? node.localScale ?? { x: 1, y: 1 };
@@ -109,11 +112,9 @@ const localMatrixOf = (
  */
 export const composeUnityNodeMatrices = (
   prefab: SpumPrefabForRender,
-  pose: EvaluatedSpumAnimationPose
+  pose: EvaluatedSpumAnimationPose,
 ): Map<string, Mat2x3> => {
-  const nodesByTransformID = new Map(
-    prefab.nodes.map((node) => [node.transformFileID, node])
-  );
+  const nodesByTransformID = new Map(prefab.nodes.map((node) => [node.transformFileID, node]));
   const matrixByTransformID = new Map<string, Mat2x3>();
 
   const computeMatrix = (node: SpumPrefabNodeForRender, stack: Set<string>): Mat2x3 => {

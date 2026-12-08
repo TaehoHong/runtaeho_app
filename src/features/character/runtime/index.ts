@@ -14,12 +14,8 @@ export type {
   JsCharacterRuntimeStateListener,
 } from './JsCharacterRuntime';
 export { createCharacterRuntime } from './characterRuntimeFactory';
-export {
-  createCharacterRuntimeRegistry,
-} from './characterRuntimeRegistry';
-export type {
-  CharacterRuntimeRegistry,
-} from './characterRuntimeRegistry';
+export { createCharacterRuntimeRegistry } from './characterRuntimeRegistry';
+export type { CharacterRuntimeRegistry } from './characterRuntimeRegistry';
 export {
   clearJsSkiaCharacterRuntime,
   getCharacterRuntime,

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { Item } from '~/features/avatar';
-import type { CharacterMotion } from '../runtime';
+import type { CharacterMotion } from '../runtime/CharacterMotion';
 import { createGeneratedJsSkiaCharacterRuntime } from '../runtime/generatedJsSkiaCharacterRuntime';
 import { SpumUnityCharacterSurface } from './SpumUnityCharacterSurface';
 
@@ -48,9 +48,7 @@ const SMOKE_KEYFRAMES = [
   rotation: number;
 }[];
 
-const isSmokeEnabled = (): boolean =>
-  __DEV__
-  && process.env.EXPO_PUBLIC_CHARACTER_SMOKE === '1';
+const isSmokeEnabled = (): boolean => __DEV__ && process.env.EXPO_PUBLIC_CHARACTER_SMOKE === '1';
 
 export const CharacterRuntimeSmokeOverlay: React.FC = () => {
   const enabled = isSmokeEnabled();
@@ -63,7 +61,7 @@ export const CharacterRuntimeSmokeOverlay: React.FC = () => {
   });
   const runtime = useMemo(
     () => (enabled ? createGeneratedJsSkiaCharacterRuntime() : null),
-    [enabled]
+    [enabled],
   );
 
   useEffect(() => {
@@ -80,8 +78,7 @@ export const CharacterRuntimeSmokeOverlay: React.FC = () => {
     let keyframeIndex = 0;
     const applyKeyframe = () => {
       const keyframe =
-        SMOKE_KEYFRAMES[keyframeIndex % SMOKE_KEYFRAMES.length]
-        ?? SMOKE_KEYFRAMES[0];
+        SMOKE_KEYFRAMES[keyframeIndex % SMOKE_KEYFRAMES.length] ?? SMOKE_KEYFRAMES[0];
       void runtime.setCharacterMotion(keyframe.motion);
       void runtime.setAnimationNormalizedTime(keyframe.normalizedTime);
       void runtime.setCharacterRotation(keyframe.rotation);

@@ -1,5 +1,5 @@
 import type { NativeModule } from 'react-native';
-import type { HealthImportBatchItem } from '../healthImport/types';
+import type { HealthImportBatchItem } from '../healthImport/models/HealthImport';
 
 export interface CompletedRunningRequest {
   schemaVersion: 1;
@@ -13,7 +13,14 @@ export interface CompletedRunningRequest {
   cadence: number;
   heartRate: number;
   calorie: number;
-  gpsPoints: { latitude: number; longitude: number; timestampMs: number; speed: number; altitude: number; accuracy: number | null }[];
+  gpsPoints: {
+    latitude: number;
+    longitude: number;
+    timestampMs: number;
+    speed: number;
+    altitude: number;
+    accuracy: number | null;
+  }[];
   items?: HealthImportBatchItem[];
 }
 export type WatchSyncOutcome = 'success' | 'blocked-auth' | 'retry';
@@ -28,5 +35,10 @@ export interface WatchSyncNativeBridge extends NativeModule {
   setOwnerUserId(userId: string | null): Promise<void>;
   setAvatarSheet?(ownerUserId: string, pngBase64: string): Promise<void>;
   getPendingRecords(): Promise<CompletedRunningRequest[]>;
-  acknowledgeRecord(sessionId: string, source: string, ownerUserId: string, runningRecordId: string): Promise<void>;
+  acknowledgeRecord(
+    sessionId: string,
+    source: string,
+    ownerUserId: string,
+    runningRecordId: string,
+  ): Promise<void>;
 }

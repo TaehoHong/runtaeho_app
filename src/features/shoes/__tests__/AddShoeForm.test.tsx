@@ -2,9 +2,9 @@ import React from 'react';
 import { i18n } from '~/i18n';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { ShoesListView } from '../views/ShoesListView';
+import { ShoesListScreen } from '../screens/shoesList/ShoesListScreen';
 import AddShoeRoute from '../../../../app/shoes/add-shoe';
-import { AddShoeView } from '../views/AddShoeView';
+import { AddShoeScreen } from '../screens/addShoe/AddShoeScreen';
 
 const mockAdd = jest.fn();
 const mockBack = jest.fn();
@@ -12,7 +12,7 @@ jest.mock('expo-router', () => ({
   router: { back: () => mockBack() },
   useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]),
 }));
-jest.mock('../services/shoeQueries', () => ({
+jest.mock('../queries/shoeQueries', () => ({
   useAddShoe: () => ({ mutateAsync: mockAdd, isPending: false }),
 }));
 jest.mock('../hooks/useShoeViewModel', () => ({
@@ -49,7 +49,7 @@ it('route saves a trimmed main shoe in meters and pops exactly once', async () =
 
 it('list saves zero distance without making the shoe main and refreshes before closing', async () => {
   const calls: string[] = [];
-  render(<AddShoeView onSuccess={() => calls.push('success')} onClose={() => calls.push('close')} />);
+  render(<AddShoeScreen onSuccess={() => calls.push('success')} onClose={() => calls.push('close')} />);
   fill('0');
   fireEvent.press(screen.getByText('신발 저장하기'));
   await waitFor(() => expect(calls).toEqual(['success', 'close']));
@@ -98,7 +98,7 @@ it('translates an existing route submit failure when the language changes', asyn
 });
 
 it('preserves list-only live numeric validation', () => {
-  const list = render(<AddShoeView />);
+  const list = render(<AddShoeScreen />);
   fill('1.5');
   expect(screen.getByText('목표 거리는 숫자로만 입력이 가능해요.')).toBeOnTheScreen();
   fireEvent.press(screen.getByText('신발 저장하기'));
@@ -115,7 +115,7 @@ it('leaves list failure open without adding the route error presentation', async
   const onClose = jest.fn();
   const onSuccess = jest.fn();
   mockAdd.mockRejectedValueOnce(new Error('test failure'));
-  render(<AddShoeView onClose={onClose} onSuccess={onSuccess} />);
+  render(<AddShoeScreen onClose={onClose} onSuccess={onSuccess} />);
   fill();
   fireEvent.press(screen.getByText('신발 저장하기'));
   await act(async () => { await Promise.resolve(); });
@@ -127,10 +127,10 @@ it('leaves list failure open without adding the route error presentation', async
 });
 
 it('starts with an empty form when the list modal is mounted again', () => {
-  const first = render(<AddShoeView />);
+  const first = render(<AddShoeScreen />);
   fill();
   first.unmount();
-  render(<AddShoeView />);
+  render(<AddShoeScreen />);
   expect(screen.getByLabelText('브랜드').props.value).toBe('');
   expect(screen.getByLabelText('모델명').props.value).toBe('');
   expect(screen.getByLabelText('목표 거리 (km)').props.value).toBe('');
@@ -142,7 +142,7 @@ it('starts with an empty form when the list modal is mounted again', () => {
 it('a previous submission cannot close the real list owner’s reopened add modal', async () => {
   let finish!: (value: unknown) => void;
   mockAdd.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
-  render(<ShoesListView />);
+  render(<ShoesListScreen />);
   const addButton = () => screen.UNSAFE_getAllByType(Ionicons).find(node => node.props.name === 'add-circle-outline')!;
   fireEvent.press(addButton());
   fill();
@@ -172,14 +172,14 @@ it('keeps the submitted shoe unchanged while pending and restores editing after 
 });
 
 it('opens the existing shoe form from the empty-state action', () => {
-  render(<ShoesListView />);
+  render(<ShoesListScreen />);
   fireEvent.press(screen.getByText('신발 추가'));
   expect(screen.getByLabelText('브랜드')).toBeOnTheScreen();
   expect(screen.getByLabelText('모델명')).toBeOnTheScreen();
 });
 
 it('updates the list form’s visible distance error when the language changes', async () => {
-  render(<AddShoeView />);
+  render(<AddShoeScreen />);
   fill('1.5');
   expect(screen.getByText('목표 거리는 숫자로만 입력이 가능해요.')).toBeOnTheScreen();
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import { useForceUpdateStore } from '../stores/forceUpdateStore';
-import { checkVersionFromServer } from '../services/forceUpdateService';
+import { checkVersionFromServer } from '../api/forceUpdateApi';
 import { FORCE_UPDATE_CONFIG } from '../constants';
 import { ForceUpdateStatus, type ForceUpdateCheckSource } from '../models/ForceUpdateState';
 import { useAppStore, RunningState } from '~/stores/app/appStore';
@@ -42,9 +42,9 @@ export function useForceUpdateCheck(options: UseForceUpdateCheckOptions = {}) {
   const activeSourceRef = useRef<ForceUpdateCheckSource | null>(null);
   const recheckAfterRunningRef = useRef(false);
   const previousRunningRef = useRef(isRunning);
-  const performVersionCheckRef = useRef<(
-    (force: boolean, source: ForceUpdateCheckSource) => Promise<void>
-  ) | null>(null);
+  const performVersionCheckRef = useRef<
+    ((force: boolean, source: ForceUpdateCheckSource) => Promise<void>) | null
+  >(null);
 
   /**
    * 버전 체크 실행
@@ -63,7 +63,7 @@ export function useForceUpdateCheck(options: UseForceUpdateCheckOptions = {}) {
         if (elapsed < FORCE_UPDATE_CONFIG.DEBOUNCE_INTERVAL) {
           if (__DEV__) {
             console.log(
-              `[ForceUpdate] Debounce: ${Math.round(elapsed / 1000)}s elapsed, skipping...`
+              `[ForceUpdate] Debounce: ${Math.round(elapsed / 1000)}s elapsed, skipping...`,
             );
           }
           return;
@@ -75,7 +75,10 @@ export function useForceUpdateCheck(options: UseForceUpdateCheckOptions = {}) {
       recheckAfterRunningRef.current = false;
       const isCurrent = () => requestIdRef.current === requestId;
       const deferForegroundResult = () => {
-        if (source === 'foreground' && useAppStore.getState().runningState !== RunningState.Stopped) {
+        if (
+          source === 'foreground' &&
+          useAppStore.getState().runningState !== RunningState.Stopped
+        ) {
           recheckAfterRunningRef.current = true;
           return true;
         }
@@ -92,9 +95,7 @@ export function useForceUpdateCheck(options: UseForceUpdateCheckOptions = {}) {
 
         if (response.forceUpdate && response.minimumVersion) {
           if (__DEV__) {
-            console.log(
-              `[ForceUpdate] Update required: ${response.minimumVersion}`
-            );
+            console.log(`[ForceUpdate] Update required: ${response.minimumVersion}`);
           }
           setUpdateRequired(response.minimumVersion, response.message);
         } else {
@@ -103,8 +104,7 @@ export function useForceUpdateCheck(options: UseForceUpdateCheckOptions = {}) {
         }
       } catch (err) {
         if (!isCurrent() || deferForegroundResult()) return;
-        const error =
-          err instanceof Error ? err : new Error('Unknown error occurred');
+        const error = err instanceof Error ? err : new Error('Unknown error occurred');
         if (__DEV__) console.error('[ForceUpdate] Check failed:', error);
         setError(error);
       } finally {
@@ -114,14 +114,14 @@ export function useForceUpdateCheck(options: UseForceUpdateCheckOptions = {}) {
         }
       }
     },
-    [lastCheckedAt, setChecking, setUpdateRequired, setUpToDate, setError]
+    [lastCheckedAt, setChecking, setUpdateRequired, setUpToDate, setError],
   );
 
   const checkForUpdate = useCallback(
     async (force = false) => {
       await performVersionCheck(force, 'manual');
     },
-    [performVersionCheck]
+    [performVersionCheck],
   );
 
   useEffect(() => {
@@ -131,7 +131,12 @@ export function useForceUpdateCheck(options: UseForceUpdateCheckOptions = {}) {
   useEffect(() => {
     const wasRunning = previousRunningRef.current;
     previousRunningRef.current = isRunning;
-    if (isRunning && !wasRunning && (activeSourceRef.current === 'foreground' || (checkSource === 'foreground' && status !== ForceUpdateStatus.IDLE))) {
+    if (
+      isRunning &&
+      !wasRunning &&
+      (activeSourceRef.current === 'foreground' ||
+        (checkSource === 'foreground' && status !== ForceUpdateStatus.IDLE))
+    ) {
       requestIdRef.current += 1;
       isCheckingRef.current = false;
       activeSourceRef.current = null;
@@ -144,11 +149,14 @@ export function useForceUpdateCheck(options: UseForceUpdateCheckOptions = {}) {
     }
   }, [checkSource, isRunning, setChecking, status]);
 
-  useEffect(() => () => {
-    requestIdRef.current += 1;
-    isCheckingRef.current = false;
-    activeSourceRef.current = null;
-  }, []);
+  useEffect(
+    () => () => {
+      requestIdRef.current += 1;
+      isCheckingRef.current = false;
+      activeSourceRef.current = null;
+    },
+    [],
+  );
 
   /**
    * 앱 상태 변경 핸들러 (포그라운드 복귀 감지)
@@ -178,7 +186,7 @@ export function useForceUpdateCheck(options: UseForceUpdateCheckOptions = {}) {
 
       appStateRef.current = nextAppState;
     },
-    [checkOnForeground, performVersionCheck, isRunning]
+    [checkOnForeground, performVersionCheck, isRunning],
   );
 
   // 앱 시작 시 체크
@@ -192,10 +200,7 @@ export function useForceUpdateCheck(options: UseForceUpdateCheckOptions = {}) {
   useEffect(() => {
     if (!checkOnForeground) return;
 
-    const subscription = AppState.addEventListener(
-      'change',
-      handleAppStateChange
-    );
+    const subscription = AppState.addEventListener('change', handleAppStateChange);
 
     return () => {
       subscription.remove();

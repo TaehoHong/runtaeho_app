@@ -84,10 +84,18 @@ export interface UseMediaPickerReturn {
  * 기본 권한 메시지
  */
 export const DEFAULT_PERMISSION_MESSAGES: Required<PermissionMessages> = {
-  get cameraRequest() { return t("사진 촬영을 위해 카메라 권한이 필요합니다."); },
-  get cameraDenied() { return t("카메라 권한이 거부되었습니다. 설정에서 권한을 허용해주세요."); },
-  get galleryRequest() { return t("사진 선택을 위해 갤러리 권한이 필요합니다."); },
-  get galleryDenied() { return t("갤러리 권한이 거부되었습니다. 설정에서 권한을 허용해주세요."); },
+  get cameraRequest() {
+    return t('사진 촬영을 위해 카메라 권한이 필요합니다.');
+  },
+  get cameraDenied() {
+    return t('카메라 권한이 거부되었습니다. 설정에서 권한을 허용해주세요.');
+  },
+  get galleryRequest() {
+    return t('사진 선택을 위해 갤러리 권한이 필요합니다.');
+  },
+  get galleryDenied() {
+    return t('갤러리 권한이 거부되었습니다. 설정에서 권한을 허용해주세요.');
+  },
 };
 
 /**

@@ -2,7 +2,7 @@ import type {
   EvaluatedSpumAnimationPose,
   EvaluatedSpumNodePose,
   SpumVector3,
-} from '../animation';
+} from '../animation/spumAnimationEvaluator';
 
 export interface SpumSpriteReference {
   fileID?: string;
@@ -116,22 +116,22 @@ const roundVector = (value: SpumVector3): SpumVector3 => ({
 
 const getLocalPosition = (
   node: SpumPrefabNodeForRender,
-  poseNode: EvaluatedSpumNodePose | undefined
+  poseNode: EvaluatedSpumNodePose | undefined,
 ): SpumVector3 => poseNode?.localPosition ?? node.localPosition ?? ZERO_VECTOR;
 
 const getLocalScale = (
   node: SpumPrefabNodeForRender,
-  poseNode: EvaluatedSpumNodePose | undefined
+  poseNode: EvaluatedSpumNodePose | undefined,
 ): SpumVector3 => poseNode?.localScale ?? node.localScale ?? ONE_VECTOR;
 
 const getLocalRotation = (
   node: SpumPrefabNodeForRender,
-  poseNode: EvaluatedSpumNodePose | undefined
+  poseNode: EvaluatedSpumNodePose | undefined,
 ): number => poseNode?.localEulerAngles?.z ?? node.localEulerAngles?.z ?? 0;
 
 const getLocalVisible = (
   node: SpumPrefabNodeForRender,
-  poseNode: EvaluatedSpumNodePose | undefined
+  poseNode: EvaluatedSpumNodePose | undefined,
 ): boolean => {
   const activeProperty = poseNode?.properties.m_IsActive;
   if (typeof activeProperty === 'number') {
@@ -143,7 +143,7 @@ const getLocalVisible = (
 
 const getPoseNodeForPath = (
   pose: EvaluatedSpumAnimationPose,
-  nodePath: string
+  nodePath: string,
 ): EvaluatedSpumNodePose | undefined => {
   const exactPoseNode = pose.nodes[nodePath];
   if (exactPoseNode) {
@@ -160,7 +160,7 @@ const getPoseNodeForPath = (
 
 const isRootNode = (
   node: SpumPrefabNodeForRender,
-  nodesByTransformID: Map<string, SpumPrefabNodeForRender>
+  nodesByTransformID: Map<string, SpumPrefabNodeForRender>,
 ): boolean =>
   ROOT_PARENT_IDS.has(node.parentTransformFileID) ||
   !nodesByTransformID.has(node.parentTransformFileID ?? '');
@@ -208,23 +208,18 @@ const computeNodeTransform = ({
     pose,
     computedByTransformID,
   });
-  const scaledLocalPosition = multiplyVector(
-    localPosition,
-    parentTransform.worldTransform.scale
-  );
+  const scaledLocalPosition = multiplyVector(localPosition, parentTransform.worldTransform.scale);
   const rotatedLocalPosition = rotate2D(
     scaledLocalPosition,
-    parentTransform.worldTransform.rotationDegrees
+    parentTransform.worldTransform.rotationDegrees,
   );
   const transform = {
     worldTransform: {
       position: roundVector(
-        addVector(parentTransform.worldTransform.position, rotatedLocalPosition)
+        addVector(parentTransform.worldTransform.position, rotatedLocalPosition),
       ),
       scale: roundVector(multiplyVector(parentTransform.worldTransform.scale, localScale)),
-      rotationDegrees: roundFloat(
-        parentTransform.worldTransform.rotationDegrees + localRotation
-      ),
+      rotationDegrees: roundFloat(parentTransform.worldTransform.rotationDegrees + localRotation),
     },
     visible: localVisible && parentTransform.visible,
     inheritedVisible: parentTransform.visible,
@@ -235,11 +230,9 @@ const computeNodeTransform = ({
 
 export const buildSpumRenderList = (
   prefab: SpumPrefabForRender,
-  pose: EvaluatedSpumAnimationPose
+  pose: EvaluatedSpumAnimationPose,
 ): SpumRenderPart[] => {
-  const nodesByTransformID = new Map(
-    prefab.nodes.map((node) => [node.transformFileID, node])
-  );
+  const nodesByTransformID = new Map(prefab.nodes.map((node) => [node.transformFileID, node]));
   const computedByTransformID = new Map<string, ComputedNodeTransform>();
 
   return prefab.nodes
@@ -257,9 +250,7 @@ export const buildSpumRenderList = (
         name: node.name,
         sprite: node.spriteRenderer?.sprite ?? null,
         sortingOrder: node.spriteRenderer?.sortingOrder ?? 0,
-        ...(node.spriteRenderer?.matching
-          ? { matching: node.spriteRenderer.matching }
-          : {}),
+        ...(node.spriteRenderer?.matching ? { matching: node.spriteRenderer.matching } : {}),
         visible: computed.visible,
         inheritedVisible: computed.inheritedVisible,
         worldTransform: computed.worldTransform,

@@ -1,6 +1,6 @@
 import React, { createContext, useContext } from 'react';
 import type { ReactNode } from 'react';
-import { useRunningViewModel } from '../viewmodels/RunningViewModel';
+import { useRunningViewModel } from '../hooks/useRunningViewModel';
 
 /**
  * RunningViewModel의 반환 타입
@@ -26,11 +26,7 @@ interface RunningProviderProps {
 export const RunningProvider: React.FC<RunningProviderProps> = ({ children, isUnityReady }) => {
   const viewModel = useRunningViewModel(isUnityReady);
 
-  return (
-    <RunningContext.Provider value={viewModel}>
-      {children}
-    </RunningContext.Provider>
-  );
+  return <RunningContext.Provider value={viewModel}>{children}</RunningContext.Provider>;
 };
 
 /**

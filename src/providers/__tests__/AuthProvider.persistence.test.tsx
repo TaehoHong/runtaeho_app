@@ -7,7 +7,7 @@ import { useAuthSignIn } from '~/features/auth/hooks/useAuthSignIn';
 import { AuthenticationService } from '~/features/auth/services/AuthenticationService';
 import { AuthStrategyFactory } from '~/features/auth/strategies/AuthStrategyFactory';
 import { useUpdateStore } from '~/features/updates/stores/updateStore';
-import { userService } from '~/features/user/services/userService';
+import { userService } from '~/features/user/api/userApi';
 import { AuthProvider } from '~/providers/AuthProvider';
 import { useUserStore } from '~/stores/user/userStore';
 import { routerMock } from '~/test-utils/mocks/native';
@@ -16,7 +16,7 @@ import { secureStorage } from '~/utils/storage/SecureStorage';
 jest.mock('~/utils/storage/SecureStorage', () => ({
   secureStorage: { load: jest.fn(), save: jest.fn(), remove: jest.fn() },
 }));
-jest.mock('~/features/user/services/userService', () => ({ userService: { getUserData: jest.fn() } }));
+jest.mock('~/features/user/api/userApi', () => ({ userService: { getUserData: jest.fn() } }));
 jest.mock('~/features/auth/services/AuthenticationService', () => ({
   AuthenticationService: { shared: { getToken: jest.fn() } },
 }));

@@ -44,7 +44,10 @@ export const getFontFamily = (fontWeight?: TextStyle['fontWeight']): string => {
 };
 
 /** Android는 Expo에 등록한 개별 폰트 이름과 NORMAL 스타일로 조회해야 합니다. */
-export const getAndroidFontStyle = ({ fontFamily, fontWeight }: TextStyle): TextStyle | undefined => {
+export const getAndroidFontStyle = ({
+  fontFamily,
+  fontWeight,
+}: TextStyle): TextStyle | undefined => {
   if (Platform.OS !== 'android') {
     return undefined;
   }
@@ -66,7 +69,7 @@ export const getAndroidFontStyle = ({ fontFamily, fontWeight }: TextStyle): Text
 
 /** 숫자는 두 OS에서 같은 Pretendard 굵기 파일을 사용합니다. */
 export const getNumberFontStyle = (
-  fontWeight: TextStyle['fontWeight'] = 'normal'
+  fontWeight: TextStyle['fontWeight'] = 'normal',
 ): { fontFamily: string; fontWeight: NonNullable<TextStyle['fontWeight']> } => {
   const fontFamily = getFontFamily(fontWeight);
   return {

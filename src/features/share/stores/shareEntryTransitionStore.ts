@@ -11,4 +11,3 @@ export const useShareEntryTransitionStore = create<ShareEntryTransitionState>((s
   beginEntryTransition: () => set({ isEntryTransitionActive: true }),
   endEntryTransition: () => set({ isEntryTransitionActive: false }),
 }));
-

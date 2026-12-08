@@ -112,15 +112,9 @@ export interface UseUnityReadinessReturn {
  * }, [someCondition, startUnity]);
  */
 export const useUnityReadiness = (
-  options: UseUnityReadinessOptions = {}
+  options: UseUnityReadinessOptions = {},
 ): UseUnityReadinessReturn => {
-  const {
-    waitForAvatar = true,
-    onReady,
-    timeout,
-    startDelay = 500,
-    autoStart = true,
-  } = options;
+  const { waitForAvatar = true, onReady, timeout, startDelay = 500, autoStart = true } = options;
 
   // Store 상태 구독
   const isGameObjectReady = useUnityStore((state) => state.isGameObjectReady);
@@ -200,14 +194,16 @@ export const useUnityReadiness = (
             return;
           }
           if (result.timedOut) {
-            console.warn(`[useUnityReadiness] waitForReady timed out (waitForAvatar=${waitForAvatar})`);
+            console.warn(
+              `[useUnityReadiness] waitForReady timed out (waitForAvatar=${waitForAvatar})`,
+            );
           }
         })
         .catch((waitError) => {
           console.error('[useUnityReadiness] waitForReady failed:', waitError);
         });
     },
-    [timeout, waitForAvatar]
+    [timeout, waitForAvatar],
   );
 
   useEffect(() => {

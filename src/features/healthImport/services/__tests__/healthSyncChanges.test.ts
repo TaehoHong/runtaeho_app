@@ -7,7 +7,7 @@ import { queryClient } from '~/services/queryClient';
 import { healthImportBridge } from '../../native/HealthImportBridge';
 import { healthImportService, HealthImportPartialSyncError } from '../healthImportService';
 import { showHealthImportRejections } from '../showHealthImportRejections';
-import type { HealthImportBatchRequest, HealthRunningWorkout, HealthRunningWorkoutChanges } from '../../types';
+import type { HealthImportBatchRequest, HealthRunningWorkout, HealthRunningWorkoutChanges } from '../../models/HealthImport';
 
 jest.mock('~/features/auth/stores/authStore', () => ({
   getSessionSnapshot: jest.fn(), isSessionCurrent: jest.fn(),

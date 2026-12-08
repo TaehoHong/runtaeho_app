@@ -1,4 +1,4 @@
-import { notificationIdFromData, notificationService } from '../services/notificationService';
+import { notificationIdFromData, notificationService } from '../api/notificationApi';
 import { apiClient } from '~/services/api/client';
 import { isSessionCurrent } from '~/features/auth/stores/authStore';
 

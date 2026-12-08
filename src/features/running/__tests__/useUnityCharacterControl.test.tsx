@@ -1,5 +1,5 @@
 import { renderHook } from '@testing-library/react-native';
-import { useUnityCharacterControl } from '~/features/running/viewmodels/hooks/useUnityCharacterControl';
+import { useUnityCharacterControl } from '~/features/running/hooks/tracking/useUnityCharacterControl';
 import { RunningState } from '~/stores/app/appStore';
 
 const mockSetCharacterSpeed = jest.fn();

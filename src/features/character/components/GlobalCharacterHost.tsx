@@ -5,10 +5,9 @@ let GlobalJsCharacterHostComponent: React.ComponentType | null = null;
 
 const getGlobalJsCharacterHost = (): React.ComponentType => {
   if (!GlobalJsCharacterHostComponent) {
-    GlobalJsCharacterHostComponent = (
+    GlobalJsCharacterHostComponent =
       // eslint-disable-next-line @typescript-eslint/no-require-imports
-      require('./GlobalJsCharacterHost') as GlobalJsCharacterHostModule
-    ).GlobalJsCharacterHost;
+      (require('./GlobalJsCharacterHost') as GlobalJsCharacterHostModule).GlobalJsCharacterHost;
   }
 
   return GlobalJsCharacterHostComponent;

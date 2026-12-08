@@ -34,7 +34,7 @@ export class AppleAuthStrategy implements AuthProviderStrategy {
           userInfo: {
             name: appleAuthRequestResponse.fullName?.givenName ?? null,
             email: appleAuthRequestResponse.email ?? null,
-          }
+          },
         };
       }
 

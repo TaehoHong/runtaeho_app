@@ -89,7 +89,11 @@ export interface TokenWriteOptions {
 }
 
 export interface ITokenStorage {
-  saveTokens(accessToken: string, refreshToken?: string, options?: TokenWriteOptions): Promise<void>;
+  saveTokens(
+    accessToken: string,
+    refreshToken?: string,
+    options?: TokenWriteOptions,
+  ): Promise<void>;
   loadTokens(): Promise<{ accessToken: string | null; refreshToken: string | null }>;
   clearTokens(): Promise<void>;
   getAccessToken(): Promise<string | null>;

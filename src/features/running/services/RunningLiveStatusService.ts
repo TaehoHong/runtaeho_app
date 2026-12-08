@@ -6,8 +6,8 @@ import {
   type EmitterSubscription,
 } from 'react-native';
 import { RunningState } from '~/stores/app/appStore';
-import type { RunningRecord } from '../models';
-import type { RunningStats } from '../viewmodels/hooks/types';
+import type { RunningRecord } from '../models/RunningRecord';
+import type { RunningStats } from '../models/RunningStats';
 
 export type RunningLiveStatusState = 'running' | 'paused' | 'ending';
 export type RunningLiveStatusCommandAction = 'pause' | 'resume' | 'stop';
@@ -65,9 +65,7 @@ const STORAGE_KEYS = {
 } as const;
 
 const EVENT_COMMAND = 'runningLiveStatusCommand';
-const nativeModule = NativeModules.RunningLiveStatus as
-  | NativeRunningLiveStatusModule
-  | undefined;
+const nativeModule = NativeModules.RunningLiveStatus as NativeRunningLiveStatusModule | undefined;
 
 const isLiveState = (state: RunningState): state is RunningState.Running | RunningState.Paused =>
   state === RunningState.Running || state === RunningState.Paused;
@@ -95,13 +93,12 @@ const normalizeCommand = (value: unknown): RunningLiveStatusCommand | null => {
   return {
     id: candidate.id,
     action,
-    createdAtMs:
-      typeof candidate.createdAtMs === 'number' ? candidate.createdAtMs : Date.now(),
+    createdAtMs: typeof candidate.createdAtMs === 'number' ? candidate.createdAtMs : Date.now(),
   };
 };
 
 const safeNativeCall = async (
-  callback: (() => Promise<boolean> | undefined) | undefined
+  callback: (() => Promise<boolean> | undefined) | undefined,
 ): Promise<boolean> => {
   if (!callback) return false;
 
@@ -116,7 +113,7 @@ const safeNativeCall = async (
 const getPaceSecPerKm = (
   distanceMeters: number,
   elapsedSec: number,
-  stats: RunningStats
+  stats: RunningStats,
 ): number | null => {
   if (distanceMeters <= 0 || elapsedSec <= 0) {
     return null;
@@ -181,9 +178,9 @@ export const runningLiveStatusService = {
     return safeNativeCall(() => nativeModule.clearPendingCommand?.(commandId));
   },
 
-  addCommandListener(
-    listener: (command: RunningLiveStatusCommand) => void
-  ): { remove: () => void } {
+  addCommandListener(listener: (command: RunningLiveStatusCommand) => void): {
+    remove: () => void;
+  } {
     if (!nativeModule || Platform.OS === 'web') {
       return { remove: () => undefined };
     }
@@ -196,7 +193,7 @@ export const runningLiveStatusService = {
         if (command) {
           listener(command);
         }
-      }
+      },
     );
 
     return subscription;
@@ -212,9 +209,14 @@ export const runningLiveStatusService = {
       if (!raw) return null;
 
       const parsed = JSON.parse(raw) as RunningLiveStatusSession;
-      if (!parsed.record || typeof parsed.record.id !== 'number' ||
-          !Number.isFinite(parsed.distanceMeters) || parsed.distanceMeters < 0 ||
-          !Number.isFinite(parsed.elapsedSec) || parsed.elapsedSec < 0) {
+      if (
+        !parsed.record ||
+        typeof parsed.record.id !== 'number' ||
+        !Number.isFinite(parsed.distanceMeters) ||
+        parsed.distanceMeters < 0 ||
+        !Number.isFinite(parsed.elapsedSec) ||
+        parsed.elapsedSec < 0
+      ) {
         return null;
       }
 

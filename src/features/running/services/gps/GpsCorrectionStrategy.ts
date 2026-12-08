@@ -21,10 +21,11 @@ export const getGpsCorrectionStrategy = ({
   const isBackground = source === 'background';
   const filterConfig: GpsFilterConfig = {
     ...DEFAULT_GPS_FILTER_CONFIG,
-    ...(platform === 'android' && isBackground && {
-      maxAccuracyMeters: 50,
-      maxDeltaSeconds: 60,
-    }),
+    ...(platform === 'android' &&
+      isBackground && {
+        maxAccuracyMeters: 50,
+        maxDeltaSeconds: 60,
+      }),
   };
   const locationOptions: Location.LocationTaskOptions = {
     accuracy: Location.Accuracy.BestForNavigation,
@@ -35,10 +36,11 @@ export const getGpsCorrectionStrategy = ({
       deferredUpdatesDistance: 0,
       showsBackgroundLocationIndicator: true,
     }),
-    ...(platform === 'ios' && isBackground && {
-      activityType: Location.ActivityType.Fitness,
-      pausesUpdatesAutomatically: false,
-    }),
+    ...(platform === 'ios' &&
+      isBackground && {
+        activityType: Location.ActivityType.Fitness,
+        pausesUpdatesAutomatically: false,
+      }),
   };
 
   return {

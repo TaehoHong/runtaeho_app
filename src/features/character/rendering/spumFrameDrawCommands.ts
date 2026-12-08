@@ -3,10 +3,7 @@ import type { SpumCharacterFrame } from './spumCharacterFrame';
 import type { SpumSpriteReference, SpumWorldTransform2D } from './spumRenderList';
 
 export type SpumFrameDrawSkipReason =
-  | 'not-visible'
-  | 'missing-sprite'
-  | 'missing-sprite-asset'
-  | 'missing-image';
+  'not-visible' | 'missing-sprite' | 'missing-sprite-asset' | 'missing-image';
 
 export interface SpumFrameDrawCommand {
   key: string;
@@ -95,8 +92,7 @@ export interface BoundSpumFrameDrawCommands {
 }
 
 export type SpumFrameRenderLayerGeometryIssueReason =
-  | 'missing-source-size'
-  | 'missing-pixels-to-units';
+  'missing-source-size' | 'missing-pixels-to-units';
 
 export interface SpumFrameRenderLayer {
   key: string;
@@ -196,7 +192,7 @@ const hasDrawableSpriteAsset = (sprite: SpumSpriteReference): boolean =>
   !!sprite.guid && sprite.fileID !== '0';
 
 const indexSpriteAssetsByGuid = (
-  spriteAssets: readonly SpumFrameSpriteAsset[]
+  spriteAssets: readonly SpumFrameSpriteAsset[],
 ): Map<string, SpumFrameSpriteAsset> => {
   const indexed = new Map<string, SpumFrameSpriteAsset>();
   for (const asset of spriteAssets) {
@@ -206,7 +202,7 @@ const indexSpriteAssetsByGuid = (
 };
 
 const indexAssetManifestByImage = (
-  assetManifest: SpumFrameAssetManifest
+  assetManifest: SpumFrameAssetManifest,
 ): Map<string, SpumFrameAssetManifestEntry> => {
   const indexed = new Map<string, SpumFrameAssetManifestEntry>();
   for (const asset of assetManifest.assets) {
@@ -216,7 +212,7 @@ const indexAssetManifestByImage = (
 };
 
 const indexAtlasManifestByImage = (
-  atlasManifest: SpumFrameAtlasManifest
+  atlasManifest: SpumFrameAtlasManifest,
 ): Map<string, { atlas: SpumFrameAtlasManifestEntry; sprite: SpumFrameAtlasSprite }> => {
   const indexed = new Map<
     string,
@@ -232,10 +228,8 @@ const indexAtlasManifestByImage = (
   return indexed;
 };
 
-const findAssetSubSprite = (
-  asset: SpumFrameSpriteAsset | undefined,
-  sprite: SpumSpriteReference
-) => asset?.sprites?.find((subSprite) => subSprite.fileID === sprite.fileID);
+const findAssetSubSprite = (asset: SpumFrameSpriteAsset | undefined, sprite: SpumSpriteReference) =>
+  asset?.sprites?.find((subSprite) => subSprite.fileID === sprite.fileID);
 
 const getImage = ({
   avatarSprite,
@@ -246,7 +240,8 @@ const getImage = ({
   sprite: SpumSpriteReference;
   spriteAssetsByGuid: Map<string, SpumFrameSpriteAsset>;
 }): string | null =>
-  avatarSprite?.image ?? (sprite.guid ? spriteAssetsByGuid.get(sprite.guid)?.image ?? null : null);
+  avatarSprite?.image ??
+  (sprite.guid ? (spriteAssetsByGuid.get(sprite.guid)?.image ?? null) : null);
 
 const getCommandKey = (path: string, sprite: SpumSpriteReference): string =>
   `${path}#${sprite.fileID ?? sprite.guid ?? 'sprite'}`;
@@ -289,7 +284,7 @@ const toPngTopLeftSourceRect = (
         width: number;
         height: number;
       }
-    | undefined
+    | undefined,
 ) => {
   if (!sourceRect || !sourceImageSize) {
     return sourceRect;
@@ -303,7 +298,7 @@ const toPngTopLeftSourceRect = (
 
 export const buildSpumFrameDrawCommands = (
   frame: SpumCharacterFrame,
-  options: BuildSpumFrameDrawCommandsOptions = {}
+  options: BuildSpumFrameDrawCommandsOptions = {},
 ): SpumFrameDrawCommands => {
   const commands: SpumFrameDrawCommand[] = [];
   const skipped: SpumFrameDrawSkip[] = [];
@@ -360,7 +355,8 @@ export const buildSpumFrameDrawCommands = (
     const rawSourceRect = part.avatarSprite?.subSprite?.rect ?? assetSubSprite?.rect;
     const sourceImageSize = part.avatarSprite?.imageSize ?? spriteAsset?.imageSize;
     const sourceRect = toPngTopLeftSourceRect(rawSourceRect, sourceImageSize);
-    const pivot = part.avatarSprite?.subSprite?.pivot ?? assetSubSprite?.pivot ?? spriteAsset?.pivot;
+    const pivot =
+      part.avatarSprite?.subSprite?.pivot ?? assetSubSprite?.pivot ?? spriteAsset?.pivot;
     const sourceSize = getSourceSize({
       sourceRect,
       avatarSprite: part.avatarSprite,
@@ -402,7 +398,7 @@ export const buildSpumFrameDrawCommands = (
 
 export const bindSpumFrameDrawCommandAssets = (
   drawCommands: SpumFrameDrawCommands,
-  assetManifest: SpumFrameAssetManifest
+  assetManifest: SpumFrameAssetManifest,
 ): BoundSpumFrameDrawCommands => {
   const assetsByImage = indexAssetManifestByImage(assetManifest);
   const commands: BoundSpumFrameDrawCommand[] = [];
@@ -434,7 +430,7 @@ export const bindSpumFrameDrawCommandAssets = (
 
 export const bindSpumFrameDrawCommandAtlases = (
   drawCommands: SpumFrameDrawCommands,
-  atlasManifest: SpumFrameAtlasManifest
+  atlasManifest: SpumFrameAtlasManifest,
 ): BoundSpumFrameDrawCommands => {
   const atlasSpritesByImage = indexAtlasManifestByImage(atlasManifest);
   const commands: BoundSpumFrameDrawCommand[] = [];
@@ -459,10 +455,11 @@ export const bindSpumFrameDrawCommandAtlases = (
           height: command.sourceRect.height,
         }
       : atlasSprite.sprite.rect;
-    const sourceSize = command.sourceSize ?? atlasSprite.sprite.sourceSize ?? {
-      width: atlasSprite.sprite.rect.width,
-      height: atlasSprite.sprite.rect.height,
-    };
+    const sourceSize = command.sourceSize ??
+      atlasSprite.sprite.sourceSize ?? {
+        width: atlasSprite.sprite.rect.width,
+        height: atlasSprite.sprite.rect.height,
+      };
 
     commands.push({
       ...command,
@@ -480,7 +477,7 @@ export const bindSpumFrameDrawCommandAtlases = (
 };
 
 export const buildSpumFrameRenderLayers = (
-  boundCommands: BoundSpumFrameDrawCommands
+  boundCommands: BoundSpumFrameDrawCommands,
 ): SpumFrameRenderLayers => {
   const layers: SpumFrameRenderLayer[] = [];
   const missingGeometry: SpumFrameRenderLayerGeometryIssue[] = [];

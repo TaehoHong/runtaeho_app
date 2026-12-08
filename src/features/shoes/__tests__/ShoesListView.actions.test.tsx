@@ -1,10 +1,10 @@
 import React from 'react';
 import { Dimensions, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { OwnedShoeActionDialog } from '../views/OwnedShoeActionDialog';
-import { StoredShoeActionDialog } from '../views/StoredShoeActionDialog';
-import { ShoesListView } from '../views/ShoesListView';
-import { StoredShoesListView } from '../views/StoredShoesListView';
+import { OwnedShoeActionDialog } from '../screens/shoesList/OwnedShoeActionDialog';
+import { StoredShoeActionDialog } from '../screens/storedShoesList/StoredShoeActionDialog';
+import { ShoesListScreen } from '../screens/shoesList/ShoesListScreen';
+import { StoredShoesListScreen } from '../screens/storedShoesList/StoredShoesListScreen';
 
 jest.mock('expo-router', () => ({
   useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]),
@@ -88,7 +88,7 @@ jest.mock('~/shared/components/ui', () => {
 });
 
 it('identifies the selected shoe in the deletion confirmation and cancel does not delete', () => {
-  render(<ShoesListView />);
+  render(<ShoesListScreen />);
   fireEvent.press(screen.getByRole('button', { name: 'Adidas Second 삭제' }));
   expect(screen.getByText(/Adidas Second.*신발을 삭제하면/s)).toBeOnTheScreen();
   fireEvent.press(screen.getByText('취소'));
@@ -97,7 +97,7 @@ it('identifies the selected shoe in the deletion confirmation and cancel does no
 });
 
 it('asks before archiving the selected shoe and cancel leaves it unchanged', () => {
-  render(<ShoesListView />);
+  render(<ShoesListScreen />);
   fireEvent.press(screen.getByRole('button', { name: 'Adidas Second 보관' }));
   expect(screen.getAllByText('Adidas Second')).toHaveLength(2);
   expect(screen.getByText('신발 보관함에 보관할까요?')).toBeOnTheScreen();
@@ -109,7 +109,7 @@ it('asks before archiving the selected shoe and cancel leaves it unchanged', () 
 });
 
 it('archives only the selected shoe after confirmation', async () => {
-  render(<ShoesListView />);
+  render(<ShoesListScreen />);
   fireEvent.press(screen.getByRole('button', { name: 'Adidas Second 보관' }));
   expect(mockDisable).not.toHaveBeenCalled();
   fireEvent.press(screen.getByText('확인'));
@@ -119,7 +119,7 @@ it('archives only the selected shoe after confirmation', async () => {
 });
 
 it('restores only the chosen stored shoe after confirmation', async () => {
-  render(<StoredShoesListView />);
+  render(<StoredShoesListScreen />);
   expect(screen.queryByText('Nike First')).toBeNull();
   fireEvent.press(screen.getByRole('button', { name: 'Brooks Stored 보관함에서 꺼내기' }));
   expect(screen.getByText(/Brooks Stored.*신발 보관함에서 꺼내시겠어요/s)).toBeOnTheScreen();
@@ -131,7 +131,7 @@ it('restores only the chosen stored shoe after confirmation', async () => {
 });
 
 it('deletes the chosen stored shoe only after confirming', async () => {
-  render(<StoredShoesListView />);
+  render(<StoredShoesListScreen />);
   fireEvent.press(screen.getByRole('button', { name: 'Brooks Stored 삭제' }));
   expect(screen.getByText(/Brooks Stored.*신발을 삭제하면 복구할 수 없어요/s)).toBeOnTheScreen();
   fireEvent.press(screen.getByText('취소'));
@@ -149,7 +149,7 @@ it('keeps the next stored-shoe confirmation open when an earlier restore finishe
       finishRestore = resolve;
     }),
   );
-  render(<StoredShoesListView />);
+  render(<StoredShoesListScreen />);
   fireEvent.press(screen.getByRole('button', { name: 'Asics Stored 보관함에서 꺼내기' }));
   fireEvent.press(screen.getByText('확인'));
   fireEvent.press(screen.getByText('취소'));
@@ -162,8 +162,8 @@ it('keeps the next stored-shoe confirmation open when an earlier restore finishe
 });
 
 it.each([
-  ['owned', ShoesListView, 'Adidas Second 보관', mockDisable, 2],
-  ['stored', StoredShoesListView, 'Brooks Stored 보관함에서 꺼내기', mockEnable, 4],
+  ['owned', ShoesListScreen, 'Adidas Second 보관', mockDisable, 2],
+  ['stored', StoredShoesListScreen, 'Brooks Stored 보관함에서 꺼내기', mockEnable, 4],
 ] as const)(
   'locks a repeated %s shoe confirmation before the pending state renders',
   async (_kind, List, actionName, mutate, shoeId) => {
@@ -192,10 +192,10 @@ it.each([
 );
 
 it.each([
-  ['owned', ShoesListView, 'Adidas Second 보관', '신발 보관함에 보관할까요?'],
+  ['owned', ShoesListScreen, 'Adidas Second 보관', '신발 보관함에 보관할까요?'],
   [
     'stored',
-    StoredShoesListView,
+    StoredShoesListScreen,
     'Brooks Stored 보관함에서 꺼내기',
     /Brooks Stored.*신발 보관함에서 꺼내시겠어요/s,
   ],
@@ -230,13 +230,13 @@ it.each([
 
 it.each([
   [
-    ShoesListView,
+    ShoesListScreen,
     () => screen.UNSAFE_getByType(OwnedShoeActionDialog).props,
     'Adidas Second',
     'Adidas Second 보관',
   ],
   [
-    StoredShoesListView,
+    StoredShoesListScreen,
     () => screen.UNSAFE_getByType(StoredShoeActionDialog).props,
     'Brooks Stored',
     'Brooks Stored 보관함에서 꺼내기',

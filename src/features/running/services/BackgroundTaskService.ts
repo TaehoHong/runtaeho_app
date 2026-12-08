@@ -91,8 +91,7 @@ export interface BackgroundTrackingOptions {
   shouldProcessLocations?: boolean;
 }
 
-const BACKGROUND_SESSION_NOT_INITIALIZED_MESSAGE =
-  'Background tracking session is not initialized';
+const BACKGROUND_SESSION_NOT_INITIALIZED_MESSAGE = 'Background tracking session is not initialized';
 
 // Share one boundary between TaskManager callbacks and foreground handoffs.
 // Native task start/stop must stay outside it: they may wait for a callback.
@@ -173,7 +172,7 @@ const createBackgroundGpsFilterSummary = (): BackgroundGpsFilterSummary => ({
 
 const recordBackgroundGpsFilterResult = (
   summary: BackgroundGpsFilterSummary,
-  result: GpsFilterResult
+  result: GpsFilterResult,
 ): void => {
   if (result.acceptedForDistance) {
     summary.acceptedCount += 1;
@@ -188,9 +187,7 @@ const recordBackgroundGpsFilterResult = (
   summary.rejected[result.reason] = (summary.rejected[result.reason] ?? 0) + 1;
 };
 
-const logAndroidBackgroundGpsFilterSummary = (
-  summary: BackgroundGpsFilterSummary
-): void => {
+const logAndroidBackgroundGpsFilterSummary = (summary: BackgroundGpsFilterSummary): void => {
   if (summary.acceptedCount === 0 && Object.keys(summary.rejected).length === 0) {
     return;
   }
@@ -212,130 +209,131 @@ export const processBackgroundLocationTask = async ({
 }: {
   data?: unknown;
   error?: unknown;
-}): Promise<void> => enqueueBackgroundStateOperation(async () => {
-  if (error) {
-    console.error('[BackgroundTask] Error:', error);
-    return;
-  }
-
-  if (data) {
-    const { locations } = data as { locations: Location.LocationObject[] };
-
-    if (!locations || locations.length === 0) {
+}): Promise<void> =>
+  enqueueBackgroundStateOperation(async () => {
+    if (error) {
+      console.error('[BackgroundTask] Error:', error);
       return;
     }
 
-    try {
-      // 현재 세션 정보 가져오기
-      const sessionData = await AsyncStorage.getItem(STORAGE_KEYS.RUNNING_SESSION);
-      if (!sessionData) {
-        // console.log('[BackgroundTask] No active session');
+    if (data) {
+      const { locations } = data as { locations: Location.LocationObject[] };
+
+      if (!locations || locations.length === 0) {
         return;
       }
 
-      const session = parseBackgroundRunningSession(sessionData);
-      if (!session.shouldProcessLocations) {
-        return;
-      }
+      try {
+        // 현재 세션 정보 가져오기
+        const sessionData = await AsyncStorage.getItem(STORAGE_KEYS.RUNNING_SESSION);
+        if (!sessionData) {
+          // console.log('[BackgroundTask] No active session');
+          return;
+        }
 
-      // 기존 위치 데이터 가져오기
-      const storedLocationsData = await AsyncStorage.getItem(STORAGE_KEYS.BACKGROUND_LOCATIONS);
-      const storedLocations: BackgroundLocationData[] = storedLocationsData
-        ? JSON.parse(storedLocationsData)
-        : [];
+        const session = parseBackgroundRunningSession(sessionData);
+        if (!session.shouldProcessLocations) {
+          return;
+        }
 
-      const filterStateData = await AsyncStorage.getItem(STORAGE_KEYS.GPS_FILTER_STATE);
-      let gpsFilterState: GpsFilterState = filterStateData
-        ? createInitialGpsFilterState(JSON.parse(filterStateData))
-        : createInitialGpsFilterState();
-      const paceStateData = await AsyncStorage.getItem(STORAGE_KEYS.PACE_STATE);
-      let paceState = createInitialPaceAccumulatorState(
-        paceStateData ? JSON.parse(paceStateData) : undefined
-      );
+        // 기존 위치 데이터 가져오기
+        const storedLocationsData = await AsyncStorage.getItem(STORAGE_KEYS.BACKGROUND_LOCATIONS);
+        const storedLocations: BackgroundLocationData[] = storedLocationsData
+          ? JSON.parse(storedLocationsData)
+          : [];
 
-      // 새로운 위치들 처리
-      let totalDistanceAdded = 0;
-      const newLocations: BackgroundLocationData[] = [];
-      let latestPaceSignal: BackgroundPaceSignal | null = null;
-      const strategy = getGpsCorrectionStrategy({
-        platform: Platform.OS,
-        source: 'background',
-      });
-      const filterConfig = strategy.getFilterConfig();
-      const filterSummary =
-        Platform.OS === 'android' ? createBackgroundGpsFilterSummary() : null;
+        const filterStateData = await AsyncStorage.getItem(STORAGE_KEYS.GPS_FILTER_STATE);
+        let gpsFilterState: GpsFilterState = filterStateData
+          ? createInitialGpsFilterState(JSON.parse(filterStateData))
+          : createInitialGpsFilterState();
+        const paceStateData = await AsyncStorage.getItem(STORAGE_KEYS.PACE_STATE);
+        let paceState = createInitialPaceAccumulatorState(
+          paceStateData ? JSON.parse(paceStateData) : undefined,
+        );
 
-      for (const location of [...locations].sort((a, b) => a.timestamp - b.timestamp)) {
-        // A registered native task may deliver a batch from before a new session or resume.
-        if (location.timestamp < session.startTime) continue;
-        const currentSample = createGpsSample(location);
+        // 새로운 위치들 처리
+        let totalDistanceAdded = 0;
+        const newLocations: BackgroundLocationData[] = [];
+        let latestPaceSignal: BackgroundPaceSignal | null = null;
+        const strategy = getGpsCorrectionStrategy({
+          platform: Platform.OS,
+          source: 'background',
+        });
+        const filterConfig = strategy.getFilterConfig();
+        const filterSummary = Platform.OS === 'android' ? createBackgroundGpsFilterSummary() : null;
 
-        const newLocation: BackgroundLocationData = {
-          latitude: currentSample.latitude,
-          longitude: currentSample.longitude,
-          timestamp: location.timestamp,
-          speed: location.coords.speed || 0,
-          altitude: location.coords.altitude || 0,
-          accuracy: location.coords.accuracy || 0,
+        for (const location of [...locations].sort((a, b) => a.timestamp - b.timestamp)) {
+          // A registered native task may deliver a batch from before a new session or resume.
+          if (location.timestamp < session.startTime) continue;
+          const currentSample = createGpsSample(location);
+
+          const newLocation: BackgroundLocationData = {
+            latitude: currentSample.latitude,
+            longitude: currentSample.longitude,
+            timestamp: location.timestamp,
+            speed: location.coords.speed || 0,
+            altitude: location.coords.altitude || 0,
+            accuracy: location.coords.accuracy || 0,
+          };
+
+          const { result: filterResult, nextState } = reduceGpsSample(
+            gpsFilterState,
+            currentSample,
+            filterConfig,
+          );
+          gpsFilterState = nextState;
+          if (filterSummary) {
+            recordBackgroundGpsFilterResult(filterSummary, filterResult);
+          }
+
+          if (filterResult.acceptedForDistance) {
+            totalDistanceAdded += filterResult.distanceMeters;
+          }
+
+          if (filterResult.acceptedForPath) {
+            newLocations.push(newLocation);
+          }
+
+          if (filterResult.acceptedForPace) {
+            latestPaceSignal = createGpsPaceSignal(
+              currentSample,
+              filterResult,
+              session.totalDistance + totalDistanceAdded,
+            );
+            paceState = consumePaceSignal(paceState, latestPaceSignal);
+          }
+        }
+
+        // 업데이트된 데이터 저장
+        const updatedLocations = [...storedLocations, ...newLocations];
+        const updatedSession: BackgroundRunningSession = {
+          ...session,
+          totalDistance: session.totalDistance + totalDistanceAdded,
+          locationCount: updatedLocations.length,
         };
 
-        const { result: filterResult, nextState } = reduceGpsSample(
-          gpsFilterState,
-          currentSample,
-          filterConfig
-        );
-        gpsFilterState = nextState;
+        const updates: [string, string][] = [
+          [STORAGE_KEYS.BACKGROUND_LOCATIONS, JSON.stringify(updatedLocations)],
+          [STORAGE_KEYS.RUNNING_SESSION, JSON.stringify(updatedSession)],
+          [STORAGE_KEYS.TOTAL_DISTANCE, updatedSession.totalDistance.toString()],
+          [STORAGE_KEYS.GPS_FILTER_STATE, JSON.stringify(gpsFilterState)],
+          [STORAGE_KEYS.PACE_STATE, JSON.stringify(paceState)],
+        ];
+
+        if (latestPaceSignal) {
+          updates.push([STORAGE_KEYS.LATEST_PACE_SIGNAL, JSON.stringify(latestPaceSignal)]);
+        }
+
+        await AsyncStorage.multiSet(updates);
+
         if (filterSummary) {
-          recordBackgroundGpsFilterResult(filterSummary, filterResult);
+          logAndroidBackgroundGpsFilterSummary(filterSummary);
         }
-
-        if (filterResult.acceptedForDistance) {
-          totalDistanceAdded += filterResult.distanceMeters;
-        }
-
-        if (filterResult.acceptedForPath) {
-          newLocations.push(newLocation);
-        }
-
-        if (filterResult.acceptedForPace) {
-          latestPaceSignal = createGpsPaceSignal(
-            currentSample, filterResult, session.totalDistance + totalDistanceAdded
-          );
-          paceState = consumePaceSignal(paceState, latestPaceSignal);
-        }
-
+      } catch (err) {
+        console.error('[BackgroundTask] Error processing locations:', err);
       }
-
-      // 업데이트된 데이터 저장
-      const updatedLocations = [...storedLocations, ...newLocations];
-      const updatedSession: BackgroundRunningSession = {
-        ...session,
-        totalDistance: session.totalDistance + totalDistanceAdded,
-        locationCount: updatedLocations.length,
-      };
-
-      const updates: [string, string][] = [
-        [STORAGE_KEYS.BACKGROUND_LOCATIONS, JSON.stringify(updatedLocations)],
-        [STORAGE_KEYS.RUNNING_SESSION, JSON.stringify(updatedSession)],
-        [STORAGE_KEYS.TOTAL_DISTANCE, updatedSession.totalDistance.toString()],
-        [STORAGE_KEYS.GPS_FILTER_STATE, JSON.stringify(gpsFilterState)],
-        [STORAGE_KEYS.PACE_STATE, JSON.stringify(paceState)],
-      ];
-
-      if (latestPaceSignal) {
-        updates.push([STORAGE_KEYS.LATEST_PACE_SIGNAL, JSON.stringify(latestPaceSignal)]);
-      }
-
-      await AsyncStorage.multiSet(updates);
-
-      if (filterSummary) {
-        logAndroidBackgroundGpsFilterSummary(filterSummary);
-      }
-    } catch (err) {
-      console.error('[BackgroundTask] Error processing locations:', err);
     }
-  }
-});
+  });
 
 TaskManager.defineTask(BACKGROUND_LOCATION_TASK, processBackgroundLocationTask);
 
@@ -357,7 +355,7 @@ export class BackgroundTaskService {
   private async persistTrackingState(
     runningRecordId: number,
     seed: BackgroundTrackingSeed = {},
-    options: BackgroundTrackingOptions = {}
+    options: BackgroundTrackingOptions = {},
   ): Promise<void> {
     const session: BackgroundRunningSession = {
       runningRecordId,
@@ -367,17 +365,22 @@ export class BackgroundTaskService {
       locationCount: seed.locations?.length ?? 0,
     };
 
-    await enqueueBackgroundStateOperation(() => AsyncStorage.multiSet([
-      [STORAGE_KEYS.RUNNING_SESSION, JSON.stringify(session)],
-      [STORAGE_KEYS.BACKGROUND_LOCATIONS, JSON.stringify(seed.locations ?? [])],
-      [STORAGE_KEYS.TOTAL_DISTANCE, String(seed.totalDistance ?? 0)],
-      [
-        STORAGE_KEYS.GPS_FILTER_STATE,
-        JSON.stringify(createInitialGpsFilterState(seed.filterState)),
-      ],
-      [STORAGE_KEYS.LATEST_PACE_SIGNAL, JSON.stringify(seed.latestPaceSignal ?? null)],
-      [STORAGE_KEYS.PACE_STATE, JSON.stringify(createInitialPaceAccumulatorState(seed.paceState))],
-    ]));
+    await enqueueBackgroundStateOperation(() =>
+      AsyncStorage.multiSet([
+        [STORAGE_KEYS.RUNNING_SESSION, JSON.stringify(session)],
+        [STORAGE_KEYS.BACKGROUND_LOCATIONS, JSON.stringify(seed.locations ?? [])],
+        [STORAGE_KEYS.TOTAL_DISTANCE, String(seed.totalDistance ?? 0)],
+        [
+          STORAGE_KEYS.GPS_FILTER_STATE,
+          JSON.stringify(createInitialGpsFilterState(seed.filterState)),
+        ],
+        [STORAGE_KEYS.LATEST_PACE_SIGNAL, JSON.stringify(seed.latestPaceSignal ?? null)],
+        [
+          STORAGE_KEYS.PACE_STATE,
+          JSON.stringify(createInitialPaceAccumulatorState(seed.paceState)),
+        ],
+      ]),
+    );
   }
 
   /**
@@ -386,7 +389,7 @@ export class BackgroundTaskService {
   async startBackgroundTracking(
     runningRecordId: number,
     seed: BackgroundTrackingSeed = {},
-    options: BackgroundTrackingOptions = {}
+    options: BackgroundTrackingOptions = {},
   ): Promise<void> {
     try {
       // 권한 상태만 확인한다.
@@ -417,10 +420,10 @@ export class BackgroundTaskService {
         // Foreground Service 설정 (Android)
         ...(Platform.OS === 'android' && {
           foregroundService: {
-            notificationTitle: t("RunTaeho 러닝 추적 중"),
-            notificationBody: t("러닝 기록이 진행 중입니다."),
+            notificationTitle: t('RunTaeho 러닝 추적 중'),
+            notificationBody: t('러닝 기록이 진행 중입니다.'),
             notificationColor: RED[400],
-          }
+          },
         }),
       });
 
@@ -434,7 +437,7 @@ export class BackgroundTaskService {
   async persistBackgroundTrackingState(
     runningRecordId: number,
     seed: BackgroundTrackingSeed = {},
-    options: BackgroundTrackingOptions = {}
+    options: BackgroundTrackingOptions = {},
   ): Promise<void> {
     try {
       await this.persistTrackingState(runningRecordId, seed, options);
@@ -455,7 +458,7 @@ export class BackgroundTaskService {
           const session = parseBackgroundRunningSession(sessionData);
           await AsyncStorage.setItem(
             STORAGE_KEYS.RUNNING_SESSION,
-            JSON.stringify({ ...session, shouldProcessLocations: false })
+            JSON.stringify({ ...session, shouldProcessLocations: false }),
           );
         }
       });
@@ -502,9 +505,9 @@ export class BackgroundTaskService {
   /**
    * 백그라운드 추적 재개 (세션 활성화 + 필터 재앵커)
    */
-  async activateBackgroundSession(
-    { resetFilterState = true }: { resetFilterState?: boolean } = {}
-  ): Promise<void> {
+  async activateBackgroundSession({
+    resetFilterState = true,
+  }: { resetFilterState?: boolean } = {}): Promise<void> {
     const startTime = Date.now();
     return enqueueBackgroundStateOperation(async () => {
       try {
@@ -528,7 +531,7 @@ export class BackgroundTaskService {
           updates.push(
             [STORAGE_KEYS.GPS_FILTER_STATE, JSON.stringify(createInitialGpsFilterState())],
             [STORAGE_KEYS.LATEST_PACE_SIGNAL, JSON.stringify(null)],
-            [STORAGE_KEYS.PACE_STATE, JSON.stringify(createInitialPaceAccumulatorState())]
+            [STORAGE_KEYS.PACE_STATE, JSON.stringify(createInitialPaceAccumulatorState())],
           );
         }
         await AsyncStorage.multiSet(updates);
@@ -566,7 +569,7 @@ export class BackgroundTaskService {
           ? createInitialGpsFilterState(JSON.parse(filterData))
           : createInitialGpsFilterState(),
         paceState: createInitialPaceAccumulatorState(
-          paceStateData ? JSON.parse(paceStateData) : undefined
+          paceStateData ? JSON.parse(paceStateData) : undefined,
         ),
       };
 
@@ -574,7 +577,7 @@ export class BackgroundTaskService {
         const session = parseBackgroundRunningSession(sessionData);
         await AsyncStorage.setItem(
           STORAGE_KEYS.RUNNING_SESSION,
-          JSON.stringify({ ...session, shouldProcessLocations: false })
+          JSON.stringify({ ...session, shouldProcessLocations: false }),
         );
       }
 
@@ -611,9 +614,7 @@ export class BackgroundTaskService {
   async getGpsFilterState(): Promise<GpsFilterState> {
     try {
       const raw = await AsyncStorage.getItem(STORAGE_KEYS.GPS_FILTER_STATE);
-      return raw
-        ? createInitialGpsFilterState(JSON.parse(raw))
-        : createInitialGpsFilterState();
+      return raw ? createInitialGpsFilterState(JSON.parse(raw)) : createInitialGpsFilterState();
     } catch (error) {
       console.error('[BackgroundTask] Failed to get GPS filter state:', error);
       throw error;
@@ -651,14 +652,16 @@ export class BackgroundTaskService {
    */
   async clearBackgroundData(): Promise<void> {
     try {
-      await enqueueBackgroundStateOperation(() => AsyncStorage.multiRemove([
-        STORAGE_KEYS.RUNNING_SESSION,
-        STORAGE_KEYS.BACKGROUND_LOCATIONS,
-        STORAGE_KEYS.TOTAL_DISTANCE,
-        STORAGE_KEYS.LATEST_PACE_SIGNAL,
-        STORAGE_KEYS.GPS_FILTER_STATE,
-        STORAGE_KEYS.PACE_STATE,
-      ]));
+      await enqueueBackgroundStateOperation(() =>
+        AsyncStorage.multiRemove([
+          STORAGE_KEYS.RUNNING_SESSION,
+          STORAGE_KEYS.BACKGROUND_LOCATIONS,
+          STORAGE_KEYS.TOTAL_DISTANCE,
+          STORAGE_KEYS.LATEST_PACE_SIGNAL,
+          STORAGE_KEYS.GPS_FILTER_STATE,
+          STORAGE_KEYS.PACE_STATE,
+        ]),
+      );
       console.log('[BackgroundTask] Cleared background data');
     } catch (error) {
       console.error('[BackgroundTask] Failed to clear data:', error);

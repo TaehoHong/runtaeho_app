@@ -18,34 +18,49 @@ export const HealthPermissionModal: React.FC<HealthPermissionModalProps> = ({
   const t = useAppTranslation();
   const insets = useSafeAreaInsets();
   return (
-  <Modal
-    visible={visible}
-    transparent
-    animationType="fade"
-    statusBarTranslucent
-    onRequestClose={() => undefined}
-  >
-    <View style={[styles.overlay, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-      <View style={styles.card}>
-        <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent} bounces={false}>
-        <View style={styles.iconBox}>
-          <Ionicons name="fitness-outline" size={22} color={PRIMARY[600]} />
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      statusBarTranslucent
+      onRequestClose={() => undefined}
+    >
+      <View style={[styles.overlay, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+        <View style={styles.card}>
+          <ScrollView
+            style={styles.body}
+            contentContainerStyle={styles.bodyContent}
+            bounces={false}
+          >
+            <View style={styles.iconBox}>
+              <Ionicons name="fitness-outline" size={22} color={PRIMARY[600]} />
+            </View>
+            <Text style={styles.title}>
+              {Platform.OS === 'ios' ? t('Apple 건강 연동') : t('Health 권한 설정')}
+            </Text>
+            <Text style={styles.message} lineBreakStrategyIOS="hangul-word">
+              {Platform.OS === 'ios'
+                ? `${t('Apple 건강에 저장된 러닝 기록을 가져와 기록과 통계에 표시합니다.')}\n${t('거리, 운동 시간, 심박수, 걸음 수, 칼로리, 경로를 읽습니다.')}`
+                : t('Health에 저장된 러닝 기록 접근을 위해 권한이 필요합니다.')}
+            </Text>
+          </ScrollView>
+          <TouchableOpacity
+            style={styles.primaryButton}
+            onPress={onRequestPermission}
+            activeOpacity={0.8}
+          >
+            <Text
+              style={styles.primaryText}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.7}
+            >
+              {t('계속')}
+            </Text>
+          </TouchableOpacity>
         </View>
-        <Text style={styles.title}>{Platform.OS === 'ios' ? t("Apple 건강 연동") : t("Health 권한 설정")}</Text>
-        <Text style={styles.message} lineBreakStrategyIOS="hangul-word">{Platform.OS === 'ios'
-          ? `${t("Apple 건강에 저장된 러닝 기록을 가져와 기록과 통계에 표시합니다.")}\n${t("거리, 운동 시간, 심박수, 걸음 수, 칼로리, 경로를 읽습니다.")}`
-          : t("Health에 저장된 러닝 기록 접근을 위해 권한이 필요합니다.")}</Text>
-        </ScrollView>
-        <TouchableOpacity
-          style={styles.primaryButton}
-          onPress={onRequestPermission}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.primaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{t("계속")}</Text>
-        </TouchableOpacity>
       </View>
-    </View>
-  </Modal>
+    </Modal>
   );
 };
 

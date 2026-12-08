@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { useAuth } from '~/features/auth/hooks/useAuth';
 import { useAuthStore } from '~/features/auth/stores/authStore';
 import { useUpdateStore } from '~/features/updates/stores/updateStore';
-import { userService } from '~/features/user/services/userService';
+import { userService } from '~/features/user/api/userApi';
 import { AuthProvider } from '~/providers/AuthProvider';
 import { useAppStore, ViewState } from '~/stores/app/appStore';
 import { useUserStore } from '~/stores/user/userStore';
@@ -22,7 +22,7 @@ jest.mock('~/utils/storage', () => ({
     loadTokens: jest.fn(),
   },
 }));
-jest.mock('~/features/user/services/userService', () => ({
+jest.mock('~/features/user/api/userApi', () => ({
   userService: { getUserData: jest.fn() },
 }));
 jest.mock('~/config/sentry', () => ({ setUserContext: jest.fn() }));

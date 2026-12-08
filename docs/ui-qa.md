@@ -22,7 +22,7 @@ Metro의 `__DEV__`, 선택된 앱 manifest의 `extra.env=local`, `EXPO_PUBLIC_UI
 | long | 긴 닉네임·신발명·알림 제목과 큰 잔액 |
 | loading | 모든 fixture API에 1.8초 지연 |
 | error | 각 비부트스트랩 GET의 첫 응답 503, 다음 요청 성공. React Query 자동 재시도가 오류를 곧 지울 수 있으므로 영상으로 확인 |
-| terms | 약관 미동의 토큰. 약관 본문 링크는 about:blank이므로 실제 약관 WebView 검증은 불가 |
+| terms | 약관 미동의 토큰과 활성 세 종류의 합성 배정·스냅샷. 본문 주소는 예시용 HTTPS URL이며 운영 약관 WebView 검증에는 실제 약관 문서가 필요하다. |
 | league-result | 미확인 승급 결과 제공 |
 | guest | 기존 logout을 거쳐 로그인 화면으로 이동 |
 

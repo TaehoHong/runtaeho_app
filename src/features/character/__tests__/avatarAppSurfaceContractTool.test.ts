@@ -50,7 +50,7 @@ describe('avatar app surface contract tool', () => {
     expect(avatarPreview.sourceEvidence).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          path: 'src/features/avatar/views/components/AvatarPreview.tsx',
+          path: 'src/features/avatar/screens/avatar/AvatarPreview.tsx',
           matchedSnippets: expect.arrayContaining(['syncAvatar(items, hairColor']),
         }),
       ])
@@ -70,7 +70,7 @@ describe('avatar app surface contract tool', () => {
     expect(runningView.sourceEvidence).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          path: 'src/features/running/viewmodels/hooks/useUnityCharacterControl.ts',
+          path: 'src/features/running/hooks/tracking/useUnityCharacterControl.ts',
           matchedSnippets: expect.arrayContaining([
             'setCharacterSpeed(speed)',
             'stopCharacter()',
@@ -110,10 +110,11 @@ describe('avatar app surface contract tool', () => {
     expect(shareExport.sourceEvidence).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          path: 'src/features/share/views/ShareEditorScreen.tsx',
+          path: 'src/features/share/screens/shareEditor/ShareEditorScreen.tsx',
           matchedSnippets: expect.arrayContaining([
             'prepareExportSurface()',
-            'shareResult(exportStageRef, exportStageBounds)',
+            'prepareSceneForCapture(isCurrent)',
+            'shareResult(exportStageRef, bounds, isCurrent)',
           ]),
         }),
       ])

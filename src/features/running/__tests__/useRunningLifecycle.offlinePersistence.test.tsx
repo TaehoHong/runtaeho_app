@@ -4,8 +4,9 @@ import type { RunningRecord, RunningRecordItem } from '../models';
 import { buildFinishedRunSummary } from '../models/finishedRunSummary';
 import { confirmFinishedRun } from '../services/confirmFinishedRun';
 import { offlineStorageService } from '../services/OfflineStorageService';
-import { useRunningLifecycle } from '../viewmodels/hooks/useRunningLifecycle';
-import { DEFAULT_RUNNING_STATS, type UseRunningLifecycleProps } from '../viewmodels/hooks/types';
+import { useRunningLifecycle } from '../hooks/tracking/useRunningLifecycle';
+import { DEFAULT_RUNNING_STATS } from '../models/RunningStats';
+import type { UseRunningLifecycleProps } from '../hooks/tracking/types';
 import { RunningState, useAppStore } from '~/stores/app/appStore';
 
 const mockStartRunning = jest.fn();
@@ -34,17 +35,17 @@ jest.mock('~/services/PermissionManager', () => ({
   },
 }));
 
-jest.mock('~/features/running/services/runningQueries', () => ({
+jest.mock('~/features/running/queries/runningQueries', () => ({
   useStartRunning: () => ({ mutateAsync: mockStartRunning, isPending: false }),
   useEndRunning: () => ({ mutateAsync: mockEndRunning, isPending: false }),
   useUpdateRunningRecord: () => ({ mutateAsync: jest.fn() }),
 }));
 
-jest.mock('~/features/running/services/runningService', () => ({
+jest.mock('~/features/running/api/runningApi', () => ({
   runningService: { saveRunningRecordItems: (...args: unknown[]) => mockSaveItems(...args) },
 }));
 
-jest.mock('~/features/league/services/leagueService', () => ({
+jest.mock('~/features/league/api/leagueApi', () => ({
   leagueService: { getCurrentLeague: () => mockGetCurrentLeague() },
 }));
 

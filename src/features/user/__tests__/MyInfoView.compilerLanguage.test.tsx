@@ -9,14 +9,14 @@ jest.mock('~/features/auth/hooks/useAuth', () => ({
   useAuth: () => ({ user: { nickname: 'QA', profileImageURL: 'https://example.invalid/avatar' }, totalPoint: 1 }),
 }));
 jest.mock('~/features/ads/AdBanner', () => ({ AdBanner: () => null }));
-jest.mock('~/features/point/views', () => ({ PointHistoryView: () => null }));
-jest.mock('~/features/shoes/views', () => ({ ShoesListView: () => null }));
+jest.mock('~/features/point/screens/PointHistoryScreen', () => ({ PointHistoryScreen: () => null }));
+jest.mock('~/features/shoes/screens/shoesList/ShoesListScreen', () => ({ ShoesListScreen: () => null }));
 jest.mock('expo-image', () => ({ Image: () => null }));
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock('~/shared/components/ui', () => ({ Icon: () => null }));
 
 it('updates the compiler-transformed MyInfo screen when the language changes', async () => {
-  const filename = resolve(process.cwd(), 'src/features/user/views/MyInfoView.tsx');
+  const filename = resolve(process.cwd(), 'src/features/user/screens/MyInfoScreen.tsx');
   const source = readFileSync(filename, 'utf8');
   const compiled = transformSync(source, {
     filename, babelrc: false, configFile: false,
@@ -27,10 +27,10 @@ it('updates the compiler-transformed MyInfo screen when the language changes', a
   const executable = transformSync(compiled, {
     filename, babelrc: false, configFile: false, presets: ['babel-preset-expo'],
   })!.code!;
-  const module = { exports: {} as { MyInfoView: React.ComponentType } };
+  const module = { exports: {} as { MyInfoScreen: React.ComponentType } };
   new Function('require', 'module', 'exports', executable)(require, module, module.exports);
   await act(async () => { await i18n.changeLanguage('ko'); });
-  const view = render(React.createElement(module.exports.MyInfoView));
+  const view = render(React.createElement(module.exports.MyInfoScreen));
   try {
     expect(screen.getByText('알림함')).toBeTruthy();
     await act(async () => { await i18n.changeLanguage('ja'); });

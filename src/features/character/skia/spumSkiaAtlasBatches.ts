@@ -1,4 +1,4 @@
-import type { SpumFrameScene, SpumFrameSceneSprite } from '../rendering';
+import type { SpumFrameScene, SpumFrameSceneSprite } from '../rendering/spumFrameScene';
 
 export type SpumSkiaAtlasScene = Pick<SpumFrameScene, 'sprites'>;
 
@@ -41,7 +41,7 @@ const getSourceRect = (sprite: SpumFrameSceneSprite): SpumSkiaAtlasBatchSprite['
 
 const buildTransform = (
   sprite: SpumFrameSceneSprite,
-  sourceRect: SpumSkiaAtlasBatchSprite['sourceRect']
+  sourceRect: SpumSkiaAtlasBatchSprite['sourceRect'],
 ): SpumSkiaAtlasSpriteTransform => {
   const scale = sprite.destinationRect.width / sourceRect.width;
   const radians = (sprite.rotationDegrees * Math.PI) / 180;
@@ -58,9 +58,7 @@ const buildTransform = (
   };
 };
 
-export const buildSpumSkiaAtlasBatches = (
-  scene: SpumSkiaAtlasScene
-): SpumSkiaAtlasBatch[] => {
+export const buildSpumSkiaAtlasBatches = (scene: SpumSkiaAtlasScene): SpumSkiaAtlasBatch[] => {
   const batches: SpumSkiaAtlasBatch[] = [];
 
   for (const sprite of scene.sprites) {

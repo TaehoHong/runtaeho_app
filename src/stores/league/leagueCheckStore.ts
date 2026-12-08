@@ -10,7 +10,11 @@
 
 import { create } from 'zustand';
 import type { LeagueResult } from '~/features/league/models';
-import { getSessionSnapshot, isSessionCurrent, type SessionSnapshot } from '~/features/auth/stores/authStore';
+import {
+  getSessionSnapshot,
+  isSessionCurrent,
+  type SessionSnapshot,
+} from '~/features/auth/stores/authStore';
 
 /**
  * 리그 결과 확인 상태
@@ -84,7 +88,12 @@ export const useLeagueCheckStore = create<LeagueCheckState>((set, get) => ({
    * 체크 완료 및 결과 설정
    */
   setChecked: (result, operation) => {
-    if (get().checkOperation !== operation || get().checkStatus !== 'checking' || !isSessionCurrent(operation)) return;
+    if (
+      get().checkOperation !== operation ||
+      get().checkStatus !== 'checking' ||
+      !isSessionCurrent(operation)
+    )
+      return;
     console.log('🏆 [LeagueCheckStore] setChecked:', result ? result.resultStatus : 'null');
     set({
       checkStatus: 'checked',

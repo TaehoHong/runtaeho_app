@@ -13,8 +13,13 @@ import { AppStateProvider } from '~/providers/AppStateProvider';
 import { UpdateProvider } from '~/features/updates';
 import { ForceUpdateProvider } from '~/features/forceUpdate';
 import { GlobalUnityHost } from '~/features/unity/components/GlobalUnityHost';
-import { initializeSentry, isSentryEnabled, registerSentryNavigationContainer, Sentry } from '~/config/sentry';
-import { ErrorBoundary } from '~/shared/components/ErrorBoundary';
+import {
+  initializeSentry,
+  isSentryEnabled,
+  registerSentryNavigationContainer,
+  Sentry,
+} from '~/config/sentry';
+import { ErrorBoundary } from '~/providers/ErrorBoundary';
 import { GREY } from '~/shared/styles';
 import { useShareEntryTransitionStore } from '~/features/share/stores/shareEntryTransitionStore';
 import { useUnityStore } from '~/stores/unity/unityStore';
@@ -36,162 +41,170 @@ const navigationTheme = {
 function RootLayout() {
   const navigationRef = useNavigationContainerRef();
   const exitSnapshot = useUnityStore((state) => state.exitSnapshot);
-  useEffect(() => () => {
-    if (exitSnapshot?.uri) releaseTransitionSnapshot(exitSnapshot.uri);
-  }, [exitSnapshot]);
+  useEffect(
+    () => () => {
+      if (exitSnapshot?.uri) releaseTransitionSnapshot(exitSnapshot.uri);
+    },
+    [exitSnapshot],
+  );
   useEffect(() => {
     registerSentryNavigationContainer(navigationRef);
   }, [navigationRef]);
 
   // 권한 요청은 AuthProvider에서 로그인 후 한 번만 실행 (중복 제거)
   const isShareEntryTransitionActive = useShareEntryTransitionStore(
-    (state) => state.isEntryTransitionActive
+    (state) => state.isEntryTransitionActive,
   );
 
   return (
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <LanguageProvider>
-        <ForceUpdateProvider
-          checkOnLaunch={true}
-          checkOnForeground={true}
-        >
-          <AuthProvider>
-            <NotificationProvider />
-            <AdsProvider>
-            <AppStateProvider>
-              <UpdateProvider
-                checkOnLaunch={false}
-                checkOnForeground={true}
-                showBanner={false}
-                autoDownload={false}
-              >
-                <ThemeProvider value={navigationTheme}>
-                <View style={{ flex: 1, backgroundColor: GREY.WHITE }}>
-                  <GlobalUnityHost />
-                  <Stack screenListeners={({ navigation }) => ({
-                    transitionEnd: (event) => {
-                      const state = navigation.getState();
-                      const exit = useUnityStore.getState().pendingViewportExit;
-                      const snapshot = useUnityStore.getState().exitSnapshot;
-                      if (
-                        !event.data.closing
-                        && event.target === state.routes[state.index]?.key
-                      ) {
-                        if (exit) useUnityStore.getState().completeViewportExit(exit.routeKey);
-                        if (snapshot && snapshot.sourceRootRouteKey !== event.target) {
-                          snapshot.onDestinationReady();
-                        }
-                      }
-                    },
-                  })}>
-                    <Stack.Screen
-                      name="index"
-                      options={{
-                        headerShown: false,
-                      }}
-                    />
-                    <Stack.Screen
-                      name="(tabs)"
-                      options={{
-                        headerShown: false,
-                        // Android replace uses the incoming screen's animation.
-                        animation: Platform.OS === 'android' ? 'none' : undefined,
-                        contentStyle: { backgroundColor: 'transparent' },
-                      }}
-                    />
-                    <Stack.Screen
-                      name="auth/login"
-                      options={{
-                        headerShown: false,
-                        animation: 'none'
-                      }}
-                    />
-                    <Stack.Screen
-                      name="shoes/add-shoe"
-                      options={{
-                        headerShown: false,
-                        presentation: 'modal'
-                      }}
-                    />
-                    <Stack.Screen
-                      name="user"
-                      listeners={({ route }) => ({
-                        beforeRemove: () => useUnityStore.getState().beginViewportExit('avatar', route.key),
-                      })}
-                      options={{
-                        headerShown: false,
-                        animation: 'none',
-                        contentStyle: { backgroundColor: 'transparent' },
-                      }}
-                    />
-                    <Stack.Screen
-                      name="league"
-                      options={{
-                        headerShown: false,
-                        // The parent stack can also dismiss the league navigator.
-                        gestureEnabled: false,
-                        contentStyle: { backgroundColor: 'transparent' },
-                      }}
-                    />
-                    <Stack.Screen
-                      name="share"
-                      listeners={({ route }) => ({
-                        beforeRemove: () => useUnityStore.getState().beginViewportExit('share', route.key),
-                      })}
-                      options={{
-                        headerShown: false,
-                        animation: 'none',
-                        contentStyle: { backgroundColor: 'transparent' },
-                      }}
-                    />
-                    <Stack.Screen
-                      name="running-record-detail"
-                      options={{
-                        headerShown: false,
-                        animation: 'none',
-                      }}
-                    />
-                  </Stack>
-                  {isShareEntryTransitionActive && (
-                    <View
-                      pointerEvents="none"
-                      style={styles.shareEntryTransitionCover}
-                      testID="share-entry-transition-cover"
-                    />
-                  )}
-                  {exitSnapshot && (
-                    <View
-                      style={[
-                        styles.shareEntryTransitionCover,
-                        exitSnapshot.uri && styles.snapshotLoadingCover,
-                      ]}
-                      testID="unity-exit-transition-cover"
-                      onLayout={!exitSnapshot.uri ? exitSnapshot.onReady : undefined}
-                    >
-                      {exitSnapshot.uri && (
-                        <Image
-                          source={{ uri: exitSnapshot.uri }}
-                          style={StyleSheet.absoluteFill}
-                          resizeMode="stretch"
-                          fadeDuration={0}
-                          onLoad={exitSnapshot.onReady}
-                          onError={() => {
-                            if (useUnityStore.getState().exitSnapshot !== exitSnapshot) return;
-                            useUnityStore.getState().setExitSnapshot({ ...exitSnapshot, uri: null });
-                            requestAnimationFrame(exitSnapshot.onReady);
-                          }}
-                        />
-                      )}
-                    </View>
-                  )}
-                </View>
-                </ThemeProvider>
-              </UpdateProvider>
-            </AppStateProvider>
-            </AdsProvider>
-          </AuthProvider>
-        </ForceUpdateProvider>
+          <ForceUpdateProvider checkOnLaunch={true} checkOnForeground={true}>
+            <AuthProvider>
+              <NotificationProvider />
+              <AdsProvider>
+                <AppStateProvider>
+                  <UpdateProvider
+                    checkOnLaunch={false}
+                    checkOnForeground={true}
+                    showBanner={false}
+                    autoDownload={false}
+                  >
+                    <ThemeProvider value={navigationTheme}>
+                      <View style={{ flex: 1, backgroundColor: GREY.WHITE }}>
+                        <GlobalUnityHost />
+                        <Stack
+                          screenListeners={({ navigation }) => ({
+                            transitionEnd: (event) => {
+                              const state = navigation.getState();
+                              const exit = useUnityStore.getState().pendingViewportExit;
+                              const snapshot = useUnityStore.getState().exitSnapshot;
+                              if (
+                                !event.data.closing &&
+                                event.target === state.routes[state.index]?.key
+                              ) {
+                                if (exit)
+                                  useUnityStore.getState().completeViewportExit(exit.routeKey);
+                                if (snapshot && snapshot.sourceRootRouteKey !== event.target) {
+                                  snapshot.onDestinationReady();
+                                }
+                              }
+                            },
+                          })}
+                        >
+                          <Stack.Screen
+                            name="index"
+                            options={{
+                              headerShown: false,
+                            }}
+                          />
+                          <Stack.Screen
+                            name="(tabs)"
+                            options={{
+                              headerShown: false,
+                              // Android replace uses the incoming screen's animation.
+                              animation: Platform.OS === 'android' ? 'none' : undefined,
+                              contentStyle: { backgroundColor: 'transparent' },
+                            }}
+                          />
+                          <Stack.Screen
+                            name="auth/login"
+                            options={{
+                              headerShown: false,
+                              animation: 'none',
+                            }}
+                          />
+                          <Stack.Screen
+                            name="shoes/add-shoe"
+                            options={{
+                              headerShown: false,
+                              presentation: 'modal',
+                            }}
+                          />
+                          <Stack.Screen
+                            name="user"
+                            listeners={({ route }) => ({
+                              beforeRemove: () =>
+                                useUnityStore.getState().beginViewportExit('avatar', route.key),
+                            })}
+                            options={{
+                              headerShown: false,
+                              animation: 'none',
+                              contentStyle: { backgroundColor: 'transparent' },
+                            }}
+                          />
+                          <Stack.Screen
+                            name="league"
+                            options={{
+                              headerShown: false,
+                              // The parent stack can also dismiss the league navigator.
+                              gestureEnabled: false,
+                              contentStyle: { backgroundColor: 'transparent' },
+                            }}
+                          />
+                          <Stack.Screen
+                            name="share"
+                            listeners={({ route }) => ({
+                              beforeRemove: () =>
+                                useUnityStore.getState().beginViewportExit('share', route.key),
+                            })}
+                            options={{
+                              headerShown: false,
+                              animation: 'none',
+                              contentStyle: { backgroundColor: 'transparent' },
+                            }}
+                          />
+                          <Stack.Screen
+                            name="running-record-detail"
+                            options={{
+                              headerShown: false,
+                              animation: 'none',
+                            }}
+                          />
+                        </Stack>
+                        {isShareEntryTransitionActive && (
+                          <View
+                            pointerEvents="none"
+                            style={styles.shareEntryTransitionCover}
+                            testID="share-entry-transition-cover"
+                          />
+                        )}
+                        {exitSnapshot && (
+                          <View
+                            style={[
+                              styles.shareEntryTransitionCover,
+                              exitSnapshot.uri && styles.snapshotLoadingCover,
+                            ]}
+                            testID="unity-exit-transition-cover"
+                            onLayout={!exitSnapshot.uri ? exitSnapshot.onReady : undefined}
+                          >
+                            {exitSnapshot.uri && (
+                              <Image
+                                source={{ uri: exitSnapshot.uri }}
+                                style={StyleSheet.absoluteFill}
+                                resizeMode="stretch"
+                                fadeDuration={0}
+                                onLoad={exitSnapshot.onReady}
+                                onError={() => {
+                                  if (useUnityStore.getState().exitSnapshot !== exitSnapshot)
+                                    return;
+                                  useUnityStore
+                                    .getState()
+                                    .setExitSnapshot({ ...exitSnapshot, uri: null });
+                                  requestAnimationFrame(exitSnapshot.onReady);
+                                }}
+                              />
+                            )}
+                          </View>
+                        )}
+                      </View>
+                    </ThemeProvider>
+                  </UpdateProvider>
+                </AppStateProvider>
+              </AdsProvider>
+            </AuthProvider>
+          </ForceUpdateProvider>
         </LanguageProvider>
       </QueryClientProvider>
     </ErrorBoundary>

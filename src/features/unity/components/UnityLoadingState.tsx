@@ -52,7 +52,7 @@ export const UnityLoadingState: React.FC<UnityLoadingStateProps> = ({
   // 실제로 placeholder를 숨길 준비가 되었는지 (minDisplayTime 경과 + isLoading false)
   const [showPlaceholder, setShowPlaceholder] = useState(isLoading);
   const [loadingStartTime, setLoadingStartTime] = useState<number | null>(
-    isLoading ? Date.now() : null
+    isLoading ? Date.now() : null,
   );
 
   // Animated values for smooth transitions
@@ -98,7 +98,7 @@ export const UnityLoadingState: React.FC<UnityLoadingStateProps> = ({
           if (finished) {
             scheduleOnRN(setShowPlaceholder, false);
           }
-        }
+        },
       );
     };
 
@@ -127,7 +127,14 @@ export const UnityLoadingState: React.FC<UnityLoadingStateProps> = ({
         transitionTimerRef.current = null;
       }
     };
-  }, [isLoading, loadingStartTime, minDisplayTime, fadeDuration, placeholderOpacity, contentOpacity]);
+  }, [
+    isLoading,
+    loadingStartTime,
+    minDisplayTime,
+    fadeDuration,
+    placeholderOpacity,
+    contentOpacity,
+  ]);
 
   // 언마운트 시 타이머 정리
   useEffect(() => {

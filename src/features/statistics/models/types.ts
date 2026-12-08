@@ -27,10 +27,10 @@ export enum PeriodDirection {
  * 백엔드 API Response의 chartData 배열 항목
  */
 export interface RunningChartDto {
-  datetime: string;      // 날짜 문자열 (예: "2024-01-01")
-  paceSec: number;       // 페이스 (초/미터)
-  distance: number;      // 거리 (미터)
-  durationSec: number;   // 시간 (초)
+  datetime: string; // 날짜 문자열 (예: "2024-01-01")
+  paceSec: number; // 페이스 (초/미터)
+  distance: number; // 거리 (미터)
+  durationSec: number; // 시간 (초)
 }
 
 /**
@@ -39,12 +39,12 @@ export interface RunningChartDto {
  */
 export interface StatisticsSummary {
   statisticType: Period;
-  chartData: RunningChartDto[];  // 백엔드에서 제공하는 차트 데이터
+  chartData: RunningChartDto[]; // 백엔드에서 제공하는 차트 데이터
   runningCount: number;
-  totalDistance: number;         // 미터 단위
-  totalDurationSec: number;      // 초 단위
-  averageDistance: number;       // 미터 단위
-  averagePaceSec: number;        // 초/미터 단위
+  totalDistance: number; // 미터 단위
+  totalDurationSec: number; // 초 단위
+  averageDistance: number; // 미터 단위
+  averagePaceSec: number; // 초/미터 단위
 }
 
 /**
@@ -64,12 +64,12 @@ export interface ExtendedStatisticsSummary extends StatisticsSummary {
  * 차트 데이터 포인트 (UI용, 백엔드 응답에 추가 필드 포함)
  */
 export interface ChartDataPoint {
-  datetime: string;      // 백엔드와 일치 (date -> datetime)
-  distance: number;      // 미터 단위
-  durationSec: number;   // 백엔드와 일치 (duration -> durationSec), 초 단위
-  paceSec: number;       // 백엔드와 일치 (pace -> paceSec), 초/미터 단위
-  speed: number;         // km/h (로컬 계산)
-  calories: number;      // 칼로리 (로컬 계산)
+  datetime: string; // 백엔드와 일치 (date -> datetime)
+  distance: number; // 미터 단위
+  durationSec: number; // 백엔드와 일치 (duration -> durationSec), 초 단위
+  paceSec: number; // 백엔드와 일치 (pace -> paceSec), 초/미터 단위
+  speed: number; // km/h (로컬 계산)
+  calories: number; // 칼로리 (로컬 계산)
 }
 
 /**

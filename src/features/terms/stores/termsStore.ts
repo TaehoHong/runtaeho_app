@@ -1,119 +1,110 @@
-import { t } from '~/i18n';
-/**
- * 약관 동의 Zustand Store
- */
-
 import { create } from 'zustand';
-import type {
-  TermsResponse,
-  TermItem,
-  AgreementState,
-} from '../models/types';
-import { TermType } from '../models/types';
-import { termsApiService } from '../services';
+import { useAuthStore } from '~/features/auth/stores/authStore';
+import { readAssignedTerms } from '../models/termDocuments';
+import type { AssignedTerms, TermsAgreementRequests } from '../models/types';
+import { termsApiService } from '../api/termsApi';
 
 interface TermsState {
-  // State
-  termsData: TermsResponse | null;  // 약관 리스트 데이터
+  termsData: AssignedTerms | null;
+  agreedIds: ReadonlySet<number>;
   isLoading: boolean;
-  error: string | null;
-
-  // 약관 동의 상태
-  agreements: AgreementState;
-
-  // Actions
+  error: 'load' | 'unavailable' | null;
+  hasSavedAgreement: boolean;
   fetchTermsContent: () => Promise<void>;
-  setAgreement: (type: TermType, value: boolean) => void;
-  setAllAgreements: (value: boolean) => void;
-  resetAgreements: () => void;
-  canProceed: () => boolean;
+  setAgreement: (documents: AssignedTerms, termId: number, value: boolean) => void;
+  setAllAgreements: (documents: AssignedTerms, value: boolean) => void;
+  getAgreementRequest: (documents: AssignedTerms | null) => TermsAgreementRequests | null;
+  markAgreementSaved: (documents: AssignedTerms, request: TermsAgreementRequests) => void;
+  markUnavailable: (documents: AssignedTerms) => void;
   reset: () => void;
-
-  // Helper: 특정 타입의 약관 아이템 가져오기
-  getTermByType: (type: TermType) => TermItem | undefined;
 }
 
-const initialAgreements: AgreementState = {
-  terms: false,
-  privacy: false,
-  location: false,
-};
-
-export const useTermsStore = create<TermsState>((set, get) => ({
-  // State
+const initialState = {
   termsData: null,
+  agreedIds: new Set<number>(),
   isLoading: false,
   error: null,
-  agreements: initialAgreements,
+  hasSavedAgreement: false,
+};
 
-  // 약관 내용 조회
-  fetchTermsContent: async () => {
-    set({ isLoading: true, error: null });
-    try {
-      const response = await termsApiService.getAllTerms();
+export const useTermsStore = create<TermsState>((set, get) => {
+  let requestId = 0;
+  return {
+    ...initialState,
+
+    fetchTermsContent: async () => {
+      const id = ++requestId;
+      set({ ...initialState, isLoading: true });
+      try {
+        const termsData = readAssignedTerms(await termsApiService.getAssignedTerms());
+        if (id !== requestId) return;
+        if (!termsData) {
+          set({ isLoading: false, error: 'load' });
+          return;
+        }
+        set({
+          termsData,
+          agreedIds: new Set(termsData.terms.filter((term) => term.isAgreed).map(({ id }) => id)),
+          isLoading: false,
+        });
+      } catch {
+        if (id === requestId) set({ isLoading: false, error: 'load' });
+      }
+    },
+
+    setAgreement: (documents, termId, value) => {
+      const { termsData, agreedIds, hasSavedAgreement } = get();
+      const term = documents.terms.find(({ id }) => id === termId);
+      if (termsData !== documents || hasSavedAgreement || !term || term.isAgreed) return;
+      const nextIds = new Set(agreedIds);
+      if (value) nextIds.add(termId);
+      else nextIds.delete(termId);
+      set({ agreedIds: nextIds });
+    },
+
+    setAllAgreements: (documents, value) => {
+      const { termsData, hasSavedAgreement } = get();
+      if (termsData !== documents || hasSavedAgreement) return;
       set({
-        termsData: response,
-        isLoading: false,
+        agreedIds: new Set(
+          documents.terms.filter((term) => value || term.isAgreed).map(({ id }) => id),
+        ),
       });
-    } catch (error: any) {
-      console.error('[Terms] content request failed');
+    },
+
+    getAgreementRequest: (documents) => {
+      const { termsData, agreedIds } = get();
+      if (!documents || termsData !== documents) return null;
+      if (documents.terms.some(({ id, isRequired }) => isRequired && !agreedIds.has(id))) {
+        return null;
+      }
+      return {
+        snapshot: documents.snapshot,
+        requests: documents.terms.map(({ id }) => ({ termId: id, isAgreed: agreedIds.has(id) })),
+      };
+    },
+
+    markAgreementSaved: (documents, request) => {
+      if (get().termsData !== documents) return;
       set({
-        error: error.message || t("약관 내용을 불러오는데 실패했습니다."),
-        isLoading: false,
+        hasSavedAgreement: true,
+        agreedIds: new Set(
+          request.requests.filter((item) => item.isAgreed).map(({ termId }) => termId),
+        ),
       });
-    }
-  },
+    },
 
-  // 개별 약관 동의 설정
-  setAgreement: (type: TermType, value: boolean) => {
-    // TermType을 AgreementState 키로 매핑
-    const agreementKey = type === TermType.SERVICE ? 'terms'
-      : type === TermType.PRIVATE ? 'privacy'
-      : 'location';
+    markUnavailable: (documents) => {
+      if (get().termsData === documents) set({ ...initialState, error: 'unavailable' });
+    },
 
-    set((state) => ({
-      agreements: {
-        ...state.agreements,
-        [agreementKey]: value,
-      },
-    }));
-  },
+    reset: () => {
+      requestId += 1;
+      set(initialState);
+    },
+  };
+});
 
-  // 전체 약관 동의/해제
-  setAllAgreements: (value: boolean) => {
-    set({
-      agreements: {
-        terms: value,
-        privacy: value,
-        location: value,
-      },
-    });
-  },
-
-  // 약관 동의 상태 초기화
-  resetAgreements: () => {
-    set({ agreements: initialAgreements });
-  },
-
-  // 필수 약관 모두 동의 여부 확인
-  canProceed: () => {
-    const { agreements } = get();
-    return agreements.terms && agreements.privacy && agreements.location;
-  },
-
-  // 전체 상태 초기화
-  reset: () => {
-    set({
-      termsData: null,
-      isLoading: false,
-      error: null,
-      agreements: initialAgreements,
-    });
-  },
-
-  // 특정 타입의 약관 아이템 가져오기
-  getTermByType: (type: TermType) => {
-    const { termsData } = get();
-    return termsData?.terms.find(term => term.type === type);
-  },
-}));
+useAuthStore.subscribe((state, previous) => {
+  if (state.sessionGeneration !== previous.sessionGeneration) useTermsStore.getState().reset();
+});

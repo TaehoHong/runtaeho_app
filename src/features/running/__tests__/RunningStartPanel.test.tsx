@@ -25,7 +25,7 @@ jest.mock('~/features/running/contexts/RunningContext', () => ({
   }),
 }));
 
-jest.mock('~/features/permissions/views/PermissionRequestModal', () => ({
+jest.mock('~/features/permissions/components/PermissionRequestModal', () => ({
   PermissionRequestModal: ({ visible }: { visible: boolean }) => {
     const React = require('react');
     const { Text } = require('react-native');

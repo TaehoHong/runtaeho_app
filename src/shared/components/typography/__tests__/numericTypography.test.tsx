@@ -1,9 +1,9 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react-native';
 import { Platform, StyleSheet, Text } from 'react-native';
-import { AvatarHeader } from '~/features/avatar/views/components/AvatarHeader';
+import { AvatarHeader } from '~/features/avatar/screens/avatar/AvatarHeader';
 import { PointInfoBar } from '~/features/running/screens/runningFinished/PointInfoBar';
-import { StatisticsSummaryCard } from '~/features/statistics/views/components/StatisticsSummaryCard';
+import { StatisticsSummaryCard } from '~/features/statistics/screens/statistics/components/StatisticsSummaryCard';
 import { getNumberFontStyle } from '../fontUtils';
 
 jest.mock('~/shared/components/ui', () => ({ Icon: () => null }));

@@ -1,14 +1,14 @@
 import {
   SPUM_RUNTIME_ATLAS_MANIFEST,
   SPUM_RUNTIME_MANIFEST,
-} from '../generated';
+} from '../generated/spumRuntimeManifests';
 import { JsCharacterRuntime } from './JsCharacterRuntime';
 
 let generatedJsSkiaRuntime: JsCharacterRuntime | null = null;
 let generatedJsSkiaCaptureProvider: (() => Promise<string>) | undefined;
 
 export const setGeneratedJsSkiaCaptureProvider = (
-  captureProvider: (() => Promise<string>) | undefined
+  captureProvider: (() => Promise<string>) | undefined,
 ): void => {
   generatedJsSkiaCaptureProvider = captureProvider;
 };

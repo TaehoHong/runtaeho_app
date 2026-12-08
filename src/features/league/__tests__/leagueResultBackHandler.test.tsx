@@ -21,8 +21,8 @@ jest.mock('expo-router/stack', () => ({
   ),
 }));
 jest.mock('~/features/league/models/parseLeagueResult', () => ({ parseLeagueResult: () => ({ resultStatus: 'MAINTAINED' }) }));
-jest.mock('~/features/league/views/LeagueResultView', () => ({ LeagueResultView: () => null }));
-jest.mock('~/features/league/views/LeagueResultDetailView', () => ({ LeagueResultDetailView: () => null }));
+jest.mock('~/features/league/screens/LeagueResultScreen', () => ({ LeagueResultScreen: () => null }));
+jest.mock('~/features/league/screens/leagueResultDetail/LeagueResultDetailScreen', () => ({ LeagueResultDetailScreen: () => null }));
 
 beforeEach(() => {
   mockFocused = true;

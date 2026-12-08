@@ -9,14 +9,14 @@ const isNullableString = (value: unknown): value is string | null =>
   value === null || typeof value === 'string';
 
 const isParticipant = (value: unknown): value is LeagueParticipant =>
-  isObject(value)
-  && isNumber(value.id)
-  && isNumber(value.rank)
-  && isNumber(value.distance)
-  && isNullableString(value.nickname)
-  && isNullableString(value.profileImageUrl)
-  && typeof value.isMe === 'boolean'
-  && typeof value.isBot === 'boolean';
+  isObject(value) &&
+  isNumber(value.id) &&
+  isNumber(value.rank) &&
+  isNumber(value.distance) &&
+  isNullableString(value.nickname) &&
+  isNullableString(value.profileImageUrl) &&
+  typeof value.isMe === 'boolean' &&
+  typeof value.isBot === 'boolean';
 
 /** Validates the decoded route parameter against the current server DTO. */
 export const parseLeagueResult = (parameter: unknown): LeagueResult | null => {
@@ -27,16 +27,19 @@ export const parseLeagueResult = (parameter: unknown): LeagueResult | null => {
   } catch {
     return null;
   }
-  if (!isObject(value)
-    || !Object.values(LeagueTierType).includes(value.previousTier as LeagueTierType)
-    || !Object.values(LeagueTierType).includes(value.currentTier as LeagueTierType)
-    || !Object.values(LeagueResultStatus).includes(value.resultStatus as LeagueResultStatus)
-    || !isNumber(value.finalRank)
-    || !isNumber(value.totalParticipants)
-    || !isNumber(value.totalDistance)
-    || !(value.rewardPoints === null || isNumber(value.rewardPoints))
-    || !Array.isArray(value.participants)
-    || !value.participants.every(isParticipant)) return null;
+  if (
+    !isObject(value) ||
+    !Object.values(LeagueTierType).includes(value.previousTier as LeagueTierType) ||
+    !Object.values(LeagueTierType).includes(value.currentTier as LeagueTierType) ||
+    !Object.values(LeagueResultStatus).includes(value.resultStatus as LeagueResultStatus) ||
+    !isNumber(value.finalRank) ||
+    !isNumber(value.totalParticipants) ||
+    !isNumber(value.totalDistance) ||
+    !(value.rewardPoints === null || isNumber(value.rewardPoints)) ||
+    !Array.isArray(value.participants) ||
+    !value.participants.every(isParticipant)
+  )
+    return null;
 
   return value as unknown as LeagueResult;
 };

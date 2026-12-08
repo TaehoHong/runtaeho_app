@@ -1,5 +1,5 @@
 import { buildKilometerSplits } from '~/features/running/models/kilometerSplits';
-import type { RunningRecordItemResponse } from '~/features/running/services/runningService';
+import type { RunningRecordItemResponse } from '~/features/running/api/runningApi';
 
 const buildItem = (
   overrides: Partial<RunningRecordItemResponse>

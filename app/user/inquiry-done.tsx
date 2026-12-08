@@ -1,5 +1,5 @@
-import { DoneView } from '~/features/support';
+import { InquiryDoneScreen } from '~/features/support';
 
-export default function InquiryDoneScreen() {
-  return <DoneView />;
+export default function InquiryDoneRoute() {
+  return <InquiryDoneScreen />;
 }

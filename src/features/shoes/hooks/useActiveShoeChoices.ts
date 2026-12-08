@@ -1,5 +1,5 @@
 import { findMainShoe, type Shoe } from '../models/Shoe';
-import { useGetAllShoes } from '../services/shoeQueries';
+import { useGetAllShoes } from '../queries/shoeQueries';
 
 const EMPTY_SHOES: Shoe[] = [];
 

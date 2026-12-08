@@ -2,8 +2,8 @@
  * 오픈소스 라이선스 페이지
  */
 
-import { LicensesView } from '~/features/settings/views';
+import { LicensesScreen } from '~/features/settings/screens';
 
 export default function LicensesPage() {
-  return <LicensesView />;
+  return <LicensesScreen />;
 }

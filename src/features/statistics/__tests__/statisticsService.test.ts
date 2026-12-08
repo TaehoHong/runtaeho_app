@@ -1,4 +1,4 @@
-import { statisticsService } from '../services/statisticsService';
+import { statisticsService } from '../api/statisticsApi';
 import { apiClient } from '~/services/api/client';
 import { Period } from '../models';
 

@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react-native';
-import { useRunningLifecycle } from '../viewmodels/hooks/useRunningLifecycle';
-import { DEFAULT_RUNNING_STATS, type UseRunningLifecycleProps } from '../viewmodels/hooks/types';
+import { useRunningLifecycle } from '../hooks/tracking/useRunningLifecycle';
+import { DEFAULT_RUNNING_STATS } from '../models/RunningStats';
+import type { UseRunningLifecycleProps } from '../hooks/tracking/types';
 import { pedometerService } from '../services/sensors/PedometerService';
 import { resetAllStores } from '~/test-utils/resetState';
 import { RunningState, useAppStore } from '~/stores/app/appStore';
@@ -21,7 +22,7 @@ jest.mock('expo-sensors', () => ({
 jest.mock('~/services/PermissionManager', () => ({
   permissionManager: { checkRequiredPermissions: async () => ({ canStartRunning: true }) },
 }));
-jest.mock('../services/runningQueries', () => ({
+jest.mock('../queries/runningQueries', () => ({
   useStartRunning: () => ({ mutateAsync: async () => ({ id: 71, startTimestamp: 0 }) }),
   useEndRunning: () => ({ mutateAsync: (...args: unknown[]) => mockEndRunning(...args) }),
   useUpdateRunningRecord: () => ({ mutateAsync: jest.fn() }),
@@ -37,7 +38,7 @@ jest.mock('../services/OfflineStorageService', () => ({
 jest.mock('../services/BackgroundTaskService', () => ({
   backgroundTaskService: { clearBackgroundData: jest.fn() },
 }));
-jest.mock('~/features/league/services/leagueService', () => ({
+jest.mock('~/features/league/api/leagueApi', () => ({
   leagueService: { getCurrentLeague: async () => null },
 }));
 

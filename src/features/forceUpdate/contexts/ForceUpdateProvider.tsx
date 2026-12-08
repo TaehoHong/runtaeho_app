@@ -1,6 +1,6 @@
 import React, { ReactNode, createContext, useContext, useMemo } from 'react';
 import { useForceUpdateCheck } from '../hooks/useForceUpdateCheck';
-import { ForceUpdateModal } from '../views/components/ForceUpdateModal';
+import { ForceUpdateModal } from '../components/ForceUpdateModal';
 import { ForceUpdateStatus } from '../models/ForceUpdateState';
 import { useAppStore, RunningState } from '~/stores/app/appStore';
 
@@ -64,16 +64,17 @@ export function ForceUpdateProvider({
       message,
       checkForUpdate,
     }),
-    [isUpdateRequired, isChecking, isError, minimumVersion, message, checkForUpdate]
+    [isUpdateRequired, isChecking, isError, minimumVersion, message, checkForUpdate],
   );
 
   const isRunning = useAppStore((state) => state.runningState !== RunningState.Stopped);
 
   // 포그라운드 복귀 체크는 조용히 실행하고, 결과가 필요할 때만 모달을 표시한다.
-  const showModal = !(checkSource === 'foreground' && isRunning) && (
-    (status === ForceUpdateStatus.CHECKING && checkSource !== 'foreground') ||
-    status === ForceUpdateStatus.UPDATE_REQUIRED ||
-    status === ForceUpdateStatus.ERROR);
+  const showModal =
+    !(checkSource === 'foreground' && isRunning) &&
+    ((status === ForceUpdateStatus.CHECKING && checkSource !== 'foreground') ||
+      status === ForceUpdateStatus.UPDATE_REQUIRED ||
+      status === ForceUpdateStatus.ERROR);
 
   const handleRetry = () => {
     checkForUpdate(true); // force 체크

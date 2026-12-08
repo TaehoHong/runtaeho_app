@@ -5,20 +5,15 @@
  * Swift Unity 관련 파일들을 React Native로 마이그레이션
  */
 
-
 // Unity Bridge Integration (Zustand + Service Pattern)
 // Note: UnityBridgeContext는 사용하지 않고 Zustand + UnityBridgeService 패턴 사용
 export { unityService } from '~/features/unity/services/UnityService';
 
 // Unity Store (Zustand)
-export {
-  useUnityStore,
-  selectIsFullyReady,
-  selectCanSendMessage,
-} from '~/stores/unity/unityStore';
+export { useUnityStore, selectIsFullyReady, selectCanSendMessage } from '~/stores/unity/unityStore';
 
 // Unity ViewModel (비즈니스 로직)
-export { useUnityViewModel } from '~/features/unity/viewmodels/UnityViewModel';
+export { useUnityViewModel } from '~/features/unity/hooks/useUnityViewModel';
 
 // ★ Unity Hooks (통합 상태 관리)
 export { useUnityReadiness, useUnityBootstrap, useUnitySessionController } from './hooks';

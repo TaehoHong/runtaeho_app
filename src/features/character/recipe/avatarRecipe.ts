@@ -8,7 +8,7 @@
  * 캐릭터 서피스가 같은 식을 쓰므로 transform만 적용하면 위치가 일치한다.
  */
 
-import type { JsCharacterRuntime } from '../runtime';
+import type { JsCharacterRuntime } from '../runtime/JsCharacterRuntime';
 
 export interface AvatarRecipeTransform {
   x: number;
@@ -77,7 +77,7 @@ export const applyAvatarRecipeTransform = async (
     JsCharacterRuntime,
     'setCharacterPosition' | 'setCharacterScale' | 'setCharacterRotation'
   >,
-  recipe: AvatarRecipe
+  recipe: AvatarRecipe,
 ): Promise<void> => {
   await runtime.setCharacterPosition(recipe.transform.x, recipe.transform.y);
   await runtime.setCharacterScale(recipe.transform.scale);

@@ -6,7 +6,7 @@
 
 import { create } from 'zustand';
 import type { SessionSnapshot } from '~/features/auth/stores/authStore';
-  
+
 /**
  * ViewState Enum
  */

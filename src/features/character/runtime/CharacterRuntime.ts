@@ -29,19 +29,19 @@ export interface CharacterRuntime {
   onAvatarReady(callback: () => void): () => void;
   resetGameObjectReady(): Promise<void>;
   waitForReady(
-    options?: CharacterRuntimeWaitForReadyOptions
+    options?: CharacterRuntimeWaitForReadyOptions,
   ): Promise<{ ready: boolean; timedOut: boolean }>;
   runWhenReady(
     task: () => void | Promise<void>,
-    options?: CharacterRuntimeRunWhenReadyOptions
+    options?: CharacterRuntimeRunWhenReadyOptions,
   ): Promise<boolean>;
   syncAvatar(
     items: Item[],
     hairColor?: string,
-    options?: CharacterRuntimeSyncAvatarOptions
+    options?: CharacterRuntimeSyncAvatarOptions,
   ): Promise<'applied' | 'empty' | 'failed'>;
   recoverConnection(
-    options?: CharacterRuntimeRecoverConnectionOptions
+    options?: CharacterRuntimeRecoverConnectionOptions,
   ): Promise<{ valid: boolean; recovered: boolean; usedForceReset: boolean }>;
   resetReadyAndResync(): Promise<void>;
   initCharacter(items: Item[], hairColor?: string): Promise<void>;

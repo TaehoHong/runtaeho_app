@@ -8,20 +8,12 @@ export type {
 } from './models/ForceUpdateState';
 
 // Constants
-export {
-  STORE_URLS,
-  FORCE_UPDATE_CONFIG,
-  getCurrentPlatform,
-  getStoreUrl,
-} from './constants';
+export { STORE_URLS, FORCE_UPDATE_CONFIG, getCurrentPlatform, getStoreUrl } from './constants';
 
-// Services
-export {
-  getAppVersion,
-  checkVersionFromServer,
-  compareVersions,
-  needsUpdate,
-} from './services/forceUpdateService';
+export { compareVersions, needsUpdate } from './models/versionComparison';
+
+// API
+export { getAppVersion, checkVersionFromServer } from './api/forceUpdateApi';
 
 // Stores
 export { useForceUpdateStore } from './stores/forceUpdateStore';
@@ -30,7 +22,7 @@ export { useForceUpdateStore } from './stores/forceUpdateStore';
 export { useForceUpdateCheck } from './hooks/useForceUpdateCheck';
 
 // Components
-export { ForceUpdateModal } from './views/components/ForceUpdateModal';
+export { ForceUpdateModal } from './components/ForceUpdateModal';
 
 // Provider
 export { ForceUpdateProvider, useForceUpdate } from './contexts/ForceUpdateProvider';

@@ -3,12 +3,7 @@ import type { Item } from '~/features/avatar';
 import { getCharacterRuntime } from '~/features/character/runtime/characterRuntimeAccessor';
 
 export type CharacterBootstrapPhase =
-  | 'idle'
-  | 'waiting-ready'
-  | 'waiting-payload'
-  | 'syncing-avatar'
-  | 'done'
-  | 'error';
+  'idle' | 'waiting-ready' | 'waiting-payload' | 'syncing-avatar' | 'done' | 'error';
 
 export interface CharacterReadyEvent {
   nativeEvent?: {
@@ -51,9 +46,7 @@ const computeAvatarPayloadHash = (payload: InitialCharacterPayload): string | nu
     return null;
   }
 
-  const itemIds = payload.items
-    .map((item) => item.id)
-    .sort((left, right) => left - right);
+  const itemIds = payload.items.map((item) => item.id).sort((left, right) => left - right);
 
   if (itemIds.length === 0 && !payload.hairColor) {
     return null;
@@ -66,7 +59,7 @@ const computeAvatarPayloadHash = (payload: InitialCharacterPayload): string | nu
 };
 
 export const useCharacterBootstrap = (
-  options: UseCharacterBootstrapOptions = {}
+  options: UseCharacterBootstrapOptions = {},
 ): UseCharacterBootstrapResult => {
   const {
     getInitialAvatarPayload = () => null,
@@ -127,42 +120,45 @@ export const useCharacterBootstrap = (
     }
   }, []);
 
-  const waitForRuntimeReady = useCallback((readyRequestId: number) => {
-    setBootstrapPhase((phase) => (phase === 'idle' ? 'waiting-ready' : phase));
+  const waitForRuntimeReady = useCallback(
+    (readyRequestId: number) => {
+      setBootstrapPhase((phase) => (phase === 'idle' ? 'waiting-ready' : phase));
 
-    void getCharacterRuntime()
-      .waitForReady({
-        waitForAvatar,
-        ...(typeof timeout === 'number' ? { timeoutMs: timeout } : {}),
-        forceReadyOnTimeout: true,
-      })
-      .then((result) => {
-        if (readyRequestIdRef.current !== readyRequestId) {
-          return;
-        }
+      void getCharacterRuntime()
+        .waitForReady({
+          waitForAvatar,
+          ...(typeof timeout === 'number' ? { timeoutMs: timeout } : {}),
+          forceReadyOnTimeout: true,
+        })
+        .then((result) => {
+          if (readyRequestIdRef.current !== readyRequestId) {
+            return;
+          }
 
-        if (!result.ready && !result.timedOut) {
+          if (!result.ready && !result.timedOut) {
+            setCanSendMessage(false);
+            setIsReady(false);
+            setIsAvatarApplied(false);
+            setBootstrapPhase('waiting-ready');
+            return;
+          }
+
+          markReady();
+        })
+        .catch((error) => {
+          if (readyRequestIdRef.current !== readyRequestId) {
+            return;
+          }
+
+          console.error('[useCharacterBootstrap] waitForReady failed:', error);
           setCanSendMessage(false);
           setIsReady(false);
           setIsAvatarApplied(false);
-          setBootstrapPhase('waiting-ready');
-          return;
-        }
-
-        markReady();
-      })
-      .catch((error) => {
-        if (readyRequestIdRef.current !== readyRequestId) {
-          return;
-        }
-
-        console.error('[useCharacterBootstrap] waitForReady failed:', error);
-        setCanSendMessage(false);
-        setIsReady(false);
-        setIsAvatarApplied(false);
-        setBootstrapPhase('error');
-      });
-  }, [markReady, timeout, waitForAvatar]);
+          setBootstrapPhase('error');
+        });
+    },
+    [markReady, timeout, waitForAvatar],
+  );
 
   const startCharacterRuntime = useCallback(() => {
     if (startRequestedRef.current) {
@@ -188,19 +184,22 @@ export const useCharacterBootstrap = (
     start();
   }, [startDelay, waitForRuntimeReady]);
 
-  const scheduleRetry = useCallback((requestId: number) => {
-    clearRetrySchedule();
-    retryScheduledRef.current = true;
-    retryTimerRef.current = setTimeout(() => {
-      if (requestIdRef.current !== requestId) {
-        return;
-      }
+  const scheduleRetry = useCallback(
+    (requestId: number) => {
+      clearRetrySchedule();
+      retryScheduledRef.current = true;
+      retryTimerRef.current = setTimeout(() => {
+        if (requestIdRef.current !== requestId) {
+          return;
+        }
 
-      retryScheduledRef.current = false;
-      inFlightRef.current = false;
-      setBootstrapPhase('waiting-ready');
-    }, AVATAR_SYNC_RETRY_DELAY_MS);
-  }, [clearRetrySchedule]);
+        retryScheduledRef.current = false;
+        inFlightRef.current = false;
+        setBootstrapPhase('waiting-ready');
+      }, AVATAR_SYNC_RETRY_DELAY_MS);
+    },
+    [clearRetrySchedule],
+  );
 
   const reset = useCallback(() => {
     requestIdRef.current += 1;
@@ -221,27 +220,30 @@ export const useCharacterBootstrap = (
     setIsCharacterStarted(false);
   }, [clearRetrySchedule, clearStartDelay]);
 
-  const handleCharacterReady = useCallback((event: CharacterReadyEvent) => {
-    const readyRequestId = readyRequestIdRef.current + 1;
-    readyRequestIdRef.current = readyRequestId;
-    waitForRuntimeReady(readyRequestId);
+  const handleCharacterReady = useCallback(
+    (event: CharacterReadyEvent) => {
+      const readyRequestId = readyRequestIdRef.current + 1;
+      readyRequestIdRef.current = readyRequestId;
+      waitForRuntimeReady(readyRequestId);
 
-    if (event.nativeEvent?.type !== 'reattach') {
-      return;
-    }
+      if (event.nativeEvent?.type !== 'reattach') {
+        return;
+      }
 
-    const now = Date.now();
-    if (now - lastReattachReadyAtRef.current < REATTACH_READY_COOLDOWN_MS) {
-      return;
-    }
+      const now = Date.now();
+      if (now - lastReattachReadyAtRef.current < REATTACH_READY_COOLDOWN_MS) {
+        return;
+      }
 
-    lastReattachReadyAtRef.current = now;
-    requestIdRef.current += 1;
-    inFlightRef.current = false;
-    hasSyncedSuccessfullyRef.current = false;
-    setIsInitialAvatarSynced(false);
-    setBootstrapPhase('waiting-ready');
-  }, [waitForRuntimeReady]);
+      lastReattachReadyAtRef.current = now;
+      requestIdRef.current += 1;
+      inFlightRef.current = false;
+      hasSyncedSuccessfullyRef.current = false;
+      setIsInitialAvatarSynced(false);
+      setBootstrapPhase('waiting-ready');
+    },
+    [waitForRuntimeReady],
+  );
 
   useEffect(() => {
     if (autoStart) {
@@ -251,10 +253,10 @@ export const useCharacterBootstrap = (
 
   useEffect(() => {
     if (
-      !canSendMessage
-      || hasSyncedSuccessfullyRef.current
-      || inFlightRef.current
-      || retryScheduledRef.current
+      !canSendMessage ||
+      hasSyncedSuccessfullyRef.current ||
+      inFlightRef.current ||
+      retryScheduledRef.current
     ) {
       return;
     }
@@ -315,13 +317,7 @@ export const useCharacterBootstrap = (
         }
         inFlightRef.current = false;
       });
-  }, [
-    bootstrapPhase,
-    canSendMessage,
-    clearRetrySchedule,
-    getInitialAvatarPayload,
-    scheduleRetry,
-  ]);
+  }, [bootstrapPhase, canSendMessage, clearRetrySchedule, getInitialAvatarPayload, scheduleRetry]);
 
   useEffect(() => {
     return () => {

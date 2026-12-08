@@ -1,5 +1,5 @@
 import { isSessionCurrent, type SessionSnapshot } from '~/features/auth/stores/authStore';
-import { leagueService } from '~/features/league/services/leagueService';
+import { leagueService } from '~/features/league/api/leagueApi';
 import { queryClient, queryKeys } from '~/services/queryClient';
 import { useAppStore } from '~/stores/app/appStore';
 import { SessionSupersededError } from '~/utils/storage/errors';

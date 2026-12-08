@@ -20,10 +20,10 @@ const MAX_CADENCE = 255;
  * Pedometer 데이터
  */
 export interface PedometerData {
-  steps: number;              // 총 걸음 수
-  cadence: number;            // 케이던스 (steps/min)
-  timestamp: number;          // 측정 시간 (Unix timestamp)
-  source: DataSource;         // 데이터 소스
+  steps: number; // 총 걸음 수
+  cadence: number; // 케이던스 (steps/min)
+  timestamp: number; // 측정 시간 (Unix timestamp)
+  source: DataSource; // 데이터 소스
 }
 
 /**
@@ -193,16 +193,13 @@ export class PedometerService {
         const elapsedSec = elapsedMs / 1000;
         const elapsedMin = elapsedMs / 60000;
         const hasEnoughWarmup =
-          elapsedSec >= MIN_CADENCE_MEASUREMENT_SECONDS
-          && this.currentSteps >= MIN_CADENCE_MEASUREMENT_STEPS;
+          elapsedSec >= MIN_CADENCE_MEASUREMENT_SECONDS &&
+          this.currentSteps >= MIN_CADENCE_MEASUREMENT_STEPS;
         const isFreshSignal =
-          this.lastStepTimestamp !== null
-          && now - this.lastStepTimestamp <= CADENCE_STALE_MS;
+          this.lastStepTimestamp !== null && now - this.lastStepTimestamp <= CADENCE_STALE_MS;
 
         if (elapsedMin > 0 && hasEnoughWarmup && isFreshSignal) {
-          this.currentCadence = this.normalizeCadence(
-            Math.round(this.currentSteps / elapsedMin)
-          );
+          this.currentCadence = this.normalizeCadence(Math.round(this.currentSteps / elapsedMin));
           this.lastMeasuredCadence = this.currentCadence;
           this.isCadenceMeasured = true;
         } else {
@@ -218,9 +215,7 @@ export class PedometerService {
           source: DataSource.PHONE_SENSORS,
         };
 
-        console.log(
-          `[PedometerService] Steps: ${data.steps}, Cadence: ${data.cadence} steps/min`
-        );
+        console.log(`[PedometerService] Steps: ${data.steps}, Cadence: ${data.cadence} steps/min`);
 
         this.onUpdate?.(data);
       } catch (error) {
@@ -271,7 +266,7 @@ export class PedometerService {
       this.onUpdate = null;
 
       console.log(
-        `[PedometerService] Tracking stopped. Final steps: ${this.currentSteps}, Final cadence: ${this.currentCadence}`
+        `[PedometerService] Tracking stopped. Final steps: ${this.currentSteps}, Final cadence: ${this.currentCadence}`,
       );
     } catch (error) {
       console.error('[PedometerService] Failed to stop tracking:', error);
@@ -311,9 +306,9 @@ export class PedometerService {
    */
   getCadenceSnapshot(): CadenceSnapshot {
     if (
-      !this.isCadenceMeasured
-      || this.lastStepTimestamp === null
-      || Date.now() - this.lastStepTimestamp > CADENCE_STALE_MS
+      !this.isCadenceMeasured ||
+      this.lastStepTimestamp === null ||
+      Date.now() - this.lastStepTimestamp > CADENCE_STALE_MS
     ) {
       return {
         cadence: 0,

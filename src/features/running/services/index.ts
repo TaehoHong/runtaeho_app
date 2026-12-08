@@ -1,8 +1,8 @@
 /**
  * Running Services 통합 Export
  */
-export * from './runningService';
-export * from './runningQueries';
+export * from '../api/runningApi';
+export * from '../queries/runningQueries';
 export * from './LocationService';
 export * from './BackgroundTaskService';
 export * from './OfflineStorageService';

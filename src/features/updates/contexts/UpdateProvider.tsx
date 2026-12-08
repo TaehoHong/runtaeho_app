@@ -3,7 +3,7 @@ import { View, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useUpdateCheck } from '../hooks/useUpdateCheck';
 import { useUpdateDownload } from '../hooks/useUpdateDownload';
-import { UpdateBanner } from '../views/components/UpdateBanner';
+import { UpdateBanner } from '../components/UpdateBanner';
 import { isUpdatesEnabled } from '../services/updateService';
 
 interface UpdateContextValue {
@@ -79,22 +79,12 @@ function UpdateProviderInner({
   autoDownload,
   topInset,
 }: UpdateProviderInnerProps) {
-  const {
-    hasUpdate,
-    isChecking,
-    checkForUpdate,
-  } = useUpdateCheck({
+  const { hasUpdate, isChecking, checkForUpdate } = useUpdateCheck({
     checkOnLaunch,
     checkOnForeground,
   });
 
-  const {
-    isDownloading,
-    isReady,
-    progress,
-    downloadUpdate,
-    applyUpdate,
-  } = useUpdateDownload();
+  const { isDownloading, isReady, progress, downloadUpdate, applyUpdate } = useUpdateDownload();
 
   // 자동 다운로드가 활성화되어 있고 업데이트가 있으면 자동으로 다운로드
   React.useEffect(() => {
@@ -122,9 +112,7 @@ function UpdateProviderInner({
             <UpdateBanner />
           </View>
         )}
-        <View style={styles.content}>
-          {children}
-        </View>
+        <View style={styles.content}>{children}</View>
       </View>
     </UpdateContext.Provider>
   );

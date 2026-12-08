@@ -1,7 +1,7 @@
 import React from 'react';
 import { act, screen, waitFor } from '@testing-library/react-native';
 import type { EquippedItemsMap, Item } from '~/features/avatar';
-import { AvatarPreview } from '~/features/avatar/views/components/AvatarPreview';
+import { AvatarPreview } from '~/features/avatar/screens/avatar/AvatarPreview';
 import { renderWithProviders } from '~/test-utils/renderWithProviders';
 import type { RenderedUnityViewport, UnityViewport } from '~/stores/unity/unityStore';
 

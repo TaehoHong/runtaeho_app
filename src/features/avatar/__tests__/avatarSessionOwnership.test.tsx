@@ -1,16 +1,29 @@
 import React, { type PropsWithChildren } from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
-import { MutationCache, QueryClient, QueryClientProvider, type InfiniteData } from '@tanstack/react-query';
-import type { InternalAxiosRequestConfig } from 'axios';
+import {
+  MutationCache,
+  QueryClient,
+  QueryClientProvider,
+  type InfiniteData,
+} from '@tanstack/react-query';
+import { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { apiClient } from '~/services/api/client';
-import { useAuthStore } from '~/features/auth/stores/authStore';
+import { getSessionSnapshot, useAuthStore } from '~/features/auth/stores/authStore';
+import { i18n } from '~/i18n';
 import { useUserStore } from '~/stores/user/userStore';
 import { createUser } from '~/features/user/models/User';
 import { SessionSupersededError } from '~/utils/storage/errors';
 import { API_ENDPOINTS } from '~/services/api/config';
 import type { CursorResult } from '~/shared/utils/dto/CursorResult';
-import { useAvatarViewModel } from '../viewmodels/useAvatarViewModel';
-import { avatarQueryKeys, usePurchaseItems } from '../services/avatarQueries';
+import { useAvatarViewModel } from '../hooks/useAvatarViewModel';
+import {
+  avatarQueryKeys,
+  useAvatarCatalogProgress,
+  useAvatarItems,
+  usePurchaseAndEquipItems,
+  usePurchaseItems,
+} from '../queries/avatarQueries';
+import { avatarService } from '../api/avatarApi';
 import type { Item } from '../models';
 import { HAIR_COLORS } from '../models/avatarConstants';
 
@@ -25,30 +38,48 @@ jest.mock('~/services/TokenRefreshInterceptor', () => ({
 }));
 
 const hair: Item = {
-  id: 1, itemType: { id: 1, name: '머리' }, name: 'Owned hair', unityFilePath: 'Hair/1',
-  filePath: '', point: 0, createdAt: '', isOwned: true,
+  id: 1,
+  itemType: { id: 1, name: '머리' },
+  name: 'Owned hair',
+  unityFilePath: 'Hair/1',
+  filePath: '',
+  point: 0,
+  createdAt: '',
+  isOwned: true,
 };
 const paidHair: Item = { ...hair, id: 2, name: 'Paid hair', point: 1000, isOwned: false };
 const nextHair: Item = { ...hair, id: 3, name: 'Next session hair' };
 const catalog = (): InfiniteData<CursorResult<Item>> => ({
-  pages: [{ content: [hair, paidHair], hasNext: false, cursor: 2 }], pageParams: [null],
+  pages: [{ content: [hair, paidHair], hasNext: false, cursor: 2 }],
+  pageParams: [null],
 });
 function deferred<T>() {
   let resolve!: (value: T) => void;
-  const promise = new Promise<T>(complete => { resolve = complete; });
-  return { promise, resolve };
+  let reject!: (error: Error) => void;
+  const promise = new Promise<T>((complete, fail) => {
+    resolve = complete;
+    reject = fail;
+  });
+  return { promise, resolve, reject };
 }
 const requests: InternalAxiosRequestConfig[] = [];
-let gate: { method: string; url: string; response: ReturnType<typeof deferred<unknown>> } | undefined;
+let gate:
+  { method: string; url: string; response: ReturnType<typeof deferred<unknown>> } | undefined;
 const originalAdapter = apiClient.defaults.adapter;
 
 function login(userId: number, changed = false) {
   if (changed) useAuthStore.getState().logout();
-  useAuthStore.setState({ isLoggedIn: true, accessToken: `test-token-${userId}`, tokensRevoked: false });
+  useAuthStore.setState({
+    isLoggedIn: true,
+    accessToken: `test-token-${userId}`,
+    tokensRevoked: false,
+  });
   useUserStore.setState({
-    currentUser: createUser({ id: userId, nickname: `User ${userId}` }), avatarId: userId,
+    currentUser: createUser({ id: userId, nickname: `User ${userId}` }),
+    avatarId: userId,
     equippedItems: { 1: changed ? nextHair : hair },
-    hairColor: changed ? '#445566' : '#000000', totalPoint: changed ? 9000 : 2500,
+    hairColor: changed ? '#445566' : '#000000',
+    totalPoint: changed ? 9000 : 2500,
   });
 }
 function setup<T>(hook: () => T, mutationCache?: MutationCache) {
@@ -56,26 +87,34 @@ function setup<T>(hook: () => T, mutationCache?: MutationCache) {
     ...(mutationCache ? { mutationCache } : {}),
     defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } },
   });
-  const wrapper = ({ children }: PropsWithChildren) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  const wrapper = ({ children }: PropsWithChildren) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
   return { ...renderHook(hook, { wrapper }), client };
 }
+const filters = { itemTypeId: 1 } as const;
+const dressingKey = () => avatarQueryKeys.itemList('dressing', getSessionSnapshot(), 'ko', filters);
+
 function switchSession(client: QueryClient, userId: number) {
   login(userId, true);
   client.clear();
-  client.setQueryData(avatarQueryKeys.itemsByType(1), catalog());
+  client.setQueryData(dressingKey(), catalog());
 }
 
 beforeEach(() => {
   requests.length = 0;
   gate = undefined;
   login(1);
-  apiClient.defaults.adapter = async config => {
+  apiClient.defaults.adapter = async (config) => {
     requests.push(config);
-    let data: unknown = config.url === API_ENDPOINTS.POINT.BASE
-      ? { userId: 1, point: 1500 }
-      : config.method === 'get' ? catalog().pages[0]
-        : { id: 1, userId: 1, isMain: true, hairColor: '#112233', items: [paidHair] };
-    if (gate && config.method === gate.method && config.url === gate.url) data = await gate.response.promise;
+    let data: unknown =
+      config.url === API_ENDPOINTS.POINT.BASE
+        ? { userId: 1, point: 1500 }
+        : config.method === 'get'
+          ? catalog().pages[0]
+          : { id: 1, userId: 1, isMain: true, hairColor: '#112233', items: [paidHair] };
+    if (gate && config.method === gate.method && config.url === gate.url)
+      data = await gate.response.promise;
     return { config, data, status: 200, statusText: 'OK', headers: {} };
   };
 });
@@ -84,57 +123,210 @@ afterEach(() => {
   else delete apiClient.defaults.adapter;
 });
 
-it.each([2, 1])('does not apply a deferred equip response to user %s in a new session', async nextUserId => {
-  gate = { method: 'put', url: API_ENDPOINTS.AVATAR.UPDATE_EQUIPPED_ITEMS(1), response: deferred() };
-  const { result, client } = setup(useAvatarViewModel);
-  await waitFor(() => expect(result.current.currentCategoryItems).toHaveLength(2));
-  act(() => result.current.selectHairColor(HAIR_COLORS[1]));
-  let save!: Promise<void>;
-  act(() => { save = result.current.confirmChanges(); });
-  await waitFor(() => expect(requests.some(request => request.method === 'put')).toBe(true));
-  act(() => switchSession(client, nextUserId));
-  await act(async () => { gate!.response.resolve({}); await save; });
-  expect(useUserStore.getState().equippedItems).toEqual({ 1: nextHair });
-  expect(useUserStore.getState().hairColor).toBe('#445566');
-  expect(client.getQueryState(avatarQueryKeys.itemsByType(1))?.isInvalidated).toBe(false);
-  expect(result.current.actionError).toBeNull();
+it('keeps acknowledged ownership when a catalog request started before purchase resolves late', async () => {
+  const { result, client } = setup(usePurchaseItems);
+  const key = dressingKey();
+  client.setQueryData(key, catalog());
+  gate = { method: 'get', url: API_ENDPOINTS.ITEMS.BASE, response: deferred() };
+  const oldCatalog = client
+    .fetchInfiniteQuery({
+      queryKey: key,
+      queryFn: () => avatarService.getItems({ language: 'ko', cursor: null }),
+      initialPageParam: null,
+    })
+    .catch((error) => error);
+  await waitFor(() =>
+    expect(requests.some((request) => request.url === API_ENDPOINTS.ITEMS.BASE)).toBe(true),
+  );
+
+  await act(async () => {
+    await result.current.mutateAsync({ itemIds: [2] });
+  });
+  gate.response.resolve(catalog().pages[0]);
+  await oldCatalog;
+
+  expect(
+    client.getQueryData<InfiniteData<CursorResult<Item>>>(key)?.pages[0]?.content[1]?.isOwned,
+  ).toBe(true);
 });
 
-it.each([2, 1])('does not mark the new session user %s cache owned or send point followups', async nextUserId => {
-  gate = { method: 'post', url: API_ENDPOINTS.USER_ITEMS.PURCHASE_ITEMS, response: deferred() };
-  const { result, client } = setup(usePurchaseItems);
-  let save!: Promise<void>;
-  act(() => { save = result.current.mutateAsync({ itemIds: [2] }); });
-  await waitFor(() => expect(requests.some(request => request.method === 'post')).toBe(true));
-  act(() => switchSession(client, nextUserId));
-  await act(async () => { gate!.response.resolve(undefined); await save; });
-  expect(client.getQueryData(avatarQueryKeys.itemsByType(1))).toEqual(catalog());
-  expect(useUserStore.getState().totalPoint).toBe(9000);
-  expect(requests.filter(request => request.url === API_ENDPOINTS.POINT.BASE || request.method === 'put')).toEqual([]);
+it('keeps ownership and the charged balance and retries only equip for the public combined hook', async () => {
+  gate = {
+    method: 'put',
+    url: API_ENDPOINTS.AVATAR.UPDATE_EQUIPPED_ITEMS(1),
+    response: deferred(),
+  };
+  const { result, client } = setup(usePurchaseAndEquipItems);
+  const key = dressingKey();
+  client.setQueryData(key, catalog());
+  let save!: Promise<unknown>;
+  act(() => {
+    save = result.current.mutateAsync({ itemIds: [2], avatarId: 1 }).catch((error) => error);
+  });
+  await waitFor(() => expect(requests.some((request) => request.method === 'put')).toBe(true));
+  const equipFailure = new Error('equip unavailable');
+  await act(async () => {
+    gate!.response.reject(equipFailure);
+    await save;
+  });
+
+  expect(await save).toBe(equipFailure);
+  expect(requests.filter((request) => request.method === 'post')).toHaveLength(1);
+  expect(
+    client.getQueryData<InfiniteData<CursorResult<Item>>>(key)?.pages[0]?.content[1]?.isOwned,
+  ).toBe(true);
+  expect(useUserStore.getState().totalPoint).toBe(1500);
+  expect(useUserStore.getState().equippedItems[1]?.id).toBe(1);
+
+  gate = undefined;
+  await act(async () => {
+    await result.current.mutateAsync({ itemIds: [2], avatarId: 1 });
+  });
+  expect(requests.map((request) => request.method)).toEqual(['post', 'get', 'put', 'put']);
 });
+
+it('does not send a second purchase while the public combined hook waits for its first purchase', async () => {
+  gate = { method: 'post', url: API_ENDPOINTS.USER_ITEMS.PURCHASE_ITEMS, response: deferred() };
+  const { result } = setup(usePurchaseAndEquipItems);
+  const request = { itemIds: [2], avatarId: 1 };
+  let first!: Promise<unknown>;
+  let second!: Promise<unknown>;
+  act(() => {
+    first = result.current.mutateAsync(request);
+  });
+  await waitFor(() => expect(requests.some((item) => item.method === 'post')).toBe(true));
+  await act(async () => {
+    second = result.current.mutateAsync(request);
+  });
+  await act(async () => {
+    gate!.response.resolve(undefined);
+    await Promise.all([first, second]);
+  });
+
+  expect(requests.filter((item) => item.method === 'post')).toHaveLength(1);
+  expect(requests.filter((item) => item.method === 'put')).toHaveLength(2);
+});
+
+it('never uses a late purchase acknowledgement for a new login by the same user', async () => {
+  gate = { method: 'post', url: API_ENDPOINTS.USER_ITEMS.PURCHASE_ITEMS, response: deferred() };
+  const { result, client } = setup(usePurchaseAndEquipItems);
+  const request = { itemIds: [2], avatarId: 1 };
+  let oldPurchase!: Promise<unknown>;
+  let newPurchase!: Promise<unknown>;
+  act(() => {
+    oldPurchase = result.current.mutateAsync(request).catch((error) => error);
+  });
+  await waitFor(() => expect(requests.some((item) => item.method === 'post')).toBe(true));
+  const oldGeneration = useAuthStore.getState().sessionGeneration;
+  act(() => switchSession(client, 1));
+  await act(async () => {
+    newPurchase = result.current.mutateAsync(request);
+  });
+  await act(async () => {
+    gate!.response.resolve(undefined);
+    await Promise.all([oldPurchase, newPurchase]);
+  });
+
+  expect(await oldPurchase).toBeInstanceOf(SessionSupersededError);
+  expect(
+    requests
+      .filter((item) => item.method === 'post')
+      .map((item) => item.sessionSnapshot?.generation),
+  ).toEqual([oldGeneration, oldGeneration + 1]);
+  expect(
+    requests
+      .filter((item) => item.method === 'put')
+      .map((item) => item.sessionSnapshot?.generation),
+  ).toEqual([oldGeneration + 1]);
+});
+
+it.each([2, 1])(
+  'does not apply a deferred equip response to user %s in a new session',
+  async (nextUserId) => {
+    gate = {
+      method: 'put',
+      url: API_ENDPOINTS.AVATAR.UPDATE_EQUIPPED_ITEMS(1),
+      response: deferred(),
+    };
+    const { result, client } = setup(useAvatarViewModel);
+    act(() => result.current.selectHairColor(HAIR_COLORS[1]));
+    let save!: Promise<void>;
+    act(() => {
+      save = result.current.confirmChanges();
+    });
+    await waitFor(() => expect(requests.some((request) => request.method === 'put')).toBe(true));
+    act(() => switchSession(client, nextUserId));
+    await act(async () => {
+      gate!.response.resolve({});
+      await save;
+    });
+    expect(useUserStore.getState().equippedItems).toEqual({ 1: nextHair });
+    expect(useUserStore.getState().hairColor).toBe('#445566');
+    expect(client.getQueryState(dressingKey())?.isInvalidated).toBe(false);
+    expect(result.current.actionError).toBeNull();
+  },
+);
+
+it.each([2, 1])(
+  'does not mark the new session user %s cache owned or send point followups',
+  async (nextUserId) => {
+    gate = { method: 'post', url: API_ENDPOINTS.USER_ITEMS.PURCHASE_ITEMS, response: deferred() };
+    const { result, client } = setup(usePurchaseItems);
+    let save!: Promise<void>;
+    act(() => {
+      save = result.current.mutateAsync({ itemIds: [2] });
+    });
+    await waitFor(() => expect(requests.some((request) => request.method === 'post')).toBe(true));
+    act(() => switchSession(client, nextUserId));
+    await act(async () => {
+      gate!.response.resolve(undefined);
+      await save;
+    });
+    expect(client.getQueryData(dressingKey())).toEqual(catalog());
+    expect(useUserStore.getState().totalPoint).toBe(9000);
+    expect(
+      requests.filter(
+        (request) => request.url === API_ENDPOINTS.POINT.BASE || request.method === 'put',
+      ),
+    ).toEqual([]);
+  },
+);
 
 it('does not copy a deferred point balance or send equip after the purchase session ends', async () => {
   gate = { method: 'get', url: API_ENDPOINTS.POINT.BASE, response: deferred() };
   const { result, client } = setup(useAvatarViewModel);
-  await waitFor(() => expect(result.current.currentCategoryItems).toHaveLength(2));
   act(() => result.current.selectItem(paidHair));
   let save!: Promise<void>;
-  act(() => { save = result.current.confirmPurchase(); });
-  await waitFor(() => expect(requests.some(request => request.url === API_ENDPOINTS.POINT.BASE)).toBe(true));
+  act(() => {
+    save = result.current.confirmPurchase();
+  });
+  await waitFor(() =>
+    expect(requests.some((request) => request.url === API_ENDPOINTS.POINT.BASE)).toBe(true),
+  );
   act(() => switchSession(client, 2));
-  await act(async () => { gate!.response.resolve({ userId: 1, point: 1500 }); await save; });
+  await act(async () => {
+    gate!.response.resolve({ userId: 1, point: 1500 });
+    await save;
+  });
   expect(useUserStore.getState().totalPoint).toBe(9000);
-  expect(requests.filter(request => request.method === 'put')).toEqual([]);
-  expect(client.getQueryData(avatarQueryKeys.itemsByType(1))).toEqual(catalog());
+  expect(requests.filter((request) => request.method === 'put')).toEqual([]);
+  expect(client.getQueryData(dressingKey())).toEqual(catalog());
 });
 
 it('captures the mutation session before asynchronous QueryClient onMutate work', async () => {
   const dispatch = deferred<void>();
-  const { result } = setup(usePurchaseItems, new MutationCache({ onMutate: () => dispatch.promise }));
+  const { result } = setup(
+    usePurchaseItems,
+    new MutationCache({ onMutate: () => dispatch.promise }),
+  );
   let purchase!: Promise<unknown>;
-  act(() => { purchase = result.current.mutateAsync({ itemIds: [2] }).catch(error => error); });
+  act(() => {
+    purchase = result.current.mutateAsync({ itemIds: [2] }).catch((error) => error);
+  });
   act(() => login(2, true));
-  await act(async () => { dispatch.resolve(); });
+  await act(async () => {
+    dispatch.resolve();
+  });
   expect(await purchase).toBeInstanceOf(SessionSupersededError);
   expect(requests).toEqual([]);
 });
@@ -142,7 +334,7 @@ it('captures the mutation session before asynchronous QueryClient onMutate work'
 it('binds a point followup to the purchase session before asynchronous authentication starts', async () => {
   const dispatch = deferred<void>();
   const started = deferred<void>();
-  const interceptor = apiClient.interceptors.request.use(async config => {
+  const interceptor = apiClient.interceptors.request.use(async (config) => {
     if (config.url === API_ENDPOINTS.POINT.BASE) {
       started.resolve();
       await dispatch.promise;
@@ -152,13 +344,277 @@ it('binds a point followup to the purchase session before asynchronous authentic
   const { result, client } = setup(usePurchaseItems);
   let purchase!: Promise<unknown>;
   try {
-    act(() => { purchase = result.current.mutateAsync({ itemIds: [2] }).catch(error => error); });
-    await act(async () => { await started.promise; });
+    act(() => {
+      purchase = result.current.mutateAsync({ itemIds: [2] }).catch((error) => error);
+    });
+    await act(async () => {
+      await started.promise;
+    });
     act(() => switchSession(client, 2));
-    await act(async () => { dispatch.resolve(); await purchase; });
-    expect(requests.map(request => request.method)).toEqual(['post']);
+    await act(async () => {
+      dispatch.resolve();
+      await purchase;
+    });
+    expect(requests.map((request) => request.method)).toEqual(['post']);
     expect(useUserStore.getState().totalPoint).toBe(9000);
   } finally {
     apiClient.interceptors.request.eject(interceptor);
   }
+});
+
+it('uses independent endpoints, localized paging parameters and caches per list and language', async () => {
+  const requestFilters = {
+    itemTypeId: 1,
+    ownership: 'UNOWNED',
+    tier: 'RARE',
+    sort: 'PRICE',
+    direction: 'DESC',
+  } as const;
+  const getDressingRequests = () => requests.filter((item) => item.url === '/items');
+  apiClient.defaults.adapter = async (config) => {
+    requests.push(config);
+    const isBook = config.url === '/item-catalog/items';
+    const { language, cursor } = config.params ?? {};
+    const id = isBook ? 10 : cursor == null ? 2 : 8;
+    const data = {
+      content: [{ ...paidHair, id, tier: 'RARE', displayName: language === 'ko' ? '머리' : '髪' }],
+      cursor: id,
+      hasNext: !isBook && cursor == null,
+    };
+    return { config, data, status: 200, statusText: 'OK', headers: {} };
+  };
+  const { result } = setup(() => ({
+    dressing: useAvatarItems('dressing', requestFilters),
+    book: useAvatarItems('catalog', requestFilters),
+  }));
+  try {
+    await waitFor(() => {
+      expect(result.current.dressing.data?.pages[0]?.content[0]).toMatchObject({
+        id: 2,
+        name: paidHair.name,
+        displayName: '머리',
+        grade: 'RARE',
+      });
+      expect(result.current.book.data?.pages[0]?.content[0]?.id).toBe(10);
+    });
+    expect(requests.map(({ url, params }) => ({ url, params }))).toEqual(
+      expect.arrayContaining([
+        { url: '/items', params: expect.objectContaining({ ...requestFilters, language: 'ko' }) },
+        {
+          url: '/item-catalog/items',
+          params: expect.objectContaining({ ...requestFilters, language: 'ko' }),
+        },
+      ]),
+    );
+    expect(getDressingRequests()[0]?.params.size ?? 30).toBe(30);
+    await act(async () => {
+      await result.current.dressing.fetchNextPage();
+    });
+    expect(getDressingRequests()[1]?.params).toEqual({
+      ...getDressingRequests()[0]?.params,
+      cursor: 2,
+    });
+    await act(async () => {
+      await i18n.changeLanguage('ja');
+    });
+    await waitFor(() => {
+      expect(result.current.dressing.data?.pages).toHaveLength(1);
+      expect(result.current.dressing.data?.pages[0]?.content[0]?.displayName).toBe('髪');
+      expect(result.current.book.data?.pages[0]?.content[0]?.displayName).toBe('髪');
+    });
+    expect(getDressingRequests()[2]?.params.cursor ?? null).toBeNull();
+    expect(
+      requests.find((item) => item.url === '/item-catalog/items' && item.params.language === 'ja')
+        ?.params.cursor ?? null,
+    ).toBeNull();
+    await act(async () => {
+      await i18n.changeLanguage('ko');
+    });
+    await waitFor(() => {
+      expect(result.current.dressing.data?.pages).toHaveLength(1);
+      expect(result.current.dressing.data?.pages[0]?.content[0]?.displayName).toBe('머리');
+      expect(getDressingRequests().map((item) => item.params.cursor ?? null)).toEqual([
+        null,
+        2,
+        null,
+        null,
+      ]);
+    });
+  } finally {
+    await act(async () => {
+      await i18n.changeLanguage('ko');
+    });
+  }
+});
+
+it('keeps loaded pages in a list still observed when another consumer switches conditions', async () => {
+  apiClient.defaults.adapter = async (config) => {
+    requests.push(config);
+    const { itemTypeId, cursor } = config.params ?? {};
+    const id = Number(itemTypeId) * 10 + (cursor == null ? 1 : 2);
+    return {
+      config,
+      data: { content: [{ ...paidHair, id }], cursor: id, hasNext: cursor == null },
+      status: 200,
+      statusText: 'OK',
+      headers: {},
+    };
+  };
+  const { client, result } = setup(() => {
+    const [itemTypeId, setType] = React.useState(1);
+    return {
+      changing: useAvatarItems('dressing', { itemTypeId }),
+      pinned: useAvatarItems('dressing', filters),
+      setType,
+    };
+  });
+  await waitFor(() => expect(result.current.pinned.hasNextPage).toBe(true));
+  await act(async () => {
+    await result.current.pinned.fetchNextPage();
+  });
+  const updatedAt = client.getQueryState(dressingKey())?.dataUpdatedAt;
+  await act(async () => result.current.setType(2));
+  await waitFor(() => {
+    expect(result.current.changing.data?.pages[0]?.content[0]?.id).toBe(21);
+    expect(result.current.pinned.data?.pages).toHaveLength(2);
+  });
+  expect(client.getQueryState(dressingKey())?.dataUpdatedAt).toBe(updatedAt);
+  expect(requests.filter((request) => request.params.itemTypeId === 1)).toHaveLength(2);
+});
+
+it('refreshes both lists from their first page and the book progress after purchase', async () => {
+  let purchased = false;
+  apiClient.defaults.adapter = async (config) => {
+    requests.push(config);
+    let data: unknown;
+    if (config.method === 'post') {
+      purchased = true;
+    } else if (config.url === API_ENDPOINTS.POINT.BASE) {
+      data = { userId: 1, point: 1500 };
+    } else if (config.url === '/item-catalog/progress') {
+      data = { totalCount: 20, ownedCount: purchased ? 2 : 1, byItemType: [] };
+    } else {
+      const id = config.params.cursor == null ? 2 : 3;
+      data = {
+        content: [{ ...paidHair, id, isOwned: purchased && id === 2 }],
+        cursor: id,
+        hasNext: id === 2,
+      };
+    }
+    return { config, data, status: 200, statusText: 'OK', headers: {} };
+  };
+  const { result } = setup(() => ({
+    dressing: useAvatarItems('dressing', filters),
+    book: useAvatarItems('catalog', filters),
+    progress: useAvatarCatalogProgress(),
+    purchase: usePurchaseItems(),
+  }));
+  await waitFor(() => expect(result.current.progress.data?.ownedCount).toBe(1));
+  await waitFor(() => {
+    expect(result.current.book.hasNextPage).toBe(true);
+    expect(result.current.dressing.hasNextPage).toBe(true);
+  });
+  await act(async () => {
+    await Promise.all([
+      result.current.dressing.fetchNextPage(),
+      result.current.book.fetchNextPage(),
+    ]);
+  });
+  await waitFor(() => {
+    expect(result.current.book.data?.pages).toHaveLength(2);
+    expect(result.current.dressing.data?.pages).toHaveLength(2);
+  });
+  await act(async () => {
+    await result.current.purchase.mutateAsync({ itemIds: [2] });
+  });
+  await waitFor(() => {
+    expect(result.current.dressing.data?.pages).toHaveLength(1);
+    expect(result.current.dressing.data?.pages[0]?.content[0]?.isOwned).toBe(true);
+    expect(result.current.book.data?.pages).toHaveLength(1);
+    expect(result.current.book.data?.pages[0]?.content[0]?.isOwned).toBe(true);
+    expect(result.current.progress.data?.ownedCount).toBe(2);
+  });
+  for (const url of ['/items', '/item-catalog/items']) {
+    const cursors = requests
+      .filter((item) => item.url === url)
+      .map((item) => item.params.cursor ?? null);
+    expect(cursors).toEqual([null, 2, null]);
+  }
+  expect(requests.find((item) => item.url === '/item-catalog/progress')?.params).toBeUndefined();
+});
+
+it.each([2, 1])(
+  'does not expose the previous list or progress after login as user %s',
+  async (nextUserId) => {
+    const oldList = deferred<unknown>();
+    const oldProgress = deferred<unknown>();
+    const oldGeneration = getSessionSnapshot().generation;
+    apiClient.defaults.adapter = async (config) => {
+      requests.push(config);
+      const previous = config.sessionSnapshot?.generation === oldGeneration;
+      const progress = config.url === '/item-catalog/progress';
+      const data = previous
+        ? await (progress ? oldProgress.promise : oldList.promise)
+        : progress
+          ? { totalCount: 5, ownedCount: 1, byItemType: [] }
+          : { content: [nextHair], cursor: 3, hasNext: false };
+      return { config, data, status: 200, statusText: 'OK', headers: {} };
+    };
+    const { result } = setup(() => ({
+      book: useAvatarItems('catalog', filters),
+      progress: useAvatarCatalogProgress(),
+    }));
+    await waitFor(() => expect(requests).toHaveLength(2));
+    act(() => login(nextUserId, true));
+    await waitFor(() => {
+      expect(result.current.book.data?.pages[0]?.content[0]?.id).toBe(3);
+      expect(result.current.progress.data?.ownedCount).toBe(1);
+    });
+    await act(async () => {
+      oldList.resolve(catalog().pages[0]);
+      oldProgress.resolve({ totalCount: 5, ownedCount: 4, byItemType: [] });
+    });
+    expect(result.current.book.data?.pages[0]?.content[0]?.id).toBe(3);
+    expect(result.current.progress.data?.ownedCount).toBe(1);
+  },
+);
+
+it('restarts only the affected list after a paging cursor is rejected', async () => {
+  const path = '/item-catalog/items';
+  let initial = true;
+  apiClient.defaults.adapter = async (config) => {
+    requests.push(config);
+    if (config.url === path && config.params.cursor === 2) {
+      initial = false;
+      throw new AxiosError('Invalid cursor', 'ERR_BAD_REQUEST', config, undefined, {
+        config,
+        data: {},
+        headers: {},
+        status: 400,
+        statusText: 'Bad Request',
+      });
+    }
+    const item = config.url === path && !initial ? nextHair : paidHair;
+    const data = { content: [item], cursor: item.id, hasNext: item.id === 2 };
+    return { config, data, status: 200, statusText: 'OK', headers: {} };
+  };
+  const { result } = setup(() => ({
+    book: useAvatarItems('catalog', filters),
+    dressing: useAvatarItems('dressing', filters),
+  }));
+  await waitFor(() => expect(result.current.book.hasNextPage).toBe(true));
+  await act(async () => {
+    await result.current.book.fetchNextPage();
+  });
+  await waitFor(() => expect(result.current.book.isFetchNextPageError).toBe(true));
+  expect(result.current.book.data?.pages[0]?.content[0]?.id).toBe(2);
+  await act(async () => {
+    await result.current.book.retryItems();
+  });
+  await waitFor(() => expect(result.current.book.data?.pages[0]?.content[0]?.id).toBe(3));
+  expect(result.current.book.hasNextPage).toBe(false);
+  expect(
+    requests.filter((item) => item.url === path).map((item) => item.params.cursor ?? null),
+  ).toEqual([null, 2, null]);
+  expect(requests.filter((item) => item.url === '/items')).toHaveLength(1);
 });

@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, render } from '@testing-library/react-native';
+import { act, cleanup, render } from '@testing-library/react-native';
 import { GlobalUnityHost } from '../GlobalUnityHost';
 import { useUnityStore } from '~/stores/unity/unityStore';
 import { useAuthStore } from '~/features/auth/stores/authStore';
@@ -22,10 +22,18 @@ const viewport = { owner: 'running' as const, frame: { x: 0, y: 0, width: 320, h
 
 describe('global Unity rendering lifetime', () => {
   beforeEach(() => {
+    jest.useFakeTimers();
     jest.clearAllMocks();
     useAuthStore.setState({ isLoggedIn: true });
     useUnityStore.getState().resetUnityState();
     useUnityStore.setState({ activeViewport: viewport, isGameObjectReady: true, isAvatarReady: true });
+  });
+
+  afterEach(() => {
+    cleanup();
+    // Drain deferred host measurements after the viewport refs are released.
+    act(() => jest.runOnlyPendingTimers());
+    jest.useRealTimers();
   });
 
   it('pauses a hidden ready engine and resumes the same mounted instance on reentry', () => {

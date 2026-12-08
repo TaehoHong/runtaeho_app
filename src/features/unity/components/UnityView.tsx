@@ -26,7 +26,7 @@ export function UnityView({
 
   const handleLayout = useCallback((event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
-    setSize((last) => last.width === width && last.height === height ? last : { width, height });
+    setSize((last) => (last.width === width && last.height === height ? last : { width, height }));
   }, []);
 
   const handleFrameReady = useCallback((avatar: JsCharacterRuntimeState['avatar']) => {
@@ -44,10 +44,13 @@ export function UnityView({
 
   useEffect(() => () => setVisible(false), [setVisible]);
 
-  const handleError = useCallback((error: Error) => {
-    setPresented(false);
-    onUnityError?.({ nativeEvent: { message: error.message } });
-  }, [onUnityError]);
+  const handleError = useCallback(
+    (error: Error) => {
+      setPresented(false);
+      onUnityError?.({ nativeEvent: { message: error.message } });
+    },
+    [onUnityError],
+  );
 
   return (
     <View {...viewProps} onLayout={handleLayout} collapsable={false}>

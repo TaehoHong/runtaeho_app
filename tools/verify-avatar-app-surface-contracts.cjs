@@ -26,7 +26,7 @@ const APP_SURFACE_CONTRACTS = [
     requiredBehavior: 'Equipped items and hair color changes are sent to the JS avatar runtime.',
     sourceEvidence: [
       {
-        path: 'src/features/avatar/views/components/AvatarPreview.tsx',
+        path: 'src/features/avatar/screens/avatar/AvatarPreview.tsx',
         snippets: ['syncAvatar(items, hairColor'],
       },
     ],
@@ -45,7 +45,7 @@ const APP_SURFACE_CONTRACTS = [
     requiredBehavior: 'Running state drives MOVE playback through speed changes and stopCharacter.',
     sourceEvidence: [
       {
-        path: 'src/features/running/viewmodels/hooks/useUnityCharacterControl.ts',
+        path: 'src/features/running/hooks/tracking/useUnityCharacterControl.ts',
         snippets: ['setCharacterSpeed(speed)', 'stopCharacter()'],
       },
     ],
@@ -69,7 +69,7 @@ const APP_SURFACE_CONTRACTS = [
       'Pose buttons, timeline slider, transform controls, and visibility update the JS avatar runtime state.',
     sourceEvidence: [
       {
-        path: 'src/features/share/viewmodels/useShareUnitySync.ts',
+        path: 'src/features/share/screens/shareEditor/hooks/useShareUnitySync.ts',
         snippets: [
           'setPoseForSlider(toCharacterMotion',
           'setAnimationNormalizedTime(nextAnimationTime)',
@@ -82,7 +82,7 @@ const APP_SURFACE_CONTRACTS = [
     ],
     testEvidence: [
       {
-        path: 'src/features/share/viewmodels/__tests__/useShareEditor.recovery.test.tsx',
+        path: 'src/features/share/screens/shareEditor/hooks/__tests__/useShareEditor.recovery.test.tsx',
         snippets: [
           'setSelectedPose(customPose)',
           'setAnimationTime(0.6)',
@@ -103,19 +103,20 @@ const APP_SURFACE_CONTRACTS = [
       'The export combines the rendered avatar scene with the React Native overlay at the share canvas size.',
     sourceEvidence: [
       {
-        path: 'src/features/share/views/ShareEditorScreen.tsx',
+        path: 'src/features/share/screens/shareEditor/ShareEditorScreen.tsx',
         snippets: [
           'prepareExportSurface()',
-          'shareResult(exportStageRef, exportStageBounds)',
+          'prepareSceneForCapture(isCurrent)',
+          'shareResult(exportStageRef, bounds, isCurrent)',
         ],
       },
       {
         path: 'src/features/share/services/shareService.ts',
-        snippets: ['captureRef(viewRef', "format: 'png'", 'composeShareImage('],
+        snippets: ['captureSpumScenePicture(CANVAS_SIZE)', 'captureRef(viewRef', "format: 'png'", 'composeShareImage('],
       },
       {
         path: 'src/features/share/services/composeShareImage.ts',
-        snippets: ['const { width, height } = CANVAS_SIZE', 'for (const image of [scene, overlay])', 'ImageFormat.PNG'],
+        snippets: ['const { width, height } = CANVAS_SIZE', 'canvas.drawPicture(scene)', 'canvas.drawImageRect(', 'ImageFormat.PNG'],
       },
     ],
     testEvidence: [
@@ -140,7 +141,7 @@ const APP_SURFACE_CONTRACTS = [
     ],
     testEvidence: [
       {
-        path: 'src/features/league/views/components/__tests__/LeagueResultCharacterView.test.tsx',
+        path: 'src/features/league/screens/leagueResultDetail/__tests__/LeagueResultCharacterView.test.tsx',
         snippets: ['LeagueResultStatus.PROMOTED', "getByTestId('league-result-viewport')"],
       },
     ],

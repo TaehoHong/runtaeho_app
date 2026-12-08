@@ -2,8 +2,8 @@ import React from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { useEndRunning, useUpdateRunningRecordShoe } from '../services/runningQueries';
-import { runningService } from '../services/runningService';
+import { useEndRunning, useUpdateRunningRecordShoe } from '../queries/runningQueries';
+import { runningService } from '../api/runningApi';
 import { offlineStorageService } from '../services/OfflineStorageService';
 import { createRunningRecord, type RunningRecord } from '../models/RunningRecord';
 import { useUserStore } from '~/stores/user/userStore';
@@ -11,7 +11,7 @@ import { isSessionCurrent } from '~/features/auth/stores/authStore';
 import { queryKeys } from '~/services/queryClient';
 import { createTestQueryClient } from '~/test-utils/queryClient';
 
-jest.mock('../services/runningService', () => ({
+jest.mock('../api/runningApi', () => ({
   runningService: { endRunning: jest.fn(), updateRunningRecordShoe: jest.fn() },
 }));
 jest.mock('~/features/auth/stores/authStore', () => ({

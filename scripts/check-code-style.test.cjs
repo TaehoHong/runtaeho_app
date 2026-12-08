@@ -88,4 +88,23 @@ test('checks new code and imports while applying formatting incrementally', (t) 
   const ci = style('--base', 'comparison');
   assert.equal(ci.status, 1);
   assert.match(ci.stderr, /app\/new file\.ts/);
+
+  const generated = 'src/features/example/generated/model.generated.ts';
+  const testOnly = 'src/features/example/__tests__/model.test.ts';
+  const testUtility = 'src/test-utils/fixture.ts';
+  const adapter = 'src/features/example/generated/modelAdapter.ts';
+  for (const file of [generated, testOnly, testUtility]) write(file, 'export const excluded = ;\n');
+  write(adapter, 'export const included=1\n');
+  const full = style('--all');
+  assert.equal(full.status, 1);
+  assert.match(full.stderr, /app\/moved legacy\.ts/);
+  assert.match(full.stderr, /modelAdapter\.ts/);
+  assert.doesNotMatch(full.stdout + full.stderr, /model\.generated|model\.test|fixture\.ts/);
+  assert.equal(style('--all', '--write').status, 0);
+  assert.equal(style('--all').status, 0);
+  for (const file of [generated, testOnly, testUtility]) {
+    assert.equal(fs.readFileSync(path.join(fixture, file), 'utf8'), 'export const excluded = ;\n');
+  }
+  assert.match(style(generated).stderr, /Expected an existing handwritten TypeScript file/);
+  assert.match(style('--all', '--base', 'comparison').stderr, /Use only one/);
 });

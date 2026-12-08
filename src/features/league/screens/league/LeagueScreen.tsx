@@ -6,11 +6,11 @@ import { TopScreenSafeAreaView } from '~/shared/components';
 import { GREY, PRIMARY } from '~/shared/styles';
 import { useAppStore } from '~/stores/app/appStore';
 import { useLeagueResultNavigation } from '../../hooks/useLeagueResultNavigation';
-import { useLeagueViewModel } from '../../viewmodels/useLeagueViewModel';
-import { LeagueHeader } from '../../views/components/LeagueHeader';
-import { LeagueNotJoinedView } from '../../views/components/LeagueNotJoinedView';
-import { MyRankCard } from '../../views/components/MyRankCard';
-import { RankingSection } from '../../views/components/RankingSection';
+import { useLeagueViewModel } from '../../hooks/useLeagueViewModel';
+import { LeagueHeader } from './LeagueHeader';
+import { LeagueNotJoinedView } from './LeagueNotJoinedView';
+import { MyRankCard } from './MyRankCard';
+import { RankingSection } from '../leagueResultDetail/RankingSection';
 
 import { useLeagueFocusRefresh } from './useLeagueFocusRefresh';
 

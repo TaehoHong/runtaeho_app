@@ -51,7 +51,7 @@ export const createRunningRecordItem = (data: {
   ...(data.endTimestamp !== undefined && { endTimestamp: data.endTimestamp }),
   ...(data.locations !== undefined && { locations: data.locations }),
   isUploaded: false,
-});;
+});
 
 /**
  * 기본 RunningRecordItem 생성 (ID만으로)
@@ -68,7 +68,7 @@ export const createEmptyRunningRecordItem = (id: number): RunningRecordItem => (
   durationSec: 0,
   startTimestamp: Date.now() / 1000, // Convert to seconds
   isUploaded: false,
-});;
+});
 
 /**
  * 업로드 완료 표시
@@ -82,7 +82,10 @@ export const markAsUploaded = (item: RunningRecordItem): RunningRecordItem => ({
 /**
  * 종료 시간 설정
  */
-export const setEndTimestamp = (item: RunningRecordItem, endTimestamp: number): RunningRecordItem => ({
+export const setEndTimestamp = (
+  item: RunningRecordItem,
+  endTimestamp: number,
+): RunningRecordItem => ({
   ...item,
   endTimestamp,
 });
@@ -100,7 +103,7 @@ export const addLocation = (item: RunningRecordItem, location: Location): Runnin
  */
 export const updateRunningRecordItem = (
   item: RunningRecordItem,
-  updates: Partial<Omit<RunningRecordItem, 'id'>>
+  updates: Partial<Omit<RunningRecordItem, 'id'>>,
 ): RunningRecordItem => ({
   ...item,
   ...updates,
@@ -110,8 +113,8 @@ export const updateRunningRecordItem = (
  * 실시간 통계 계산
  */
 export const calculateItemStats = (item: RunningRecordItem) => {
-  const pace = item.distance > 0 ? (item.durationSec / 60) / (item.distance / 1000) : 0;
-  const speed = item.durationSec > 0 ? (item.distance / 1000) / (item.durationSec / 3600) : 0;
+  const pace = item.distance > 0 ? item.durationSec / 60 / (item.distance / 1000) : 0;
+  const speed = item.durationSec > 0 ? item.distance / 1000 / (item.durationSec / 3600) : 0;
 
   return {
     distance: item.distance,

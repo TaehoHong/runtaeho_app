@@ -1,16 +1,16 @@
 import React from 'react';
 import { i18n } from '~/i18n';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { EditShoeView } from '../views/EditShoeView';
+import { EditShoeScreen } from '../screens/EditShoeScreen';
 import { createShoeViewModel, type Shoe } from '../models';
-import { shoeService } from '../services/shoeService';
+import { shoeService } from '../api/shoeApi';
 import { queryKeys } from '~/services/queryClient';
 import { renderWithProviders } from '~/test-utils/renderWithProviders';
 
 jest.mock('expo-router', () => ({
   useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]),
 }));
-jest.mock('../services/shoeService', () => ({ shoeService: { patchShoe: jest.fn() } }));
+jest.mock('../api/shoeApi', () => ({ shoeService: { patchShoe: jest.fn() } }));
 
 it('a committed edit after leaving invalidates shoe caches without closing another form', async () => {
   const shoe: Shoe = { id: 1, brand: 'Brand', model: 'Model', totalDistance: 0,
@@ -18,7 +18,7 @@ it('a committed edit after leaving invalidates shoe caches without closing anoth
   let finish!: (value: Shoe) => void;
   jest.mocked(shoeService.patchShoe).mockReturnValue(new Promise(resolve => { finish = resolve; }));
   const onClose = jest.fn();
-  const form = renderWithProviders(<EditShoeView shoe={createShoeViewModel(shoe)} onClose={onClose} />);
+  const form = renderWithProviders(<EditShoeScreen shoe={createShoeViewModel(shoe)} onClose={onClose} />);
   const key = queryKeys.shoe.allShoes(true);
   form.queryClient.setQueryData(key, [shoe]);
   fireEvent.changeText(screen.getByPlaceholderText('신발의 모델명을 입력해주세요.'), 'Updated');
@@ -38,7 +38,7 @@ it('retains the submitted edit through a pending failure and allows editing and 
   patch.mockReturnValueOnce(new Promise((_, reject) => { fail = reject; }));
   const onClose = jest.fn();
   const errorLog = jest.spyOn(console, 'error').mockImplementation(() => {});
-  renderWithProviders(<EditShoeView shoe={createShoeViewModel(shoe)} onClose={onClose} />);
+  renderWithProviders(<EditShoeScreen shoe={createShoeViewModel(shoe)} onClose={onClose} />);
   fireEvent.changeText(screen.getByPlaceholderText('신발의 모델명을 입력해주세요.'), 'Edit A');
   fireEvent.press(screen.getByText('신발 수정하기'));
   const model = screen.getByPlaceholderText('신발의 모델명을 입력해주세요.');
@@ -65,7 +65,7 @@ it('retains the submitted edit through a pending failure and allows editing and 
 it('shows the localized distance error only after the existing distance is edited', async () => {
   const shoe: Shoe = { id: 1, brand: 'Brand', model: 'Model', totalDistance: 0,
     targetDistance: 10500, isMain: false, isEnabled: true };
-  renderWithProviders(<EditShoeView shoe={createShoeViewModel(shoe)} />);
+  renderWithProviders(<EditShoeScreen shoe={createShoeViewModel(shoe)} />);
   const numberError = '목표 거리는 숫자로만 입력이 가능해요.';
   expect(screen.queryByText(numberError)).toBeNull();
   const distance = screen.getByPlaceholderText('목표 거리를 입력해주세요.');
@@ -87,7 +87,7 @@ it('exposes the edit form’s back, fields, and unavailable submit control by na
   const onClose = jest.fn();
   const shoe: Shoe = { id: 1, brand: 'Brand', model: 'Model', totalDistance: 0,
     targetDistance: 10000, isMain: false, isEnabled: true };
-  renderWithProviders(<EditShoeView shoe={createShoeViewModel(shoe)} onClose={onClose} />);
+  renderWithProviders(<EditShoeScreen shoe={createShoeViewModel(shoe)} onClose={onClose} />);
 
   expect(screen.getByLabelText('브랜드')).toHaveDisplayValue('Brand');
   expect(screen.getByLabelText('모델명')).toHaveDisplayValue('Model');

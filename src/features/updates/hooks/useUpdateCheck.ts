@@ -64,48 +64,44 @@ export function useUpdateCheck(options: UseUpdateCheckOptions = {}): UseUpdateCh
     return timeSinceLastCheck >= minCheckInterval;
   }, [lastCheckedAt, minCheckInterval]);
 
-  const performCheck = useCallback(async (force: boolean = false): Promise<boolean> => {
-    if (!isUpdatesEnabled()) {
-      console.log('[Updates] Skipping check - updates not enabled');
-      return false;
-    }
-
-    if (!force && !shouldCheck()) {
-      console.log('[Updates] Skipping check - checked recently');
-      return availableManifest !== null;
-    }
-
-    try {
-      setStatus(UpdateStatus.CHECKING);
-      setError(null);
-
-      const result = await checkForUpdate();
-      setLastCheckedAt(new Date());
-
-      if (result.isAvailable && result.manifest) {
-        setStatus(UpdateStatus.AVAILABLE);
-        setAvailableManifest(result.manifest);
-        console.log('[Updates] Update available:', result.manifest.id);
-        return true;
-      } else {
-        setStatus(UpdateStatus.NO_UPDATE);
-        setAvailableManifest(null);
-        console.log('[Updates] No update available');
+  const performCheck = useCallback(
+    async (force: boolean = false): Promise<boolean> => {
+      if (!isUpdatesEnabled()) {
+        console.log('[Updates] Skipping check - updates not enabled');
         return false;
       }
-    } catch (error) {
-      console.error('[Updates] Check failed:', error);
-      setError(error instanceof Error ? error : new Error(String(error)));
-      return false;
-    }
-  }, [
-    shouldCheck,
-    availableManifest,
-    setStatus,
-    setError,
-    setLastCheckedAt,
-    setAvailableManifest,
-  ]);
+
+      if (!force && !shouldCheck()) {
+        console.log('[Updates] Skipping check - checked recently');
+        return availableManifest !== null;
+      }
+
+      try {
+        setStatus(UpdateStatus.CHECKING);
+        setError(null);
+
+        const result = await checkForUpdate();
+        setLastCheckedAt(new Date());
+
+        if (result.isAvailable && result.manifest) {
+          setStatus(UpdateStatus.AVAILABLE);
+          setAvailableManifest(result.manifest);
+          console.log('[Updates] Update available:', result.manifest.id);
+          return true;
+        } else {
+          setStatus(UpdateStatus.NO_UPDATE);
+          setAvailableManifest(null);
+          console.log('[Updates] No update available');
+          return false;
+        }
+      } catch (error) {
+        console.error('[Updates] Check failed:', error);
+        setError(error instanceof Error ? error : new Error(String(error)));
+        return false;
+      }
+    },
+    [shouldCheck, availableManifest, setStatus, setError, setLastCheckedAt, setAvailableManifest],
+  );
 
   // 앱 시작 시 체크
   useEffect(() => {
@@ -120,10 +116,7 @@ export function useUpdateCheck(options: UseUpdateCheckOptions = {}): UseUpdateCh
     if (!checkOnForeground) return;
 
     const subscription = AppState.addEventListener('change', (nextAppState) => {
-      if (
-        appStateRef.current.match(/inactive|background/) &&
-        nextAppState === 'active'
-      ) {
+      if (appStateRef.current.match(/inactive|background/) && nextAppState === 'active') {
         // 러닝 중에는 체크 스킵
         if (isRunning) {
           console.log('[Updates] Skipping check - running in progress');

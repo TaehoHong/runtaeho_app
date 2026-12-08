@@ -1,8 +1,8 @@
-import { FAQView } from '~/features/support';
+import { FAQScreen } from '~/features/support';
 
 /**
  * 자주 묻는 질문 화면 라우트
  */
-export default function FAQScreen() {
-  return <FAQView />;
+export default function FAQRoute() {
+  return <FAQScreen />;
 }

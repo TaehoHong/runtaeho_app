@@ -1,6 +1,6 @@
 import React from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
-import { HairColorPicker } from '../views/components/HairColorPicker';
+import { HairColorPicker } from '../screens/avatar/HairColorPicker';
 import { HAIR_COLORS } from '../models/avatarConstants';
 
 it('exposes localized names and selected state while preserving color selection', () => {

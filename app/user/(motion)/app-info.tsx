@@ -2,8 +2,8 @@
  * 앱 정보 페이지
  */
 
-import { AppInfoView } from '~/features/settings/views';
+import { AppInfoScreen } from '~/features/settings/screens';
 
 export default function AppInfoPage() {
-  return <AppInfoView />;
+  return <AppInfoScreen />;
 }

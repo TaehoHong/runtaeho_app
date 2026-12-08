@@ -1,4 +1,4 @@
-import { userService } from '~/features/user/services/userService';
+import { userService } from '~/features/user/api/userApi';
 import { apiClient } from '~/services/api/client';
 import { API_ENDPOINTS } from '~/services/api/config';
 import { AuthProviderType } from '~/features/auth/models';

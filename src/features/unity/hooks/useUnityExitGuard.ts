@@ -1,8 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigation, usePreventRemove, type NavigationAction } from 'expo-router/react-navigation';
-import { getSessionSnapshot, isSessionCurrent, useAuthStore } from '~/features/auth/stores/authStore';
+import {
+  useNavigation,
+  usePreventRemove,
+  type NavigationAction,
+} from 'expo-router/react-navigation';
+import {
+  getSessionSnapshot,
+  isSessionCurrent,
+  useAuthStore,
+} from '~/features/auth/stores/authStore';
 import { useUnityStore, type UnityExitSnapshot } from '~/stores/unity/unityStore';
-import { captureTransitionSnapshot, releaseTransitionSnapshot } from '../services/transitionSnapshot';
+import {
+  captureTransitionSnapshot,
+  releaseTransitionSnapshot,
+} from '../services/transitionSnapshot';
 
 /** Freeze the entire composed screen before native navigation separates its layers. */
 export const useUnityExitGuard = (enabled = true) => {
@@ -28,15 +39,21 @@ export const useUnityExitGuard = (enabled = true) => {
     if (capturingRef.current) return;
     capturingRef.current = true;
     const session = getSessionSnapshot();
-    const isCurrent = () => mountedRef.current && navigation.isFocused()
-      && useAuthStore.getState().isLoggedIn && isSessionCurrent(session);
+    const isCurrent = () =>
+      mountedRef.current &&
+      navigation.isFocused() &&
+      useAuthStore.getState().isLoggedIn &&
+      isSessionCurrent(session);
 
     void (async () => {
       let uri: string | null = null;
       try {
         uri = await captureTransitionSnapshot();
       } catch (error) {
-        console.warn('[UnityExitGuard] Snapshot unavailable; using an opaque transition cover', error);
+        console.warn(
+          '[UnityExitGuard] Snapshot unavailable; using an opaque transition cover',
+          error,
+        );
       }
       if (!isCurrent()) {
         if (uri) releaseTransitionSnapshot(uri);
@@ -47,7 +64,9 @@ export const useUnityExitGuard = (enabled = true) => {
       let rootNavigation = navigation;
       while (rootNavigation.getParent()) rootNavigation = rootNavigation.getParent()!;
       const state = rootNavigation.getState()!;
-      const ready = new Promise<void>((resolve) => { readyResolverRef.current = resolve; });
+      const ready = new Promise<void>((resolve) => {
+        readyResolverRef.current = resolve;
+      });
       let destinationReady = false;
       const releaseWhenFinished = () => {
         if (!destinationReady || mountedRef.current) return;

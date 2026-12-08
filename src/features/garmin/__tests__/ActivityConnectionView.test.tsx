@@ -2,8 +2,8 @@ import React from 'react';
 import { Alert } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import * as providers from '~/features/activity-connection/providers';
-import { ActivityConnectionView } from '~/features/activity-connection/views/ActivityConnectionView';
+import * as providers from '~/features/activity-connection/providers/activityConnectionProviders';
+import { ActivityConnectionScreen } from '~/features/activity-connection/screens/ActivityConnectionScreen';
 import { garminService, type GarminConnection } from '../services/garminService';
 
 const mockCurrent = jest.fn(() => true);
@@ -31,7 +31,7 @@ function screen(value: GarminConnection = disconnected) {
   jest.mocked(garminService.connection).mockResolvedValue(value);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   clients.push(client);
-  return render(<QueryClientProvider client={client}><ActivityConnectionView /></QueryClientProvider>);
+  return render(<QueryClientProvider client={client}><ActivityConnectionScreen /></QueryClientProvider>);
 }
 
 beforeEach(() => {

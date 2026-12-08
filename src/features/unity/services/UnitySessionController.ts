@@ -26,9 +26,7 @@ class UnitySessionController {
       return null;
     }
 
-    const itemIds = payload.items
-      .map((item) => item.id)
-      .sort((left, right) => left - right);
+    const itemIds = payload.items.map((item) => item.id).sort((left, right) => left - right);
 
     return JSON.stringify({
       itemIds,
@@ -41,11 +39,19 @@ class UnitySessionController {
     const currentStatus = store.sessionStatus;
 
     if (activeViewport) {
-      store.setSessionStatus('attached_visible', `viewport:${activeViewport.owner}`, activeViewport.owner);
+      store.setSessionStatus(
+        'attached_visible',
+        `viewport:${activeViewport.owner}`,
+        activeViewport.owner,
+      );
       return;
     }
 
-    if (currentStatus === 'cold' || currentStatus === 'booting' || currentStatus === 'backgrounded') {
+    if (
+      currentStatus === 'cold' ||
+      currentStatus === 'booting' ||
+      currentStatus === 'backgrounded'
+    ) {
       return;
     }
 
@@ -78,7 +84,11 @@ class UnitySessionController {
     }
 
     if (nextState === 'background' || nextState === 'inactive') {
-      store.setSessionStatus('backgrounded', `appstate:${nextState}`, store.activeViewport?.owner ?? null);
+      store.setSessionStatus(
+        'backgrounded',
+        `appstate:${nextState}`,
+        store.activeViewport?.owner ?? null,
+      );
       return;
     }
 
@@ -86,7 +96,11 @@ class UnitySessionController {
       if (hasViewport) {
         store.bumpReattachToken();
         store.bumpDebugCounter('reattachRequestCount');
-        store.setSessionStatus('reattaching', 'appstate:active', store.activeViewport?.owner ?? null);
+        store.setSessionStatus(
+          'reattaching',
+          'appstate:active',
+          store.activeViewport?.owner ?? null,
+        );
         return;
       }
 
@@ -102,14 +116,22 @@ class UnitySessionController {
     store.bumpDebugCounter('readyEventCount');
 
     if (event.ready === false) {
-      store.setSessionStatus('recovering', 'unity_ready:false', store.activeViewport?.owner ?? null);
+      store.setSessionStatus(
+        'recovering',
+        'unity_ready:false',
+        store.activeViewport?.owner ?? null,
+      );
       return;
     }
 
     if (event.type === 'reattach') {
       store.bumpDebugCounter('attachCount');
       store.invalidateAvatarPayloadApplication();
-      store.setSessionStatus('attached_visible', 'unity_ready:reattach', store.activeViewport?.owner ?? null);
+      store.setSessionStatus(
+        'attached_visible',
+        'unity_ready:reattach',
+        store.activeViewport?.owner ?? null,
+      );
       return;
     }
 
@@ -127,7 +149,7 @@ class UnitySessionController {
     store.setSessionStatus(
       'recovering',
       `unity_error:${message ?? 'unknown'}`,
-      store.activeViewport?.owner ?? null
+      store.activeViewport?.owner ?? null,
     );
   }
 

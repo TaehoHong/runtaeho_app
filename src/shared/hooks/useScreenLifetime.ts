@@ -5,11 +5,15 @@ import { useFocusEffect } from 'expo-router';
 export function useScreenLifetime() {
   const lifetime = useRef({ active: false });
 
-  useFocusEffect(useCallback(() => {
-    const current = { active: true };
-    lifetime.current = current;
-    return () => { current.active = false; };
-  }, []));
+  useFocusEffect(
+    useCallback(() => {
+      const current = { active: true };
+      lifetime.current = current;
+      return () => {
+        current.active = false;
+      };
+    }, []),
+  );
 
   return useCallback(() => {
     const current = lifetime.current;

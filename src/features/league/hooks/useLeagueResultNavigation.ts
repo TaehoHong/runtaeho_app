@@ -8,8 +8,8 @@ import { useLeagueCheckStore } from '~/stores/league/leagueCheckStore';
 export const useLeagueResultNavigation = () => {
   const isFocused = useIsFocused();
   const router = useRouter();
-  const runningState = useAppStore(state => state.runningState);
-  const pendingResult = useLeagueCheckStore(state => state.pendingResult);
+  const runningState = useAppStore((state) => state.runningState);
+  const pendingResult = useLeagueCheckStore((state) => state.pendingResult);
 
   useEffect(() => {
     if (!isFocused || useAppStore.getState().runningState !== RunningState.Stopped) return;

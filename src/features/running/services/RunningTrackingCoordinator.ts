@@ -1,31 +1,21 @@
 import type { AppStateStatus } from 'react-native';
 import { RunningState } from '~/stores/app/appStore';
-import type { Location } from '../models';
-import type { GpsFilterState, GpsPaceSignal } from './gps/GpsFilter';
-import { createInitialPaceAccumulatorState, type PaceAccumulatorState } from './gps/PaceFusion';
+import type { Location } from '../models/Location';
+import { backgroundTaskService } from './BackgroundTaskService';
+import { locationService } from './LocationService';
+import type { GpsFilterState } from './gps/GpsFilter';
+import { createInitialPaceAccumulatorState } from './gps/PaceFusion';
 import {
-  backgroundTaskService,
-  type BackgroundLocationData,
-  type BackgroundPaceSignal,
-} from './BackgroundTaskService';
-import {
-  locationService,
-  type LocationTrackingData,
-  type LocationPaceSignal,
-} from './LocationService';
+  EMPTY_TRACKING_SNAPSHOT,
+  copyTrackingSnapshot,
+  toBackgroundLocation,
+  toBackgroundResumeState,
+  type BackgroundResumeState,
+  type TrackingSnapshot,
+  type TrackingSource,
+} from './trackingSnapshot';
 
-export type TrackingSource = 'idle' | 'foreground' | 'background';
-
-export type TrackingPaceSignal = GpsPaceSignal;
-
-export interface TrackingSnapshot {
-  distance: number;
-  locations: Location[];
-  trackingData: LocationTrackingData | null;
-  latestPaceSignal: TrackingPaceSignal | null;
-  paceState: PaceAccumulatorState;
-  source: TrackingSource;
-}
+export type { TrackingPaceSignal, TrackingSnapshot, TrackingSource } from './trackingSnapshot';
 
 export interface AppStateTransitionResult {
   autoPaused: boolean;
@@ -34,60 +24,11 @@ export interface AppStateTransitionResult {
 
 type SnapshotListener = (snapshot: TrackingSnapshot) => void;
 
-interface BackgroundResumeState {
-  snapshot: TrackingSnapshot;
-  filterState: GpsFilterState;
-}
-
 const BACKGROUND_TASK_UNAVAILABLE_MESSAGE =
   'Background tracking task is not registered while app is not active';
 
-const EMPTY_SNAPSHOT: TrackingSnapshot = {
-  distance: 0,
-  locations: [],
-  trackingData: null,
-  latestPaceSignal: null,
-  paceState: createInitialPaceAccumulatorState(),
-  source: 'idle',
-};
-
-const toTrackingPaceSignal = (
-  signal: LocationPaceSignal | BackgroundPaceSignal | null
-): TrackingPaceSignal | null => {
-  if (!signal) return null;
-
-  return { ...signal };
-};
-
-const toBackgroundLocation = (location: Location): BackgroundLocationData => ({
-  latitude: location.latitude,
-  longitude: location.longitude,
-  timestamp: location.timestamp.getTime(),
-  speed: location.speed,
-  altitude: location.altitude,
-  accuracy: location.accuracy ?? 0,
-});
-
-const fromBackgroundLocation = (location: BackgroundLocationData): Location => ({
-  latitude: location.latitude,
-  longitude: location.longitude,
-  altitude: location.altitude,
-  accuracy: location.accuracy,
-  speed: location.speed,
-  timestamp: new Date(location.timestamp),
-});
-
-const cloneTrackingData = (trackingData: LocationTrackingData | null): LocationTrackingData | null => {
-  if (!trackingData) return null;
-
-  return {
-    ...trackingData,
-    currentLocation: trackingData.currentLocation ? { ...trackingData.currentLocation } : null,
-  };
-};
-
 export class RunningTrackingCoordinator {
-  private snapshot: TrackingSnapshot = EMPTY_SNAPSHOT;
+  private snapshot: TrackingSnapshot = EMPTY_TRACKING_SNAPSHOT;
   private listeners = new Set<SnapshotListener>();
   private currentRecordId: number | null = null;
   private runningState: RunningState = RunningState.Stopped;
@@ -193,16 +134,7 @@ export class RunningTrackingCoordinator {
   }
 
   getSnapshot(): TrackingSnapshot {
-    return {
-      distance: this.snapshot.distance,
-      locations: [...this.snapshot.locations],
-      trackingData: cloneTrackingData(this.snapshot.trackingData),
-      latestPaceSignal: this.snapshot.latestPaceSignal
-        ? { ...this.snapshot.latestPaceSignal }
-        : null,
-      paceState: createInitialPaceAccumulatorState(this.snapshot.paceState),
-      source: this.snapshot.source,
-    };
+    return copyTrackingSnapshot(this.snapshot);
   }
 
   setRunningState(runningState: RunningState): void {
@@ -231,16 +163,20 @@ export class RunningTrackingCoordinator {
     this.foregroundDistanceBase = 0;
     this.foregroundLocationsBase = [];
     this.foregroundLiveLocations = [];
-    this.setSnapshot(EMPTY_SNAPSHOT);
+    this.setSnapshot(EMPTY_TRACKING_SNAPSHOT);
     this.transitionInFlight = true;
     let shouldCleanupBackgroundTask = false;
 
     try {
       if (this.appState === 'active') {
         shouldCleanupBackgroundTask = true;
-        await backgroundTaskService.startBackgroundTracking(recordId, {}, {
-          shouldProcessLocations: false,
-        });
+        await backgroundTaskService.startBackgroundTracking(
+          recordId,
+          {},
+          {
+            shouldProcessLocations: false,
+          },
+        );
         this.assertCurrentOperation();
 
         if (this.appState !== 'active') {
@@ -329,7 +265,8 @@ export class RunningTrackingCoordinator {
     void this.enqueue(async () => {
       if (generation !== this.generation) return;
       if (this.source === 'foreground') locationService.pauseTracking();
-      else if (this.source === 'background') await backgroundTaskService.deactivateBackgroundSession();
+      else if (this.source === 'background')
+        await backgroundTaskService.deactivateBackgroundSession();
     }).catch((error) => console.error('[RunningTrackingCoordinator] Failed to pause:', error));
   }
 
@@ -343,11 +280,12 @@ export class RunningTrackingCoordinator {
     return this.enqueue(async () => {
       if (generation !== this.generation || this.currentRecordId === null) return null;
       this.executingGeneration = generation;
-      const resumesForeground = this.source === 'foreground' ||
-        (this.source === 'idle' && this.appState === 'active');
+      const resumesForeground =
+        this.source === 'foreground' || (this.source === 'idle' && this.appState === 'active');
       try {
         if (this.source === 'foreground') locationService.resumeTracking(resumedAt);
-        else if (this.source === 'background') await backgroundTaskService.activateBackgroundSession();
+        else if (this.source === 'background')
+          await backgroundTaskService.activateBackgroundSession();
         else if (this.appState === 'active') await this.startForegroundSource();
         else await this.startBackgroundSource();
       } catch (error) {
@@ -360,8 +298,10 @@ export class RunningTrackingCoordinator {
       if (generation !== this.generation || this.runningState !== RunningState.Running) return null;
       this.paceResetPending = false;
       this.setSnapshot({
-        paceState: this.source === 'foreground'
-          ? locationService.getPaceState() : createInitialPaceAccumulatorState(),
+        paceState:
+          this.source === 'foreground'
+            ? locationService.getPaceState()
+            : createInitialPaceAccumulatorState(),
       });
       return null;
     }).catch((error) => {
@@ -396,7 +336,9 @@ export class RunningTrackingCoordinator {
     }
   }
 
-  async handleAppStateChange(nextAppState: AppStateStatus): Promise<AppStateTransitionResult | null> {
+  async handleAppStateChange(
+    nextAppState: AppStateStatus,
+  ): Promise<AppStateTransitionResult | null> {
     // Inactive (for example Control Center) is not a request to hand off tracking.
     if (nextAppState !== 'active' && nextAppState !== 'background') return null;
     if (this.appState === nextAppState) return null;
@@ -539,9 +481,9 @@ export class RunningTrackingCoordinator {
     });
   }
 
-  private async startBackgroundSource(
-    { requireRegisteredTask = false }: { requireRegisteredTask?: boolean } = {}
-  ): Promise<boolean> {
+  private async startBackgroundSource({
+    requireRegisteredTask = false,
+  }: { requireRegisteredTask?: boolean } = {}): Promise<boolean> {
     if (this.source === 'background' || this.currentRecordId === null) {
       return this.source === 'background';
     }
@@ -553,15 +495,16 @@ export class RunningTrackingCoordinator {
       throw new Error(BACKGROUND_TASK_UNAVAILABLE_MESSAGE);
     }
 
-    const filterState = this.source === 'foreground' ? locationService.getGpsFilterState() : undefined;
+    const filterState =
+      this.source === 'foreground' ? locationService.getGpsFilterState() : undefined;
     const seed = {
       totalDistance: this.snapshot.distance,
       locations: this.snapshot.locations.map(toBackgroundLocation),
       latestPaceSignal: this.snapshot.latestPaceSignal
         ? { ...this.snapshot.latestPaceSignal }
         : null,
-      paceState: this.source === 'foreground'
-        ? locationService.getPaceState() : this.snapshot.paceState,
+      paceState:
+        this.source === 'foreground' ? locationService.getPaceState() : this.snapshot.paceState,
       ...(filterState !== undefined && { filterState }),
     };
 
@@ -597,17 +540,17 @@ export class RunningTrackingCoordinator {
     this.foregroundDistanceBase = 0;
     this.foregroundLocationsBase = [];
     this.foregroundLiveLocations = [];
-    this.setSnapshot(EMPTY_SNAPSHOT);
+    this.setSnapshot(EMPTY_TRACKING_SNAPSHOT);
   }
 
   private async autoPauseAfterTrackingFailure(
     error: unknown,
-    reason: AppStateTransitionResult['reason']
+    reason: AppStateTransitionResult['reason'],
   ): Promise<AppStateTransitionResult> {
     console.warn(
       '[RunningTrackingCoordinator] Auto-pausing session because tracking is unavailable:',
       reason,
-      error
+      error,
     );
 
     locationService.stopTracking();
@@ -615,7 +558,10 @@ export class RunningTrackingCoordinator {
     try {
       await this.cleanupBackground();
     } catch (cleanupError) {
-      console.error('[RunningTrackingCoordinator] Failed to clean up paused session:', cleanupError);
+      console.error(
+        '[RunningTrackingCoordinator] Failed to clean up paused session:',
+        cleanupError,
+      );
     }
 
     this.assertCurrentOperation();
@@ -639,40 +585,12 @@ export class RunningTrackingCoordinator {
   }
 
   private async takeBackgroundState(): Promise<BackgroundResumeState> {
-    const {
-      totalDistance,
-      locations: storedLocations,
-      latestPaceSignal: storedPaceSignal,
-      filterState,
-      paceState,
-    } = await backgroundTaskService.takeBackgroundTrackingState();
-    const latestPaceSignal = toTrackingPaceSignal(storedPaceSignal);
-    const locations = storedLocations.map(fromBackgroundLocation);
-    const currentLocation = locations[locations.length - 1] ?? null;
-    const currentSpeed = latestPaceSignal?.speedMps
-      ? latestPaceSignal.speedMps * 3.6
-      : currentLocation?.speed
-        ? currentLocation.speed * 3.6
-        : 0;
-
-    return {
-      filterState,
-      snapshot: {
-        distance: totalDistance,
-        locations,
-        latestPaceSignal,
-        paceState,
-        trackingData: {
-          currentLocation,
-          totalDistance,
-          currentSpeed,
-          averageSpeed: this.snapshot.trackingData?.averageSpeed ?? 0,
-          accuracy: currentLocation?.accuracy ?? 0,
-          isTracking: this.runningState === RunningState.Running,
-        },
-        source: 'background',
-      },
-    };
+    const state = await backgroundTaskService.takeBackgroundTrackingState();
+    return toBackgroundResumeState(
+      state,
+      this.snapshot.trackingData?.averageSpeed ?? 0,
+      this.runningState === RunningState.Running,
+    );
   }
 
   private getForegroundCombinedLocations(): Location[] {
@@ -683,7 +601,10 @@ export class RunningTrackingCoordinator {
     return [...this.foregroundLocationsBase, ...this.foregroundLiveLocations];
   }
 
-  private setSnapshot(nextSnapshot: Partial<TrackingSnapshot> | TrackingSnapshot, emit: boolean = true): void {
+  private setSnapshot(
+    nextSnapshot: Partial<TrackingSnapshot> | TrackingSnapshot,
+    emit: boolean = true,
+  ): void {
     if (this.executingGeneration !== this.generation) return;
     const merged: TrackingSnapshot = {
       distance:
@@ -696,11 +617,11 @@ export class RunningTrackingCoordinator {
           : this.snapshot.locations,
       trackingData:
         'trackingData' in nextSnapshot
-          ? nextSnapshot.trackingData ?? null
+          ? (nextSnapshot.trackingData ?? null)
           : this.snapshot.trackingData,
       latestPaceSignal:
         'latestPaceSignal' in nextSnapshot
-          ? nextSnapshot.latestPaceSignal ?? null
+          ? (nextSnapshot.latestPaceSignal ?? null)
           : this.snapshot.latestPaceSignal,
       paceState: nextSnapshot.paceState ?? this.snapshot.paceState,
       source:
@@ -709,17 +630,7 @@ export class RunningTrackingCoordinator {
           : this.snapshot.source,
     };
 
-    this.snapshot = {
-      distance: merged.distance,
-      locations: [...merged.locations],
-      trackingData: cloneTrackingData(merged.trackingData),
-      latestPaceSignal: !this.paceResetPending && merged.latestPaceSignal
-        ? { ...merged.latestPaceSignal } : null,
-      paceState: createInitialPaceAccumulatorState(
-        this.paceResetPending ? undefined : merged.paceState
-      ),
-      source: merged.source,
-    };
+    this.snapshot = copyTrackingSnapshot(merged, this.paceResetPending);
 
     if (!emit) {
       return;

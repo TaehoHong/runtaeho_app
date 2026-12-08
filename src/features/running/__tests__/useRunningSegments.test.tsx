@@ -1,8 +1,8 @@
 import { toSegmentPayload } from '../services/segmentPayload';
 import { act, renderHook } from '@testing-library/react-native';
 import type { MutableRefObject } from 'react';
-import { useRunningSegments } from '~/features/running/viewmodels/hooks/useRunningSegments';
-import type { RunningStats } from '~/features/running/viewmodels/hooks/types';
+import { useRunningSegments } from '~/features/running/hooks/tracking/useRunningSegments';
+import type { RunningStats } from '../models/RunningStats';
 import type { Location } from '~/features/running/models';
 
 const createStatsRef = (): MutableRefObject<RunningStats> => ({

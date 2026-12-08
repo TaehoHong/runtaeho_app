@@ -10,18 +10,18 @@ import { queryClient, queryKeys } from '~/services/queryClient';
 import { useAuthStore } from '~/features/auth/stores/authStore';
 import { useUserStore } from '~/stores/user/userStore';
 import { offlineStorageService } from '~/features/running/services/OfflineStorageService';
-import { runningService } from '~/features/running/services/runningService';
+import { runningService } from '~/features/running/api/runningApi';
 import { createRunningRecord } from '~/features/running/models/RunningRecord';
-import { usePurchaseItems } from '~/features/avatar/services/avatarQueries';
+import { usePurchaseItems } from '~/features/avatar/queries/avatarQueries';
 import { createUser } from '~/features/user/models/User';
-import type { HealthRunningWorkout } from '~/features/healthImport/types';
+import type { HealthRunningWorkout } from '~/features/healthImport/models/HealthImport';
 import { healthImportService } from '~/features/healthImport/services/healthImportService';
 import { healthImportBridge } from '~/features/healthImport/native/HealthImportBridge';
 import { syncWatchRecords, watchSyncBridge } from '~/features/watchSync/watchSyncService';
 import type { CompletedRunningRequest } from '~/features/watchSync/types';
-import { usePointViewModel } from '../viewmodels/PointViewModel';
+import { usePointViewModel } from '../hooks/usePointViewModel';
 import { useAuth } from '~/features/auth/hooks/useAuth';
-import { useEndRunning } from '~/features/running/services/runningQueries';
+import { useEndRunning } from '~/features/running/queries/runningQueries';
 import { useOfflineSync } from '~/features/running/hooks/useOfflineSync';
 import type { EndRunningRecord } from '~/features/running/models';
 import type { UserDataDto } from '~/features/user/models/UserDataDto';
@@ -31,7 +31,7 @@ jest.mock('~/features/running/hooks/useOfflineSync', () => {
   const fs = jest.requireActual<typeof import('fs')>('fs');
   const ts = jest.requireActual<typeof import('typescript')>('typescript');
   const source = fs.readFileSync(require.resolve('~/features/running/hooks/useOfflineSync'), 'utf8');
-  const compiled = ts.transpileModule(source.replaceAll('../services/', '~/features/running/services/'), {
+  const compiled = ts.transpileModule(source.replace(/\.\.\/(api|services)\//g, '~/features/running/$1/'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
   });
   const hookModule = { exports: {} };

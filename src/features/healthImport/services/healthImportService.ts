@@ -1,12 +1,15 @@
 import { getSessionSnapshot, isSessionCurrent } from '~/features/auth/stores/authStore';
 import { SessionSupersededError } from '~/utils/storage/errors';
-import { pointService } from '~/features/point/services/pointService';
+import { pointService } from '~/features/point/api/pointApi';
 import { Platform } from 'react-native';
 import { queryClient, queryKeys } from '~/services/queryClient';
 import { apiClient } from '~/services/api/client';
 import { API_ENDPOINTS } from '~/services/api/config';
-import { userConfigurationService } from '~/features/user/services/userConfigurationService';
-import { getRunningRejectionCode, RunningValidationError } from '~/features/running/services/runningRejection';
+import { userConfigurationService } from '~/features/user/api/userConfigurationApi';
+import {
+  getRunningRejectionCode,
+  RunningValidationError,
+} from '~/features/running/services/runningRejection';
 import { healthImportBridge } from '../native/HealthImportBridge';
 import { healthSyncCursorStore } from './healthSyncCursorStore';
 import type {
@@ -19,11 +22,16 @@ import type {
   HealthRunningWorkout,
   HealthRunningWorkoutChanges,
   UpdateHealthImportConfigurationRequest,
-} from '../types';
+} from '../models/HealthImport';
 
 const BATCH_SIZE = 50;
 const CHANGE_PAGE_SIZE = 50;
-const ROUTE_STATUSES: HealthRouteStatus[] = ['available', 'notAvailable', 'permissionRequired', 'readFailed'];
+const ROUTE_STATUSES: HealthRouteStatus[] = [
+  'available',
+  'notAvailable',
+  'permissionRequired',
+  'readFailed',
+];
 
 const logHealthImport = (message: string, data?: Record<string, unknown>) => {
   if (!__DEV__) return;
@@ -42,14 +50,20 @@ type SessionSnapshot = ReturnType<typeof getSessionSnapshot>;
 let syncTail: Promise<void> = Promise.resolve();
 
 export class HealthImportPartialSyncError extends Error {
-  constructor(readonly originalError: unknown, readonly partialResult: HealthImportSyncResult) {
+  constructor(
+    readonly originalError: unknown,
+    readonly partialResult: HealthImportSyncResult,
+  ) {
     super('Health sync did not finish');
     this.name = 'HealthImportPartialSyncError';
   }
 }
 
 const emptySyncResult = (): HealthImportSyncResult => ({
-  importedCount: 0, duplicateCount: 0, personalOnlyCount: 0, awardedPoint: 0,
+  importedCount: 0,
+  duplicateCount: 0,
+  personalOnlyCount: 0,
+  awardedPoint: 0,
 });
 
 const addSyncResult = (total: HealthImportSyncResult, result: HealthImportSyncResult) => {
@@ -59,7 +73,9 @@ const addSyncResult = (total: HealthImportSyncResult, result: HealthImportSyncRe
   total.awardedPoint += result.awardedPoint;
   if (result.rejectedCount) {
     total.rejectedCount = (total.rejectedCount ?? 0) + result.rejectedCount;
-    total.rejectionCodes = [...new Set([...(total.rejectionCodes ?? []), ...(result.rejectionCodes ?? [])])];
+    total.rejectionCodes = [
+      ...new Set([...(total.rejectionCodes ?? []), ...(result.rejectionCodes ?? [])]),
+    ];
   }
 };
 
@@ -89,7 +105,7 @@ const summarizeWorkouts = (workouts: HealthRunningWorkout[]) => {
       accumulator[status] = 0;
       return accumulator;
     },
-    { unknown: 0 } as Record<HealthRouteStatus | 'unknown', number>
+    { unknown: 0 } as Record<HealthRouteStatus | 'unknown', number>,
   );
   let workoutsWithGps = 0;
   let totalGpsPoints = 0;
@@ -113,11 +129,9 @@ const summarizeBatchRecords = (records: HealthImportBatchRecord[]) => ({
   recordCount: records.length,
   recordsWithItems: records.filter((record) => record.items.length > 0).length,
   totalGpsPoints: records.reduce(
-    (total, record) => total + record.items.reduce(
-      (itemTotal, item) => itemTotal + item.gpsPoints.length,
-      0
-    ),
-    0
+    (total, record) =>
+      total + record.items.reduce((itemTotal, item) => itemTotal + item.gpsPoints.length, 0),
+    0,
   ),
 });
 
@@ -130,18 +144,28 @@ const sortWorkoutsForCursor = (workouts: HealthRunningWorkout[]): HealthRunningW
 
 const toBatchRecord = (workout: HealthRunningWorkout): HealthImportBatchRecord => {
   const gpsPoints = getGpsPoints(workout);
-  const requiredValues = [workout.distance, workout.durationSec, workout.startTimestamp, workout.endTimestamp];
-  if (requiredValues.some((value) => typeof value !== 'number' || !Number.isFinite(value) || value < 0) ||
-      workout.endTimestamp < workout.startTimestamp ||
-      workout.durationSec > workout.endTimestamp - workout.startTimestamp ||
-      (workout.distance > 0 && workout.durationSec <= 0)) {
+  const requiredValues = [
+    workout.distance,
+    workout.durationSec,
+    workout.startTimestamp,
+    workout.endTimestamp,
+  ];
+  if (
+    requiredValues.some(
+      (value) => typeof value !== 'number' || !Number.isFinite(value) || value < 0,
+    ) ||
+    workout.endTimestamp < workout.startTimestamp ||
+    workout.durationSec > workout.endTimestamp - workout.startTimestamp ||
+    (workout.distance > 0 && workout.durationSec <= 0)
+  ) {
     throw new RunningValidationError('RUNNING_INVALID_METRICS');
   }
   const distance = Math.round(workout.distance);
   const durationSec = Math.floor(workout.durationSec);
   const startTimestamp = Math.floor(workout.startTimestamp);
   const endTimestamp = Math.floor(workout.endTimestamp);
-  if (distance > 0 && durationSec === 0) throw new RunningValidationError('RUNNING_INVALID_METRICS');
+  if (distance > 0 && durationSec === 0)
+    throw new RunningValidationError('RUNNING_INVALID_METRICS');
 
   return {
     externalId: workout.sourceRecordId,
@@ -155,26 +179,38 @@ const toBatchRecord = (workout: HealthRunningWorkout): HealthImportBatchRecord =
     calorie: normalizeNumber(workout.calorie),
     startTimestamp,
     endTimestamp,
-    items: workout.items?.map((item, orderIndex) => ({
-      ...item, orderIndex,
-      distance: Math.round(item.distance), durationSec: Math.floor(item.durationSec),
-      cadence: normalizeCadence(item.cadence), heartRate: normalizeNumber(item.heartRate),
-    })) ?? (gpsPoints.length > 0 ? [{
-      distance,
-      durationSec,
-      cadence: 0,
-      heartRate: 0,
-      minHeartRate: 0,
-      maxHeartRate: 0,
-      orderIndex: 0,
-      startTimestamp,
-      endTimestamp,
-      gpsPoints,
-    }] : []),
+    items:
+      workout.items?.map((item, orderIndex) => ({
+        ...item,
+        orderIndex,
+        distance: Math.round(item.distance),
+        durationSec: Math.floor(item.durationSec),
+        cadence: normalizeCadence(item.cadence),
+        heartRate: normalizeNumber(item.heartRate),
+      })) ??
+      (gpsPoints.length > 0
+        ? [
+            {
+              distance,
+              durationSec,
+              cadence: 0,
+              heartRate: 0,
+              minHeartRate: 0,
+              maxHeartRate: 0,
+              orderIndex: 0,
+              startTimestamp,
+              endTimestamp,
+              gpsPoints,
+            },
+          ]
+        : []),
   };
 };
 
-const invalidateAfterImport = async (response: HealthImportBatchResponse, snapshot: SessionSnapshot) => {
+const invalidateAfterImport = async (
+  response: HealthImportBatchResponse,
+  snapshot: SessionSnapshot,
+) => {
   assertCurrentSession(snapshot);
   await queryClient.invalidateQueries({ queryKey: queryKeys.running.all });
   assertCurrentSession(snapshot);
@@ -211,16 +247,23 @@ const isNonNegativeSafeInteger = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 
 const validateImportAcknowledgment = (response: HealthImportBatchResponse, recordCount: number) => {
-  if (!response || response.processed !== true ||
-      !isNonNegativeSafeInteger(response.createdCount) ||
-      !isNonNegativeSafeInteger(response.updatedCount) ||
-      !isNonNegativeSafeInteger(response.duplicateCount) ||
-      response.createdCount + response.updatedCount + response.duplicateCount !== recordCount ||
-      !isNonNegativeSafeInteger(response.awardedPoint) ||
-      (response.personalOnlyCount !== undefined &&
-        (!isNonNegativeSafeInteger(response.personalOnlyCount) || response.personalOnlyCount > recordCount)) ||
-      (response.leagueDistanceChanged !== undefined && typeof response.leagueDistanceChanged !== 'boolean')) {
-    throw Object.assign(new Error('Health import acknowledgment is invalid'), { code: 'health_import_failed' });
+  if (
+    !response ||
+    response.processed !== true ||
+    !isNonNegativeSafeInteger(response.createdCount) ||
+    !isNonNegativeSafeInteger(response.updatedCount) ||
+    !isNonNegativeSafeInteger(response.duplicateCount) ||
+    response.createdCount + response.updatedCount + response.duplicateCount !== recordCount ||
+    !isNonNegativeSafeInteger(response.awardedPoint) ||
+    (response.personalOnlyCount !== undefined &&
+      (!isNonNegativeSafeInteger(response.personalOnlyCount) ||
+        response.personalOnlyCount > recordCount)) ||
+    (response.leagueDistanceChanged !== undefined &&
+      typeof response.leagueDistanceChanged !== 'boolean')
+  ) {
+    throw Object.assign(new Error('Health import acknowledgment is invalid'), {
+      code: 'health_import_failed',
+    });
   }
 };
 
@@ -228,7 +271,7 @@ const importWorkouts = async (
   workouts: HealthRunningWorkout[],
   snapshot: SessionSnapshot,
   isolatePermanentRejections: boolean,
-  result: HealthImportSyncResult
+  result: HealthImportSyncResult,
 ): Promise<HealthImportSyncResult> => {
   const upload = async (records: HealthImportBatchRecord[]): Promise<void> => {
     assertCurrentSession(snapshot);
@@ -242,7 +285,8 @@ const importWorkouts = async (
       const code = getRunningRejectionCode(error);
       // Only the existing recognized HTTP 400 validation contract is terminal.
       // A size-50 batch takes at most 99 requests to isolate every rejected record.
-      if (!isolatePermanentRejections || !code || error instanceof RunningValidationError) throw error;
+      if (!isolatePermanentRejections || !code || error instanceof RunningValidationError)
+        throw error;
       if (records.length === 1) {
         addSyncResult(result, { ...emptySyncResult(), rejectedCount: 1, rejectionCodes: [code] });
         return;
@@ -277,7 +321,11 @@ const importWorkouts = async (
         records.push(toBatchRecord(workout));
       } catch (error: unknown) {
         if (!isolatePermanentRejections || !(error instanceof RunningValidationError)) throw error;
-        addSyncResult(result, { ...emptySyncResult(), rejectedCount: 1, rejectionCodes: [error.code] });
+        addSyncResult(result, {
+          ...emptySyncResult(),
+          rejectedCount: 1,
+          rejectionCodes: [error.code],
+        });
       }
     }
     if (records.length > 0) await upload(records);
@@ -286,37 +334,61 @@ const importWorkouts = async (
   return result;
 };
 
-const invalidChangePage = () => Object.assign(new Error('Health change page is invalid'), { code: 'health_read_failed' });
+const invalidChangePage = () =>
+  Object.assign(new Error('Health change page is invalid'), { code: 'health_read_failed' });
 
 const isWorkoutShape = (value: unknown): value is HealthRunningWorkout => {
   if (!value || typeof value !== 'object') return false;
   const workout = value as Record<string, unknown>;
-  return typeof workout.sourceRecordId === 'string' && workout.sourceRecordId.length > 0 &&
-    ['startTimestamp', 'endTimestamp', 'distance', 'durationSec'].every((field) => typeof workout[field] === 'number') &&
+  return (
+    typeof workout.sourceRecordId === 'string' &&
+    workout.sourceRecordId.length > 0 &&
+    ['startTimestamp', 'endTimestamp', 'distance', 'durationSec'].every(
+      (field) => typeof workout[field] === 'number',
+    ) &&
     (workout.sourceBundleId == null || typeof workout.sourceBundleId === 'string') &&
     (workout.sourceAppName == null || typeof workout.sourceAppName === 'string') &&
-    (workout.recordingMethod == null || (typeof workout.recordingMethod === 'string' &&
-      ['RECORDED', 'MANUAL', 'UNKNOWN'].includes(workout.recordingMethod))) &&
-    (workout.routeStatus == null || ROUTE_STATUSES.includes(workout.routeStatus as HealthRouteStatus)) &&
-    (workout.gpsPoints == null || (Array.isArray(workout.gpsPoints) && workout.gpsPoints.every((point: unknown) => {
-      if (!point || typeof point !== 'object') return false;
-      const gps = point as Record<string, unknown>;
-      return ['latitude', 'longitude', 'timestampMs', 'speed', 'altitude'].every((field) => typeof gps[field] === 'number');
-    })));
+    (workout.recordingMethod == null ||
+      (typeof workout.recordingMethod === 'string' &&
+        ['RECORDED', 'MANUAL', 'UNKNOWN'].includes(workout.recordingMethod))) &&
+    (workout.routeStatus == null ||
+      ROUTE_STATUSES.includes(workout.routeStatus as HealthRouteStatus)) &&
+    (workout.gpsPoints == null ||
+      (Array.isArray(workout.gpsPoints) &&
+        workout.gpsPoints.every((point: unknown) => {
+          if (!point || typeof point !== 'object') return false;
+          const gps = point as Record<string, unknown>;
+          return ['latitude', 'longitude', 'timestampMs', 'speed', 'altitude'].every(
+            (field) => typeof gps[field] === 'number',
+          );
+        })))
+  );
 };
 
 const validateChangePage = (value: unknown): HealthRunningWorkoutChanges => {
   if (!value || typeof value !== 'object') throw invalidChangePage();
   const page = value as Record<string, unknown>;
-  if (!Array.isArray(page.workouts) || !page.workouts.every(isWorkoutShape) ||
-      !Array.isArray(page.deletedRecordIds) || !page.deletedRecordIds.every((id: unknown) => typeof id === 'string') ||
-      typeof page.hasMore !== 'boolean' || typeof page.resetRequired !== 'boolean' ||
-      !(page.nextCursor === null || (typeof page.nextCursor === 'string' && page.nextCursor.length > 0)) ||
-      (!page.resetRequired && page.nextCursor === null)) throw invalidChangePage();
+  if (
+    !Array.isArray(page.workouts) ||
+    !page.workouts.every(isWorkoutShape) ||
+    !Array.isArray(page.deletedRecordIds) ||
+    !page.deletedRecordIds.every((id: unknown) => typeof id === 'string') ||
+    typeof page.hasMore !== 'boolean' ||
+    typeof page.resetRequired !== 'boolean' ||
+    !(
+      page.nextCursor === null ||
+      (typeof page.nextCursor === 'string' && page.nextCursor.length > 0)
+    ) ||
+    (!page.resetRequired && page.nextCursor === null)
+  )
+    throw invalidChangePage();
   return page as unknown as HealthRunningWorkoutChanges;
 };
 
-const syncChanges = async (snapshot: SessionSnapshot, result: HealthImportSyncResult): Promise<HealthImportSyncResult> => {
+const syncChanges = async (
+  snapshot: SessionSnapshot,
+  result: HealthImportSyncResult,
+): Promise<HealthImportSyncResult> => {
   const readChanges = healthImportBridge.readRunningWorkoutChanges;
   if (!readChanges) throw invalidChangePage();
   let cursor = await healthSyncCursorStore.read(snapshot);
@@ -334,7 +406,8 @@ const syncChanges = async (snapshot: SessionSnapshot, result: HealthImportSyncRe
         continue;
       }
       if (page.hasMore && page.nextCursor === cursor) throw invalidChangePage();
-      if (page.workouts.some((workout) => workout.routeStatus === 'readFailed')) throw invalidChangePage();
+      if (page.workouts.some((workout) => workout.routeStatus === 'readFailed'))
+        throw invalidChangePage();
       await importWorkouts(page.workouts, snapshot, true, result);
       assertCurrentSession(snapshot);
       // Deletions are consumed without deleting existing history or rewards.
@@ -356,7 +429,10 @@ export const healthImportService = {
     return configuration;
   },
 
-  setHealthImportEnabled: async (enabled: boolean, snapshot = getSessionSnapshot()): Promise<HealthImportConfiguration> => {
+  setHealthImportEnabled: async (
+    enabled: boolean,
+    snapshot = getSessionSnapshot(),
+  ): Promise<HealthImportConfiguration> => {
     assertCurrentSession(snapshot);
     const request: UpdateHealthImportConfigurationRequest = { healthImportEnabled: enabled };
     const data = await userConfigurationService.update(request, undefined, snapshot);
@@ -366,12 +442,21 @@ export const healthImportService = {
     return data;
   },
 
-  importBatch: async (request: HealthImportBatchRequest, snapshot = getSessionSnapshot()): Promise<HealthImportBatchResponse> => {
+  importBatch: async (
+    request: HealthImportBatchRequest,
+    snapshot = getSessionSnapshot(),
+  ): Promise<HealthImportBatchResponse> => {
     assertCurrentSession(snapshot);
-    const { data } = await apiClient.post<HealthImportBatchResponse>(API_ENDPOINTS.RUNNING.IMPORT_BATCH, request, { sessionSnapshot: snapshot });
+    const { data } = await apiClient.post<HealthImportBatchResponse>(
+      API_ENDPOINTS.RUNNING.IMPORT_BATCH,
+      request,
+      { sessionSnapshot: snapshot },
+    );
     assertCurrentSession(snapshot);
     if (data?.processed === false) {
-      throw Object.assign(new Error('Health import is disabled'), { code: 'health_import_disabled' });
+      throw Object.assign(new Error('Health import is disabled'), {
+        code: 'health_import_disabled',
+      });
     }
     return data;
   },
@@ -390,12 +475,18 @@ export const healthImportService = {
         }
       }
     });
-    syncTail = sync.then(() => undefined, () => undefined);
+    syncTail = sync.then(
+      () => undefined,
+      () => undefined,
+    );
     return sync;
   },
 };
 
-const syncHealthWorkouts = async (snapshot: SessionSnapshot, result: HealthImportSyncResult): Promise<HealthImportSyncResult> => {
+const syncHealthWorkouts = async (
+  snapshot: SessionSnapshot,
+  result: HealthImportSyncResult,
+): Promise<HealthImportSyncResult> => {
   assertCurrentSession(snapshot);
   const configuration = await healthImportService.getConfiguration(snapshot);
   assertCurrentSession(snapshot);
@@ -417,9 +508,8 @@ const syncHealthWorkouts = async (snapshot: SessionSnapshot, result: HealthImpor
     return { importedCount: 0, duplicateCount: 0, personalOnlyCount: 0, awardedPoint: 0 };
   }
 
-  const permission = Platform.OS === 'android'
-    ? await healthImportBridge.getPermissionStatus()
-    : 'granted';
+  const permission =
+    Platform.OS === 'android' ? await healthImportBridge.getPermissionStatus() : 'granted';
   assertCurrentSession(snapshot);
   logHealthImport('permission checked', { permission });
   if (permission !== 'granted') {
@@ -427,9 +517,12 @@ const syncHealthWorkouts = async (snapshot: SessionSnapshot, result: HealthImpor
     return { importedCount: 0, duplicateCount: 0, personalOnlyCount: 0, awardedPoint: 0 };
   }
 
-  if (Object.prototype.hasOwnProperty.call(configuration, 'healthImportRewardCutoffTimestamp') &&
-      healthImportBridge.readRunningWorkoutChanges) {
-    if (snapshot.userId == null || configuration.userId !== snapshot.userId) throw new SessionSupersededError();
+  if (
+    Object.prototype.hasOwnProperty.call(configuration, 'healthImportRewardCutoffTimestamp') &&
+    healthImportBridge.readRunningWorkoutChanges
+  ) {
+    if (snapshot.userId == null || configuration.userId !== snapshot.userId)
+      throw new SessionSupersededError();
     return syncChanges(snapshot, result);
   }
 
@@ -437,13 +530,15 @@ const syncHealthWorkouts = async (snapshot: SessionSnapshot, result: HealthImpor
   // cannot be discovered reliably until both incremental contracts are present.
   const nowTimestamp = Math.floor(Date.now() / 1000);
   const startTimestamp = configuration.healthImportLastSyncedTimestamp ?? 0;
-  const workouts = await healthImportBridge.readRunningWorkouts({
-    startTimestamp,
-    endTimestamp: nowTimestamp,
-  }).catch((error: unknown) => {
-    logHealthImport('native workouts read failed', { errorCode: getErrorCode(error) });
-    throw error;
-  });
+  const workouts = await healthImportBridge
+    .readRunningWorkouts({
+      startTimestamp,
+      endTimestamp: nowTimestamp,
+    })
+    .catch((error: unknown) => {
+      logHealthImport('native workouts read failed', { errorCode: getErrorCode(error) });
+      throw error;
+    });
   assertCurrentSession(snapshot);
   if (workouts.some((workout) => workout.routeStatus === 'readFailed')) {
     throw Object.assign(new Error('Health workout read failed'), { code: 'health_read_failed' });
@@ -452,7 +547,8 @@ const syncHealthWorkouts = async (snapshot: SessionSnapshot, result: HealthImpor
   const importableWorkouts = sortWorkoutsForCursor(workouts);
   logHealthImport('importable workouts selected', {
     importableCount: importableWorkouts.length,
-    workoutsWithoutGps: importableWorkouts.filter((workout) => getGpsPoints(workout).length === 0).length,
+    workoutsWithoutGps: importableWorkouts.filter((workout) => getGpsPoints(workout).length === 0)
+      .length,
   });
 
   if (configuration.healthImportLastSyncedTimestamp == null) {

@@ -1,10 +1,18 @@
 import { AxiosError, type AxiosResponse } from 'axios';
-import { silentTokenRefreshService, type TokenPair, RefreshTokenExpiredError } from '~/features/auth/services/SilentTokenRefreshService';
+import {
+  silentTokenRefreshService,
+  type TokenPair,
+  RefreshTokenExpiredError,
+} from '~/features/auth/services/SilentTokenRefreshService';
 import { tokenUtils } from '~/features/auth/utils/jwtUtils';
 import { apiClient } from '~/services/api/client';
 import { tokenStorage } from '~/utils/storage';
 import { SessionSupersededError } from '~/utils/storage/errors';
-import { isSessionCurrent, isSessionGenerationCurrent, useAuthStore } from '~/features/auth/stores/authStore';
+import {
+  isSessionCurrent,
+  isSessionGenerationCurrent,
+  useAuthStore,
+} from '~/features/auth/stores/authStore';
 import { queryClient } from '~/services/queryClient';
 import { resetAllAppData } from './AppResetService';
 
@@ -18,8 +26,13 @@ export class TokenRefreshInterceptor {
 
   async handleResponseError(error: AxiosError): Promise<AxiosResponse> {
     const request = error.config;
-    if (!request || error.response?.status !== 401 || request.authRetried ||
-        request.headers?.['x-requires-auth'] === 'false') throw error;
+    if (
+      !request ||
+      error.response?.status !== 401 ||
+      request.authRetried ||
+      request.headers?.['x-requires-auth'] === 'false'
+    )
+      throw error;
     const snapshot = request.sessionSnapshot;
     if (!snapshot || !isSessionCurrent(snapshot)) throw new SessionSupersededError();
     request.authRetried = true;
@@ -41,7 +54,7 @@ export class TokenRefreshInterceptor {
     if (useAuthStore.getState().tokensRevoked) return;
     const generation = useAuthStore.getState().sessionGeneration;
     try {
-      const token = useAuthStore.getState().accessToken ?? await tokenStorage.getAccessToken();
+      const token = useAuthStore.getState().accessToken ?? (await tokenStorage.getAccessToken());
       if (!isSessionGenerationCurrent(generation)) throw new SessionSupersededError();
       if (token && tokenUtils.isTokenExpiringSoon(token, TOKEN_REFRESH_THRESHOLD_SECONDS)) {
         await this.refreshTokens();
@@ -60,11 +73,14 @@ export class TokenRefreshInterceptor {
     const promise = this.performRefresh(generation);
     const flight = { generation, promise };
     this.flight = flight;
-    void promise.then(() => {
-      if (this.flight === flight) this.flight = null;
-    }, () => {
-      if (this.flight === flight) this.flight = null;
-    });
+    void promise.then(
+      () => {
+        if (this.flight === flight) this.flight = null;
+      },
+      () => {
+        if (this.flight === flight) this.flight = null;
+      },
+    );
     return promise;
   }
 
@@ -73,8 +89,9 @@ export class TokenRefreshInterceptor {
     const generation = useAuthStore.getState().sessionGeneration;
     const previous = this.flight;
     if (previous?.generation === generation) {
-      try { await previous.promise; }
-      catch (error) {
+      try {
+        await previous.promise;
+      } catch (error) {
         if (!isSessionGenerationCurrent(generation)) throw new SessionSupersededError();
         if (error instanceof RefreshTokenExpiredError) throw error;
       }
@@ -91,13 +108,16 @@ export class TokenRefreshInterceptor {
       const pair = await silentTokenRefreshService.performSilentRefresh(refreshToken);
       await tokenStorage.saveTokens(pair.accessToken, pair.refreshToken, {
         isCurrent: () => isSessionGenerationCurrent(generation),
-        onCommit: () => useAuthStore.setState({ accessToken: pair.accessToken, refreshToken: pair.refreshToken }),
+        onCommit: () =>
+          useAuthStore.setState({ accessToken: pair.accessToken, refreshToken: pair.refreshToken }),
       });
       return pair;
     } catch (error) {
       if (!isSessionGenerationCurrent(generation)) throw new SessionSupersededError();
-      if (error instanceof RefreshTokenExpiredError ||
-          (error instanceof Error && error.message === 'RefreshTokenExpired')) {
+      if (
+        error instanceof RefreshTokenExpiredError ||
+        (error instanceof Error && error.message === 'RefreshTokenExpired')
+      ) {
         await resetAllAppData(queryClient, 'auth-expired');
       }
       throw error;

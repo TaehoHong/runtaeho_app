@@ -3,7 +3,7 @@ import { screen } from '@testing-library/react-native';
 import { Dimensions, StyleSheet, TouchableOpacity } from 'react-native';
 import type { Item } from '~/features/avatar/models/Item';
 import { GRID_LAYOUT } from '~/features/avatar/models/avatarConstants';
-import { AvatarItemCard } from '~/features/avatar/views/components/ItemCard';
+import { AvatarItemCard } from '~/features/avatar/screens/avatar/ItemCard';
 import { Icon } from '~/shared/components/ui';
 import { renderWithProviders } from '~/test-utils/renderWithProviders';
 

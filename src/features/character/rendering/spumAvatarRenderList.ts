@@ -1,4 +1,8 @@
-import type { ResolvedSpumAvatarSprite, SpumImageSize, SpumItemSubSprite } from '../avatar';
+import type {
+  ResolvedSpumAvatarSprite,
+  SpumImageSize,
+  SpumItemSubSprite,
+} from '../avatar/spumAvatarSpriteResolver';
 import type { SpumRenderPart, SpumSpriteReference } from './spumRenderList';
 
 export interface AppliedSpumAvatarSprite {
@@ -43,7 +47,7 @@ export interface ApplySpumAvatarSpritesToRenderListResult {
 
 const toSpriteReference = (
   sprite: ResolvedSpumAvatarSprite,
-  subSprite?: SpumItemSubSprite
+  subSprite?: SpumItemSubSprite,
 ): SpumSpriteReference => ({
   guid: sprite.sprite.guid,
   type: 3,
@@ -52,12 +56,12 @@ const toSpriteReference = (
 
 const findMatchingSubSprite = (
   sprite: ResolvedSpumAvatarSprite,
-  structure: string
+  structure: string,
 ): SpumItemSubSprite | undefined =>
   sprite.sprite.sprites?.find((subSprite) => subSprite.name === structure);
 
 const indexAvatarSpritesByPart = (
-  avatarSprites: readonly ResolvedSpumAvatarSprite[]
+  avatarSprites: readonly ResolvedSpumAvatarSprite[],
 ): Map<string, ResolvedSpumAvatarSprite> => {
   const indexed = new Map<string, ResolvedSpumAvatarSprite>();
   for (const sprite of avatarSprites) {
@@ -116,7 +120,9 @@ export const applySpumAvatarSpritesToRenderList = ({
           itemName: avatarSprite.itemName,
           image: avatarSprite.sprite.image,
           guid: avatarSprite.sprite.guid,
-          ...(avatarSprite.sprite.pixelsToUnits ? { pixelsToUnits: avatarSprite.sprite.pixelsToUnits } : {}),
+          ...(avatarSprite.sprite.pixelsToUnits
+            ? { pixelsToUnits: avatarSprite.sprite.pixelsToUnits }
+            : {}),
           ...(avatarSprite.sprite.imageSize ? { imageSize: avatarSprite.sprite.imageSize } : {}),
           structure: matching.structure,
           ...(subSprite ? { subSprite } : {}),

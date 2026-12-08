@@ -3,17 +3,17 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createTestQueryClient } from '~/test-utils/queryClient';
 import type { RunningRecord } from '~/features/running/models';
-import { runningService } from '~/features/running/services/runningService';
+import { runningService } from '~/features/running/api/runningApi';
 import { Period, type StatisticsSummary } from '../models';
-import { statisticsService } from '../services/statisticsService';
-import { useStatisticsViewModel } from '../viewmodels/StatisticViewModel';
-import { useRunningRecordList } from '../viewmodels/useRunningRecordList';
+import { statisticsService } from '../api/statisticsApi';
+import { useStatisticsViewModel } from '../screens/statistics/useStatisticsViewModel';
+import { useRunningRecordList } from '../screens/statistics/useRunningRecordList';
 
-jest.mock('~/features/running/services/runningService', () => ({
+jest.mock('~/features/running/api/runningApi', () => ({
   runningService: { getRunningRecords: jest.fn() },
 }));
 
-jest.mock('~/features/statistics/services/statisticsService', () => ({
+jest.mock('~/features/statistics/api/statisticsApi', () => ({
   statisticsService: { getStatisticsSummary: jest.fn() },
 }));
 

@@ -19,7 +19,9 @@ export const BACKGROUND_OPTIONS: BackgroundOption[] = [
   // Unity 배경 (기본 선택)
   {
     id: 'bg_river',
-    get name() { return t("강 배경"); },
+    get name() {
+      return t('강 배경');
+    },
     source: 'bg_river',
     type: 'unity',
     unityBackgroundId: 'river',
@@ -34,34 +36,44 @@ export const BACKGROUND_OPTIONS: BackgroundOption[] = [
 export const POSE_OPTIONS: PoseOption[] = [
   {
     id: 'idle',
-    get name() { return t("기본"); },
+    get name() {
+      return t('기본');
+    },
     trigger: 'IDLE',
     icon: 'body-outline',
   },
   {
     id: 'move',
-    get name() { return t("달리기"); },
+    get name() {
+      return t('달리기');
+    },
     trigger: 'MOVE',
     icon: 'footsteps-outline',
   },
   {
     id: 'jump',
-    get name() { return t("점프"); },
+    get name() {
+      return t('점프');
+    },
     trigger: 'ATTACK',
     icon: 'flash-outline',
   },
   {
     id: 'tired',
-    get name() { return t("지침"); },
+    get name() {
+      return t('지침');
+    },
     trigger: 'DAMAGED',
     icon: 'battery-dead-outline',
   },
   {
     id: 'rest',
-    get name() { return t("휴식"); },
+    get name() {
+      return t('휴식');
+    },
     trigger: 'DEATH',
     icon: 'battery-dead-outline',
-  }
+  },
 ];
 
 /**
@@ -139,12 +151,12 @@ export const INITIAL_POSE_ANIMATION_TIMES: Record<string, number> = {
 export const createInitialShareEditorState = (options: { includeMap?: boolean } = {}) => ({
   selectedBackground: DEFAULT_BACKGROUND,
   selectedPose: DEFAULT_POSE,
-  statElements: INITIAL_STAT_ELEMENTS
-    .filter((element) => options.includeMap !== false || element.type !== 'map')
-    .map((element) => ({
-      ...element,
-      transform: { ...element.transform },
-    })),
+  statElements: INITIAL_STAT_ELEMENTS.filter(
+    (element) => options.includeMap !== false || element.type !== 'map',
+  ).map((element) => ({
+    ...element,
+    transform: { ...element.transform },
+  })),
   characterTransform: { ...INITIAL_CHARACTER_TRANSFORM },
   avatarVisible: true,
   animationTime: 0,

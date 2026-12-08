@@ -2,12 +2,14 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native';
 import {
   areWindowOriginsEqual,
-  doesViewportMeasurementMatch,
   toHostLocalFrame,
+  type WindowOrigin,
+} from '../viewport/characterViewportLayout';
+import { doesViewportMeasurementMatch } from '../viewport/characterViewportMeasurementGuard';
+import {
   useCharacterViewportStore,
   type CharacterViewport,
-  type WindowOrigin,
-} from '~/features/character/viewport';
+} from '../viewport/characterViewportStore';
 import { SpumUnityCharacterSurface } from './SpumUnityCharacterSurface';
 
 const MIN_HOST_SIZE = 1;
@@ -49,7 +51,7 @@ export const GlobalJsCharacterHost: React.FC = () => {
 
         const nextOrigin = { x, y };
         setOverlayWindowOrigin((currentOrigin) =>
-          areWindowOriginsEqual(currentOrigin, nextOrigin) ? currentOrigin : nextOrigin
+          areWindowOriginsEqual(currentOrigin, nextOrigin) ? currentOrigin : nextOrigin,
         );
       });
     });
@@ -71,11 +73,11 @@ export const GlobalJsCharacterHost: React.FC = () => {
       hostRef.current?.measureInWindow((x, y, width, height) => {
         const currentViewport = useCharacterViewportStore.getState().activeViewport;
         if (
-          measureToken !== renderedViewportMeasureTokenRef.current
-          || width <= MIN_HOST_SIZE
-          || height <= MIN_HOST_SIZE
-          || !currentViewport
-          || !doesViewportMeasurementMatch(currentViewport, resolvedViewport)
+          measureToken !== renderedViewportMeasureTokenRef.current ||
+          width <= MIN_HOST_SIZE ||
+          height <= MIN_HOST_SIZE ||
+          !currentViewport ||
+          !doesViewportMeasurementMatch(currentViewport, resolvedViewport)
         ) {
           return;
         }
@@ -149,10 +151,7 @@ export const GlobalJsCharacterHost: React.FC = () => {
         style={[styles.host, hostStyle]}
         testID="global-js-character-host-viewport"
       >
-        <SpumUnityCharacterSurface
-          width={surfaceWidth}
-          height={surfaceHeight}
-        />
+        <SpumUnityCharacterSurface width={surfaceWidth} height={surfaceHeight} />
       </View>
     </View>
   );

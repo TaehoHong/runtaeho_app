@@ -12,13 +12,13 @@ import {
  * 자동 업데이트 상태
  */
 export type AutoUpdateStatus =
-  | 'idle'        // 초기 상태
-  | 'checking'    // 업데이트 확인 중
+  | 'idle' // 초기 상태
+  | 'checking' // 업데이트 확인 중
   | 'downloading' // 다운로드 중
-  | 'applying'    // 적용 중 (재시작 직전)
-  | 'error'       // 에러
-  | 'done'        // 완료 (업데이트 없음 또는 적용 완료)
-  | 'skipped';    // 건너뜀 (사용자가 건너뛰기 선택)
+  | 'applying' // 적용 중 (재시작 직전)
+  | 'error' // 에러
+  | 'done' // 완료 (업데이트 없음 또는 적용 완료)
+  | 'skipped'; // 건너뜀 (사용자가 건너뛰기 선택)
 
 interface UseAutoUpdateOptions {
   /** 자동으로 업데이트 확인 시작 (기본값: true) */
@@ -61,11 +61,7 @@ const DEFAULT_MAX_RETRIES = 3;
  * 5. 3회 실패 후 에러 상태 → 사용자가 재시도 또는 건너뛰기 선택
  */
 export function useAutoUpdate(options: UseAutoUpdateOptions = {}): UseAutoUpdateResult {
-  const {
-    autoStart = true,
-    maxRetries = DEFAULT_MAX_RETRIES,
-    skipIfDisabled = true,
-  } = options;
+  const { autoStart = true, maxRetries = DEFAULT_MAX_RETRIES, skipIfDisabled = true } = options;
 
   const [status, setStatus] = useState<AutoUpdateStatus>('idle');
   const [progress, setProgress] = useState(0);
@@ -86,10 +82,13 @@ export function useAutoUpdate(options: UseAutoUpdateOptions = {}): UseAutoUpdate
     isRunningRef.current = false;
   }, []);
 
-  useEffect(() => () => {
-    cancelFlow();
-    hasStartedRef.current = false;
-  }, [cancelFlow]);
+  useEffect(
+    () => () => {
+      cancelFlow();
+      hasStartedRef.current = false;
+    },
+    [cancelFlow],
+  );
 
   const {
     setStatus: setStoreStatus,
@@ -168,7 +167,6 @@ export function useAutoUpdate(options: UseAutoUpdateOptions = {}): UseAutoUpdate
       if (!isCurrent()) return;
       await applyUpdateService();
       // reloadAsync가 성공하면 앱이 재시작되므로 여기까지 오지 않음
-
     } catch (err) {
       if (!isCurrent()) return;
       console.error('[AutoUpdate] Error:', err);

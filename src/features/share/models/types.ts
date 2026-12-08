@@ -105,6 +105,7 @@ export interface ShareEditorState {
  */
 export interface ShareResult {
   success: boolean;
+  cancelled?: boolean;
   message?: string;
   /** 공유된 앱 (iOS Share Sheet에서 선택된 앱) */
   app?: string;

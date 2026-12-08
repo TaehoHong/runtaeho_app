@@ -10,7 +10,7 @@ export enum AuthErrorType {
 export class AuthError extends Error {
   constructor(
     public readonly type: AuthErrorType,
-    message: string
+    message: string,
   ) {
     super(message);
     this.name = 'AuthError';

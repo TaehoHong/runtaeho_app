@@ -45,15 +45,17 @@ export const useUpdateStore = create<UpdateState>((set) => ({
 
   setProgress: (progress) => set({ progress }),
 
-  setError: (error) => set({
-    error,
-    status: error ? UpdateStatus.ERROR : UpdateStatus.IDLE
-  }),
+  setError: (error) =>
+    set({
+      error,
+      status: error ? UpdateStatus.ERROR : UpdateStatus.IDLE,
+    }),
 
-  setUpdateReady: (isReady) => set({
-    isUpdateReady: isReady,
-    status: isReady ? UpdateStatus.READY : UpdateStatus.IDLE
-  }),
+  setUpdateReady: (isReady) =>
+    set({
+      isUpdateReady: isReady,
+      status: isReady ? UpdateStatus.READY : UpdateStatus.IDLE,
+    }),
 
   setLastCheckedAt: (date) => set({ lastCheckedAt: date }),
 

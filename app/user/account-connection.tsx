@@ -3,6 +3,6 @@
  * Route: /user/account-connection
  */
 
-import { AccountConnectionView } from '~/features/user/views';
+import { AccountConnectionScreen } from '~/features/user/screens';
 
-export default AccountConnectionView;
+export default AccountConnectionScreen;

@@ -1,5 +1,5 @@
-import { PermissionSettingsView } from '~/features/user/views/PermissionSettingsView';
+import { PermissionSettingsScreen } from '~/features/user/screens/permissionSettings/PermissionSettingsScreen';
 
-export default function PermissionSettingsScreen() {
-  return <PermissionSettingsView />;
+export default function PermissionSettingsRoute() {
+  return <PermissionSettingsScreen />;
 }

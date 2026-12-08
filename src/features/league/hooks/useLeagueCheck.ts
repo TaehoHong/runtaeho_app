@@ -9,8 +9,8 @@
 
 import { useCallback } from 'react';
 import { useLeagueCheckStore } from '~/stores/league/leagueCheckStore';
-import { leagueService } from '../services/leagueService';
-      
+import { leagueService } from '../api/leagueApi';
+
 /**
  * 리그 결과 확인 Hook
  *

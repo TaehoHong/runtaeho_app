@@ -19,8 +19,8 @@ jest.mock('~/features', () => {
   return { useAuthStore };
 });
 
-jest.mock('~/features/point/services/pointService', () => {
-  const actual = jest.requireActual('~/features/point/services/pointService');
+jest.mock('~/features/point/api/pointApi', () => {
+  const actual = jest.requireActual('~/features/point/api/pointApi');
   actual.pointService.getUserPoint = (...args: unknown[]) => mockGetUserPoint(...args);
   return actual;
 });

@@ -23,11 +23,11 @@ jest.mock('~/features/league/hooks/useLeagueCheck', () => ({
   }),
 }));
 
-jest.mock('~/features/league/viewmodels/useLeagueViewModel', () => ({
+jest.mock('~/features/league/hooks/useLeagueViewModel', () => ({
   useLeagueViewModel: () => mockUseLeagueViewModel(),
 }));
 
-jest.mock('~/features/league/views/components/LeagueNotJoinedView', () => {
+jest.mock('~/features/league/screens/league/LeagueNotJoinedView', () => {
   return {
     LeagueNotJoinedView: (props: unknown) => {
       mockLeagueNotJoinedView(props);
@@ -38,7 +38,7 @@ jest.mock('~/features/league/views/components/LeagueNotJoinedView', () => {
   };
 });
 
-jest.mock('~/features/league/views/components/LeagueHeader', () => ({
+jest.mock('~/features/league/screens/league/LeagueHeader', () => ({
   LeagueHeader: (props: unknown) => {
     mockLeagueHeader(props);
     const React = require('react');
@@ -47,7 +47,7 @@ jest.mock('~/features/league/views/components/LeagueHeader', () => ({
   },
 }));
 
-jest.mock('~/features/league/views/components/MyRankCard', () => ({
+jest.mock('~/features/league/screens/league/MyRankCard', () => ({
   MyRankCard: (props: unknown) => {
     mockMyRankCard(props);
     const React = require('react');
@@ -56,7 +56,7 @@ jest.mock('~/features/league/views/components/MyRankCard', () => ({
   },
 }));
 
-jest.mock('~/features/league/views/components/RankingSection', () => ({
+jest.mock('~/features/league/screens/leagueResultDetail/RankingSection', () => ({
   RankingSection: (props: { pageHeader?: React.ReactNode }) => {
     mockRankingSection(props);
     const React = require('react');

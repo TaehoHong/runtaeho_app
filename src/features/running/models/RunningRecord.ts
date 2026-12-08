@@ -19,7 +19,12 @@ export interface RunningRecord {
   sourceAppId?: string | null;
   sourceAppName?: string | null;
   recordingMethod?: 'RECORDED' | 'MANUAL' | 'UNKNOWN' | null;
-  pointExclusionReason?: 'MANUAL_ENTRY' | 'RECORDING_METHOD_UNKNOWN' | 'BEFORE_POINT_CUTOFF' | 'OVERLAPPING_ACTIVITY' | null;
+  pointExclusionReason?:
+    | 'MANUAL_ENTRY'
+    | 'RECORDING_METHOD_UNKNOWN'
+    | 'BEFORE_POINT_CUTOFF'
+    | 'OVERLAPPING_ACTIVITY'
+    | null;
   acceptanceStatus?: EndRunningRecord['acceptanceStatus'] | 'PENDING' | null;
   pointEligible?: boolean | null;
   pointAwarded?: boolean | null;
@@ -73,7 +78,7 @@ export const createCompletedRunningRecord = (data: {
  */
 export const updateRunningRecord = (
   record: RunningRecord,
-  updates: Partial<Omit<RunningRecord, 'id'>>
+  updates: Partial<Omit<RunningRecord, 'id'>>,
 ): RunningRecord => ({
   ...record,
   ...updates,

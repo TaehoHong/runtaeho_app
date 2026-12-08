@@ -4,4 +4,4 @@
  */
 
 // Views
-export { ComingSoonView } from './views/ComingSoonView';
+export { ComingSoonView } from './components/ComingSoonView';

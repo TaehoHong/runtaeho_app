@@ -17,15 +17,22 @@ import * as jwtUtils from '../utils/jwtUtils';
 import type { EquippedItemsMap } from '~/features/avatar';
 import { ItemStatus, getItemTypeById } from '~/features/avatar/models';
 import { userDataDtoToUser, type UserDataDto } from '~/features/user/models/UserDataDto';
-import { userService } from '~/features/user/services/userService';
+import { userService } from '~/features/user/api/userApi';
 import { useUserStore } from '~/stores/user/userStore';
 import { tokenStorage } from '~/utils/storage';
-import { useAuthStore, getSessionSnapshot, isSessionCurrent, isSessionGenerationCurrent, isLoginAttemptCurrent, type LoginAttempt } from '../stores/authStore';
+import {
+  useAuthStore,
+  getSessionSnapshot,
+  isSessionCurrent,
+  isSessionGenerationCurrent,
+  isLoginAttemptCurrent,
+  type LoginAttempt,
+} from '../stores/authStore';
 import { SessionSupersededError } from '~/utils/storage/errors';
 import { setUserContext } from '~/config/sentry';
 import { resetAllAppData, waitForLogout } from '~/services/AppResetService';
 import { queryClient } from '~/services/queryClient';
-import { pointService } from '~/features/point/services/pointService';
+import { pointService } from '~/features/point/api/pointApi';
 
 /**
  * 통합 인증 Hook
@@ -70,7 +77,7 @@ export const useAuth = () => {
       };
     });
     return result;
-  }, []);;
+  }, []);
 
   /**
    * 로그인 처리
@@ -79,34 +86,50 @@ export const useAuth = () => {
    * @param accessToken - JWT Access Token
    * @param refreshToken - JWT Refresh Token
    */
-  const login = useCallback(async (
-    userData: UserDataDto,
-    accessToken: string,
-    refreshToken?: string,
-    attempt?: LoginAttempt
-  ): Promise<void> => {
-    const generation = useAuthStore.getState().sessionGeneration;
-    await waitForLogout();
-    const isCurrent = () => attempt ? isLoginAttemptCurrent(attempt) : isSessionGenerationCurrent(generation);
-    if (!isCurrent()) throw new SessionSupersededError();
-    const user = userDataDtoToUser(userData);
-    const equippedItems = convertEquippedItems(userData.equippedItems || []);
-    await tokenStorage.saveTokens(accessToken, refreshToken, {
-      isCurrent,
-      onCommit: () => {
-        // Consent refresh keeps the session. An actual OAuth login replaces it.
-        if (attempt || !useAuthStore.getState().isLoggedIn) {
-          useAuthStore.getState().invalidateSession();
-          queryClient.clear();
-        }
-        setLoginData({ user, totalPoint: userData.totalPoint, avatarId: userData.avatarId,
-          haveRunningRecord: userData.haveRunningRecord, equippedItems, hairColor: userData.hairColor });
-        useAuthStore.setState({ accessToken, ...(refreshToken ? { refreshToken } : {}),
-          isLoggedIn: true, tokensRevoked: false, isLoading: false, error: null });
-        setUserContext(user.id.toString());
-      },
-    });
-  }, [setLoginData, convertEquippedItems]);
+  const login = useCallback(
+    async (
+      userData: UserDataDto,
+      accessToken: string,
+      refreshToken?: string,
+      attempt?: LoginAttempt,
+    ): Promise<void> => {
+      const generation = useAuthStore.getState().sessionGeneration;
+      await waitForLogout();
+      const isCurrent = () =>
+        attempt ? isLoginAttemptCurrent(attempt) : isSessionGenerationCurrent(generation);
+      if (!isCurrent()) throw new SessionSupersededError();
+      const user = userDataDtoToUser(userData);
+      const equippedItems = convertEquippedItems(userData.equippedItems || []);
+      await tokenStorage.saveTokens(accessToken, refreshToken, {
+        isCurrent,
+        onCommit: () => {
+          // Consent refresh keeps the session. An actual OAuth login replaces it.
+          if (attempt || !useAuthStore.getState().isLoggedIn) {
+            useAuthStore.getState().invalidateSession();
+            queryClient.clear();
+          }
+          setLoginData({
+            user,
+            totalPoint: userData.totalPoint,
+            avatarId: userData.avatarId,
+            haveRunningRecord: userData.haveRunningRecord,
+            equippedItems,
+            hairColor: userData.hairColor,
+          });
+          useAuthStore.setState({
+            accessToken,
+            ...(refreshToken ? { refreshToken } : {}),
+            isLoggedIn: true,
+            tokensRevoked: false,
+            isLoading: false,
+            error: null,
+          });
+          setUserContext(user.id.toString());
+        },
+      });
+    },
+    [setLoginData, convertEquippedItems],
+  );
 
   /**
    * 로그아웃 처리
@@ -140,8 +163,9 @@ export const useAuth = () => {
       const { tokenUtils, TokenStatus } = jwtUtils;
       if (tokenUtils.verifyToken(accessToken) === TokenStatus.EXPIRED) {
         // Lazy loading avoids the apiClient / refresh coordinator initialization cycle.
-        // eslint-disable-next-line @typescript-eslint/no-require-imports
-        const { tokenRefreshInterceptor } = require('~/services/TokenRefreshInterceptor') as typeof import('~/services/TokenRefreshInterceptor');
+        const { tokenRefreshInterceptor } =
+          // eslint-disable-next-line @typescript-eslint/no-require-imports
+          require('~/services/TokenRefreshInterceptor') as typeof import('~/services/TokenRefreshInterceptor');
         await tokenRefreshInterceptor.refreshTokens();
       }
       return isSessionGenerationCurrent(generation);
@@ -156,8 +180,10 @@ export const useAuth = () => {
    */
   const refreshUserData = useCallback(async (): Promise<void> => {
     const snapshot = getSessionSnapshot();
-    const isCurrent = () => snapshot.userId === null
-      ? isSessionGenerationCurrent(snapshot.generation) : isSessionCurrent(snapshot);
+    const isCurrent = () =>
+      snapshot.userId === null
+        ? isSessionGenerationCurrent(snapshot.generation)
+        : isSessionCurrent(snapshot);
     try {
       setLoading(true);
       const pointRead = pointService.beginUserPointRead();
@@ -197,24 +223,24 @@ export const useAuth = () => {
    *
    * @internal 이 함수는 내부 헬퍼로, useAuthSignIn과 useTermsAgreement에서만 사용됩니다.
    */
-  const completeLogin = useCallback(async (
-    accessToken: string,
-    refreshToken?: string,
-    attempt?: LoginAttempt
-  ): Promise<void> => {
-    const generation = useAuthStore.getState().sessionGeneration;
-    await waitForLogout();
-    const isCurrent = () => attempt ? isLoginAttemptCurrent(attempt) : isSessionGenerationCurrent(generation);
-    if (!isCurrent()) throw new SessionSupersededError();
-    // Stage the new credentials: a failed profile request must not replace A.
-    const userData = await userService.getUserData({
-      headers: { 'x-requires-auth': 'false', Authorization: `Bearer ${accessToken}` },
-      sessionSnapshot: getSessionSnapshot(),
-    });
-    if (!isCurrent()) throw new SessionSupersededError();
-    if (!userData) throw new Error('Failed to fetch user data');
-    await login(userData, accessToken, refreshToken, attempt);
-  }, [login]);
+  const completeLogin = useCallback(
+    async (accessToken: string, refreshToken?: string, attempt?: LoginAttempt): Promise<void> => {
+      const generation = useAuthStore.getState().sessionGeneration;
+      await waitForLogout();
+      const isCurrent = () =>
+        attempt ? isLoginAttemptCurrent(attempt) : isSessionGenerationCurrent(generation);
+      if (!isCurrent()) throw new SessionSupersededError();
+      // Stage the new credentials: a failed profile request must not replace A.
+      const userData = await userService.getUserData({
+        headers: { 'x-requires-auth': 'false', Authorization: `Bearer ${accessToken}` },
+        sessionSnapshot: getSessionSnapshot(),
+      });
+      if (!isCurrent()) throw new SessionSupersededError();
+      if (!userData) throw new Error('Failed to fetch user data');
+      await login(userData, accessToken, refreshToken, attempt);
+    },
+    [login],
+  );
 
   return {
     // State

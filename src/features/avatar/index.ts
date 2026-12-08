@@ -30,9 +30,18 @@ export { isItemType } from './models';
 // Constants
 // ===================================
 export {
-  BUTTON_SIZE, ERROR_MESSAGES, GRID_LAYOUT,
-  ITEM_CARD_SIZE, ITEM_CATEGORIES, ITEM_OPACITY, PRICE_DISPLAY, QUERY_KEY_PREFIX,
-  QUERY_OPTIONS, SUCCESS_MESSAGES, UNITY_PREVIEW, getCategoryByType,
+  BUTTON_SIZE,
+  ERROR_MESSAGES,
+  GRID_LAYOUT,
+  ITEM_CARD_SIZE,
+  ITEM_CATEGORIES,
+  ITEM_OPACITY,
+  PRICE_DISPLAY,
+  QUERY_KEY_PREFIX,
+  QUERY_OPTIONS,
+  SUCCESS_MESSAGES,
+  UNITY_PREVIEW,
+  getCategoryByType,
   getCategoryDisplayName,
   getCategoryUnityName,
   // Hair Color
@@ -47,13 +56,19 @@ export { ItemStatus } from './models/Item';
 // ===================================
 // Services
 // ===================================
-export { avatarService } from './services/avatarService';
+export { avatarService } from './api/avatarApi';
 
 // ===================================
 // React Query Hooks
 // ===================================
 export {
-  avatarQueryKeys, invalidateAllAvatarCache, invalidateItemsByType, prefetchItems, useAvatarItems,
-  useMainAvatar, usePurchaseAndEquipItems, usePurchaseItems,
-  useUpdateEquippedItems
-} from './services/avatarQueries';
+  avatarQueryKeys,
+  invalidateAllAvatarCache,
+  invalidateItemsByType,
+  prefetchItems,
+  useAvatarItems,
+  useMainAvatar,
+  usePurchaseAndEquipItems,
+  usePurchaseItems,
+  useUpdateEquippedItems,
+} from './queries/avatarQueries';

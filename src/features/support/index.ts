@@ -3,10 +3,16 @@
  * 고객 지원 관련 기능 (고객센터, FAQ, 공지사항 등)
  */
 
-// Views
-export { CustomerServiceView } from './views/CustomerServiceView';
-export { FAQView } from './views/FAQView';
-export { InquiryView } from './views/InquiryView';
-export { ErrorInquiryView } from './views/ErrorInquiryView';
-export { DoneView } from './views/DoneView';
-export { ErrorPopup } from './views/ErrorPopup';
+// Screens
+export {
+  CustomerServiceScreen,
+  CustomerServiceScreen as CustomerServiceView,
+} from './screens/CustomerServiceScreen';
+export { FAQScreen, FAQScreen as FAQView } from './screens/FAQScreen';
+export { InquiryScreen, InquiryScreen as InquiryView } from './screens/InquiryScreen';
+export {
+  ErrorInquiryScreen,
+  ErrorInquiryScreen as ErrorInquiryView,
+} from './screens/ErrorInquiryScreen';
+export { InquiryDoneScreen, InquiryDoneScreen as DoneView } from './screens/InquiryDoneScreen';
+export { ErrorPopup } from './components/ErrorPopup';

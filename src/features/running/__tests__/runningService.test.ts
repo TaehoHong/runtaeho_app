@@ -1,7 +1,7 @@
 import { getSessionSnapshot } from '~/features/auth/stores/authStore';
 import { API_ENDPOINTS } from '~/services/api/config';
 import { apiClient } from '~/services/api/client';
-import { runningService } from '~/features/running/services/runningService';
+import { runningService } from '~/features/running/api/runningApi';
 import type { RunningRecord } from '~/features/running/models';
 
 jest.mock('~/services/api/client', () => ({

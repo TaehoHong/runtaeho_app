@@ -6,17 +6,18 @@
  * shareStore에서 데이터를 읽어옵니다.
  */
 
-import React, { useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { BackHandler } from 'react-native';
 import { router } from 'expo-router';
-import { ShareEditorScreen } from '~/features/share';
+import { useFocusEffect } from 'expo-router/react-navigation';
+import { ShareEditorScreen, useShareStore } from '~/features/share';
 import { useShareEntryTransitionStore } from '~/features/share/stores/shareEntryTransitionStore';
-import { useShareStore } from '~/features/share/stores/shareStore';
 import { useUnityExitGuard } from '~/features/unity/hooks/useUnityExitGuard';
 
 export default function ShareEditorPage() {
   const shareData = useShareStore((state) => state.shareData);
   useUnityExitGuard(!!shareData);
+  const enteredData = useRef(shareData);
   const clearShareData = useShareStore((state) => state.clearShareData);
   const endEntryTransition = useShareEntryTransitionStore((state) => state.endEntryTransition);
 
@@ -26,24 +27,27 @@ export default function ShareEditorPage() {
     if (!shareData) {
       console.warn('⚠️ [ShareEditorPage] shareData가 없습니다. 뒤로 이동합니다.');
       endEntryTransition();
-      router.back();
+      if (router.canGoBack()) router.back();
+      else router.replace('/(tabs)/running');
     }
   }, [endEntryTransition, shareData]);
 
-  useEffect(() => {
-    const backHandler = BackHandler.addEventListener('hardwareBackPress', () => {
-      console.log('[SHARE_EDITOR] 뒤로가기 차단됨');
-      return true;
-    });
-
-    return () => backHandler.remove();
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      if (!shareData) return;
+      const backHandler = BackHandler.addEventListener('hardwareBackPress', () => true);
+      return () => backHandler.remove();
+    }, [shareData]),
+  );
 
   // 화면 언마운트 시 store 정리
   useEffect(() => {
+    const originalData = enteredData.current;
     return () => {
-      endEntryTransition();
-      clearShareData();
+      if (originalData && useShareStore.getState().shareData === originalData) {
+        endEntryTransition();
+        clearShareData();
+      }
     };
   }, [clearShareData, endEntryTransition]);
 

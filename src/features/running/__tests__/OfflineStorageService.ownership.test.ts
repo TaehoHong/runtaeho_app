@@ -9,7 +9,7 @@ jest.mock('~/features/auth/stores/authStore', () => ({
   getSessionSnapshot: () => ({ ...mockSession }),
   isSessionCurrent: (snapshot: typeof mockSession) => snapshot.userId === mockSession.userId && snapshot.generation === mockSession.generation,
 }));
-jest.mock('../services/runningService', () => ({
+jest.mock('../api/runningApi', () => ({
   runningService: {
     verifyOwnership: (...args: unknown[]) => mockVerifyOwnership(...args),
     updateRunningRecordShoe: (...args: unknown[]) => mockPatch(...args),

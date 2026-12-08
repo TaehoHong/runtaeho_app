@@ -4,8 +4,9 @@ import { act, renderHook } from '@testing-library/react-native';
 import type { MutableRefObject } from 'react';
 import { RunningState, useAppStore } from '~/stores/app/appStore';
 import { resetAllStores } from '~/test-utils/resetState';
-import { useRunningLifecycle } from '~/features/running/viewmodels/hooks/useRunningLifecycle';
-import { DEFAULT_RUNNING_STATS, type RunningStats, type UseRunningLifecycleProps } from '~/features/running/viewmodels/hooks/types';
+import { useRunningLifecycle } from '~/features/running/hooks/tracking/useRunningLifecycle';
+import { DEFAULT_RUNNING_STATS, type RunningStats } from '../models/RunningStats';
+import type { UseRunningLifecycleProps } from '~/features/running/hooks/tracking/types';
 import type { RunningRecord, RunningRecordItem } from '~/features/running/models';
 import { useUserStore } from '~/stores/user/userStore';
 
@@ -35,7 +36,7 @@ jest.mock('~/services/PermissionManager', () => ({
   },
 }));
 
-jest.mock('~/features/running/services/runningQueries', () => ({
+jest.mock('~/features/running/queries/runningQueries', () => ({
   useStartRunning: () => ({
     mutateAsync: (...args: unknown[]) => mockStartRunningMutation(...args),
     isPending: false,
@@ -50,7 +51,7 @@ jest.mock('~/features/running/services/runningQueries', () => ({
   }),
 }));
 
-jest.mock('~/features/running/services/runningService', () => ({
+jest.mock('~/features/running/api/runningApi', () => ({
   runningService: {
     saveRunningRecordItems: (...args: unknown[]) => mockSaveRunningRecordItems(...args),
   },

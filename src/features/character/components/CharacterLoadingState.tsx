@@ -7,10 +7,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import {
-  CharacterPlaceholder,
-  type CharacterPlaceholderVariant,
-} from './CharacterPlaceholder';
+import { CharacterPlaceholder, type CharacterPlaceholderVariant } from './CharacterPlaceholder';
 
 interface CharacterLoadingStateProps {
   isLoading: boolean;
@@ -29,7 +26,7 @@ export const CharacterLoadingState: React.FC<CharacterLoadingStateProps> = ({
 }) => {
   const [showPlaceholder, setShowPlaceholder] = useState(isLoading);
   const [loadingStartTime, setLoadingStartTime] = useState<number | null>(
-    isLoading ? Date.now() : null
+    isLoading ? Date.now() : null,
   );
   const placeholderOpacity = useSharedValue(isLoading ? 1 : 0);
   const contentOpacity = useSharedValue(isLoading ? 0 : 1);
@@ -72,7 +69,7 @@ export const CharacterLoadingState: React.FC<CharacterLoadingStateProps> = ({
           if (finished) {
             scheduleOnRN(setShowPlaceholder, false);
           }
-        }
+        },
       );
     };
 
@@ -99,7 +96,14 @@ export const CharacterLoadingState: React.FC<CharacterLoadingStateProps> = ({
         transitionTimerRef.current = null;
       }
     };
-  }, [contentOpacity, fadeDuration, isLoading, loadingStartTime, minDisplayTime, placeholderOpacity]);
+  }, [
+    contentOpacity,
+    fadeDuration,
+    isLoading,
+    loadingStartTime,
+    minDisplayTime,
+    placeholderOpacity,
+  ]);
 
   useEffect(() => {
     return () => {

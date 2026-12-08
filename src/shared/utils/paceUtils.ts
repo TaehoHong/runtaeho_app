@@ -23,7 +23,10 @@ export const calculatePace = (distanceMeters: number, durationSeconds: number): 
  * @param durationSeconds - 시간 (초)
  * @returns 페이스 (초/미터)
  */
-export const calculatePaceSecPerMeter = (distanceMeters: number, durationSeconds: number): number => {
+export const calculatePaceSecPerMeter = (
+  distanceMeters: number,
+  durationSeconds: number,
+): number => {
   if (distanceMeters === 0) return 0;
   return durationSeconds / distanceMeters;
 };

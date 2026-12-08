@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react-native';
 import { useAuth } from '~/features/auth/hooks/useAuth';
 import { useAuthStore } from '~/features/auth/stores/authStore';
 import { AuthProviderType } from '~/features/auth/models/AuthType';
-import { userService } from '~/features/user/services/userService';
+import { userService } from '~/features/user/api/userApi';
 import { useUserStore } from '~/stores/user/userStore';
 import { resetAllStores } from '~/test-utils/resetState';
 import { tokenStorage } from '~/utils/storage';
@@ -17,7 +17,7 @@ jest.mock('~/utils/storage', () => ({
   },
 }));
 
-jest.mock('~/features/user/services/userService', () => ({
+jest.mock('~/features/user/api/userApi', () => ({
   userService: {
     getUserData: jest.fn(),
   },

@@ -8,10 +8,10 @@ import {
   useGetCurrentLeague,
   useGetUncheckedResult,
   useJoinLeague,
-} from '~/features/league/services/leagueQueries';
-import { leagueService } from '~/features/league/services/leagueService';
+} from '~/features/league/queries/leagueQueries';
+import { leagueService } from '~/features/league/api/leagueApi';
 
-jest.mock('~/features/league/services/leagueService', () => ({
+jest.mock('~/features/league/api/leagueApi', () => ({
   leagueService: {
     getCurrentLeague: jest.fn(),
     getUncheckedResult: jest.fn(),

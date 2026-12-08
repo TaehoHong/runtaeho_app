@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import { useAppStore, ViewState } from '~/stores/app/appStore';
 import '~/config/apiSetup';
-import * as Font from 'expo-font'
+import * as Font from 'expo-font';
 
 /**
  * 앱의 메인 진입점
@@ -25,7 +25,7 @@ export default function Index() {
     'Pretendard-Bold': require('../assets/fonts/Pretendard-Bold.ttf'),
     'Pretendard-ExtraBold': require('../assets/fonts/Pretendard-ExtraBold.ttf'),
     'Pretendard-Black': require('../assets/fonts/Pretendard-Black.ttf'),
-    'Cafe24PROUP': require('../assets/fonts/Cafe24PROUP.ttf'),
+    Cafe24PROUP: require('../assets/fonts/Cafe24PROUP.ttf'),
   });
 
   useEffect(() => {
@@ -34,7 +34,7 @@ export default function Index() {
     const initializeApp = async () => {
       try {
         // 약간의 딜레이를 둘어 초기화 완료 보장
-        await new Promise(resolve => setTimeout(resolve, 100));
+        await new Promise((resolve) => setTimeout(resolve, 100));
         setIsInitialized(true);
       } catch (error) {
         console.error('❌ [APP] 앱 초기화 실패:', error);
@@ -52,7 +52,7 @@ export default function Index() {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color="#4d99e5" />
-        <Text style={styles.loadingText}>{t("로딩 중...")}</Text>
+        <Text style={styles.loadingText}>{t('로딩 중...')}</Text>
       </View>
     );
   }
@@ -95,6 +95,6 @@ const styles = StyleSheet.create({
     lineHeight: 24,
   },
   fonts: {
-    fontFamily: "Pretendard"
-  }
+    fontFamily: 'Pretendard',
+  },
 });

@@ -34,29 +34,27 @@ const VIEWPORT_FRAME_EPSILON = 0.5;
 
 const areViewportFramesEqual = (
   left: CharacterViewportFrame,
-  right: CharacterViewportFrame
+  right: CharacterViewportFrame,
 ): boolean =>
-  Math.abs(left.x - right.x) <= VIEWPORT_FRAME_EPSILON
-  && Math.abs(left.y - right.y) <= VIEWPORT_FRAME_EPSILON
-  && Math.abs(left.width - right.width) <= VIEWPORT_FRAME_EPSILON
-  && Math.abs(left.height - right.height) <= VIEWPORT_FRAME_EPSILON;
+  Math.abs(left.x - right.x) <= VIEWPORT_FRAME_EPSILON &&
+  Math.abs(left.y - right.y) <= VIEWPORT_FRAME_EPSILON &&
+  Math.abs(left.width - right.width) <= VIEWPORT_FRAME_EPSILON &&
+  Math.abs(left.height - right.height) <= VIEWPORT_FRAME_EPSILON;
 
 const areActiveViewportsEqual = (
   left: CharacterViewport | null,
-  right: CharacterViewport
+  right: CharacterViewport,
 ): boolean =>
-  !!left
-  && left.owner === right.owner
-  && (left.borderRadius ?? 0) === (right.borderRadius ?? 0)
-  && areViewportFramesEqual(left.frame, right.frame);
+  !!left &&
+  left.owner === right.owner &&
+  (left.borderRadius ?? 0) === (right.borderRadius ?? 0) &&
+  areViewportFramesEqual(left.frame, right.frame);
 
 const areRenderedViewportsEqual = (
   left: RenderedCharacterViewport | null,
-  right: RenderedCharacterViewport
+  right: RenderedCharacterViewport,
 ): boolean =>
-  !!left
-  && left.owner === right.owner
-  && areViewportFramesEqual(left.frame, right.frame);
+  !!left && left.owner === right.owner && areViewportFramesEqual(left.frame, right.frame);
 
 const initialState = {
   isSurfaceVisible: false,
@@ -116,9 +114,9 @@ export const useCharacterViewportStore = create<CharacterViewportState>((set) =>
     setRenderedViewport: (renderedViewport) =>
       set((state) => {
         if (
-          renderedViewport
-          && state.isSurfaceVisible
-          && areRenderedViewportsEqual(state.renderedViewport, renderedViewport)
+          renderedViewport &&
+          state.isSurfaceVisible &&
+          areRenderedViewportsEqual(state.renderedViewport, renderedViewport)
         ) {
           return state;
         }

@@ -1,10 +1,17 @@
 import { NativeModules, Platform } from 'react-native';
-import type { HealthPermissionStatus, HealthRunningWorkout, HealthRunningWorkoutChanges } from '../types';
+import type {
+  HealthPermissionStatus,
+  HealthRunningWorkout,
+  HealthRunningWorkoutChanges,
+} from '../models/HealthImport';
 
 interface HealthImportBridge {
   isAvailable(): Promise<boolean>;
   getPermissionStatus(): Promise<HealthPermissionStatus>;
-  requestPermissions(options: { includeHistory: boolean; includeRoute: boolean }): Promise<HealthPermissionStatus>;
+  requestPermissions(options: {
+    includeHistory: boolean;
+    includeRoute: boolean;
+  }): Promise<HealthPermissionStatus>;
   readRunningWorkouts(params: {
     startTimestamp: number;
     endTimestamp: number;
@@ -40,10 +47,12 @@ export const healthImportBridge: HealthImportBridge = {
     return nativeBridge.readRunningWorkouts(params);
   },
 
-  ...(nativeBridge?.readRunningWorkoutChanges && Platform.OS !== 'web' ? {
-    readRunningWorkoutChanges: (params: { cursor?: string | null; limit?: number }) =>
-      nativeBridge.readRunningWorkoutChanges!(params),
-  } : {}),
+  ...(nativeBridge?.readRunningWorkoutChanges && Platform.OS !== 'web'
+    ? {
+        readRunningWorkoutChanges: (params: { cursor?: string | null; limit?: number }) =>
+          nativeBridge.readRunningWorkoutChanges!(params),
+      }
+    : {}),
 
   openHealthSettings: async () => {
     if (!nativeBridge || Platform.OS === 'web') return;

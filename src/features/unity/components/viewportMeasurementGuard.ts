@@ -3,16 +3,13 @@ import type { UnityViewport, UnityViewportFrame } from '~/stores/unity/unityStor
 
 const VIEWPORT_FRAME_EPSILON = 2;
 
-const doViewportFramesMatch = (
-  left: UnityViewportFrame,
-  right: UnityViewportFrame
-): boolean =>
+const doViewportFramesMatch = (left: UnityViewportFrame, right: UnityViewportFrame): boolean =>
   matchViewportFrames(left, right, VIEWPORT_FRAME_EPSILON);
 
 export const doesViewportMeasurementMatch = (
   currentViewport: UnityViewport | null,
-  expectedViewport: UnityViewport
+  expectedViewport: UnityViewport,
 ): boolean =>
-  !!currentViewport
-  && currentViewport.owner === expectedViewport.owner
-  && doViewportFramesMatch(currentViewport.frame, expectedViewport.frame);
+  !!currentViewport &&
+  currentViewport.owner === expectedViewport.owner &&
+  doViewportFramesMatch(currentViewport.frame, expectedViewport.frame);

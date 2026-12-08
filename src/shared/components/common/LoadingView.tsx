@@ -20,7 +20,7 @@ export const LoadingView: React.FC<LoadingViewProps> = ({ onAppear }) => {
   return (
     <View style={styles.container}>
       <ActivityIndicator size="large" color="#4d99e5" />
-      <Text style={styles.loadingText}>{t("로딩 중...")}</Text>
+      <Text style={styles.loadingText}>{t('로딩 중...')}</Text>
     </View>
   );
 };

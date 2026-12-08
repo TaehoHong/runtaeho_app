@@ -15,16 +15,16 @@ export interface JWTPayload {
   userId: number;
   nickname: string;
   authority: string;
-  isAgreedOnTerms: boolean;  // 약관 동의 여부
-  exp: number;  // 만료 시각 (Unix timestamp)
-  iat: number;  // 발급 시각 (Unix timestamp)
+  isAgreedOnTerms: boolean; // 약관 동의 여부
+  exp: number; // 만료 시각 (Unix timestamp)
+  iat: number; // 발급 시각 (Unix timestamp)
 }
 
 export const TokenStatus = {
   VALID: 1,
   SOON_EXPIRING: 2,
   EXPIRED: 3,
-  NO_TOKEN: 4
+  NO_TOKEN: 4,
 } as const;
 
 // ===== 내부 상수 =====
@@ -82,7 +82,7 @@ export const isAgreedOnTermsFromToken = (token: string): boolean => {
 
 // ===== 인프라 로직 =====
 
-function verifyToken(token: string): typeof TokenStatus[keyof typeof TokenStatus] {
+function verifyToken(token: string): (typeof TokenStatus)[keyof typeof TokenStatus] {
   try {
     const payload = parseToken(token);
     if (!payload || !payload.exp) {

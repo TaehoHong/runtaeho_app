@@ -80,7 +80,7 @@ export const createShoe = (
   totalDistance: number = 0,
   targetDistance: number | undefined = undefined,
   isMain: boolean = false,
-  isEnabled: boolean = false
+  isEnabled: boolean = false,
 ): Shoe => ({
   id,
   brand,
@@ -99,7 +99,9 @@ export const createShoe = (
  */
 export const createShoeViewModel = (shoe: Shoe, translate: typeof t = t): ShoeViewModel => {
   const displayName = `${shoe.brand} ${shoe.model}`;
-  const formattedDistance = translate("총 누적 거리 {{value0}}", { value0: formatShoeDistance(shoe.totalDistance) });
+  const formattedDistance = translate('총 누적 거리 {{value0}}', {
+    value0: formatShoeDistance(shoe.totalDistance),
+  });
   const isAchieved = !shoe.isEnabled;
 
   // 진행률 계산
@@ -137,7 +139,7 @@ export const createAddShoeDto = (
   brand: string,
   model: string,
   targetDistance: number,
-  isMain: boolean = false
+  isMain: boolean = false,
 ): AddShoeDto => ({
   brand,
   model,
@@ -151,7 +153,7 @@ export const createAddShoeDto = (
  */
 export const createPatchShoeDto = (
   id: number,
-  updates: Partial<Omit<PatchShoeDto, 'id'>>
+  updates: Partial<Omit<PatchShoeDto, 'id'>>,
 ): PatchShoeDto => ({
   id,
   ...updates,
@@ -166,7 +168,9 @@ export type ShoeValidationErrorKey =
 /**
  * 신발 유효성 검증
  */
-export const validateShoe = (shoe: Partial<Shoe>): {
+export const validateShoe = (
+  shoe: Partial<Shoe>,
+): {
   isValid: boolean;
   errorKeys: ShoeValidationErrorKey[];
 } => {
@@ -202,23 +206,27 @@ export const formatShoeDistance = (distanceInMeters: number): string => {
 };
 
 export const formatShoeProgress = (current: number, target?: number): string => {
-  if (!target || target === 0) return t("목표 없음");
+  if (!target || target === 0) return t('목표 없음');
 
   const percentage = Math.min((current / target) * 100, 100);
   return `${percentage.toFixed(1)}%`;
 };
 
 export const formatRemainingDistance = (current: number, target?: number): string => {
-  if (!target || target === 0) return t("목표 없음");
+  if (!target || target === 0) return t('목표 없음');
 
   const remaining = Math.max(target - current, 0);
-  return remaining > 0 ? t("{{value0}} 남음", { value0: formatShoeDistance(remaining) }) : t("목표 달성!");
+  return remaining > 0
+    ? t('{{value0}} 남음', { value0: formatShoeDistance(remaining) })
+    : t('목표 달성!');
 };
 
 /**
  * 신발 상태 분석
  */
-export const analyzeShoeStatus = (shoe: Shoe): {
+export const analyzeShoeStatus = (
+  shoe: Shoe,
+): {
   status: 'new' | 'active' | 'worn' | 'retired' | 'achieved';
   statusMessage: string;
   recommendation: string;
@@ -228,47 +236,47 @@ export const analyzeShoeStatus = (shoe: Shoe): {
   if (!shoe.isEnabled) {
     return {
       status: 'retired',
-      statusMessage: t("은퇴한 신발"),
-      recommendation: t("추억을 간직하세요."),
+      statusMessage: t('은퇴한 신발'),
+      recommendation: t('추억을 간직하세요.'),
     };
   }
 
   if (shoe.targetDistance && shoe.totalDistance >= shoe.targetDistance) {
     return {
       status: 'achieved',
-      statusMessage: t("목표 달성!"),
-      recommendation: t("새로운 목표를 설정하거나 새 신발을 고려해보세요."),
+      statusMessage: t('목표 달성!'),
+      recommendation: t('새로운 목표를 설정하거나 새 신발을 고려해보세요.'),
     };
   }
 
   if (kmDistance === 0) {
     return {
       status: 'new',
-      statusMessage: t("새 신발"),
-      recommendation: t("첫 러닝을 시작해보세요!"),
+      statusMessage: t('새 신발'),
+      recommendation: t('첫 러닝을 시작해보세요!'),
     };
   }
 
   if (kmDistance < 100) {
     return {
       status: 'active',
-      statusMessage: t("활동 중"),
-      recommendation: t("꾸준히 러닝을 이어가세요."),
+      statusMessage: t('활동 중'),
+      recommendation: t('꾸준히 러닝을 이어가세요.'),
     };
   }
 
   if (kmDistance < 500) {
     return {
       status: 'worn',
-      statusMessage: t("많이 신은 신발"),
-      recommendation: t("신발 상태를 주기적으로 확인하세요."),
+      statusMessage: t('많이 신은 신발'),
+      recommendation: t('신발 상태를 주기적으로 확인하세요.'),
     };
   }
 
   return {
     status: 'worn',
-    statusMessage: t("교체 고려"),
-    recommendation: t("새 신발 구매를 고려해보세요."),
+    statusMessage: t('교체 고려'),
+    recommendation: t('새 신발 구매를 고려해보세요.'),
   };
 };
 
@@ -283,9 +291,9 @@ export const filterShoes = (
     brand?: string;
     hasTarget?: boolean;
     isAchieved?: boolean;
-  }
+  },
 ): Shoe[] => {
-  return shoes.filter(shoe => {
+  return shoes.filter((shoe) => {
     if (filters.isEnabled !== undefined && shoe.isEnabled !== filters.isEnabled) {
       return false;
     }
@@ -318,7 +326,7 @@ export const filterShoes = (
 export const sortShoes = (
   shoes: Shoe[],
   sortBy: 'brand' | 'model' | 'totalDistance' | 'targetDistance' | 'createdAt' = 'createdAt',
-  order: 'asc' | 'desc' = 'desc'
+  order: 'asc' | 'desc' = 'desc',
 ): Shoe[] => {
   return [...shoes].sort((a, b) => {
     let comparison = 0;
@@ -349,22 +357,24 @@ export const sortShoes = (
  * 메인 신발 찾기
  */
 export const findMainShoe = (shoes: Shoe[]): Shoe | null => {
-  return shoes.find(shoe => shoe.isMain && shoe.isEnabled) || null;
+  return shoes.find((shoe) => shoe.isMain && shoe.isEnabled) || null;
 };
 
 /**
  * 신발 통계 계산
  */
 export const calculateShoeStatistics = (shoes: Shoe[]) => {
-  const enabledShoes = shoes.filter(shoe => shoe.isEnabled);
+  const enabledShoes = shoes.filter((shoe) => shoe.isEnabled);
   const totalDistance = shoes.reduce((sum, shoe) => sum + shoe.totalDistance, 0);
   const averageDistance = shoes.length > 0 ? totalDistance / shoes.length : 0;
 
-  const achievedGoals = shoes.filter(shoe =>
-    shoe.targetDistance && shoe.totalDistance >= shoe.targetDistance
+  const achievedGoals = shoes.filter(
+    (shoe) => shoe.targetDistance && shoe.totalDistance >= shoe.targetDistance,
   ).length;
 
-  const shoesWithGoals = shoes.filter(shoe => shoe.targetDistance && shoe.targetDistance > 0).length;
+  const shoesWithGoals = shoes.filter(
+    (shoe) => shoe.targetDistance && shoe.targetDistance > 0,
+  ).length;
   const achievementRate = shoesWithGoals > 0 ? (achievedGoals / shoesWithGoals) * 100 : 0;
 
   return {

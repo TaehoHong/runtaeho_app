@@ -3,8 +3,9 @@
  * Swift Avatar 구조체에서 마이그레이션
  */
 
-import type { Item } from './Item'
-import { DEFAULT_HAIR_COLOR } from './avatarConstants'
+import type { AppLanguage } from '~/i18n/language';
+import type { Item, ItemType } from './Item';
+import { DEFAULT_HAIR_COLOR } from './avatarConstants';
 
 /**
  * 아바타 (사용자 아바타 정보)
@@ -13,7 +14,7 @@ export interface Avatar {
   readonly id: number;
   readonly userId: number;
   readonly isMain: boolean;
-  readonly hairColor: string;  // 헤어 색상 (HEX 형식: "#FFFFFF")
+  readonly hairColor: string; // 헤어 색상 (HEX 형식: "#FFFFFF")
   readonly items: readonly Item[];
 }
 
@@ -23,7 +24,7 @@ export interface Avatar {
 export interface UpdateEquippedItemsRequest {
   readonly avatarId: number;
   readonly itemIds: readonly number[];
-  readonly hairColor?: string;  // 헤어 색상 변경 시 포함 (HEX 형식)
+  readonly hairColor?: string; // 헤어 색상 변경 시 포함 (HEX 형식)
 }
 
 /**
@@ -37,8 +38,31 @@ export type EquippedItemsMap = Record<number, Item>;
  */
 export interface GetItemsRequest {
   readonly cursor?: number | null;
-  readonly itemTypeId: number;
+  readonly itemTypeId?: number;
   readonly size?: number;
+  readonly language: AppLanguage;
+  readonly ownership?: 'ALL' | 'OWNED' | 'UNOWNED';
+  readonly tier?: Item['grade'];
+  readonly sort?: 'DEFAULT' | 'TIER' | 'PRICE';
+  readonly direction?: 'ASC' | 'DESC';
+}
+
+export type AvatarItemListFilters = Omit<GetItemsRequest, 'language' | 'cursor' | 'size'>;
+export type AvatarItemListMode = 'dressing' | 'catalog';
+
+export interface AvatarItemPage {
+  content: Item[];
+  cursor: number | null;
+  hasNext: boolean;
+}
+
+interface ItemCounts {
+  readonly totalCount: number;
+  readonly ownedCount: number;
+}
+
+export interface AvatarCatalogProgress extends ItemCounts {
+  readonly byItemType: readonly (ItemCounts & { readonly itemType: ItemType })[];
 }
 
 /**
@@ -49,7 +73,7 @@ export const createAvatar = (
   id: number,
   userId: number,
   isMain: boolean = false,
-  hairColor: string = DEFAULT_HAIR_COLOR.hex
+  hairColor: string = DEFAULT_HAIR_COLOR.hex,
 ): Avatar => ({
   id,
   userId,

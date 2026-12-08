@@ -5,13 +5,17 @@ import Constants from 'expo-constants';
 let navigationIntegration: ReturnType<typeof Sentry.reactNavigationIntegration> | undefined;
 
 // The selected profile is authoritative; Metro can retain an older virtual env.
-const getEnvironment = (): string => Constants.expoConfig?.extra?.env || process.env.EXPO_PUBLIC_ENV || 'production';
+const getEnvironment = (): string =>
+  Constants.expoConfig?.extra?.env || process.env.EXPO_PUBLIC_ENV || 'production';
 
-const safeDiagnosticData = (data?: Record<string, unknown>) => Object.fromEntries(
-  Object.entries(data ?? {}).filter(([key, value]) =>
-    ['type', 'method', 'status', 'operation', 'errorBoundary'].includes(key) &&
-    (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'))
-);
+const safeDiagnosticData = (data?: Record<string, unknown>) =>
+  Object.fromEntries(
+    Object.entries(data ?? {}).filter(
+      ([key, value]) =>
+        ['type', 'method', 'status', 'operation', 'errorBoundary'].includes(key) &&
+        (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'),
+    ),
+  );
 
 const sanitizeEvent = <T extends Sentry.Event>(event: T): T => {
   if (event.request) event.request = event.request.method ? { method: event.request.method } : {};
@@ -55,12 +59,14 @@ export const initializeSentry = () => {
     debug: __DEV__,
 
     // release/dist는 SDK가 실제 설치된 네이티브 빌드에서 결정한다.
-    initialScope: { tags: {
-      'expo-update-id': Updates.updateId ?? 'embedded',
-      'expo-runtime-version': Updates.runtimeVersion ?? 'unknown',
-      'expo-channel': Updates.channel ?? 'unknown',
-      'expo-is-embedded-update': Updates.isEmbeddedLaunch,
-    } },
+    initialScope: {
+      tags: {
+        'expo-update-id': Updates.updateId ?? 'embedded',
+        'expo-runtime-version': Updates.runtimeVersion ?? 'unknown',
+        'expo-channel': Updates.channel ?? 'unknown',
+        'expo-is-embedded-update': Updates.isEmbeddedLaunch,
+      },
+    },
 
     // 성능 모니터링 (프로덕션에서만 활성화)
     enableAutoSessionTracking: true,
@@ -93,22 +99,41 @@ export const initializeSentry = () => {
     beforeSendTransaction: sanitizeEvent,
     beforeSendSpan(span) {
       if (!span.op?.startsWith('http')) return span;
-      return { ...span, description: 'HTTP request', data: Object.fromEntries(
-        Object.entries(span.data ?? {}).filter(([key]) =>
-          ['http.method', 'http.status_code', 'http.request.method', 'http.response.status_code'].includes(key))
-      ) };
+      return {
+        ...span,
+        description: 'HTTP request',
+        data: Object.fromEntries(
+          Object.entries(span.data ?? {}).filter(([key]) =>
+            [
+              'http.method',
+              'http.status_code',
+              'http.request.method',
+              'http.response.status_code',
+            ].includes(key),
+          ),
+        ),
+      };
     },
 
     // Breadcrumb 필터링
     beforeBreadcrumb(breadcrumb) {
       // Console arguments are free-form objects and cannot be safely allowlisted.
       if (breadcrumb.category === 'console') return null;
-      if (breadcrumb.type === 'http' || breadcrumb.category === 'http' || breadcrumb.category === 'fetch' || breadcrumb.category === 'xhr') {
-        return { ...breadcrumb, message: 'HTTP request', data: {
-          method: breadcrumb.data?.method,
-          status_code: breadcrumb.data?.status_code,
-          operation: breadcrumb.data?.operation,
-        } };
+      if (
+        breadcrumb.type === 'http' ||
+        breadcrumb.category === 'http' ||
+        breadcrumb.category === 'fetch' ||
+        breadcrumb.category === 'xhr'
+      ) {
+        return {
+          ...breadcrumb,
+          message: 'HTTP request',
+          data: {
+            method: breadcrumb.data?.method,
+            status_code: breadcrumb.data?.status_code,
+            operation: breadcrumb.data?.operation,
+          },
+        };
       }
       // Navigation params and other arbitrary SDK data may contain user input.
       return { ...breadcrumb, data: safeDiagnosticData(breadcrumb.data) };
@@ -141,10 +166,16 @@ export const reportError = (error: Error, context?: Record<string, unknown>) => 
     return;
   }
   Sentry.captureException(error, {
-    ...(context?.type === 'api-error' ? {
-      fingerprint: ['api-error', String(context.operation), String(context.status ?? 'transport')],
-      tags: { operation: String(context.operation) },
-    } : {}),
+    ...(context?.type === 'api-error'
+      ? {
+          fingerprint: [
+            'api-error',
+            String(context.operation),
+            String(context.status ?? 'transport'),
+          ],
+          tags: { operation: String(context.operation) },
+        }
+      : {}),
     contexts: {
       custom: safeDiagnosticData(context),
     },
@@ -211,7 +242,11 @@ export const addContext = (name: string, context: Record<string, unknown>) => {
 /**
  * Breadcrumb 추가 (디버깅용 이벤트 추적)
  */
-export const addBreadcrumb = (message: string, category: string, data?: Record<string, unknown>) => {
+export const addBreadcrumb = (
+  message: string,
+  category: string,
+  data?: Record<string, unknown>,
+) => {
   if (!isSentryEnabled()) {
     console.log('[Sentry Disabled] Add Breadcrumb');
     return;

@@ -17,7 +17,7 @@ export interface UserDataDto {
   avatarId: number;
   haveRunningRecord: boolean;
   equippedItems: EquippedItemDataDto[];
-  hairColor: string;  // 헤어 색상 (HEX 형식: "#FFFFFF")
+  hairColor: string; // 헤어 색상 (HEX 형식: "#FFFFFF")
 }
 
 /**
@@ -78,7 +78,9 @@ export const userDataDtoToUser = (dto: UserDataDto): User => {
   // 모든 AuthProvider에 대해 UserAccount 생성
   const accounts: UserAccount[] = Object.values(AuthProviderType).map((provider) => {
     const accountData = userAccountMap.get(provider);
-    return accountData ? userAccountDataDtoToUserAccount(accountData) : createUserAccount({ provider });
+    return accountData
+      ? userAccountDataDtoToUserAccount(accountData)
+      : createUserAccount({ provider });
   });
 
   const userParams: Parameters<typeof createUser>[0] = {

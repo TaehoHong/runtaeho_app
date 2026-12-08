@@ -13,6 +13,7 @@ import { StyleSheet, View } from 'react-native';
 import {
   BlendColor,
   Canvas,
+  drawAsPicture,
   Fill,
   FilterMode,
   Group,
@@ -23,22 +24,22 @@ import {
   useCanvasRef,
   type SkImage,
 } from '@shopify/react-native-skia';
+import { SPUM_RUNTIME_MANIFEST } from '../generated/spumRuntimeManifests';
 import {
   SPUM_RUNTIME_ATLAS_ASSETS,
-  SPUM_RUNTIME_MANIFEST,
   type SpumRuntimeAtlasAssetPath,
-} from '../generated';
+} from '../generated/spum-runtime-atlas-assets.generated';
 import { loadSpumAtlases, loadSpumImage, toSkiaColor } from '../skia/spumImages';
 import {
   buildSpumUnitySprites,
   getSpumSceneFrame,
   type SpumUnitySprite,
-} from '../skia';
+} from '../skia/spumUnitySprites';
 import {
   getGeneratedJsSkiaCharacterRuntime,
   setGeneratedJsSkiaCaptureProvider,
-  type JsCharacterRuntime,
-} from '../runtime';
+} from '../runtime/generatedJsSkiaCharacterRuntime';
+import type { JsCharacterRuntime } from '../runtime/JsCharacterRuntime';
 
 const RENDER_POLL_INTERVAL_MS = 1000 / 30;
 const NEAREST_SAMPLING = {
@@ -54,16 +55,15 @@ export interface SpumUnityCharacterSurfaceProps {
   renderRevision?: number;
   onFrameReady?: (avatar: ReturnType<JsCharacterRuntime['getState']>['avatar']) => void;
   onSurfaceError?: (error: Error) => void;
-  runtime?: Pick<
-    JsCharacterRuntime,
-    'getCurrentFrame' | 'getCurrentRenderLayers' | 'getState'
-  > &
-    Partial<Pick<JsCharacterRuntime, 'advanceAnimationTime' | 'onStateChange' | 'getAvatarRevision'>>;
+  runtime?: Pick<JsCharacterRuntime, 'getCurrentFrame' | 'getCurrentRenderLayers' | 'getState'> &
+    Partial<
+      Pick<JsCharacterRuntime, 'advanceAnimationTime' | 'onStateChange' | 'getAvatarRevision'>
+    >;
 }
 
 const RIVER_ASSET = require('#/assets/character/scene/river.png');
 type SceneImages = {
-  river: SkImage;
+  river: SkImage | null;
   atlases: Record<SpumRuntimeAtlasAssetPath, SkImage>;
 };
 
@@ -72,9 +72,7 @@ async function loadSceneImages(): Promise<SceneImages> {
   return { river, atlases };
 }
 
-const isAtlasAssetPath = (
-  bundledPath: string
-): bundledPath is SpumRuntimeAtlasAssetPath =>
+const isAtlasAssetPath = (bundledPath: string): bundledPath is SpumRuntimeAtlasAssetPath =>
   Object.prototype.hasOwnProperty.call(SPUM_RUNTIME_ATLAS_ASSETS, bundledPath);
 
 const SpumUnitySpriteView: React.FC<{ sprite: SpumUnitySprite; image: SkImage }> = ({
@@ -95,7 +93,7 @@ const SpumUnitySpriteView: React.FC<{ sprite: SpumUnitySprite; image: SkImage }>
         sprite.clipRect.x,
         sprite.clipRect.y,
         sprite.clipRect.width,
-        sprite.clipRect.height
+        sprite.clipRect.height,
       )}
     >
       <SkiaImage
@@ -113,6 +111,118 @@ const SpumUnitySpriteView: React.FC<{ sprite: SpumUnitySprite; image: SkImage }>
   );
 };
 
+function buildScene(
+  runtime: NonNullable<SpumUnityCharacterSurfaceProps['runtime']>,
+  width: number,
+  height: number,
+) {
+  const { background, transform } = runtime.getState();
+  return {
+    background,
+    transform,
+    scene: getSpumSceneFrame(width, height),
+    sprites: buildSpumUnitySprites({
+      runtime,
+      manifest: SPUM_RUNTIME_MANIFEST,
+      canvasSize: { width, height },
+    }),
+  };
+}
+
+function SpumScene({
+  background,
+  transform,
+  scene,
+  sprites,
+  images,
+  photoImage,
+}: ReturnType<typeof buildScene> & { images: SceneImages | null; photoImage: SkImage | null }) {
+  const backgroundImage = background?.type === 'photo' ? photoImage : images?.river;
+  const backgroundColor = background?.type === 'color' ? background.value : null;
+  const rotationRadians = (transform.rotation * Math.PI) / 180;
+  return (
+    <>
+      {backgroundColor ? (
+        <Fill color={backgroundColor} />
+      ) : (
+        backgroundImage && (
+          <SkiaImage
+            image={backgroundImage}
+            x={scene.x}
+            y={scene.y}
+            width={scene.side}
+            height={scene.side}
+            fit="cover"
+          />
+        )
+      )}
+      {transform.visible && images && (
+        <Group
+          origin={{
+            x: scene.x + scene.side * transform.x,
+            y: scene.y + scene.side * transform.y,
+          }}
+          transform={[{ rotate: rotationRadians }]}
+        >
+          {sprites.map((sprite) =>
+            isAtlasAssetPath(sprite.bundledPath) ? (
+              <SpumUnitySpriteView
+                key={sprite.key}
+                sprite={sprite}
+                image={images.atlases[sprite.bundledPath]}
+              />
+            ) : null,
+          )}
+        </Group>
+      )}
+    </>
+  );
+}
+
+function decodePhoto(photo: string) {
+  const data = Skia.Data.fromBase64(photo);
+  try {
+    return Skia.Image.MakeImageFromEncoded(data);
+  } finally {
+    data.dispose();
+  }
+}
+
+// Render the same scene as the live Canvas, from the runtime state at the time of the request.
+export async function captureSpumScenePicture({
+  width,
+  height,
+}: {
+  width: number;
+  height: number;
+}) {
+  const scene = buildScene(getGeneratedJsSkiaCharacterRuntime(), width, height);
+  if (scene.transform.visible && scene.sprites.length === 0) {
+    throw new Error('Could not render the selected character');
+  }
+
+  const atlases = await loadSpumAtlases();
+  const background = scene.background;
+  const photo = background?.type === 'photo' ? decodePhoto(background.value) : null;
+  if (background?.type === 'photo' && !photo) {
+    throw new Error('Could not decode the selected background');
+  }
+
+  const river =
+    background?.type === 'photo' || background?.type === 'color'
+      ? null
+      : await loadSpumImage(RIVER_ASSET);
+  try {
+    return await drawAsPicture(
+      <SpumScene {...scene} images={{ river, atlases }} photoImage={photo} />,
+      Skia.XYWHRect(0, 0, width, height),
+    );
+  } finally {
+    photo?.dispose();
+    river?.dispose();
+  }
+}
+
 export const SpumUnityCharacterSurface: React.FC<SpumUnityCharacterSurfaceProps> = ({
   autoAdvanceAnimation = true,
   width,
@@ -127,10 +237,7 @@ export const SpumUnityCharacterSurface: React.FC<SpumUnityCharacterSurfaceProps>
   // The runtime mutates behind a stable identity; compiler caching would freeze
   // getState() at the initial rotation/visibility despite state-change events.
   const canvasRef = useCanvasRef();
-  const jsRuntime = useMemo(
-    () => runtime ?? getGeneratedJsSkiaCharacterRuntime(),
-    [runtime]
-  );
+  const jsRuntime = useMemo(() => runtime ?? getGeneratedJsSkiaCharacterRuntime(), [runtime]);
   const [images, setImages] = useState<SceneImages | null>(null);
   useEffect(() => {
     if (images) return;
@@ -143,7 +250,9 @@ export const SpumUnityCharacterSurface: React.FC<SpumUnityCharacterSurfaceProps>
       } catch (error) {
         if (cancelled) return;
         if (allowRetry) {
-          retryTimer = setTimeout(() => { void load(false); }, 300);
+          retryTimer = setTimeout(() => {
+            void load(false);
+          }, 300);
         } else {
           onSurfaceError?.(error instanceof Error ? error : new Error(String(error)));
         }
@@ -209,7 +318,11 @@ export const SpumUnityCharacterSurface: React.FC<SpumUnityCharacterSurfaceProps>
       }
 
       const image = await canvasRef.current.makeImageSnapshotAsync();
-      return `data:image/png;base64,${image.encodeToBase64(ImageFormat.PNG)}`;
+      try {
+        return `data:image/png;base64,${image.encodeToBase64(ImageFormat.PNG)}`;
+      } finally {
+        image.dispose();
+      }
     });
 
     return () => {
@@ -220,18 +333,8 @@ export const SpumUnityCharacterSurface: React.FC<SpumUnityCharacterSurfaceProps>
   const runtimeState = jsRuntime.getState();
   const avatarRevision = jsRuntime.getAvatarRevision?.() ?? 0;
   const photo = runtimeState.background?.type === 'photo' ? runtimeState.background.value : null;
-  const photoImage = useMemo(() => photo
-    ? Skia.Image.MakeImageFromEncoded(Skia.Data.fromBase64(photo))
-    : null, [photo]);
-  const backgroundImage = runtimeState.background?.type === 'photo' ? photoImage : images?.river;
-  const backgroundColor = runtimeState.background?.type === 'color' ? runtimeState.background.value : null;
-  const sprites = buildSpumUnitySprites({
-    runtime: jsRuntime,
-    manifest: SPUM_RUNTIME_MANIFEST,
-    canvasSize: { width, height },
-  });
-  const scene = getSpumSceneFrame(width, height);
-  const rotationRadians = (runtimeState.transform.rotation * Math.PI) / 180;
+  const photoImage = useMemo(() => (photo ? decodePhoto(photo) : null), [photo]);
+  const scene = buildScene(jsRuntime, width, height);
   const frameRevision = `${renderRevision}:${renderTick}`;
 
   useEffect(() => {
@@ -256,28 +359,7 @@ export const SpumUnityCharacterSurface: React.FC<SpumUnityCharacterSurfaceProps>
       testID="spum-unity-character-surface"
     >
       <Canvas ref={canvasRef} style={[styles.canvas, { width, height }]}>
-        {backgroundColor
-          ? <Fill color={backgroundColor} />
-          : backgroundImage && <SkiaImage image={backgroundImage} x={scene.x} y={scene.y} width={scene.side} height={scene.side} fit="cover" />}
-        {runtimeState.transform.visible && images && (
-          <Group
-            origin={{
-              x: scene.x + scene.side * runtimeState.transform.x,
-              y: scene.y + scene.side * runtimeState.transform.y,
-            }}
-            transform={[{ rotate: rotationRadians }]}
-          >
-            {sprites.map((sprite) =>
-              isAtlasAssetPath(sprite.bundledPath) ? (
-                <SpumUnitySpriteView
-                  key={sprite.key}
-                  sprite={sprite}
-                  image={images.atlases[sprite.bundledPath]}
-                />
-              ) : null
-            )}
-          </Group>
-        )}
+        <SpumScene {...scene} images={images} photoImage={photoImage} />
       </Canvas>
     </View>
   );

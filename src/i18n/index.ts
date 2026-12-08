@@ -28,6 +28,9 @@ export const useAppLanguage = (): AppLanguage => {
 
 export const useAppTranslation = (): typeof t => {
   const { t: translate } = useTranslation(undefined, { i18n });
-  return useCallback((key: string, values?: Record<string, unknown>) =>
-    translate(key, { ...values, defaultValue: key }), [translate]);
+  return useCallback(
+    (key: string, values?: Record<string, unknown>) =>
+      translate(key, { ...values, defaultValue: key }),
+    [translate],
+  );
 };

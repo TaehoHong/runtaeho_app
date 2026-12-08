@@ -6,14 +6,15 @@ import { t } from '~/i18n';
 
 import type { RefObject } from 'react';
 import type { View } from 'react-native';
-import { getGeneratedJsSkiaCharacterRuntime } from '~/features/character/runtime/generatedJsSkiaCharacterRuntime';
+import { captureSpumScenePicture } from '~/features/character/components/SpumUnityCharacterSurface';
 import { composeShareImage } from './composeShareImage';
 import type { ShareResult } from '../models/types';
 import { CANVAS_SIZE } from '../constants/shareOptions';
 
 let releaseCapture: ((uri: string) => void) | null = null;
-let captureRef: ((viewRef: RefObject<View | null>, options?: object) => Promise<string>) | null = null;
-let Share: { open: (options: object) => Promise<any> } | null = null;
+let captureRef: ((viewRef: RefObject<View | null>, options?: object) => Promise<string>) | null =
+  null;
+let Share: typeof import('react-native-share').default | null = null;
 
 export interface ViewBounds {
   x: number;
@@ -25,8 +26,10 @@ export interface ViewBounds {
 const ensureShareDependenciesLoaded = async () => {
   if (!captureRef) {
     try {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const viewShot = await import('react-native-view-shot').catch(() => require('react-native-view-shot'));
+      const viewShot = await import('react-native-view-shot').catch(() =>
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        require('react-native-view-shot'),
+      );
       captureRef = viewShot.captureRef;
       releaseCapture = viewShot.releaseCapture;
     } catch (error) {
@@ -36,8 +39,10 @@ const ensureShareDependenciesLoaded = async () => {
 
   if (!Share) {
     try {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const shareModule = await import('react-native-share').catch(() => require('react-native-share'));
+      const shareModule = await import('react-native-share').catch(() =>
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        require('react-native-share'),
+      );
       Share = shareModule.default;
     } catch (error) {
       console.warn('[ShareService] react-native-share not available:', error);
@@ -55,34 +60,42 @@ const releaseIntermediateCapture = (uri: string): void => {
 
 export const captureViewAsImage = async (
   viewRef: RefObject<View | null>,
-  _boundsOverride?: ViewBounds
+  _boundsOverride?: ViewBounds,
+  isCurrent: () => boolean = () => true,
 ): Promise<string> => {
-  await ensureShareDependenciesLoaded();
-  if (!viewRef.current || !captureRef) {
-    throw new Error('Share export stage is unavailable');
-  }
-
-  // The SPUM surface sits behind the navigation stack, outside the RN overlay.
-  const scene = await getGeneratedJsSkiaCharacterRuntime().captureAvatar();
-  const overlay = await captureRef(viewRef, {
-    format: 'png',
-    quality: 1,
-    result: 'tmpfile',
-    ...CANVAS_SIZE,
-  });
+  if (!isCurrent()) throw new Error('Share export was interrupted');
+  const scene = await captureSpumScenePicture(CANVAS_SIZE);
   try {
-    return await composeShareImage(scene, overlay);
+    await ensureShareDependenciesLoaded();
+    if (!isCurrent() || !viewRef.current || !captureRef) {
+      throw new Error('Share export stage is unavailable');
+    }
+    const overlay = await captureRef(viewRef, {
+      format: 'png',
+      quality: 1,
+      result: 'tmpfile',
+      ...CANVAS_SIZE,
+    });
+    try {
+      if (!isCurrent()) throw new Error('Share export was interrupted');
+      return await composeShareImage(scene, overlay);
+    } finally {
+      releaseIntermediateCapture(overlay);
+    }
   } finally {
-    releaseIntermediateCapture(overlay);
+    scene.dispose();
   }
 };
 
 export const shareImage = async (
   imageUri: string,
-  title: string = t("RunTaeho 러닝 기록"),
-  message: string = t("오늘도 달렸어요!")
+  title: string = t('RunTaeho 러닝 기록'),
+  message: string = t('오늘도 달렸어요!'),
+  isCurrent: () => boolean = () => true,
 ): Promise<ShareResult> => {
   await ensureShareDependenciesLoaded();
+
+  if (!isCurrent()) return { success: false, cancelled: true };
 
   if (!Share) {
     throw new Error('react-native-share is not available');
@@ -97,29 +110,30 @@ export const shareImage = async (
       failOnCancel: false,
     });
 
-    if (result.dismissedAction) {
+    if (('dismissedAction' in result && result.dismissedAction) || result.success === false) {
       return {
         success: false,
-        message: t("공유가 취소되었습니다."),
+        cancelled: true,
       };
     }
 
+    if (!isCurrent()) return { success: false, cancelled: true };
     return {
       success: true,
-      app: result.app,
+      ...('app' in result && typeof result.app === 'string' ? { app: result.app } : {}),
     };
-  } catch (error: any) {
-    if (error.message?.includes('User did not share')) {
+  } catch (error) {
+    if (!isCurrent() || (error instanceof Error && error.message.includes('User did not share'))) {
       return {
         success: false,
-        message: t("공유가 취소되었습니다."),
+        cancelled: true,
       };
     }
 
     console.error('[ShareService] Failed to share:', error);
     return {
       success: false,
-      message: error.message || t("공유에 실패했습니다."),
+      message: t('공유에 실패했습니다.'),
     };
   }
 };
@@ -128,16 +142,18 @@ export const captureAndShare = async (
   viewRef: RefObject<View | null>,
   title?: string,
   message?: string,
-  boundsOverride?: ViewBounds
+  boundsOverride?: ViewBounds,
+  isCurrent: () => boolean = () => true,
 ): Promise<ShareResult> => {
   try {
-    const imageUri = await captureViewAsImage(viewRef, boundsOverride);
-    return await shareImage(imageUri, title, message);
-  } catch (error: any) {
+    const imageUri = await captureViewAsImage(viewRef, boundsOverride, isCurrent);
+    return await shareImage(imageUri, title, message, isCurrent);
+  } catch (error) {
+    if (!isCurrent()) return { success: false, cancelled: true };
     console.error('[ShareService] captureAndShare failed:', error);
     return {
       success: false,
-      message: error.message || t("캡처 및 공유에 실패했습니다."),
+      message: t('캡처 및 공유에 실패했습니다.'),
     };
   }
 };

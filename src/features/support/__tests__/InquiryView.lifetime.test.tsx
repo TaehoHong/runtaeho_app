@@ -1,8 +1,9 @@
 import React from 'react';
 import { Alert, TouchableOpacity } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { InquiryView } from '../views/InquiryView';
-import { ErrorInquiryView } from '../views/ErrorInquiryView';
+import { i18n } from '~/i18n';
+import { InquiryScreen } from '../screens/InquiryScreen';
+import { ErrorInquiryScreen } from '../screens/ErrorInquiryScreen';
 
 const mockReplace = jest.fn();
 const mockSubmit = jest.fn();
@@ -11,10 +12,10 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ replace: mockReplace, back: jest.fn() }),
   useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]),
 }));
-jest.mock('../inquiryService', () => ({ inquiryService: { submit: (...args: unknown[]) => mockSubmit(...args) } }));
+jest.mock('../api/inquiryApi', () => ({ inquiryService: { submit: (...args: unknown[]) => mockSubmit(...args) } }));
 
 const submitInquiry = () => {
-  const form = render(<InquiryView />);
+  const form = render(<InquiryScreen />);
   fireEvent.changeText(screen.getByPlaceholderText('문의 제목을 입력해주세요.'), 'A question');
   fireEvent.changeText(screen.getByPlaceholderText('궁금한 점을 자세히 적어주세요.'), 'Question details');
   fireEvent.changeText(screen.getByPlaceholderText('email@example.com'), 'runner@example.com');
@@ -62,7 +63,7 @@ it('keeps the submitted input unchanged while pending and restores editing after
   expect(title.props.editable).toBe(false);
   act(() => title.props.onChangeText('Changed after submit'));
   expect(screen.getByPlaceholderText('문의 제목을 입력해주세요.').props.value).toBe('A question');
-  expect(mockSubmit).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'A question' }));
+  expect(mockSubmit).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'A question' }), expect.anything());
   await act(async () => { fail(new Error('offline')); });
   expect(screen.getByPlaceholderText('문의 제목을 입력해주세요.').props.editable).toBe(true);
   fireEvent.changeText(screen.getByPlaceholderText('문의 제목을 입력해주세요.'), 'Retry');
@@ -75,7 +76,7 @@ it('holds diagnostics consent during a pending error inquiry and allows changing
   let fail!: (error: Error) => void;
   mockSubmit.mockReturnValueOnce(new Promise((_, reject) => { fail = reject; }));
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-  render(<ErrorInquiryView />);
+  render(<ErrorInquiryScreen />);
   fireEvent.changeText(screen.getByPlaceholderText('문제가 발생한 상황을 적어주세요.'), 'Details');
   fireEvent.changeText(screen.getByPlaceholderText('email@example.com'), 'runner@example.com');
   fireEvent.press(screen.getByText('오류 문의 보내기'));
@@ -86,6 +87,36 @@ it('holds diagnostics consent during a pending error inquiry and allows changing
   expect(screen.UNSAFE_getAllByType(TouchableOpacity).find(node => node.props.testID === 'diagnostics-toggle')!.props.disabled).toBe(false);
   mockSubmit.mockResolvedValueOnce({ trackingNo: 'INQ-2' });
   await act(async () => { fireEvent.press(screen.getByText('오류 문의 보내기')); });
-  expect(mockSubmit).toHaveBeenLastCalledWith(expect.not.objectContaining({ appVersion: expect.anything() }));
+  expect(mockSubmit).toHaveBeenLastCalledWith(expect.not.objectContaining({ appVersion: expect.anything() }), expect.anything());
   alert.mockRestore();
+});
+
+
+it('renders the same validation error in the new language and labels inquiry fields', async () => {
+  render(<InquiryScreen />);
+  fireEvent.press(screen.getByRole('button', { name: '문의 보내기' }));
+  expect(screen.getByRole('alert')).toHaveTextContent('제목을 입력해주세요.');
+  try {
+    await act(async () => { await i18n.changeLanguage('ja'); });
+    expect(screen.getByRole('alert')).toHaveTextContent(i18n.t('제목을 입력해주세요.'));
+    expect(screen.getByLabelText(i18n.t('제목'))).toBeTruthy();
+  } finally {
+    await act(async () => { await i18n.changeLanguage('ko'); });
+  }
+});
+
+it('does not send the same form twice before the disabled button renders', async () => {
+  let finish!: (value: { trackingNo: string }) => void;
+  mockSubmit.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+  render(<ErrorInquiryScreen />);
+  fireEvent.changeText(screen.getByLabelText('어떤 문제가 있었나요?'), 'Details');
+  fireEvent.changeText(screen.getByLabelText('답변 받을 이메일'), 'runner@example.com');
+  const submit = screen.getByRole('button', { name: '오류 문의 보내기' });
+  act(() => {
+    fireEvent.press(submit);
+    fireEvent.press(submit);
+  });
+  expect(mockSubmit).toHaveBeenCalledTimes(1);
+  await act(async () => finish({ trackingNo: 'INQ-DUP' }));
+  expect(mockReplace).toHaveBeenCalledTimes(1);
 });

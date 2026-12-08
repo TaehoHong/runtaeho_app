@@ -7,7 +7,7 @@ import { getSessionSnapshot } from '~/features/auth/stores/authStore';
 import { useShareStore } from '~/features/share/stores/shareStore';
 import { useShareEntryTransitionStore } from '~/features/share/stores/shareEntryTransitionStore';
 import type { RunningRecord } from '~/features/running/models';
-import type { RunningRecordItemResponse } from '~/features/running/services/runningService';
+import type { RunningRecordItemResponse } from '~/features/running/api/runningApi';
 import { RunningRecordDetailScreen } from '../screens/runningRecordDetail/RunningRecordDetailScreen';
 import { ShoeChangeBottomSheet } from '../screens/runningRecordDetail/ShoeChangeBottomSheet';
 import { renderWithProviders } from '~/test-utils/renderWithProviders';
@@ -68,7 +68,7 @@ jest.mock('react-native-maps', () => {
   };
 });
 
-jest.mock('~/features/running/services/runningQueries', () => ({
+jest.mock('~/features/running/queries/runningQueries', () => ({
   useGetRunningRecord: (...args: unknown[]) => mockUseGetRunningRecord(...args),
   useGetRunningRecordItems: (...args: unknown[]) => mockUseGetRunningRecordItems(...args),
   useUpdateRunningRecordShoe: (...args: unknown[]) => mockUseUpdateRunningRecordShoe(...args),

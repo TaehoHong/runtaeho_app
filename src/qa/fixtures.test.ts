@@ -8,8 +8,8 @@ import { tokenRefreshInterceptor } from '~/services/TokenRefreshInterceptor';
 
 jest.mock('~/services/AppResetService', () => ({ resetAllAppData: jest.fn() }));
 
-const request = (url: string, method = 'get', data?: unknown) => qaAdapter({
-  url, method, data, headers: new AxiosHeaders(),
+const request = (url: string, method = 'get', data?: unknown, params?: object) => qaAdapter({
+  url, method, data, params, headers: new AxiosHeaders(),
 } as InternalAxiosRequestConfig);
 
 beforeEach(() => { configureQaScenario('populated'); });
@@ -110,4 +110,31 @@ it('uses the saved outfit in the league list and result and leaves a bot without
   const result = (await request('/league/result')).data.participants;
   expect(result[2].avatar).toEqual(after[2].avatar);
   expect(result).toContainEqual(expect.objectContaining({ isBot: true, avatar: null }));
+});
+
+it('serves item filters and cursors and tracks local catalog progress after purchase', async () => {
+  const filters = { itemTypeId: 1, language: 'ja', ownership: 'UNOWNED', sort: 'PRICE', direction: 'DESC', size: 1 };
+  const first = (await request('/items', 'get', undefined, filters)).data;
+  expect(first).toMatchObject({
+    content: [{ id: 103, displayName: 'ヘア 4', tier: 'LEGENDARY', catalogNumber: 'HR4' }],
+    cursor: 103,
+    hasNext: true,
+  });
+  const next = (await request('/item-catalog/items', 'get', undefined, { ...filters, cursor: first.cursor })).data;
+  expect(next).toMatchObject({ content: [{ id: 102 }], cursor: 102, hasNext: false });
+  const before = (await request('/item-catalog/progress')).data;
+  expect(before).toMatchObject({
+    ownedCount: 6,
+    totalCount: 12,
+    byItemType: [{ ownedCount: 2, totalCount: 4 }, { ownedCount: 2 }, { ownedCount: 2 }],
+  });
+  await request('/user-items', 'post', { itemIds: [102] });
+  const after = (await request('/item-catalog/progress')).data;
+  expect(after).toMatchObject({
+    ownedCount: 7,
+    totalCount: 12,
+    byItemType: [{ ownedCount: 3, totalCount: 4 }, { ownedCount: 2 }, { ownedCount: 2 }],
+  });
+  const empty = (await request('/item-catalog/items', 'get', undefined, { ...filters, tier: 'EPIC' })).data;
+  expect(empty).toEqual({ content: [], cursor: null, hasNext: false });
 });

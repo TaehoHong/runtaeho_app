@@ -1,5 +1,5 @@
-import type { Location } from '~/features/running/models';
-import type { RunningRecordItemResponse } from '~/features/running/services/runningService';
+import type { Location } from '../models/Location';
+import type { RunningRecordItemResponse } from '~/features/running/api/runningApi';
 
 export interface RouteCoordinate {
   latitude: number;
@@ -16,11 +16,12 @@ const REGION_PADDING_RATIO = 1.4;
 
 export const normalizeRouteLocations = (source: Location[]): Location[] => {
   const validLocations = source
-    .filter((point) =>
-      Number.isFinite(point.latitude) &&
-      Number.isFinite(point.longitude) &&
-      point.timestamp instanceof Date &&
-      Number.isFinite(point.timestamp.getTime())
+    .filter(
+      (point) =>
+        Number.isFinite(point.latitude) &&
+        Number.isFinite(point.longitude) &&
+        point.timestamp instanceof Date &&
+        Number.isFinite(point.timestamp.getTime()),
     )
     .sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
 
@@ -41,9 +42,7 @@ export const normalizeRouteLocations = (source: Location[]): Location[] => {
   return deduplicated;
 };
 
-export const runningRecordItemsToLocations = (
-  items: RunningRecordItemResponse[]
-): Location[] =>
+export const runningRecordItemsToLocations = (items: RunningRecordItemResponse[]): Location[] =>
   normalizeRouteLocations(
     items.flatMap((item) =>
       (item.gpsPoints ?? []).map((point) => ({
@@ -53,8 +52,8 @@ export const runningRecordItemsToLocations = (
         speed: point.speed,
         altitude: point.altitude,
         ...(point.accuracy !== undefined && { accuracy: point.accuracy }),
-      }))
-    )
+      })),
+    ),
   );
 
 export const hasRenderableRoute = (locations: Location[]): boolean =>

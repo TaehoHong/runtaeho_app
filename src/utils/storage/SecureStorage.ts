@@ -20,14 +20,19 @@ class SecureStorageImpl implements ISecureStorage {
     try {
       await SecureStore.setItemAsync(`${SERVICE_PREFIX}.${key}`, value, {
         keychainAccessible: this.mapAccessibility(options?.keychainAccessible),
-        ...(options?.requireAuthentication ? {
-          requireAuthentication: true,
-          authenticationPrompt: options.authenticationPrompt,
-        } : {}),
+        ...(options?.requireAuthentication
+          ? {
+              requireAuthentication: true,
+              authenticationPrompt: options.authenticationPrompt,
+            }
+          : {}),
       });
       await AsyncStorage.removeItem(`${FALLBACK_PREFIX}${key}`);
     } catch {
-      throw new SecureStorageError(SecureStorageErrorCode.SAVE_FAILED, 'Secure storage save failed');
+      throw new SecureStorageError(
+        SecureStorageErrorCode.SAVE_FAILED,
+        'Secure storage save failed',
+      );
     }
   }
 
@@ -42,7 +47,10 @@ class SecureStorageImpl implements ISecureStorage {
       }
       return legacy;
     } catch {
-      throw new SecureStorageError(SecureStorageErrorCode.LOAD_FAILED, 'Secure storage load failed');
+      throw new SecureStorageError(
+        SecureStorageErrorCode.LOAD_FAILED,
+        'Secure storage load failed',
+      );
     }
   }
 
@@ -51,8 +59,11 @@ class SecureStorageImpl implements ISecureStorage {
       SecureStore.deleteItemAsync(`${SERVICE_PREFIX}.${key}`),
       AsyncStorage.removeItem(`${FALLBACK_PREFIX}${key}`),
     ]);
-    if (results.some(result => result.status === 'rejected')) {
-      throw new SecureStorageError(SecureStorageErrorCode.DELETE_FAILED, 'Secure storage deletion failed');
+    if (results.some((result) => result.status === 'rejected')) {
+      throw new SecureStorageError(
+        SecureStorageErrorCode.DELETE_FAILED,
+        'Secure storage deletion failed',
+      );
     }
   }
 
@@ -61,9 +72,14 @@ class SecureStorageImpl implements ISecureStorage {
   }
 
   async clear(): Promise<void> {
-    const results = await Promise.allSettled(['accessToken', 'refreshToken'].map(key => this.remove(key)));
-    if (results.some(result => result.status === 'rejected')) {
-      throw new SecureStorageError(SecureStorageErrorCode.DELETE_FAILED, 'Secure storage deletion failed');
+    const results = await Promise.allSettled(
+      ['accessToken', 'refreshToken'].map((key) => this.remove(key)),
+    );
+    if (results.some((result) => result.status === 'rejected')) {
+      throw new SecureStorageError(
+        SecureStorageErrorCode.DELETE_FAILED,
+        'Secure storage deletion failed',
+      );
     }
   }
 
@@ -71,23 +87,27 @@ class SecureStorageImpl implements ISecureStorage {
    * iOS Keychain accessibility 매핑
    */
   private mapAccessibility(
-    accessibility?: KeychainAccessibility
+    accessibility?: KeychainAccessibility,
   ): NonNullable<SecureStore.SecureStoreOptions['keychainAccessible']> {
     if (!accessibility) {
       // 기본값: 기기 잠금 해제 시 접근 가능 (현재 기기만)
       return SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY;
     }
 
-    const mapping: Record<string, NonNullable<SecureStore.SecureStoreOptions['keychainAccessible']>> = {
+    const mapping: Record<
+      string,
+      NonNullable<SecureStore.SecureStoreOptions['keychainAccessible']>
+    > = {
       [KeychainAccessibility.WHEN_UNLOCKED]: SecureStore.WHEN_UNLOCKED,
-      [KeychainAccessibility.WHEN_UNLOCKED_THIS_DEVICE_ONLY]: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+      [KeychainAccessibility.WHEN_UNLOCKED_THIS_DEVICE_ONLY]:
+        SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
       [KeychainAccessibility.AFTER_FIRST_UNLOCK]: SecureStore.AFTER_FIRST_UNLOCK,
-      [KeychainAccessibility.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY]: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
+      [KeychainAccessibility.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY]:
+        SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
     };
 
     return mapping[accessibility] ?? SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY;
   }
-
 }
 
 export const secureStorage = new SecureStorageImpl();

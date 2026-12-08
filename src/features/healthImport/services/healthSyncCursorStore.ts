@@ -7,7 +7,8 @@ const assertOwner = (snapshot: SessionSnapshot) => {
   if (snapshot.userId == null || !isSessionCurrent(snapshot)) throw new SessionSupersededError();
 };
 
-const cursorKey = (snapshot: SessionSnapshot) => `@healthSyncCursor:v1:${Platform.OS}:${snapshot.userId}`;
+const cursorKey = (snapshot: SessionSnapshot) =>
+  `@healthSyncCursor:v1:${Platform.OS}:${snapshot.userId}`;
 
 // Called only inside the health-import sync queue, including reads and awaited writes.
 export const healthSyncCursorStore = {

@@ -1,9 +1,19 @@
 import React, { useState } from 'react';
-import { TextInput as RNTextInput, type TextInputProps, StyleSheet, Platform, useWindowDimensions } from 'react-native';
+import {
+  TextInput as RNTextInput,
+  type TextInputProps,
+  StyleSheet,
+  Platform,
+  useWindowDimensions,
+} from 'react-native';
 import { getFontFamily, getAndroidFontStyle, fontStyles } from './fontUtils';
 
 /** Match Android input frames to native content after live font changes. */
-export const NativeTextInput: React.FC<TextInputProps> = ({ style, onContentSizeChange, ...props }) => {
+export const NativeTextInput: React.FC<TextInputProps> = ({
+  style,
+  onContentSizeChange,
+  ...props
+}) => {
   const [contentHeight, setContentHeight] = useState(0);
   const { fontScale } = useWindowDimensions();
   const fontScaleProps = Platform.OS === 'ios' ? { fontSizeMultiplier: fontScale } : null;
@@ -16,12 +26,17 @@ export const NativeTextInput: React.FC<TextInputProps> = ({ style, onContentSize
       {...fontScaleProps}
       style={[
         style,
-        Platform.OS === 'android' && contentHeight > 0 && (height == null || typeof height === 'number') && {
-          height: Math.max(contentHeight, typeof height === 'number' ? height : 0,
-            typeof minimumHeight === 'number' ? minimumHeight : 0),
-        },
+        Platform.OS === 'android' &&
+          contentHeight > 0 &&
+          (height == null || typeof height === 'number') && {
+            height: Math.max(
+              contentHeight,
+              typeof height === 'number' ? height : 0,
+              typeof minimumHeight === 'number' ? minimumHeight : 0,
+            ),
+          },
       ]}
-      onContentSizeChange={event => {
+      onContentSizeChange={(event) => {
         if (Platform.OS === 'android') setContentHeight(event.nativeEvent.contentSize.height);
         onContentSizeChange?.(event);
       }}

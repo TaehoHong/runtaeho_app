@@ -1,8 +1,8 @@
 import { renderHook } from '@testing-library/react-native';
 import { keepPreviousData } from '@tanstack/react-query';
 import { Period } from '~/features/statistics/models';
-import { useGetStatisticsSummary } from '~/features/statistics/services/statisticsQueries';
-import { statisticsService } from '~/features/statistics/services/statisticsService';
+import { useGetStatisticsSummary } from '~/features/statistics/queries/statisticsQueries';
+import { statisticsService } from '~/features/statistics/api/statisticsApi';
 import { queryKeys } from '~/services/queryClient';
 
 const mockUseQuery = jest.fn();
@@ -15,7 +15,7 @@ jest.mock('@tanstack/react-query', () => {
   };
 });
 
-jest.mock('~/features/statistics/services/statisticsService', () => ({
+jest.mock('~/features/statistics/api/statisticsApi', () => ({
   statisticsService: {
     getStatisticsSummary: jest.fn(),
   },

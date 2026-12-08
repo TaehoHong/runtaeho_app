@@ -21,14 +21,28 @@ export default function QaEntry() {
       await waitForAuthSessionHydration();
       if (!active) return;
       fixture.configureQaScenario(scenario);
-      if (scenario === 'guest') { await logout(); router.replace('/auth/login'); return; }
+      if (scenario === 'guest') {
+        await logout();
+        router.replace('/auth/login');
+        return;
+      }
       const tokens = fixture.qaTokens();
-      await completeLogin(tokens.accessToken, tokens.refreshToken, useAuthStore.getState().beginLoginAttempt());
-    })().catch(value => { if (active) setError(String(value)); });
-    return () => { active = false; };
+      await completeLogin(
+        tokens.accessToken,
+        tokens.refreshToken,
+        useAuthStore.getState().beginLoginAttempt(),
+      );
+    })().catch((value) => {
+      if (active) setError(String(value));
+    });
+    return () => {
+      active = false;
+    };
   }, [scenario, completeLogin, logout]);
   if (!UI_QA_ENABLED) return <Redirect href="/auth/login" />;
-  return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-    {error ? <Text>{error}</Text> : <ActivityIndicator />}
-  </View>;
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+      {error ? <Text>{error}</Text> : <ActivityIndicator />}
+    </View>
+  );
 }

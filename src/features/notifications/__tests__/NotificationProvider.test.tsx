@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import { NotificationProvider } from '../NotificationProvider';
 import { syncPushRegistration } from '../services/pushRegistration';
-import { notificationService, type NotificationItem } from '../services/notificationService';
+import { notificationService, type NotificationItem } from '../api/notificationApi';
 
 const agreedToken = `header.${Buffer.from(JSON.stringify({ isAgreedOnTerms: true })).toString('base64url')}.signature`;
 const mockAuth = { isLoggedIn: false, sessionGeneration: 1, accessToken: agreedToken };
@@ -42,8 +42,8 @@ jest.mock('~/stores/user/userStore', () => {
 jest.mock('~/stores/app/appStore', () => ({ ViewState: { Loaded: 'Loaded' }, useAppStore: (select: (state: typeof mockApp) => unknown) => select(mockApp) }));
 jest.mock('~/features/updates/stores/updateStore', () => ({ useUpdateStore: (select: (state: typeof mockUpdate) => unknown) => select(mockUpdate) }));
 jest.mock('~/services/api/client', () => ({ apiClient: {} }));
-jest.mock('../services/notificationService', () => ({
-  ...jest.requireActual('../services/notificationService'),
+jest.mock('../api/notificationApi', () => ({
+  ...jest.requireActual('../api/notificationApi'),
   notificationService: { open: jest.fn() },
 }));
 jest.mock('../services/pushRegistration', () => ({ syncPushRegistration: jest.fn(async () => false) }));

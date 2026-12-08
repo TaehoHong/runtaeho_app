@@ -54,10 +54,7 @@ const clamp = (value: number, min: number, max: number): number =>
 const isVector3 = (value: SpumCurveValue | SpumSlopeValue | undefined): value is SpumVector3 =>
   typeof value === 'object' && value !== null;
 
-const getScalarSlope = (
-  value: SpumSlopeValue | undefined,
-  axis?: keyof SpumVector3
-): number => {
+const getScalarSlope = (value: SpumSlopeValue | undefined, axis?: keyof SpumVector3): number => {
   if (value === undefined) {
     return 0;
   }
@@ -79,7 +76,7 @@ const hermite = (
   outSlope: number,
   inSlope: number,
   ratio: number,
-  duration: number
+  duration: number,
 ): number => {
   const ratio2 = ratio * ratio;
   const ratio3 = ratio2 * ratio;
@@ -101,7 +98,7 @@ const interpolateScalar = (
   from: SpumKeyframe,
   to: SpumKeyframe,
   ratio: number,
-  axis?: keyof SpumVector3
+  axis?: keyof SpumVector3,
 ): number => {
   const fromValue = isVector3(from.value) ? from.value[axis ?? 'x'] : from.value;
   const toValue = isVector3(to.value) ? to.value[axis ?? 'x'] : to.value;
@@ -118,7 +115,7 @@ const interpolateScalar = (
 const interpolateValue = (
   from: SpumKeyframe,
   to: SpumKeyframe,
-  sampleTimeSeconds: number
+  sampleTimeSeconds: number,
 ): SpumCurveValue => {
   if (sampleTimeSeconds >= to.time) {
     return to.value;
@@ -141,7 +138,7 @@ const interpolateValue = (
 
 export const evaluateSpumCurveAtTime = (
   curve: SpumCurve,
-  sampleTimeSeconds: number
+  sampleTimeSeconds: number,
 ): SpumCurveValue => {
   const keyframes = curve.keyframes;
   if (keyframes.length === 0) {
@@ -173,7 +170,7 @@ export const evaluateSpumCurveAtTime = (
 
 const getNodePose = (
   nodes: Record<string, EvaluatedSpumNodePose>,
-  path: string
+  path: string,
 ): EvaluatedSpumNodePose => {
   nodes[path] ??= { properties: {} };
   return nodes[path];
@@ -183,7 +180,7 @@ const assignVectorCurve = (
   nodes: Record<string, EvaluatedSpumNodePose>,
   curve: SpumCurve,
   sampleTimeSeconds: number,
-  property: 'localEulerAngles' | 'localPosition' | 'localScale'
+  property: 'localEulerAngles' | 'localPosition' | 'localScale',
 ): void => {
   const value = evaluateSpumCurveAtTime(curve, sampleTimeSeconds);
   if (!isVector3(value)) {
@@ -195,7 +192,7 @@ const assignVectorCurve = (
 
 export const evaluateSpumAnimationClip = (
   clip: SpumAnimationClip,
-  normalizedTime: number
+  normalizedTime: number,
 ): EvaluatedSpumAnimationPose => {
   const sampleTimeSeconds = clamp(normalizedTime, 0, 1) * clip.durationSeconds;
   const nodes: Record<string, EvaluatedSpumNodePose> = {};

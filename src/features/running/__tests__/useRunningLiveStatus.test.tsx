@@ -1,8 +1,8 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { RunningState } from '~/stores/app/appStore';
 import type { RunningRecord } from '../models';
-import { useRunningLiveStatus } from '../viewmodels/hooks/useRunningLiveStatus';
-import { DEFAULT_RUNNING_STATS } from '../viewmodels/hooks/types';
+import { useRunningLiveStatus } from '../hooks/tracking/useRunningLiveStatus';
+import { DEFAULT_RUNNING_STATS } from '../models/RunningStats';
 import { runningLiveStatusService } from '../services/RunningLiveStatusService';
 
 jest.mock('~/features/auth/stores/authStore', () => ({

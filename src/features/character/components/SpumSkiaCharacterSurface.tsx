@@ -14,17 +14,14 @@ import {
 import {
   SPUM_RUNTIME_ATLAS_ASSETS,
   type SpumRuntimeAtlasAssetPath,
-} from '../generated';
-import { buildSpumFrameScene } from '../rendering';
-import {
-  buildSpumSkiaAtlasBatches,
-  type SpumSkiaAtlasBatch,
-} from '../skia';
+} from '../generated/spum-runtime-atlas-assets.generated';
+import { buildSpumFrameScene } from '../rendering/spumFrameScene';
+import { buildSpumSkiaAtlasBatches, type SpumSkiaAtlasBatch } from '../skia/spumSkiaAtlasBatches';
 import {
   getGeneratedJsSkiaCharacterRuntime,
   setGeneratedJsSkiaCaptureProvider,
-  type JsCharacterRuntime,
-} from '../runtime';
+} from '../runtime/generatedJsSkiaCharacterRuntime';
+import type { JsCharacterRuntime } from '../runtime/JsCharacterRuntime';
 
 const RENDER_POLL_INTERVAL_MS = 1000 / 30;
 const DEFAULT_PIXELS_PER_UNIT_RATIO = 0.25;
@@ -47,9 +44,7 @@ interface SpumSkiaAtlasBatchViewProps {
   batch: SpumSkiaAtlasBatch;
 }
 
-const isAtlasAssetPath = (
-  bundledPath: string
-): bundledPath is SpumRuntimeAtlasAssetPath =>
+const isAtlasAssetPath = (bundledPath: string): bundledPath is SpumRuntimeAtlasAssetPath =>
   Object.prototype.hasOwnProperty.call(SPUM_RUNTIME_ATLAS_ASSETS, bundledPath);
 
 const SpumSkiaAtlasBatchView: React.FC<SpumSkiaAtlasBatchViewProps> = ({ batch }) => {
@@ -65,9 +60,10 @@ const SpumSkiaAtlasBatchView: React.FC<SpumSkiaAtlasBatchViewProps> = ({ batch }
   );
 };
 
-const LoadedSpumSkiaAtlasBatchView: React.FC<
-  SpumSkiaAtlasBatchViewProps & { source: number }
-> = ({ batch, source }) => {
+const LoadedSpumSkiaAtlasBatchView: React.FC<SpumSkiaAtlasBatchViewProps & { source: number }> = ({
+  batch,
+  source,
+}) => {
   const image = useImage(source);
   const hasTint = batch.sprites.some((sprite) => !!sprite.tintColor);
   const colors = hasTint
@@ -82,16 +78,16 @@ const LoadedSpumSkiaAtlasBatchView: React.FC<
           sprite.sourceRect.x,
           sprite.sourceRect.y,
           sprite.sourceRect.width,
-          sprite.sourceRect.height
-        )
+          sprite.sourceRect.height,
+        ),
       )}
       transforms={batch.sprites.map((sprite) =>
         Skia.RSXform(
           sprite.transform.scos,
           sprite.transform.ssin,
           sprite.transform.tx,
-          sprite.transform.ty
-        )
+          sprite.transform.ty,
+        ),
       )}
       {...(colors
         ? {
@@ -113,10 +109,7 @@ export const SpumSkiaCharacterSurface: React.FC<SpumSkiaCharacterSurfaceProps> =
   runtime,
 }) => {
   const canvasRef = useCanvasRef();
-  const jsRuntime = useMemo(
-    () => runtime ?? getGeneratedJsSkiaCharacterRuntime(),
-    [runtime]
-  );
+  const jsRuntime = useMemo(() => runtime ?? getGeneratedJsSkiaCharacterRuntime(), [runtime]);
   const lastFrameAtRef = useRef<number | null>(null);
   const [renderTick, setRenderTick] = useState(0);
   const supportsStateChangeSubscription = typeof jsRuntime.onStateChange === 'function';
@@ -181,16 +174,14 @@ export const SpumSkiaCharacterSurface: React.FC<SpumSkiaCharacterSurfaceProps> =
   const renderLayers = jsRuntime.getCurrentRenderLayers();
   const scene = renderLayers
     ? buildSpumFrameScene(renderLayers, {
-      canvasSize: { width, height },
-      origin: {
-        x: width * runtimeState.transform.x,
-        y: height * runtimeState.transform.y,
-      },
-      pixelsPerUnit:
-        Math.min(width, height)
-        * DEFAULT_PIXELS_PER_UNIT_RATIO
-        * runtimeState.transform.scale,
-    })
+        canvasSize: { width, height },
+        origin: {
+          x: width * runtimeState.transform.x,
+          y: height * runtimeState.transform.y,
+        },
+        pixelsPerUnit:
+          Math.min(width, height) * DEFAULT_PIXELS_PER_UNIT_RATIO * runtimeState.transform.scale,
+      })
     : null;
   const batches = scene ? buildSpumSkiaAtlasBatches(scene) : [];
   const rotationRadians = (runtimeState.transform.rotation * Math.PI) / 180;
@@ -207,10 +198,7 @@ export const SpumSkiaCharacterSurface: React.FC<SpumSkiaCharacterSurfaceProps> =
       style={[styles.surface, { width, height }]}
       testID="spum-skia-character-surface"
     >
-      <Canvas
-        ref={canvasRef}
-        style={[styles.canvas, { width, height }]}
-      >
+      <Canvas ref={canvasRef} style={[styles.canvas, { width, height }]}>
         {runtimeState.transform.visible && (
           <Group
             key={frameRevision}
@@ -221,10 +209,7 @@ export const SpumSkiaCharacterSurface: React.FC<SpumSkiaCharacterSurfaceProps> =
             transform={[{ rotate: rotationRadians }]}
           >
             {batches.map((batch) => (
-              <SpumSkiaAtlasBatchView
-                key={batch.bundledPath}
-                batch={batch}
-              />
+              <SpumSkiaAtlasBatchView key={batch.bundledPath} batch={batch} />
             ))}
           </Group>
         )}

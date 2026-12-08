@@ -3,7 +3,7 @@
  */
 
 import { Stack } from 'expo-router';
-import { TermsAgreementScreen } from '~/features/terms/views';
+import { TermsAgreementScreen } from '~/features/terms/screens';
 
 export default function TermsAgreementRoute() {
   console.log('📄 [TERMS_ROUTE] 약관 동의 화면 렌더링');
