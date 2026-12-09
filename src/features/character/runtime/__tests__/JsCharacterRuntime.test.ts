@@ -443,11 +443,11 @@ describe('JsCharacterRuntime', () => {
     await runtime.setCharacterSpeed(0);
 
     expect(runtime.getState()).toMatchObject({
-      motion: 'IDLE',
-      speed: 0,
+      motion: 'MOVE',
+      speed: 3,
     });
     expect(runtime.getCurrentFrame()).toMatchObject({
-      motion: 'IDLE',
+      motion: 'MOVE',
     });
   });
 
