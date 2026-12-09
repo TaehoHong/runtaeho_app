@@ -233,6 +233,16 @@ export const SettingsScreen: React.FC = () => {
 
           <TouchableOpacity
             style={[styles.menuItem, styles.menuItemBorder]}
+            accessibilityRole="button"
+            accessibilityLabel={t('앱 정보')}
+            onPress={() => router.push('/user/app-info')}
+          >
+            <Text style={styles.menuItemText}>{t('앱 정보')}</Text>
+            <Ionicons name="chevron-forward" size={20} color={GREY[300]} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.menuItem, styles.menuItemBorder]}
             onPress={() => setShowLogoutAlert(true)}
             activeOpacity={0.7}
             testID="settings-logout-menu"

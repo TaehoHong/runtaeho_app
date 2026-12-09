@@ -152,6 +152,14 @@ describe('SettingsView', () => {
     expect(routerMock.push).toHaveBeenCalledWith('/user/permission-settings');
   });
 
+  it('opens app information from settings', () => {
+    renderWithProviders(<SettingsScreen />);
+
+    fireEvent.press(screen.getByRole('button', { name: '앱 정보' }));
+
+    expect(routerMock.push).toHaveBeenCalledWith('/user/app-info');
+  });
+
   it('closes logout modal when cancel is pressed', async () => {
     renderWithProviders(<SettingsScreen />);
 
