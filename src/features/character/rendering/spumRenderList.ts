@@ -25,7 +25,7 @@ export interface SpumSpriteRendererForRender {
   fileID?: string;
   sortingOrder: number;
   sprite: SpumSpriteReference | null;
-  /** SpriteRenderer.m_Color — 유니티 충실 경로만 소비 (그림자·눈·헤어 착색). 흰색이면 생략 */
+  /** SpriteRenderer.m_Color — Skia에서 적용 (그림자·눈·헤어 착색). 흰색이면 생략 */
   color?: { r: number; g: number; b: number; a: number };
   matching?: SpumMatchingElementForRender;
 }

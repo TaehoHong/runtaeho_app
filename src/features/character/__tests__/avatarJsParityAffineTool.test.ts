@@ -57,7 +57,7 @@ describe('avatar JS parity affine renderer', () => {
     const rightEye = sprites.find((sprite) => sprite.path.includes('/P_REye/PivotBack/'))!;
     const shadow = sprites.find((sprite) => sprite.path.endsWith('/Shadow'))!;
 
-    expect(frame.parityMetadata.renderer).toBe('SpumUnityCharacterSurface-affine');
+    expect(frame.parityMetadata.renderer).toBe('SpumCharacterSurface-affine');
     const determinant = (matrix: number[]) => matrix[0]! * matrix[4]! - matrix[1]! * matrix[3]!;
     expect(determinant(eye.matrix)).toBeGreaterThan(0);
     expect(determinant(rightEye.matrix)).toBeLessThan(0);

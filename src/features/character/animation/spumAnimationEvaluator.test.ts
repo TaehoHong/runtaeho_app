@@ -22,7 +22,7 @@ const positionCurve: SpumCurve = {
 };
 
 describe('spumAnimationEvaluator', () => {
-  it('evaluates vector curves with Unity-style Hermite tangents', () => {
+  it('evaluates vector curves with Character-style Hermite tangents', () => {
     expect(evaluateSpumCurveAtTime(positionCurve, 0.5)).toEqual({
       x: 0.75,
       y: 0.5,

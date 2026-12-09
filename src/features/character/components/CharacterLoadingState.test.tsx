@@ -31,7 +31,7 @@ jest.mock('react-native-worklets', () => ({
 }));
 
 describe('CharacterLoadingState', () => {
-  it('renders the character placeholder without using the Unity loading component', () => {
+  it('renders the character placeholder without using the Character loading component', () => {
     render(
       <CharacterLoadingState isLoading variant="running" minDisplayTime={0} fadeDuration={0}>
         <Text>character content</Text>

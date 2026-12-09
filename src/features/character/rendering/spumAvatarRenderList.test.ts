@@ -87,7 +87,7 @@ const resolvedSprites: ResolvedSpumAvatarSprite[] = [
 ];
 
 describe('spumAvatarRenderList', () => {
-  it('applies resolved avatar sprites by Unity matching part and structure', () => {
+  it('applies resolved avatar sprites by Character matching part and structure', () => {
     const result = applySpumAvatarSpritesToRenderList({
       renderList: [
         createPart({ path: 'UnitRoot/Body' }),

@@ -104,7 +104,7 @@ const pose: EvaluatedSpumAnimationPose = {
 };
 
 describe('spumRenderList', () => {
-  it('builds draw-ready parts sorted by Unity sorting order', () => {
+  it('builds draw-ready parts sorted by Character sorting order', () => {
     const renderList = buildSpumRenderList(prefab, pose);
 
     expect(renderList.map((part) => part.path)).toEqual([
@@ -114,7 +114,7 @@ describe('spumRenderList', () => {
     ]);
   });
 
-  it('preserves Unity SPUM matching metadata for avatar sprite application', () => {
+  it('preserves Character SPUM matching metadata for avatar sprite application', () => {
     const body = buildSpumRenderList(prefab, pose).find(
       (part) => part.path === 'Root/Body'
     );

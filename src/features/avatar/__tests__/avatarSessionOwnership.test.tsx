@@ -27,8 +27,8 @@ import { avatarService } from '../api/avatarApi';
 import type { Item } from '../models';
 import { HAIR_COLORS } from '../models/avatarConstants';
 
-jest.mock('~/features/unity/services/UnityService', () => ({
-  unityService: { syncAvatar: jest.fn().mockResolvedValue(undefined) },
+jest.mock('~/features/character/session/services/CharacterService', () => ({
+  characterService: { syncAvatar: jest.fn().mockResolvedValue(undefined) },
 }));
 jest.mock('~/services/TokenRefreshInterceptor', () => ({
   tokenRefreshInterceptor: {

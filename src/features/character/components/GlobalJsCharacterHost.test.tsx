@@ -33,8 +33,8 @@ jest.mock('~/features/character/viewport/characterViewportStore', () => {
   return { useCharacterViewportStore };
 });
 
-jest.mock('./SpumUnityCharacterSurface', () => ({
-  SpumUnityCharacterSurface: (props: unknown) => {
+jest.mock('./SpumCharacterSurface', () => ({
+  SpumCharacterSurface: (props: unknown) => {
     const React = require('react');
     const { View } = require('react-native');
     mockSpumSkiaCharacterSurface(props);

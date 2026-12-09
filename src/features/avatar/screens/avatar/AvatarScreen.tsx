@@ -5,7 +5,7 @@
 import React, { useCallback, useState } from 'react';
 import { Modal, Alert, BackHandler, View, StyleSheet, Text } from 'react-native';
 import { useFocusEffect } from 'expo-router/react-navigation';
-import { UNITY_PREVIEW } from '../../models/avatarConstants';
+import { CHARACTER_PREVIEW } from '../../models/avatarConstants';
 import { useAvatarViewModel } from '../../hooks/useAvatarViewModel';
 import { AvatarHeader } from './AvatarHeader';
 import { AvatarPreview } from './AvatarPreview';
@@ -47,7 +47,7 @@ const AvatarViewContent: React.FC<AvatarViewProps> = ({ onClose }) => {
   const { cancelChanges } = viewModel;
   const captureLifetime = useScreenLifetime();
 
-  // 뒤로가기 버튼 핸들러: Unity에 원래 상태 복원 후 화면 닫기
+  // 뒤로가기 버튼 핸들러: 캐릭터에 원래 상태 복원 후 화면 닫기
   const handleClose = useCallback(() => {
     if (viewModel.isLoading) return;
     if (!viewModel.hasChanges) {
@@ -107,7 +107,7 @@ const AvatarViewContent: React.FC<AvatarViewProps> = ({ onClose }) => {
             if (!viewModel.isLoading) setBook(true);
           }}
         />
-        {/* Unity Character Preview */}
+        {/* Character Character Preview */}
         <View style={styles.previewRow}>
           <View style={styles.previewSideMask} />
           <AvatarPreview
@@ -206,7 +206,7 @@ const styles = StyleSheet.create({
   previewRow: {
     flexDirection: 'row',
     alignItems: 'stretch',
-    height: UNITY_PREVIEW.HEIGHT,
+    height: CHARACTER_PREVIEW.HEIGHT,
     backgroundColor: 'transparent',
   },
   previewSideMask: {

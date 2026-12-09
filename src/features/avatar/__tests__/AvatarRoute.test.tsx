@@ -4,7 +4,7 @@ import AvatarPage from '../../../../app/user/avatar';
 import { routerMock } from '~/test-utils/mocks/native';
 import { renderWithProviders } from '~/test-utils/renderWithProviders';
 
-jest.mock('~/features/unity/hooks/useUnityExitGuard', () => ({ useUnityExitGuard: jest.fn() }));
+jest.mock('~/features/character/session/hooks/useCharacterExitGuard', () => ({ useCharacterExitGuard: jest.fn() }));
 
 jest.mock('~/features/avatar/screens/avatar/AvatarScreen', () => {
   const React = require('react');

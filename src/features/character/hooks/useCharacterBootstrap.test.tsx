@@ -31,7 +31,7 @@ describe('useCharacterBootstrap', () => {
     });
   });
 
-  it('starts the configured character runtime and syncs the initial avatar without Unity bootstrap', async () => {
+  it('starts the configured character runtime and syncs the initial avatar without Character bootstrap', async () => {
     const getInitialAvatarPayload = jest.fn(() => ({
       items: [item],
       hairColor: '#332211',

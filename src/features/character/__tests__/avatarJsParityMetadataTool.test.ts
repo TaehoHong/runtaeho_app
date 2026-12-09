@@ -76,7 +76,7 @@ describe('avatar JS parity metadata tool', () => {
       }
     );
 
-    expect(metadata.yAxis).toBe('unity-y-up-canvas-y-down');
+    expect(metadata.yAxis).toBe('character-y-up-canvas-y-down');
     expect(metadata.drawOrder.map((entry: { key: string }) => entry.key)).toEqual([
       'body',
       'hair',

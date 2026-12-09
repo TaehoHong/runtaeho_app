@@ -39,7 +39,7 @@ const createRenderLayers = (): SpumFrameRenderLayers => ({
 });
 
 describe('spumFrameScene', () => {
-  it('projects Unity-world render layers into canvas-space sprite instances', () => {
+  it('projects Character-world render layers into canvas-space sprite instances', () => {
     const scene = buildSpumFrameScene(createRenderLayers(), {
       canvasSize: { width: 100, height: 80 },
       origin: { x: 50, y: 40 },

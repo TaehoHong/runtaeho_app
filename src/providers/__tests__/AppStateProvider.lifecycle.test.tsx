@@ -25,8 +25,8 @@ jest.mock('~/features/point/api/pointApi', () => {
   return actual;
 });
 
-jest.mock('~/features/unity/services/UnityService', () => ({
-  unityService: {
+jest.mock('~/features/character/session/services/CharacterService', () => ({
+  characterService: {
     recoverConnection: (...args: unknown[]) => mockRecoverConnection(...args),
     resetReadyAndResync: (...args: unknown[]) => mockResetReadyAndResync(...args),
     runWhenReady: (...args: unknown[]) => mockRunWhenReady(...args),

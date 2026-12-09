@@ -128,7 +128,7 @@ const ShareEditorContent: React.FC<ShareEditorScreenProps> = ({ runningData }) =
     try {
       await restoreRunningResultDefaults(isCurrent);
       if (!isCurrent()) return false;
-      await resetAll({ syncUnity: false });
+      await resetAll({ syncCharacter: false });
       if (!isCurrent()) return false;
       router.back();
       return true;
@@ -273,7 +273,7 @@ const ShareEditorContent: React.FC<ShareEditorScreenProps> = ({ runningData }) =
               onScroll={handlePreviewScroll}
               scrollEventThrottle={16}
             >
-              {/* 미리보기 캔버스 (전역 Unity host + RN 오버레이) */}
+              {/* 미리보기 캔버스 (전역 Character host + RN 오버레이) */}
               <View style={styles.previewContainer} onLayout={syncPreviewViewport}>
                 <SharePreviewCanvas
                   ref={canvasRef}

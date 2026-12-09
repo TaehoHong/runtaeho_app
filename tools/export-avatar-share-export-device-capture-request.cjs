@@ -281,14 +281,6 @@ function buildShareExportDeviceCaptureRequest(rawOptions = {}) {
         label: 'Verify actual iOS/Android share export capture evidence',
         command: 'npm run avatar:parity:share-export-device',
       },
-      {
-        label: 'Refresh the visual review bundle',
-        command: 'npm run avatar:parity:review-bundle',
-      },
-      {
-        label: 'Audit the full parity goal',
-        command: 'npm run avatar:parity:audit',
-      },
     ],
   };
 }

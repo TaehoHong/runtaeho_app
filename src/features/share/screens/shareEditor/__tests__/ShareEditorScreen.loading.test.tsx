@@ -20,8 +20,8 @@ jest.mock('expo-router/react-navigation', () => ({
   useFocusEffect: (...args: unknown[]) => mockUseFocusEffect(...args),
 }));
 
-jest.mock('~/stores/unity/unityStore', () => ({
-  useUnityStore: (
+jest.mock('~/stores/character/characterStore', () => ({
+  useCharacterStore: (
     selector: (state: {
       setActiveViewport: typeof mockSetActiveViewport;
       clearActiveViewport: typeof mockClearActiveViewport;
@@ -105,8 +105,8 @@ describe('ShareEditorScreen loading behavior', () => {
         id: 'bg-default',
         name: '기본',
         source: 'river',
-        type: 'unity',
-        unityBackgroundId: 'river',
+        type: 'scene',
+        sceneId: 'river',
       },
       selectedPose: {
         id: 'pose-idle',
@@ -117,7 +117,7 @@ describe('ShareEditorScreen loading behavior', () => {
       statElements: [],
       isLoading: true,
       isCapturing: false,
-      isUnityReady: false,
+      isCharacterReady: false,
       characterTransform: { x: 0.5, y: 0.9, scale: 1 },
       avatarVisible: true,
       animationTime: 0,
@@ -191,8 +191,8 @@ describe('ShareEditorScreen loading behavior', () => {
         id: 'bg-default',
         name: '기본',
         source: 'river',
-        type: 'unity',
-        unityBackgroundId: 'river',
+        type: 'scene',
+        sceneId: 'river',
       },
       selectedPose: {
         id: 'pose-idle',
@@ -203,7 +203,7 @@ describe('ShareEditorScreen loading behavior', () => {
       statElements: [],
       isLoading: false,
       isCapturing: false,
-      isUnityReady: true,
+      isCharacterReady: true,
       characterTransform: { x: 0.5, y: 0.9, scale: 1 },
       avatarVisible: true,
       animationTime: 0,

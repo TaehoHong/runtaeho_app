@@ -86,8 +86,9 @@ TypeScript는 react-i18next16의 peer 범위 `^5`에 맞추며 두 개발 도구
 ## 폰 아바타와 iOS 로컬 빌드
 
 SPUM 아틀라스와 애니메이션 데이터는 폰 저장소에 포함되어 있다. 앱은 React Native Skia로 이를 그린다. 의존성을 설치한 뒤 `npm run assets:verify-spum-runtime`으로 번들을 확인한다.
+화면 수명과 착장 동기화는 `src/features/character/session`에서 관리한다. 캐릭터 변경은 앱에 포함된 이미지와 `src/features/character/generated`의 좌표를 기준으로 한다. 장비 기준점을 바꾸면 같은 GUID의 `spriteAssets`와 `itemSprites`를 함께 갱신하고 `npm run test:unit -- --runTestsByPath src/features/character/skia/spumSprites.test.ts`로 확인한다. 서버 응답의 `unityFilePath`는 장비 분류를 읽는 기존 필드명이다. 별도 엔진 설치나 내보내기 과정은 없다.
+
 iOS에서는 `ios/`에서 `pod install`을 실행한다. 시뮬레이터를 부팅하고 별도 터미널에서 `npm start`를 실행한 다음 `npm run ios`로 `ios/app.xcworkspace`의 Local 스킴을 실행한다. 개발·운영 빌드도 같은 workspace를 사용한다.
-Unity 바이너리에서 Skia로 전환하는 첫 릴리스에는 각 플랫폼의 새 네이티브 빌드와 기존 설치본과 구분되는 OTA runtimeVersion이 필요하다.
 
 ### 이 Mac에서 명령 하나로 빌드·배포
 

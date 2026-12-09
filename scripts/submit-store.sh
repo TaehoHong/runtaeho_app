@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 이미 만든 산출물만 업로드한다. 버전 변경/Unity export/네이티브 빌드 없음.
+# 이미 만든 산출물만 업로드한다. 버전 변경/네이티브 빌드 없음.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"

@@ -15,7 +15,7 @@ import {
   useAuthStore,
   type SessionSnapshot,
 } from '~/features/auth/stores/authStore';
-import { unityService } from '~/features/unity/services/UnityService';
+import { characterService } from '~/features/character/session/services/CharacterService';
 import { t } from '~/i18n';
 import { useUserStore } from '~/stores/user/userStore';
 import { useAvatarSelectionCommit } from './useAvatarSelectionCommit';
@@ -191,7 +191,7 @@ export function useAvatarViewModel(): AvatarViewModel {
     [hasCommitInProgress, isOwned],
   );
 
-  // Unity 프리뷰용 아이템
+  // 캐릭터 프리뷰용 아이템
   const previewItems = pendingEquippedItems;
 
   // 헤어 카테고리 여부 (카테고리 type 1 = 머리)
@@ -262,7 +262,7 @@ export function useAvatarViewModel(): AvatarViewModel {
 
   /**
    * 헤어 색상 선택
-   * Unity 동기화는 AvatarPreview에서 처리 (SPOT 원칙)
+   * 캐릭터 동기화는 AvatarPreview에서 처리 (SPOT 원칙)
    */
   const selectHairColor = useCallback(
     (color: HairColor) => {
@@ -273,7 +273,7 @@ export function useAvatarViewModel(): AvatarViewModel {
         return;
       }
 
-      // Pending 상태 업데이트 - Unity 동기화는 AvatarPreview에서 처리
+      // Pending 상태 업데이트 - 캐릭터 동기화는 AvatarPreview에서 처리
       setPendingHairColor(color.hex);
 
       if (__DEV__) {
@@ -285,7 +285,7 @@ export function useAvatarViewModel(): AvatarViewModel {
 
   /**
    * 아이템 선택
-   * Unity 동기화는 AvatarPreview에서 처리 (SPOT 원칙)
+   * 캐릭터 동기화는 AvatarPreview에서 처리 (SPOT 원칙)
    */
   const selectItem = useCallback(
     (item: Item) => {
@@ -296,7 +296,7 @@ export function useAvatarViewModel(): AvatarViewModel {
         return;
       }
 
-      // Pending 상태 업데이트 - Unity 동기화는 AvatarPreview에서 처리
+      // Pending 상태 업데이트 - 캐릭터 동기화는 AvatarPreview에서 처리
       setPendingEquippedItems((prev) => ({
         ...prev,
         [item.itemType.id]: item,
@@ -404,9 +404,9 @@ export function useAvatarViewModel(): AvatarViewModel {
     // 헤어 색상 복원
     setPendingHairColor(globalHairColor);
 
-    // Unity 프리뷰 복원 (원래 상태로)
+    // 캐릭터 프리뷰 복원 (원래 상태로)
     const items = Object.values(globalEquippedItems).filter((item): item is Item => !!item);
-    void unityService.syncAvatar(items, globalHairColor, { waitForReady: true });
+    void characterService.syncAvatar(items, globalHairColor, { waitForReady: true });
   }, [globalEquippedItems, globalHairColor, hasCommitInProgress]);
 
   // ===================================

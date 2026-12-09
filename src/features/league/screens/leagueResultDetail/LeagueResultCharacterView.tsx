@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import { useFocusEffect } from 'expo-router/react-navigation';
 import { View, StyleSheet, useWindowDimensions } from 'react-native';
-import { UnityLoadingState } from '~/features/unity/components/UnityLoadingState';
-import { useUnityStore } from '~/stores/unity/unityStore';
+import { CharacterLoadingState } from '~/features/character/session/components/CharacterLoadingState';
+import { useCharacterStore } from '~/stores/character/characterStore';
 import { LeagueResultStatus } from '../../models/League';
 import { useLeagueResultAnimation } from '../../hooks/useLeagueResultAnimation';
 
@@ -21,26 +21,26 @@ export const LeagueResultCharacterView: React.FC<LeagueResultCharacterViewProps>
 }) => {
   const { height: windowHeight } = useWindowDimensions();
   const visibleHeight = Math.min(VISIBLE_SCENE_HEIGHT, Math.round(windowHeight * 0.4));
-  const unityViewportRef = useRef<View>(null);
+  const characterViewportRef = useRef<View>(null);
   const viewportSyncTokenRef = useRef(0);
   const isViewportFocusedRef = useRef(false);
-  const isUnityStartedRef = useRef(false);
-  const setActiveViewport = useUnityStore((state) => state.setActiveViewport);
-  const clearActiveViewport = useUnityStore((state) => state.clearActiveViewport);
-  const { isUnityReady, isUnityStarted } = useLeagueResultAnimation({ resultStatus });
+  const isCharacterStartedRef = useRef(false);
+  const setActiveViewport = useCharacterStore((state) => state.setActiveViewport);
+  const clearActiveViewport = useCharacterStore((state) => state.clearActiveViewport);
+  const { isCharacterReady, isCharacterStarted } = useLeagueResultAnimation({ resultStatus });
 
   useEffect(() => {
-    isUnityStartedRef.current = isUnityStarted;
-    if (!isUnityStarted) {
+    isCharacterStartedRef.current = isCharacterStarted;
+    if (!isCharacterStarted) {
       viewportSyncTokenRef.current += 1;
     }
-  }, [isUnityStarted]);
+  }, [isCharacterStarted]);
 
-  const syncUnityViewport = useCallback(() => {
-    const viewport = unityViewportRef.current;
+  const syncCharacterViewport = useCallback(() => {
+    const viewport = characterViewportRef.current;
     if (
       !isViewportFocusedRef.current ||
-      !isUnityStartedRef.current ||
+      !isCharacterStartedRef.current ||
       !viewport ||
       typeof viewport.measureInWindow !== 'function'
     ) {
@@ -59,7 +59,7 @@ export const LeagueResultCharacterView: React.FC<LeagueResultCharacterViewProps>
         if (
           syncToken !== viewportSyncTokenRef.current ||
           !isViewportFocusedRef.current ||
-          !isUnityStartedRef.current ||
+          !isCharacterStartedRef.current ||
           width <= 0 ||
           height <= 0
         ) {
@@ -79,8 +79,8 @@ export const LeagueResultCharacterView: React.FC<LeagueResultCharacterViewProps>
   useFocusEffect(
     useCallback(() => {
       isViewportFocusedRef.current = true;
-      if (isUnityStartedRef.current) {
-        syncUnityViewport();
+      if (isCharacterStartedRef.current) {
+        syncCharacterViewport();
       }
 
       return () => {
@@ -88,28 +88,28 @@ export const LeagueResultCharacterView: React.FC<LeagueResultCharacterViewProps>
         viewportSyncTokenRef.current += 1;
         clearActiveViewport('league');
       };
-    }, [clearActiveViewport, syncUnityViewport]),
+    }, [clearActiveViewport, syncCharacterViewport]),
   );
 
   useEffect(() => {
-    if (!isUnityStarted) {
+    if (!isCharacterStarted) {
       return;
     }
 
-    syncUnityViewport();
-  }, [isUnityStarted, syncUnityViewport]);
+    syncCharacterViewport();
+  }, [isCharacterStarted, syncCharacterViewport]);
 
   return (
     <View style={[styles.container, { height: visibleHeight }]}>
-      <UnityLoadingState isLoading={!isUnityReady} variant="league" minDisplayTime={300}>
+      <CharacterLoadingState isLoading={!isCharacterReady} variant="league" minDisplayTime={300}>
         <View
-          ref={unityViewportRef}
-          style={styles.unityView}
+          ref={characterViewportRef}
+          style={styles.characterView}
           testID="league-result-viewport"
-          onLayout={syncUnityViewport}
+          onLayout={syncCharacterViewport}
           collapsable={false}
         />
-      </UnityLoadingState>
+      </CharacterLoadingState>
     </View>
   );
 };
@@ -118,7 +118,7 @@ const styles = StyleSheet.create({
   container: {
     backgroundColor: 'transparent',
   },
-  unityView: {
+  characterView: {
     width: '100%',
     height: '100%',
   },

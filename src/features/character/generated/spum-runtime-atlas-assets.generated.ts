@@ -1,6 +1,6 @@
 /**
  * AUTO-GENERATED FILE. DO NOT EDIT MANUALLY.
- * Run: npm run assets:generate-spum-runtime
+ * Verify: npm run assets:verify-spum-runtime
  */
 
 export const SPUM_RUNTIME_ATLAS_ASSETS = {

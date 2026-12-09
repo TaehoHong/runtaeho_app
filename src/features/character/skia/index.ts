@@ -6,9 +6,9 @@ export {
   type SpumSkiaAtlasSpriteTransform,
 } from './spumSkiaAtlasBatches';
 export {
-  buildSpumUnitySprites,
+  buildSpumSprites,
   getSpumSceneFrame,
-  type BuildSpumUnitySpritesOptions,
-  type SpumUnitySprite,
-  type SpumUnitySpriteColor,
-} from './spumUnitySprites';
+  type BuildSpumSpritesOptions,
+  type SpumSprite,
+  type SpumSpriteColor,
+} from './spumSprites';

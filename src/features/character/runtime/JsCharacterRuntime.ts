@@ -65,8 +65,8 @@ export interface JsCharacterRuntimeOptions {
   clearMissingSubSpriteSlots?: boolean;
 }
 
-const MIN_UNITY_SPEED = 3;
-const MAX_UNITY_SPEED = 7;
+const MIN_CHARACTER_SPEED = 3;
+const MAX_CHARACTER_SPEED = 7;
 const VALID_MOTIONS: readonly CharacterMotion[] = ['IDLE', 'MOVE', 'ATTACK', 'DAMAGED', 'DEATH'];
 
 const createInitialState = (): JsCharacterRuntimeState => ({
@@ -226,7 +226,7 @@ export class JsCharacterRuntime implements CharacterRuntime {
     return () => undefined;
   }
 
-  async resetGameObjectReady(): Promise<void> {
+  async resetRendererReady(): Promise<void> {
     this.state.ready = false;
     this.emitStateChange();
   }
@@ -299,7 +299,7 @@ export class JsCharacterRuntime implements CharacterRuntime {
   }
 
   async setCharacterSpeed(speed: number): Promise<void> {
-    this.state.speed = clamp(speed, MIN_UNITY_SPEED, MAX_UNITY_SPEED);
+    this.state.speed = clamp(speed, MIN_CHARACTER_SPEED, MAX_CHARACTER_SPEED);
     this.play('MOVE');
     this.emitStateChange();
   }

@@ -376,7 +376,7 @@ const styles = StyleSheet.create({
     fontSize: 14, // Figma 기준
   },
   /** ---------- 디버그/기타 기존 스타일 유지 ---------- */
-  unityTestButton: {
+  characterTestButton: {
     width: 240,
     height: 38,
     backgroundColor: '#9C27B0',
@@ -385,7 +385,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 10,
   },
-  unityTestButtonText: {
+  characterTestButtonText: {
     color: 'white',
     fontSize: 16,
     fontWeight: 'bold',

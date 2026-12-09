@@ -3,40 +3,40 @@ import { act, screen, waitFor } from '@testing-library/react-native';
 import type { EquippedItemsMap, Item } from '~/features/avatar';
 import { AvatarPreview } from '~/features/avatar/screens/avatar/AvatarPreview';
 import { renderWithProviders } from '~/test-utils/renderWithProviders';
-import type { RenderedUnityViewport, UnityViewport } from '~/stores/unity/unityStore';
+import type { RenderedCharacterViewport, CharacterViewport } from '~/stores/character/characterStore';
 
 const mockSyncAvatar = jest.fn<Promise<'applied' | 'empty' | 'failed'>, [Item[], string]>();
-const mockUseUnityBootstrap = jest.fn();
+const mockUseCharacterBootstrap = jest.fn();
 const mockUseFocusEffect = jest.fn();
 const mockSetActiveViewport = jest.fn();
 const mockClearActiveViewport = jest.fn();
 let mockIsSurfaceVisible = true;
-let mockActiveViewport: UnityViewport | null;
-let mockRenderedViewport: RenderedUnityViewport | null;
+let mockActiveViewport: CharacterViewport | null;
+let mockRenderedViewport: RenderedCharacterViewport | null;
 const originalRequestAnimationFrame = global.requestAnimationFrame;
 
-jest.mock('~/features/unity/services/UnityService', () => ({
-  unityService: {
+jest.mock('~/features/character/session/services/CharacterService', () => ({
+  characterService: {
     syncAvatar: (items: Item[], hairColor: string) => mockSyncAvatar(items, hairColor),
   },
 }));
 
-jest.mock('~/features/unity/hooks', () => ({
-  useUnityBootstrap: (...args: unknown[]) => mockUseUnityBootstrap(...args),
+jest.mock('~/features/character/session/hooks', () => ({
+  useCharacterBootstrap: (...args: unknown[]) => mockUseCharacterBootstrap(...args),
 }));
 
 jest.mock('expo-router/react-navigation', () => ({
   useFocusEffect: (...args: unknown[]) => mockUseFocusEffect(...args),
 }));
 
-jest.mock('~/stores/unity/unityStore', () => ({
-  useUnityStore: (
+jest.mock('~/stores/character/characterStore', () => ({
+  useCharacterStore: (
     selector: (state: {
       setActiveViewport: typeof mockSetActiveViewport;
       clearActiveViewport: typeof mockClearActiveViewport;
       isSurfaceVisible: boolean;
-      activeViewport: UnityViewport | null;
-      renderedViewport: RenderedUnityViewport | null;
+      activeViewport: CharacterViewport | null;
+      renderedViewport: RenderedCharacterViewport | null;
     }) => unknown
   ) =>
     selector({
@@ -75,10 +75,10 @@ describe('AvatarPreview initial sync', () => {
       return 0;
     }) as typeof requestAnimationFrame;
     mockSyncAvatar.mockResolvedValue('applied');
-    mockUseUnityBootstrap.mockReturnValue({
+    mockUseCharacterBootstrap.mockReturnValue({
       canSendMessage: true,
       isInitialAvatarSynced: true,
-      isUnityStarted: true,
+      isCharacterStarted: true,
     });
     mockUseFocusEffect.mockImplementation((callback: () => void | (() => void)) => {
       callback();
@@ -122,7 +122,7 @@ describe('AvatarPreview initial sync', () => {
     it('starts immediately and cancels feedback when the surface becomes ready quickly', () => {
       mockIsSurfaceVisible = false;
       const { rerender } = renderWithProviders(<AvatarPreview {...props} />);
-      expect(mockUseUnityBootstrap).toHaveBeenCalledWith(expect.objectContaining({ startDelay: 0 }));
+      expect(mockUseCharacterBootstrap).toHaveBeenCalledWith(expect.objectContaining({ startDelay: 0 }));
       expect(screen.getByTestId('avatar-preview-viewport')).toBeTruthy();
       advance(149);
       expect(screen.queryByRole('progressbar')).toBeNull();
@@ -140,10 +140,10 @@ describe('AvatarPreview initial sync', () => {
       expect(screen.getByRole('progressbar')).toBeTruthy();
 
       mockIsSurfaceVisible = true;
-      mockUseUnityBootstrap.mockReturnValueOnce({
+      mockUseCharacterBootstrap.mockReturnValueOnce({
         canSendMessage: true,
         isInitialAvatarSynced: false,
-        isUnityStarted: true,
+        isCharacterStarted: true,
       });
       rerender(<AvatarPreview {...props} />);
       expect(screen.getByRole('progressbar')).toBeTruthy();

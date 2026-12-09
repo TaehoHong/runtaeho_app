@@ -321,7 +321,7 @@ describe('JsCharacterRuntime', () => {
     });
   });
 
-  it('tracks animation commands with Unity-compatible clamping', async () => {
+  it('tracks animation commands with Character-compatible clamping', async () => {
     const runtime = new JsCharacterRuntime();
 
     await runtime.setCharacterSpeed(99);
@@ -417,7 +417,7 @@ describe('JsCharacterRuntime', () => {
     expect(runtime.getState().motion).toBe('IDLE');
   });
 
-  it('matches Unity speed-driven MOVE bool behavior for RunningView control', async () => {
+  it('matches Character speed-driven MOVE bool behavior for RunningView control', async () => {
     const runtime = new JsCharacterRuntime({ spumManifest });
 
     await runtime.setCharacterSpeed(5.2);

@@ -17,8 +17,8 @@ jest.mock('expo-router/react-navigation', () => ({
   useFocusEffect: (...args: unknown[]) => mockUseFocusEffect(...args),
 }));
 
-jest.mock('~/stores/unity/unityStore', () => ({
-  useUnityStore: (
+jest.mock('~/stores/character/characterStore', () => ({
+  useCharacterStore: (
     selector: (state: {
       setActiveViewport: typeof mockSetActiveViewport;
       clearActiveViewport: typeof mockClearActiveViewport;
@@ -30,8 +30,8 @@ jest.mock('~/stores/unity/unityStore', () => ({
     }),
 }));
 
-jest.mock('~/features/unity/components/UnityLoadingState', () => ({
-  UnityLoadingState: ({ children }: { children?: React.ReactNode }) => {
+jest.mock('~/features/character/session/components/CharacterLoadingState', () => ({
+  CharacterLoadingState: ({ children }: { children?: React.ReactNode }) => {
     const React = require('react');
     const { View } = require('react-native');
     return React.createElement(View, null, children);
@@ -46,11 +46,11 @@ describe('LeagueResultCharacterView', () => {
     });
   });
 
-  it('renders a global host viewport when Unity is available', () => {
+  it('renders a global host viewport when Character is available', () => {
     mockUseLeagueResultAnimation.mockReturnValue({
-      isUnityReady: true,
-      isUnityStarted: true,
-      handleUnityReady: jest.fn(),
+      isCharacterReady: true,
+      isCharacterStarted: true,
+      handleCharacterReady: jest.fn(),
     });
 
     renderWithProviders(<LeagueResultCharacterView resultStatus={LeagueResultStatus.PROMOTED} />);
@@ -58,11 +58,11 @@ describe('LeagueResultCharacterView', () => {
     expect(screen.getByTestId('league-result-viewport')).toBeTruthy();
   });
 
-  it('keeps rendering the global host viewport while Unity is still loading', () => {
+  it('keeps rendering the global host viewport while Character is still loading', () => {
     mockUseLeagueResultAnimation.mockReturnValue({
-      isUnityReady: false,
-      isUnityStarted: false,
-      handleUnityReady: jest.fn(),
+      isCharacterReady: false,
+      isCharacterStarted: false,
+      handleCharacterReady: jest.fn(),
     });
 
     renderWithProviders(<LeagueResultCharacterView resultStatus={LeagueResultStatus.MAINTAINED} />);

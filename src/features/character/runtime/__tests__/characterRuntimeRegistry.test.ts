@@ -6,7 +6,7 @@ const createRuntime = (): CharacterRuntime => ({
   syncReady: async () => true,
   onReady: () => () => undefined,
   onAvatarReady: () => () => undefined,
-  resetGameObjectReady: async () => undefined,
+  resetRendererReady: async () => undefined,
   waitForReady: async () => ({ ready: true, timedOut: false }),
   runWhenReady: async (task) => {
     await task();

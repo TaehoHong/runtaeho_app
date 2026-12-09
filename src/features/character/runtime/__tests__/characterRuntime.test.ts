@@ -16,7 +16,7 @@ function mockCreateRuntime() {
     syncReady: jest.fn(async () => true),
     onReady: jest.fn((_callback: () => void) => () => undefined),
     onAvatarReady: jest.fn((_callback: () => void) => () => undefined),
-    resetGameObjectReady: jest.fn(async () => undefined),
+    resetRendererReady: jest.fn(async () => undefined),
     waitForReady: jest.fn(async () => ({ ready: true, timedOut: false })),
     runWhenReady: jest.fn(async (task: () => void | Promise<void>) => {
       await task();

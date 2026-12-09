@@ -195,8 +195,7 @@ The settings preview is illustrative and does not write running data.
 ## Verification
 
 The watch applications have separate build roots: `watchos/RunTaehoWatch.xcodeproj`
-and `wearos/`. Neither standalone build configures Expo, React Native, CocoaPods
-or Unity. The iPhone project references the watch project. Its current targets
+and `wearos/`. Neither standalone build configures Expo, React Native, or CocoaPods. The iPhone project references the watch project. Its current targets
 omit the watch build and embed phases while Apple Watch distribution is deferred.
 The release version command keeps the companion and watch versions aligned.
 Android phone and Wear OS compile the same source owner in
@@ -236,7 +235,7 @@ validate the watch project; they do not prove that the full companion iPhone app
 compiles or archives. Validate the external watch dependency and embedded product
 through `ios/app.xcworkspace` for a paired release. Never use
 `expo prebuild --clean` or EAS Build:
-the phone has custom native code and Unity integration. Host tests and compilation
+the phone has custom native code. Host tests and compilation
 do not establish physical runtime success. Validate paired-device recording,
 permissions, screen-off long runs, sensor/GPS loss, restart recovery, account
 switches, reconnect without watch Wi-Fi, phone background/lock and duplicated or

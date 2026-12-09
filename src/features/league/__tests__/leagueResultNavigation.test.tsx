@@ -39,15 +39,17 @@ jest.mock('~/services/TokenRefreshInterceptor', () => ({
 jest.mock('~/features', () => ({
   useAuthStore: require('~/features/auth/stores/authStore').useAuthStore,
 }));
-jest.mock('~/features/unity/hooks', () => ({
-  useUnityBootstrap: () => ({
+jest.mock('~/features/character/session/hooks', () => ({
+  useCharacterBootstrap: () => ({
     isReady: false,
-    isUnityStarted: false,
+    isCharacterStarted: false,
     isInitialAvatarSynced: false,
-    startUnity: jest.fn(),
+    startCharacter: jest.fn(),
   }),
 }));
-jest.mock('~/features/unity/services/UnityService', () => ({ unityService: {} }));
+jest.mock('~/features/character/session/services/CharacterService', () => ({
+  characterService: {},
+}));
 jest.mock('~/shared/hooks/usePermissionRequest', () => ({
   usePermissionRequest: () => ({
     isPermissionChecked: false,

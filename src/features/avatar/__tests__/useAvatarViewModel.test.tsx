@@ -4,7 +4,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { useAvatarViewModel } from '../hooks/useAvatarViewModel';
 import { avatarService } from '../api/avatarApi';
 import { pointService } from '~/features/point/api/pointApi';
-import { unityService } from '~/features/unity/services/UnityService';
+import { characterService } from '~/features/character/session/services/CharacterService';
 import { useUserStore } from '~/stores/user/userStore';
 import { createTestQueryClient } from '~/test-utils/queryClient';
 import { ItemStatus, type Item } from '../models/Item';
@@ -33,8 +33,8 @@ jest.mock('~/features/point/api/pointApi', () => {
   actual.pointService.getUserPoint = jest.fn();
   return actual;
 });
-jest.mock('~/features/unity/services/UnityService', () => ({
-  unityService: { syncAvatar: jest.fn().mockResolvedValue(undefined) },
+jest.mock('~/features/character/session/services/CharacterService', () => ({
+  characterService: { syncAvatar: jest.fn().mockResolvedValue(undefined) },
 }));
 jest.mock('../screens/avatar/AvatarPreview', () => ({
   AvatarPreview: () => null,
@@ -187,7 +187,7 @@ it('preserves selections when points are insufficient and restores the original 
   act(() => result.current.cancelChanges());
   expect(result.current.previewItems[1]?.id).toBe(1);
   expect(result.current.hasChanges).toBe(false);
-  expect(unityService.syncAvatar).toHaveBeenCalledWith([hair, cloth], '#000000', {
+  expect(characterService.syncAvatar).toHaveBeenCalledWith([hair, cloth], '#000000', {
     waitForReady: true,
   });
 });
@@ -320,7 +320,7 @@ it('keeps an unapplied selection until the user confirms discarding it', async (
     act(() => alert.mock.calls[0]?.[2]?.find((button) => button.text === '버리기')?.onPress?.());
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(avatarService.purchaseItems).not.toHaveBeenCalled();
-    expect(unityService.syncAvatar).toHaveBeenCalledWith([hair, cloth], '#000000', {
+    expect(characterService.syncAvatar).toHaveBeenCalledWith([hair, cloth], '#000000', {
       waitForReady: true,
     });
   } finally {

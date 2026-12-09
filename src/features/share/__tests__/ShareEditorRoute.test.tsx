@@ -9,7 +9,7 @@ jest.mock('expo-router/react-navigation', () => ({
   useFocusEffect: (effect: () => void | (() => void)) => require('react').useEffect(effect, [effect]),
 }));
 
-jest.mock('~/features/unity/hooks/useUnityExitGuard', () => ({ useUnityExitGuard: jest.fn() }));
+jest.mock('~/features/character/session/hooks/useCharacterExitGuard', () => ({ useCharacterExitGuard: jest.fn() }));
 
 const mockClearShareData = jest.fn();
 const mockEndEntryTransition = jest.fn();

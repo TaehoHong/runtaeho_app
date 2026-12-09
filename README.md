@@ -11,7 +11,7 @@
 | Apple Watch | `watchos/RunTaehoWatch.xcodeproj` | [watchOS](watchos/README.md) |
 | Wear OS | `wearos/` | [Wear OS](wearos/README.md) |
 
-워치 프로젝트는 Expo·React Native·Unity 없이 빌드할 수 있습니다. iPhone 앱은
+워치 프로젝트는 Expo·React Native 없이 빌드할 수 있습니다. iPhone 앱은
 독립 watchOS 프로젝트의 결과물을 포함하며, Android 휴대폰과 Wear OS는
 `shared/watchsync-android/`의 전송·저장 코드를 함께 사용합니다.
 기록 동기화 계약과 검증 절차는 [워치 연동 안내](src/features/watchSync/README.md)를 참조합니다.

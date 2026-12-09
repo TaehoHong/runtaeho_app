@@ -125,7 +125,7 @@ describe('spumAvatarSpriteResolver', () => {
     expect(result.resolved[1]?.hairColor).toBeUndefined();
   });
 
-  it('uses unityFilePath category for sprite lookup while keeping the Unity part from itemType', () => {
+  it('uses unityFilePath category for sprite lookup while keeping the Character part from itemType', () => {
     const result = resolveSpumAvatarSprites({
       items: [
         createItem({

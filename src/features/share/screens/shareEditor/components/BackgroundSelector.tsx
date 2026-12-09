@@ -25,7 +25,7 @@ export const BackgroundSelector: React.FC<BackgroundSelectorProps> = ({
   // 사용자 사진 목록 (최근 선택한 사진들)
   const [userPhotos, setUserPhotos] = useState<BackgroundOption[]>([]);
 
-  // 배경 선택 핸들러 (Unity API는 viewmodel에서 처리)
+  // 배경 선택 핸들러 (Character API는 viewmodel에서 처리)
   const handleBackgroundSelect = useCallback(
     (option: BackgroundOption) => {
       onSelect(option);
@@ -89,9 +89,9 @@ export const BackgroundSelector: React.FC<BackgroundSelectorProps> = ({
   const renderBackgroundOption = (option: BackgroundOption) => {
     const isSelected = selectedBackground.id === option.id;
 
-    // Unity 배경인 경우 썸네일 이미지 사용
-    const isUnityBackground = option.type === 'unity' && option.id in BACKGROUND_THUMBNAILS;
-    const thumbnailSource = isUnityBackground
+    // 캐릭터 배경인 경우 썸네일 이미지 사용
+    const isSceneBackground = option.type === 'scene' && option.id in BACKGROUND_THUMBNAILS;
+    const thumbnailSource = isSceneBackground
       ? BACKGROUND_THUMBNAILS[option.id as BackgroundThumbnailKey]
       : null;
 
@@ -114,8 +114,8 @@ export const BackgroundSelector: React.FC<BackgroundSelectorProps> = ({
         accessibilityRole="button"
         accessibilityState={{ selected: isSelected }}
       >
-        {isUnityBackground && thumbnailSource ? (
-          // Unity 배경: 썸네일 이미지 표시
+        {isSceneBackground && thumbnailSource ? (
+          // 캐릭터 배경: 썸네일 이미지 표시
           <Image
             source={thumbnailSource}
             style={styles.optionPreview}
@@ -176,7 +176,7 @@ export const BackgroundSelector: React.FC<BackgroundSelectorProps> = ({
         {/* 사용자 선택 사진들 */}
         {userPhotos.map(renderBackgroundOption)}
 
-        {/* 배경 옵션들 (Unity 배경 + 단색 배경) */}
+        {/* 배경 옵션들 (캐릭터 배경 + 단색 배경) */}
         {BACKGROUND_OPTIONS.map(renderBackgroundOption)}
       </ScrollView>
     </View>

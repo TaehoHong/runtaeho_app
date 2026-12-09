@@ -3,7 +3,7 @@ import { useAppTranslation } from '~/i18n';
  * SharePreviewCanvas Component
  * 캡처 대상 미리보기 캔버스
  *
- * 전역 Unity host가 이 캔버스 위치에 라이브 scene을 표시하고,
+ * 전역 Character host가 이 캔버스 위치에 라이브 scene을 표시하고,
  * RN 오버레이로 기록 항목을 합성한다.
  */
 
@@ -366,7 +366,7 @@ export const SharePreviewCanvas = forwardRef<View, SharePreviewCanvasProps>(
     return (
       <View style={[styles.container, containerPadding && styles.containerPadded]}>
         <View ref={ref} style={[styles.canvas, { borderRadius: cornerRadius }]} collapsable={false}>
-          <View pointerEvents="none" style={styles.unityViewport} />
+          <View pointerEvents="none" style={styles.characterViewport} />
 
           {interactive &&
             avatarVisible &&
@@ -436,7 +436,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: 'transparent',
   },
-  unityViewport: {
+  characterViewport: {
     ...StyleSheet.absoluteFill,
     backgroundColor: 'transparent',
   },

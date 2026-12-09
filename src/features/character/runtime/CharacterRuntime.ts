@@ -27,7 +27,7 @@ export interface CharacterRuntime {
   syncReady(): Promise<boolean>;
   onReady(callback: () => void): () => void;
   onAvatarReady(callback: () => void): () => void;
-  resetGameObjectReady(): Promise<void>;
+  resetRendererReady(): Promise<void>;
   waitForReady(
     options?: CharacterRuntimeWaitForReadyOptions,
   ): Promise<{ ready: boolean; timedOut: boolean }>;

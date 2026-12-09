@@ -1,8 +1,5 @@
 {
   "schemaVersion": 1,
-  "source": {
-    "unityProject": "RunTaehoUnity"
-  },
   "atlasPolicy": {
     "type": "category-horizontal-shelf",
     "paddingPixels": 1

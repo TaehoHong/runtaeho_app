@@ -10,7 +10,7 @@ import {
 import { useUserStore } from '~/stores/user/userStore';
 import { pointService } from '~/features/point/api/pointApi';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { unityService } from '~/features/unity/services/UnityService';
+import { characterService } from '~/features/character/session/services/CharacterService';
 import type { Item } from '~/features/avatar';
 
 interface AppStateProviderProps {
@@ -137,17 +137,17 @@ export const AppStateProvider: React.FC<AppStateProviderProps> = ({ children }) 
   }, []);
 
   /**
-   * Unity 연동 상태 확인
-   * 앱 업데이트 후 stale Unity 상태 감지 및 복구
+   * 캐릭터 연동 상태 확인
+   * 앱 업데이트 후 stale 캐릭터 상태 감지 및 복구
    */
-  const checkUnityConnection = useCallback(async () => {
-    console.log('🎮 [AppStateProvider] Checking Unity connection...');
+  const checkCharacterConnection = useCallback(async () => {
+    console.log('🎮 [AppStateProvider] Checking Character connection...');
 
     try {
-      const result = await unityService.recoverConnection();
-      console.log('✅ [AppStateProvider] Unity connection checked:', result);
+      const result = await characterService.recoverConnection();
+      console.log('✅ [AppStateProvider] Character connection checked:', result);
     } catch {
-      console.error('❌ [AppStateProvider] Unity check failed:');
+      console.error('❌ [AppStateProvider] Character check failed:');
     }
   }, []);
 
@@ -164,21 +164,21 @@ export const AppStateProvider: React.FC<AppStateProviderProps> = ({ children }) 
       if (!isCurrent()) return;
       console.log('📋 [AppStateProvider] Handling pending background tasks');
 
-      // ★ 5분 이상 백그라운드 시 Unity 상태 강제 리셋 + 아바타 재적용
+      // ★ 5분 이상 백그라운드 시 캐릭터 상태 강제 리셋 + 아바타 재적용
       const needsResync = pendingResync.current && isSessionCurrent(pendingResync.current);
       if (backgroundDuration > BACKGROUND_SYNC_THRESHOLD_SECONDS || needsResync) {
-        console.log('🎮 [AppStateProvider] 5분 이상 백그라운드 - Unity 상태 리셋');
+        console.log('🎮 [AppStateProvider] 5분 이상 백그라운드 - 캐릭터 상태 리셋');
 
         // 1. Store 상태 리셋 + Native 동기화
-        await unityService.resetReadyAndResync();
+        await characterService.resetReadyAndResync();
 
         // 2. 사용자 데이터 동기화
         if (!isCurrent()) return;
         await syncUserDataFromServer(snapshot);
         if (!isCurrent()) return;
 
-        // 3. Unity 재초기화 완료 후 아바타 재적용
-        await unityService.runWhenReady(
+        // 3. 캐릭터 재초기화 완료 후 아바타 재적용
+        await characterService.runWhenReady(
           async () => {
             try {
               if (!isCurrent()) return;
@@ -186,7 +186,7 @@ export const AppStateProvider: React.FC<AppStateProviderProps> = ({ children }) 
               const items = Object.values(currentState.equippedItems).filter(
                 (item): item is Item => !!item,
               );
-              const syncResult = await unityService.syncAvatar(items, currentState.hairColor, {
+              const syncResult = await characterService.syncAvatar(items, currentState.hairColor, {
                 waitForReady: false,
               });
               console.log(
@@ -206,14 +206,14 @@ export const AppStateProvider: React.FC<AppStateProviderProps> = ({ children }) 
       await checkSystemPermissions();
 
       if (!isCurrent()) return;
-      // 3. Unity 연동 상태 확인 (앱 업데이트 후 stale 상태 감지/복구)
-      await checkUnityConnection();
+      // 3. 캐릭터 연동 상태 확인 (앱 업데이트 후 stale 상태 감지/복구)
+      await checkCharacterConnection();
 
       if (!isCurrent()) return;
       // 4. 네트워크 상태 확인 및 대기중인 작업 처리
       await handlePendingTasks();
     },
-    [checkSystemPermissions, checkUnityConnection, handlePendingTasks, syncUserDataFromServer],
+    [checkSystemPermissions, checkCharacterConnection, handlePendingTasks, syncUserDataFromServer],
   );
 
   /**
@@ -240,7 +240,7 @@ export const AppStateProvider: React.FC<AppStateProviderProps> = ({ children }) 
       }),
     };
     foregroundCycle.current = cycle;
-    // Keep only the latest active cycle while an older Unity/network operation finishes.
+    // Keep only the latest active cycle while an older Character/network operation finishes.
     pendingForeground.current = cycle;
     if (fgInFlight.current) return;
     fgInFlight.current = true;

@@ -53,6 +53,7 @@ export interface Item {
   id: number;
   itemType: ItemType; // ⭐ 객체 (id + name)
   name: string;
+  /** 서버가 전달하는 장비 리소스 경로. 기존 응답 및 저장 데이터와 필드명을 맞춘다. */
   unityFilePath: string;
   filePath: string;
   point: number; // 가격

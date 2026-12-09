@@ -3,7 +3,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { BackgroundOption, PoseOption, ShareRunningData } from '~/features/share/models/types';
 import { useShareEditor } from '~/features/share/screens/shareEditor/hooks/useShareEditor';
-import { useUnityStore } from '~/stores/unity/unityStore';
+import { useCharacterStore } from '~/stores/character/characterStore';
 
 const mockCaptureAndShare = jest.fn();
 const mockSetBackground = jest.fn();
@@ -17,8 +17,8 @@ const mockSetCharacterRotation = jest.fn();
 const mockSetCharacterVisible = jest.fn();
 const mockStopCharacter = jest.fn();
 const mockRunWhenReady = jest.fn();
-const mockUseUnityBootstrap = jest.fn();
-const mockStartUnity = jest.fn();
+const mockUseCharacterBootstrap = jest.fn();
+const mockStartCharacter = jest.fn();
 
 jest.mock('expo-file-system/legacy', () => ({
   readAsStringAsync: jest.fn().mockResolvedValue('photo-base64'),
@@ -40,8 +40,8 @@ jest.mock('~/features/share/services/shareService', () => ({
   captureAndShare: (...args: unknown[]) => mockCaptureAndShare(...args),
 }));
 
-jest.mock('~/features/unity/services/UnityService', () => ({
-  unityService: {
+jest.mock('~/features/character/session/services/CharacterService', () => ({
+  characterService: {
     setBackground: (...args: unknown[]) => mockSetBackground(...args),
     setBackgroundColor: (...args: unknown[]) => mockSetBackgroundColor(...args),
     setBackgroundFromPhoto: (...args: unknown[]) => mockSetBackgroundFromPhoto(...args),
@@ -56,8 +56,8 @@ jest.mock('~/features/unity/services/UnityService', () => ({
   },
 }));
 
-jest.mock('~/features/unity/hooks', () => ({
-  useUnityBootstrap: (...args: unknown[]) => mockUseUnityBootstrap(...args),
+jest.mock('~/features/character/session/hooks', () => ({
+  useCharacterBootstrap: (...args: unknown[]) => mockUseCharacterBootstrap(...args),
 }));
 
 const createRunningData = (): ShareRunningData => ({
@@ -74,8 +74,8 @@ describe('useShareEditor recovery', () => {
     isReady: false,
     canSendMessage: false,
     isInitialAvatarSynced: false,
-    handleUnityReady: jest.fn(),
-    startUnity: mockStartUnity,
+    handleCharacterReady: jest.fn(),
+    startCharacter: mockStartCharacter,
   };
 
   const customBackground: BackgroundOption = {
@@ -95,13 +95,13 @@ describe('useShareEditor recovery', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     act(() => {
-      useUnityStore.getState().resetUnityState();
+      useCharacterStore.getState().resetCharacterState();
     });
 
     readinessState.isReady = false;
     readinessState.canSendMessage = false;
     readinessState.isInitialAvatarSynced = false;
-    readinessState.handleUnityReady = jest.fn();
+    readinessState.handleCharacterReady = jest.fn();
 
     mockCaptureAndShare.mockResolvedValue({ success: true });
     mockSetBackground.mockResolvedValue(undefined);
@@ -123,23 +123,23 @@ describe('useShareEditor recovery', () => {
       }
     });
 
-    mockUseUnityBootstrap.mockImplementation(() => ({
+    mockUseCharacterBootstrap.mockImplementation(() => ({
       ...readinessState,
     }));
   });
 
   afterEach(() => {
     act(() => {
-      useUnityStore.getState().resetUnityState();
+      useCharacterStore.getState().resetCharacterState();
     });
   });
 
-  it('replays the latest live Unity state when canSendMessage recovers', async () => {
+  it('replays the latest live Character state when canSendMessage recovers', async () => {
     const { result, rerender } = renderHook(() =>
       useShareEditor({ runningData: createRunningData() }),
     );
 
-    expect(mockStartUnity).toHaveBeenCalledTimes(1);
+    expect(mockStartCharacter).toHaveBeenCalledTimes(1);
 
     await act(async () => {
       await result.current.setSelectedBackground(customBackground);
@@ -180,7 +180,7 @@ describe('useShareEditor recovery', () => {
     expect(mockSetCharacterVisible).toHaveBeenCalledWith(true);
   });
 
-  it('updates the live Unity scene immediately while connected', async () => {
+  it('updates the live Character scene immediately while connected', async () => {
     readinessState.isReady = true;
     readinessState.canSendMessage = true;
     readinessState.isInitialAvatarSynced = true;
@@ -244,13 +244,13 @@ describe('useShareEditor recovery', () => {
     );
 
     act(() => {
-      useUnityStore.getState().setSurfaceVisible(true);
-      useUnityStore.getState().setActiveViewport({
+      useCharacterStore.getState().setSurfaceVisible(true);
+      useCharacterStore.getState().setActiveViewport({
         owner: 'share',
         frame: shareFrame,
         borderRadius: 16,
       });
-      useUnityStore.getState().setRenderedViewport({
+      useCharacterStore.getState().setRenderedViewport({
         owner: 'share',
         frame: shareFrame,
       });
@@ -261,7 +261,7 @@ describe('useShareEditor recovery', () => {
     });
 
     act(() => {
-      useUnityStore.getState().setActiveViewport({
+      useCharacterStore.getState().setActiveViewport({
         owner: 'share',
         frame: {
           ...shareFrame,
@@ -274,7 +274,7 @@ describe('useShareEditor recovery', () => {
     expect(result.current.isLoading).toBe(false);
 
     act(() => {
-      useUnityStore.getState().clearActiveViewport('share');
+      useCharacterStore.getState().clearActiveViewport('share');
     });
 
     await waitFor(() => {

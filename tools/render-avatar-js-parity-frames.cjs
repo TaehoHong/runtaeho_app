@@ -49,7 +49,7 @@ const CONTACT_SHEET_AVATAR_GAP = 30;
 
 const { PNG: PngReader } = require('pngjs');
 const { JsCharacterRuntime } = require('../src/features/character/runtime/JsCharacterRuntime');
-const { buildSpumUnitySprites, getSpumSceneFrame } = require('../src/features/character/skia/spumUnitySprites');
+const { buildSpumSprites, getSpumSceneFrame } = require('../src/features/character/skia/spumSprites');
 const SPUM_RUNTIME_MANIFEST = require('../src/features/character/generated/spum-runtime-manifest.generated.json');
 const SPUM_RUNTIME_ATLAS_MANIFEST = require('../src/features/character/generated/spum-runtime-atlases.generated.json');
 
@@ -573,7 +573,7 @@ async function buildScene(frameCase) {
     y: sceneFrame.y + sceneFrame.side * runtimeState.transform.y,
   };
   const layersByKey = new Map(renderLayers.layers.map((layer) => [layer.key, layer]));
-  const sprites = buildSpumUnitySprites({
+  const sprites = buildSpumSprites({
     runtime,
     manifest: SPUM_RUNTIME_MANIFEST,
     canvasSize: { width, height },
@@ -714,8 +714,8 @@ function buildFrameParityMetadata(frameCase, scene, runtimeState = {}) {
 
   return {
     poseSignature: buildPoseSignature(scene.sprites),
-    yAxis: 'unity-y-up-canvas-y-down',
-    renderer: 'SpumUnityCharacterSurface-affine',
+    yAxis: 'character-y-up-canvas-y-down',
+    renderer: 'SpumCharacterSurface-affine',
     renderConfig: frameCase.renderConfig,
     runtimeTransform: runtimeState.transform ?? null,
     origin: scene.origin,

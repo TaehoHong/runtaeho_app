@@ -17,7 +17,7 @@ jest.mock('react-native-share', () => ({
   __esModule: true,
   default: { open: (...args: unknown[]) => mockShareOpen(...args) },
 }));
-jest.mock('~/features/character/components/SpumUnityCharacterSurface', () => ({
+jest.mock('~/features/character/components/SpumCharacterSurface', () => ({
   captureSpumScenePicture: (...args: unknown[]) => mockCapturePicture(...args),
 }));
 jest.mock('../composeShareImage', () => ({

@@ -157,8 +157,6 @@ describe('avatar share export device capture request tool', () => {
     ]);
     expect(request.nextCommands.map((command: { command: string }) => command.command)).toEqual([
       'npm run avatar:parity:share-export-device',
-      'npm run avatar:parity:review-bundle',
-      'npm run avatar:parity:audit',
     ]);
   });
 

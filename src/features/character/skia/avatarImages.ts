@@ -12,7 +12,7 @@ import { SPUM_RUNTIME_MANIFEST } from '../generated/spumRuntimeManifests';
 import type { SpumRuntimeAtlasAssetPath } from '../generated/spum-runtime-atlas-assets.generated';
 import { createGeneratedJsSkiaCharacterRuntime } from '../runtime/generatedJsSkiaCharacterRuntime';
 import { loadSpumAtlases, toSkiaColor } from './spumImages';
-import { buildSpumUnitySprites } from './spumUnitySprites';
+import { buildSpumSprites } from './spumSprites';
 
 export interface AvatarAppearance {
   hairColor: string | null;
@@ -48,7 +48,7 @@ async function render(items: Item[], hairColor: string | undefined, watch: boole
         await runtime.setCharacterScale(motion === 'ATTACK' ? 2 : 3.05);
       }
       await runtime.setAnimationNormalizedTime((frame % FRAMES) / FRAMES);
-      const sprites = buildSpumUnitySprites({
+      const sprites = buildSpumSprites({
         runtime,
         manifest: SPUM_RUNTIME_MANIFEST,
         canvasSize: { width: SIZE, height: SIZE },

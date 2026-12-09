@@ -2,7 +2,7 @@ import { useAuthStore } from '~/features/auth/stores/authStore';
 import { useUpdateStore } from '~/features/updates/stores/updateStore';
 import { useAppStore } from '~/stores/app/appStore';
 import { useLeagueCheckStore } from '~/stores/league/leagueCheckStore';
-import { useUnityStore } from '~/stores/unity/unityStore';
+import { useCharacterStore } from '~/stores/character/characterStore';
 import { useUserStore } from '~/stores/user/userStore';
 
 type PersistCapableStore = {
@@ -19,7 +19,7 @@ export const resetAllStores = () => {
   useUserStore.getState().logout();
   useAppStore.getState().resetAppState();
   useLeagueCheckStore.getState().reset();
-  useUnityStore.getState().resetUnityState();
+  useCharacterStore.getState().resetCharacterState();
   useUpdateStore.getState().reset();
 };
 

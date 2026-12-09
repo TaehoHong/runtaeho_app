@@ -40,10 +40,10 @@ export {
   QUERY_KEY_PREFIX,
   QUERY_OPTIONS,
   SUCCESS_MESSAGES,
-  UNITY_PREVIEW,
+  CHARACTER_PREVIEW,
   getCategoryByType,
   getCategoryDisplayName,
-  getCategoryUnityName,
+  getCategoryPartName,
   // Hair Color
   HAIR_COLORS,
   DEFAULT_HAIR_COLOR,

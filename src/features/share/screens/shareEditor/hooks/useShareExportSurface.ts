@@ -1,12 +1,12 @@
-import { doViewportFramesMatch as matchViewportFrames } from '~/features/unity/utils/viewportFrames';
+import { doViewportFramesMatch as matchViewportFrames } from '~/features/character/session/utils/viewportFrames';
 import { useFocusEffect } from 'expo-router/react-navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import type { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ViewBounds } from '../../../services/shareService';
-import type { UnityViewport, UnityViewportFrame } from '~/stores/unity/unityStore';
-import { useUnityStore } from '~/stores/unity/unityStore';
+import type { CharacterViewport, CharacterViewportFrame } from '~/stores/character/characterStore';
+import { useCharacterStore } from '~/stores/character/characterStore';
 
 const PREVIEW_CORNER_RADIUS = 16;
 const EXPORT_CORNER_RADIUS = 0;
@@ -41,10 +41,12 @@ interface UseShareExportSurfaceValue {
   restorePreviewSurface: () => Promise<void>;
 }
 
-const doViewportFramesEqual = (left: UnityViewportFrame, right: UnityViewportFrame): boolean =>
-  matchViewportFrames(left, right, VIEWPORT_MATCH_EPSILON);
+const doViewportFramesEqual = (
+  left: CharacterViewportFrame,
+  right: CharacterViewportFrame,
+): boolean => matchViewportFrames(left, right, VIEWPORT_MATCH_EPSILON);
 
-const doViewportsEqual = (left: UnityViewport | null, right: UnityViewport): boolean =>
+const doViewportsEqual = (left: CharacterViewport | null, right: CharacterViewport): boolean =>
   !!left &&
   left.owner === right.owner &&
   (left.borderRadius ?? 0) === (right.borderRadius ?? 0) &&
@@ -55,8 +57,8 @@ export const useShareExportSurface = ({
   isLoading,
 }: UseShareExportSurfaceOptions): UseShareExportSurfaceValue => {
   const insets = useSafeAreaInsets();
-  const setActiveViewport = useUnityStore((state) => state.setActiveViewport);
-  const clearActiveViewport = useUnityStore((state) => state.clearActiveViewport);
+  const setActiveViewport = useCharacterStore((state) => state.setActiveViewport);
+  const clearActiveViewport = useCharacterStore((state) => state.clearActiveViewport);
 
   const exportStageRef = useRef<View>(null);
   const exportLayoutRef = useRef<{
@@ -69,7 +71,7 @@ export const useShareExportSurface = ({
   const currentPreviewScrollYRef = useRef(0);
   const previewMeasuredScrollYRef = useRef(0);
   const previewMeasuredFrameRef = useRef<ViewBounds | null>(null);
-  const lastPublishedViewportRef = useRef<UnityViewport | null>(null);
+  const lastPublishedViewportRef = useRef<CharacterViewport | null>(null);
   const pendingPreviewScrollFrameRef = useRef<number | null>(null);
   const previewViewportSyncTokenRef = useRef(0);
   const [isExportSurfaceVisible, setIsExportSurfaceVisible] = useState(false);
@@ -77,7 +79,7 @@ export const useShareExportSurface = ({
   const publishViewport = useCallback(
     (frame: ViewBounds, borderRadius: number) => {
       if (!isFocusedRef.current) return;
-      const viewport: UnityViewport = {
+      const viewport: CharacterViewport = {
         owner: 'share',
         frame,
         borderRadius,

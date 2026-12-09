@@ -108,21 +108,21 @@ export const ITEM_CATEGORIES = [
     get displayName() {
       return t('머리');
     },
-    unityName: 'Hair',
+    partName: 'Hair',
   },
   {
     type: 2,
     get displayName() {
       return t('의상');
     },
-    unityName: 'Cloth',
+    partName: 'Cloth',
   },
   {
     type: 3,
     get displayName() {
       return t('바지');
     },
-    unityName: 'Pant',
+    partName: 'Pant',
   },
 ] as const;
 
@@ -147,32 +147,31 @@ export function getCategoryDisplayName(typeId: number): string {
 }
 
 /**
- * Unity 카테고리 이름 가져오기
+ * 장비 카테고리 이름 가져오기
  */
-export function getCategoryUnityName(typeId: number): string {
-  return getCategoryByType(typeId)?.unityName ?? '';
+export function getCategoryPartName(typeId: number): string {
+  return getCategoryByType(typeId)?.partName ?? '';
 }
 
 /**
- * ItemType ID → Unity 파트명 매핑 (Swift ItemType.unityName과 동일)
- * getUnityPartName 함수를 통해 접근 권장
+ * ItemType ID → 장비 파트명 매핑
+ * getSpumPartName 함수를 통해 접근 권장
  */
-export const ITEM_TYPE_TO_UNITY_PART: Record<number, string> = {
+export const ITEM_TYPE_TO_CHARACTER_PART: Record<number, string> = {
   1: 'Hair', // HAIR
   2: 'Cloth', // CLOTH
   3: 'Pant', // PANTS (주의: Pant!)
 } as const;
 
 /**
- * ItemType ID를 Unity 파트명으로 변환
- * Swift의 ItemType.unityName과 동일한 동작
+ * ItemType ID를 장비 파트명으로 변환
  *
  * @param itemTypeId - 아이템 타입 ID (1: Hair, 2: Cloth, 3: Pant)
- * @returns Unity 파트명
+ * @returns 장비 파트명
  * @throws Error - 알 수 없는 아이템 타입 ID인 경우
  */
-export function getUnityPartName(itemTypeId: number): string {
-  const partName = ITEM_TYPE_TO_UNITY_PART[itemTypeId];
+export function getSpumPartName(itemTypeId: number): string {
+  const partName = ITEM_TYPE_TO_CHARACTER_PART[itemTypeId];
   if (!partName) {
     throw new Error(
       `Unknown item type ID: ${itemTypeId}. Valid IDs: 1 (Hair), 2 (Cloth), 3 (Pant)`,
@@ -180,8 +179,6 @@ export function getUnityPartName(itemTypeId: number): string {
   }
   return partName;
 }
-
-export { getUnityPartName as getSpumPartName };
 
 // ===================================
 // UI 관련 상수
@@ -208,9 +205,9 @@ export const ITEM_CARD_SIZE = {
 } as const;
 
 /**
- * Unity 프리뷰 설정
+ * 캐릭터 프리뷰 설정
  */
-export const UNITY_PREVIEW = {
+export const CHARACTER_PREVIEW = {
   HEIGHT: 200,
   BORDER_RADIUS: 12,
 } as const;

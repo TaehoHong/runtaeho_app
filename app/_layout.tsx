@@ -12,7 +12,7 @@ import { AuthProvider } from '~/providers/AuthProvider';
 import { AppStateProvider } from '~/providers/AppStateProvider';
 import { UpdateProvider } from '~/features/updates';
 import { ForceUpdateProvider } from '~/features/forceUpdate';
-import { GlobalUnityHost } from '~/features/unity/components/GlobalUnityHost';
+import { GlobalCharacterHost } from '~/features/character/session/components/GlobalCharacterHost';
 import {
   initializeSentry,
   isSentryEnabled,
@@ -22,8 +22,8 @@ import {
 import { ErrorBoundary } from '~/providers/ErrorBoundary';
 import { GREY } from '~/shared/styles';
 import { useShareEntryTransitionStore } from '~/features/share/stores/shareEntryTransitionStore';
-import { useUnityStore } from '~/stores/unity/unityStore';
-import { releaseTransitionSnapshot } from '~/features/unity/services/transitionSnapshot';
+import { useCharacterStore } from '~/stores/character/characterStore';
+import { releaseTransitionSnapshot } from '~/features/character/session/services/transitionSnapshot';
 
 // Sentry 초기화
 initializeSentry();
@@ -40,7 +40,7 @@ const navigationTheme = {
 
 function RootLayout() {
   const navigationRef = useNavigationContainerRef();
-  const exitSnapshot = useUnityStore((state) => state.exitSnapshot);
+  const exitSnapshot = useCharacterStore((state) => state.exitSnapshot);
   useEffect(
     () => () => {
       if (exitSnapshot?.uri) releaseTransitionSnapshot(exitSnapshot.uri);
@@ -73,19 +73,19 @@ function RootLayout() {
                   >
                     <ThemeProvider value={navigationTheme}>
                       <View style={{ flex: 1, backgroundColor: GREY.WHITE }}>
-                        <GlobalUnityHost />
+                        <GlobalCharacterHost />
                         <Stack
                           screenListeners={({ navigation }) => ({
                             transitionEnd: (event) => {
                               const state = navigation.getState();
-                              const exit = useUnityStore.getState().pendingViewportExit;
-                              const snapshot = useUnityStore.getState().exitSnapshot;
+                              const exit = useCharacterStore.getState().pendingViewportExit;
+                              const snapshot = useCharacterStore.getState().exitSnapshot;
                               if (
                                 !event.data.closing &&
                                 event.target === state.routes[state.index]?.key
                               ) {
                                 if (exit)
-                                  useUnityStore.getState().completeViewportExit(exit.routeKey);
+                                  useCharacterStore.getState().completeViewportExit(exit.routeKey);
                                 if (snapshot && snapshot.sourceRootRouteKey !== event.target) {
                                   snapshot.onDestinationReady();
                                 }
@@ -126,7 +126,7 @@ function RootLayout() {
                             name="user"
                             listeners={({ route }) => ({
                               beforeRemove: () =>
-                                useUnityStore.getState().beginViewportExit('avatar', route.key),
+                                useCharacterStore.getState().beginViewportExit('avatar', route.key),
                             })}
                             options={{
                               headerShown: false,
@@ -147,7 +147,7 @@ function RootLayout() {
                             name="share"
                             listeners={({ route }) => ({
                               beforeRemove: () =>
-                                useUnityStore.getState().beginViewportExit('share', route.key),
+                                useCharacterStore.getState().beginViewportExit('share', route.key),
                             })}
                             options={{
                               headerShown: false,
@@ -176,7 +176,7 @@ function RootLayout() {
                               styles.shareEntryTransitionCover,
                               exitSnapshot.uri && styles.snapshotLoadingCover,
                             ]}
-                            testID="unity-exit-transition-cover"
+                            testID="character-exit-transition-cover"
                             onLayout={!exitSnapshot.uri ? exitSnapshot.onReady : undefined}
                           >
                             {exitSnapshot.uri && (
@@ -187,9 +187,9 @@ function RootLayout() {
                                 fadeDuration={0}
                                 onLoad={exitSnapshot.onReady}
                                 onError={() => {
-                                  if (useUnityStore.getState().exitSnapshot !== exitSnapshot)
+                                  if (useCharacterStore.getState().exitSnapshot !== exitSnapshot)
                                     return;
-                                  useUnityStore
+                                  useCharacterStore
                                     .getState()
                                     .setExitSnapshot({ ...exitSnapshot, uri: null });
                                   requestAnimationFrame(exitSnapshot.onReady);

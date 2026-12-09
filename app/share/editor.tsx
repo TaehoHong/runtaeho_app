@@ -12,11 +12,11 @@ import { router } from 'expo-router';
 import { useFocusEffect } from 'expo-router/react-navigation';
 import { ShareEditorScreen, useShareStore } from '~/features/share';
 import { useShareEntryTransitionStore } from '~/features/share/stores/shareEntryTransitionStore';
-import { useUnityExitGuard } from '~/features/unity/hooks/useUnityExitGuard';
+import { useCharacterExitGuard } from '~/features/character/session/hooks/useCharacterExitGuard';
 
 export default function ShareEditorPage() {
   const shareData = useShareStore((state) => state.shareData);
-  useUnityExitGuard(!!shareData);
+  useCharacterExitGuard(!!shareData);
   const enteredData = useRef(shareData);
   const clearShareData = useShareStore((state) => state.clearShareData);
   const endEntryTransition = useShareEntryTransitionStore((state) => state.endEntryTransition);

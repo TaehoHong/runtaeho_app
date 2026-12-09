@@ -18,7 +18,7 @@ const mockSetActiveViewport = jest.fn();
 const mockClearActiveViewport = jest.fn();
 const mockEndEntryTransition = jest.fn();
 let previewMeasureInWindowCalls = 0;
-const mockUnityStoreState = {
+const mockCharacterStoreState = {
   setActiveViewport: mockSetActiveViewport,
   clearActiveViewport: mockClearActiveViewport,
   renderedViewport: null as null | {
@@ -37,23 +37,23 @@ jest.mock('expo-router/react-navigation', () => ({
   useFocusEffect: (...args: unknown[]) => mockUseFocusEffect(...args),
 }));
 
-jest.mock('~/stores/unity/unityStore', () => ({
-  useUnityStore: (
+jest.mock('~/stores/character/characterStore', () => ({
+  useCharacterStore: (
     selector: (state: {
       setActiveViewport: typeof mockSetActiveViewport;
       clearActiveViewport: typeof mockClearActiveViewport;
-      renderedViewport: typeof mockUnityStoreState.renderedViewport;
+      renderedViewport: typeof mockCharacterStoreState.renderedViewport;
     }) => unknown,
-  ) => selector(mockUnityStoreState),
+  ) => selector(mockCharacterStoreState),
 }));
 
-((useUnityStore) => {
+((useCharacterStore) => {
   (
-    useUnityStore as typeof useUnityStore & {
-      getState?: () => typeof mockUnityStoreState;
+    useCharacterStore as typeof useCharacterStore & {
+      getState?: () => typeof mockCharacterStoreState;
     }
-  ).getState = () => mockUnityStoreState;
-})(require('~/stores/unity/unityStore').useUnityStore);
+  ).getState = () => mockCharacterStoreState;
+})(require('~/stores/character/characterStore').useCharacterStore);
 
 jest.mock('~/features/share/stores/shareEntryTransitionStore', () => ({
   useShareEntryTransitionStore: (
@@ -140,7 +140,7 @@ describe('ShareEditorScreen exit behavior', () => {
     mockCanvasRef = { current: null };
     previewMeasureInWindowCalls = 0;
     alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());
-    mockUnityStoreState.renderedViewport = null;
+    mockCharacterStoreState.renderedViewport = null;
 
     mockResetAll.mockResolvedValue(undefined);
     mockPrepareScene.mockResolvedValue(undefined);
@@ -153,8 +153,8 @@ describe('ShareEditorScreen exit behavior', () => {
         id: 'bg-default',
         name: '기본',
         source: 'river',
-        type: 'unity',
-        unityBackgroundId: 'river',
+        type: 'scene',
+        sceneId: 'river',
       },
       selectedPose: {
         id: 'pose-idle',
@@ -165,7 +165,7 @@ describe('ShareEditorScreen exit behavior', () => {
       statElements: [],
       isLoading: false,
       isCapturing: false,
-      isUnityReady: true,
+      isCharacterReady: true,
       characterTransform: { x: 0.5, y: 0.9, scale: 1 },
       avatarVisible: true,
       animationTime: 0,
@@ -226,7 +226,7 @@ describe('ShareEditorScreen exit behavior', () => {
       expect(mockRestoreRunningResultDefaults).toHaveBeenCalledTimes(1);
     });
 
-    expect(mockResetAll).toHaveBeenCalledWith({ syncUnity: false });
+    expect(mockResetAll).toHaveBeenCalledWith({ syncCharacter: false });
     expect(routerMock.back).toHaveBeenCalledTimes(1);
 
     const restoreCallOrder = mockRestoreRunningResultDefaults.mock.invocationCallOrder[0] ?? 0;
@@ -310,12 +310,12 @@ describe('ShareEditorScreen exit behavior', () => {
         layout: { x: 0, y: 0, width: 280, height: 350 },
       },
     });
-    mockUnityStoreState.renderedViewport = {
+    mockCharacterStoreState.renderedViewport = {
       owner: 'share',
       frame: { x: 16, y: 115, width: 280, height: 350 },
     };
     setTimeout(() => {
-      mockUnityStoreState.renderedViewport = {
+      mockCharacterStoreState.renderedViewport = {
         owner: 'share',
         frame: { x: 16, y: 412, width: 280, height: 350 },
       };
@@ -343,7 +343,7 @@ describe('ShareEditorScreen exit behavior', () => {
     });
 
     expect(routerMock.back).toHaveBeenCalledTimes(1);
-    expect(mockResetAll).toHaveBeenCalledWith({ syncUnity: false });
+    expect(mockResetAll).toHaveBeenCalledWith({ syncCharacter: false });
     await waitFor(() => {
       expect(screen.queryByTestId('share-export-surface')).toBeNull();
     });
@@ -376,7 +376,7 @@ describe('ShareEditorScreen exit behavior', () => {
         layout: { x: 0, y: 0, width: 280, height: 350 },
       },
     });
-    mockUnityStoreState.renderedViewport = {
+    mockCharacterStoreState.renderedViewport = {
       owner: 'share',
       frame: { x: 16, y: 412, width: 280, height: 350 },
     };
@@ -434,7 +434,7 @@ describe('ShareEditorScreen exit behavior', () => {
         layout: { x: 0, y: 0, width: 280, height: 350 },
       },
     });
-    mockUnityStoreState.renderedViewport = {
+    mockCharacterStoreState.renderedViewport = {
       owner: 'share',
       frame: { x: 16, y: 412, width: 280, height: 350 },
     };

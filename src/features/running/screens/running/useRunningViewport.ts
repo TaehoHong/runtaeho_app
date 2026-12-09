@@ -1,11 +1,11 @@
 import { useFocusEffect } from 'expo-router/react-navigation';
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { Platform, useWindowDimensions, type View } from 'react-native';
-import { useUnityStore, type UnityViewport } from '~/stores/unity/unityStore';
+import { useCharacterStore, type CharacterViewport } from '~/stores/character/characterStore';
 
 interface RunningViewportOptions {
   isRunningActive: boolean;
-  unityStarted: boolean;
+  characterStarted: boolean;
   isLoggedIn: boolean;
   sessionGeneration: number;
   isLoading: boolean;
@@ -13,24 +13,24 @@ interface RunningViewportOptions {
 
 export function useRunningViewport({
   isRunningActive,
-  unityStarted,
+  characterStarted,
   isLoggedIn,
   sessionGeneration,
   isLoading,
 }: RunningViewportOptions) {
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  const unityViewportRef = useRef<View>(null);
+  const characterViewportRef = useRef<View>(null);
   const lastRunningViewport = useRef<{
-    viewport: UnityViewport;
+    viewport: CharacterViewport;
     windowWidth: number;
     windowHeight: number;
     sessionGeneration: number;
   } | null>(null);
   const viewportSyncTokenRef = useRef(0);
   const isRunningActiveRef = useRef(isRunningActive);
-  const unityStartedRef = useRef(false);
-  const setActiveViewport = useUnityStore((state) => state.setActiveViewport);
-  const clearActiveViewport = useUnityStore((state) => state.clearActiveViewport);
+  const characterStartedRef = useRef(false);
+  const setActiveViewport = useCharacterStore((state) => state.setActiveViewport);
+  const clearActiveViewport = useCharacterStore((state) => state.clearActiveViewport);
 
   useEffect(() => {
     isRunningActiveRef.current = isRunningActive;
@@ -40,15 +40,15 @@ export function useRunningViewport({
   }, [isRunningActive]);
 
   useEffect(() => {
-    unityStartedRef.current = unityStarted;
-    if (!unityStarted) {
+    characterStartedRef.current = characterStarted;
+    if (!characterStarted) {
       viewportSyncTokenRef.current += 1;
     }
-  }, [unityStarted]);
+  }, [characterStarted]);
 
-  const syncUnityViewport = useCallback(() => {
-    const viewport = unityViewportRef.current;
-    if (!isRunningActiveRef.current || !unityStartedRef.current || !viewport) {
+  const syncCharacterViewport = useCallback(() => {
+    const viewport = characterViewportRef.current;
+    if (!isRunningActiveRef.current || !characterStartedRef.current || !viewport) {
       return;
     }
 
@@ -64,14 +64,14 @@ export function useRunningViewport({
         if (
           syncToken !== viewportSyncTokenRef.current ||
           !isRunningActiveRef.current ||
-          !unityStartedRef.current ||
+          !characterStartedRef.current ||
           width <= 0 ||
           height <= 0
         ) {
           return;
         }
 
-        const measuredViewport: UnityViewport = {
+        const measuredViewport: CharacterViewport = {
           owner: 'running',
           frame: { x, y, width, height },
           borderRadius: 0,
@@ -92,7 +92,7 @@ export function useRunningViewport({
     if (
       Platform.OS === 'android' &&
       isRunningActive &&
-      unityStarted &&
+      characterStarted &&
       isLoggedIn &&
       last?.sessionGeneration === sessionGeneration &&
       last.windowWidth === windowWidth &&
@@ -105,31 +105,31 @@ export function useRunningViewport({
     isRunningActive,
     sessionGeneration,
     setActiveViewport,
-    unityStarted,
+    characterStarted,
     windowHeight,
     windowWidth,
   ]);
 
   useFocusEffect(
     useCallback(() => {
-      if (unityStartedRef.current) {
-        syncUnityViewport();
+      if (characterStartedRef.current) {
+        syncCharacterViewport();
       }
 
       return () => {
         viewportSyncTokenRef.current += 1;
         clearActiveViewport('running');
       };
-    }, [clearActiveViewport, syncUnityViewport]),
+    }, [clearActiveViewport, syncCharacterViewport]),
   );
 
   useEffect(() => {
-    if (!isRunningActive || !unityStarted) {
+    if (!isRunningActive || !characterStarted) {
       return;
     }
 
-    syncUnityViewport();
-  }, [isLoading, isRunningActive, syncUnityViewport, unityStarted]);
+    syncCharacterViewport();
+  }, [isLoading, isRunningActive, syncCharacterViewport, characterStarted]);
 
-  return { unityViewportRef, syncUnityViewport };
+  return { characterViewportRef, syncCharacterViewport };
 }

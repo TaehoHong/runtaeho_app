@@ -6,7 +6,7 @@ import { t } from '~/i18n';
 
 import type { RefObject } from 'react';
 import type { View } from 'react-native';
-import { captureSpumScenePicture } from '~/features/character/components/SpumUnityCharacterSurface';
+import { captureSpumScenePicture } from '~/features/character/components/SpumCharacterSurface';
 import { composeShareImage } from './composeShareImage';
 import type { ShareResult } from '../models/types';
 import { CANVAS_SIZE } from '../constants/shareOptions';

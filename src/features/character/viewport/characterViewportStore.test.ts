@@ -82,7 +82,7 @@ describe('characterViewportStore', () => {
     expect(useCharacterViewportStore.getState().isSurfaceVisible).toBe(false);
   });
 
-  it('does not expose the legacy Unity reset alias', () => {
-    expect('resetUnityState' in useCharacterViewportStore.getState()).toBe(false);
+  it('does not expose the legacy Character reset alias', () => {
+    expect('resetCharacterState' in useCharacterViewportStore.getState()).toBe(false);
   });
 });

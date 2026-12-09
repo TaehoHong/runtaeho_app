@@ -3,7 +3,7 @@ import {
   SPUM_RUNTIME_ATLAS_ASSETS,
   type SpumRuntimeAtlasAssetPath,
 } from '../generated/spum-runtime-atlas-assets.generated';
-import type { SpumUnitySpriteColor } from './spumUnitySprites';
+import type { SpumSpriteColor } from './spumSprites';
 
 export async function loadSpumImage(source: number) {
   const image = await loadData(source, (data) => Skia.Image.MakeImageFromEncoded(data));
@@ -28,7 +28,7 @@ export function loadSpumAtlases(): Promise<Atlases> {
   return pending;
 }
 
-export const toSkiaColor = (color: SpumUnitySpriteColor) =>
+export const toSkiaColor = (color: SpumSpriteColor) =>
   Skia.Color(
     `rgba(${Math.round(color.r * 255)}, ${Math.round(color.g * 255)}, ${Math.round(color.b * 255)}, ${color.a})`,
   );

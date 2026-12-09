@@ -14,7 +14,7 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: mockSafeAreaTop, bottom: 0, left: 0, right: 0 }),
 }));
 
-const mockUnityStoreState = {
+const mockCharacterStoreState = {
   setActiveViewport: mockSetActiveViewport,
   clearActiveViewport: mockClearActiveViewport,
   renderedViewport: null,
@@ -24,11 +24,12 @@ jest.mock('expo-router/react-navigation', () => ({
   useFocusEffect: (...args: unknown[]) => mockUseFocusEffect(...args),
 }));
 
-jest.mock('~/stores/unity/unityStore', () => ({
-  useUnityStore: Object.assign(
-    (selector: (state: typeof mockUnityStoreState) => unknown) => selector(mockUnityStoreState),
+jest.mock('~/stores/character/characterStore', () => ({
+  useCharacterStore: Object.assign(
+    (selector: (state: typeof mockCharacterStoreState) => unknown) =>
+      selector(mockCharacterStoreState),
     {
-      getState: () => mockUnityStoreState,
+      getState: () => mockCharacterStoreState,
     },
   ),
 }));

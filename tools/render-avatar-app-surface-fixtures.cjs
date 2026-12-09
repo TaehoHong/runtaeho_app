@@ -39,7 +39,7 @@ const SURFACES = [
         motion: 'MOVE',
         normalizedTime: 0.25,
         source: 'runtime-speed-control',
-        runtimeControlPath: 'RunningView -> useUnityCharacterControl.setCharacterSpeed',
+        runtimeControlPath: 'RunningView -> useRunningCharacterControl.setCharacterSpeed',
         speed: 3,
         expectedMotion: 'MOVE',
       },
@@ -48,7 +48,7 @@ const SURFACES = [
         motion: 'MOVE',
         normalizedTime: 0.75,
         source: 'runtime-speed-control',
-        runtimeControlPath: 'RunningView -> useUnityCharacterControl.setCharacterSpeed',
+        runtimeControlPath: 'RunningView -> useRunningCharacterControl.setCharacterSpeed',
         speed: 7,
         expectedMotion: 'MOVE',
       },
@@ -418,7 +418,7 @@ function renderAvatarAppSurfaceFixtures(rawOptions = {}) {
       failed,
     },
     limitation:
-      'This is a deterministic JS visual fixture for app-surface states, not a replacement for Unity-vs-JS screen parity screenshots.',
+      'Deterministic JS fixture for app surface states.',
   };
 
   fs.mkdirSync(path.dirname(options.reportPath), { recursive: true });
