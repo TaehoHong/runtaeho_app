@@ -20,7 +20,6 @@ const mockInitCharacter = jest.fn();
 const mockSyncAvatar = jest.fn();
 const mockStopCharacter = jest.fn();
 const mockCheckUncheckedLeagueResult = jest.fn();
-const mockRequestPermissionsOnFirstLogin = jest.fn();
 const mockCharacterLoadingState = jest.fn();
 let mockIsLoggedIn = false;
 let mockSessionGeneration = 0;
@@ -59,13 +58,6 @@ jest.mock('~/stores/user/userStore', () => {
 jest.mock('~/features/league/hooks/useLeagueCheck', () => ({
   useLeagueCheck: () => ({
     checkUncheckedLeagueResult: mockCheckUncheckedLeagueResult,
-  }),
-}));
-
-jest.mock('~/shared/hooks/usePermissionRequest', () => ({
-  usePermissionRequest: () => ({
-    requestPermissionsOnFirstLogin: mockRequestPermissionsOnFirstLogin,
-    isPermissionChecked: true,
   }),
 }));
 
@@ -186,7 +178,7 @@ describe('RunningScreen character recovery', () => {
     await waitFor(() => {
       expect(mockStopCharacter).toHaveBeenCalledTimes(1);
     });
-    expect(mockRequestPermissionsOnFirstLogin).toHaveBeenCalledTimes(1);
+    expect(mockCheckUncheckedLeagueResult).toHaveBeenCalledTimes(1);
   });
 
   it('does not override running animation when bootstrap finishes after running starts', async () => {
@@ -195,7 +187,7 @@ describe('RunningScreen character recovery', () => {
     renderWithProviders(<RunningScreen />);
 
     await waitFor(() => {
-      expect(mockRequestPermissionsOnFirstLogin).toHaveBeenCalledTimes(1);
+      expect(mockRunWhenReady).toHaveBeenCalled();
     });
     expect(mockStopCharacter).not.toHaveBeenCalled();
   });
@@ -206,7 +198,7 @@ describe('RunningScreen character recovery', () => {
     renderWithProviders(<RunningScreen />);
 
     await waitFor(() => {
-      expect(mockRequestPermissionsOnFirstLogin).toHaveBeenCalledTimes(1);
+      expect(mockRunWhenReady).toHaveBeenCalled();
     });
 
     mockInitCharacter.mockClear();

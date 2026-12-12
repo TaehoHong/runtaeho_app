@@ -31,7 +31,7 @@ const mockSaveRunningRecordItems = jest.fn();
 
 jest.mock('~/services/PermissionManager', () => ({
   permissionManager: {
-    checkRequiredPermissions: (...args: unknown[]) => mockCheckRequiredPermissions(...args),
+    requestForRunning: (...args: unknown[]) => mockCheckRequiredPermissions(...args),
     getMissingPermissionsMessage: () => 'Required permissions missing',
   },
 }));
@@ -244,6 +244,17 @@ describe('useRunningLifecycle', () => {
     await expect(start).rejects.toThrow('Running start cancelled');
     expect(mocks.startGpsTracking).not.toHaveBeenCalled();
     expect(useAppStore.getState().runningState).toBe(RunningState.Stopped);
+  });
+
+  it('offers permission recovery when a native permission check fails', async () => {
+    mockCheckRequiredPermissions.mockRejectedValueOnce(new Error('native unavailable'));
+    const { props, mocks } = buildHookProps();
+    const { result } = renderHook(() => useRunningLifecycle(props));
+    await act(async () => {
+      await expect(result.current.startRunning()).rejects.toMatchObject({ reason: 'permission' });
+    });
+    expect(mockStartRunningMutation).not.toHaveBeenCalled();
+    expect(mocks.startGpsTracking).not.toHaveBeenCalled();
   });
 
   it('rejects missing motion permission without starting GPS', async () => {

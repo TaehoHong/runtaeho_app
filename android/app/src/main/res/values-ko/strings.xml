@@ -1,0 +1,5 @@
+<resources>
+  <string name="health_privacy_title">Health Connect 개인정보 처리 안내</string>
+  <string name="health_privacy_usage">달려라 태호군은 러닝 기록, 거리, 운동 시간, 심박수, 걸음 수, 칼로리와 허용된 경로를 읽습니다. 가져오기를 켜면 기록과 통계에 표시하기 위해 이 정보를 계정에 연결해 서버에 저장합니다. 접근 권한은 Health Connect에서 변경할 수 있습니다. 연동하지 않아도 직접 러닝을 기록할 수 있습니다.</string>
+  <string name="health_privacy_full">개인정보 처리방침 전문</string>
+</resources>

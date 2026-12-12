@@ -15,7 +15,7 @@ import { showHealthImportRejections } from '~/features/healthImport/services/sho
 import type { HealthPermissionStatus } from '~/features/healthImport/models/HealthImport';
 import { getRunningRejectionMessage } from '~/features/running/services/runningRejection';
 import { t } from '~/i18n';
-import { permissionManager } from '~/services/PermissionManager';
+import { permissionManager, type PermissionCheckResult } from '~/services/PermissionManager';
 import { useScreenLifetime } from '~/shared/hooks/useScreenLifetime';
 import { SessionSupersededError } from '~/utils/storage/errors';
 
@@ -52,7 +52,9 @@ async function checkHealthAvailability(isCurrent: () => boolean) {
 
 export function usePermissionSettings() {
   const captureLifetime = useScreenLifetime();
-  const [locationGranted, setLocationGranted] = useState<PermissionReadState<boolean>>('loading');
+  const [runningPermissions, setRunningPermissions] =
+    useState<PermissionReadState<PermissionCheckResult>>('loading');
+  const [step, setStep] = useState<'idle' | 'notice' | 'confirm'>('idle');
   const [healthImportEnabled, setHealthImportEnabled] =
     useState<PermissionReadState<boolean>>('loading');
   const [healthPermission, setHealthPermission] =
@@ -83,7 +85,7 @@ export function usePermissionSettings() {
       setHealthImportEnabled(
         configuration.status === 'fulfilled' ? configuration.value.healthImportEnabled : 'error',
       );
-      setLocationGranted(location.status === 'fulfilled' ? location.value.location : 'error');
+      setRunningPermissions(location.status === 'fulfilled' ? location.value : 'error');
       setHealthPermission(health.status === 'fulfilled' ? health.value : 'error');
     },
     [captureLifetime],
@@ -97,6 +99,7 @@ export function usePermissionSettings() {
       });
       return () => {
         subscription.remove();
+        setStep('idle');
         actionInProgress.current = null;
         setIsUpdating(false);
       };
@@ -140,31 +143,71 @@ export function usePermissionSettings() {
     }
   };
 
-  const handleHealthImportEnabledChange = (enabled: boolean) => {
-    if (typeof healthImportEnabled !== 'boolean' || enabled === healthImportEnabled) return;
+  const saveImportSetting = async (enabled: boolean, { session, isCurrent }: HealthAction) => {
+    try {
+      const configuration = await healthImportService.setHealthImportEnabled(enabled, session);
+      if (!isCurrent()) return;
+      setHealthImportEnabled(configuration.healthImportEnabled);
+      if (!enabled || !configuration.healthImportEnabled) return;
+    } catch (error) {
+      if (error instanceof SessionSupersededError) throw error;
+      if (isCurrent()) {
+        Alert.alert(t('설정 변경 실패'), t('Health 앱 사용 설정을 변경할 수 없습니다.'));
+      }
+      return;
+    }
 
-    return runHealthAction(async ({ session, isCurrent }) => {
-      try {
-        const configuration = await healthImportService.setHealthImportEnabled(enabled, session);
-        if (!isCurrent()) return;
-        setHealthImportEnabled(configuration.healthImportEnabled);
-        if (!enabled || !configuration.healthImportEnabled) return;
-      } catch (error) {
-        if (error instanceof SessionSupersededError) throw error;
-        if (isCurrent()) {
-          Alert.alert(t('설정 변경 실패'), t('Health 앱 사용 설정을 변경할 수 없습니다.'));
-        }
+    const result = await healthImportService.sync(session);
+    if (isCurrent()) showHealthImportRejections(result);
+  };
+
+  const handleHealthImportEnabledChange = (enabled: boolean) => {
+    if (
+      typeof healthImportEnabled !== 'boolean' ||
+      enabled === healthImportEnabled ||
+      step !== 'idle'
+    )
+      return;
+    if (enabled) setStep('notice');
+    else return runHealthAction((action) => saveImportSetting(false, action));
+  };
+
+  const requestHealthPermission = () =>
+    runHealthAction(async (action) => {
+      setStep('idle');
+      if (!(await checkHealthAvailability(action.isCurrent)) || !action.isCurrent()) return;
+      const status = await healthImportBridge.requestPermissions({
+        includeHistory: true,
+        includeRoute: true,
+      });
+      if (!action.isCurrent()) return;
+      if (status === 'unavailable') {
+        Alert.alert(
+          t('Health 사용 불가'),
+          t('이 기기에서는 Health 권한 설정을 사용할 수 없습니다.'),
+        );
         return;
       }
 
-      if (!(await checkHealthAvailability(isCurrent)) || !isCurrent()) return;
-      await healthImportBridge.requestPermissions({ includeHistory: true, includeRoute: true });
-      if (!isCurrent()) return;
-      if (Platform.OS === 'ios') showHealthSettingsGuide();
-
-      const result = await healthImportService.sync(session);
-      if (isCurrent()) showHealthImportRejections(result);
+      if (Platform.OS === 'ios') {
+        // HealthKit does not disclose read authorization. The user opts in separately.
+        setStep('confirm');
+      } else if (status === 'granted') {
+        await saveImportSetting(true, action);
+      } else {
+        Alert.alert(
+          t('가져오기가 꺼져 있어요'),
+          t(
+            'Health Connect에서 운동, 거리, 심박수, 걸음 수, 활동 칼로리를 모두 허용한 후 다시 켜주세요.',
+          ),
+        );
+      }
     });
+
+  const confirmHealthImport = () => {
+    if (step !== 'confirm' || healthImportEnabled !== false) return;
+    setStep('idle');
+    return runHealthAction((action) => saveImportSetting(true, action));
   };
 
   const openHealthPermissionSettings = () =>
@@ -178,7 +221,11 @@ export function usePermissionSettings() {
     });
 
   return {
-    locationGranted,
+    runningPermissions,
+    step,
+    requestHealthPermission,
+    confirmHealthImport,
+    cancelHealthImport: () => setStep('idle'),
     healthImportEnabled,
     healthPermission,
     isUpdating,

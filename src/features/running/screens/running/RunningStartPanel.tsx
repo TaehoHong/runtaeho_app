@@ -1,6 +1,6 @@
 import { getSessionSnapshot, isSessionCurrent } from '~/features/auth/stores/authStore';
 import { AdBanner } from '~/features/ads/AdBanner';
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getMainTabBarScrollContentPaddingBottom } from '~/shared/utils/safeAreaPolicy';
@@ -47,9 +47,9 @@ export function RunningStartPanel() {
     }
   }
 
-  const handlePermissionModalClose = () => {
+  const handlePermissionModalClose = useCallback(() => {
     setShowPermissionModal(false);
-  };
+  }, []);
 
   return (
     <>
@@ -67,7 +67,9 @@ export function RunningStartPanel() {
           haveRunningRecord={haveRunningRecord}
         />
       </ScrollView>
-      <PermissionRequestModal visible={showPermissionModal} onClose={handlePermissionModalClose} />
+      {showPermissionModal && (
+        <PermissionRequestModal visible onClose={handlePermissionModalClose} />
+      )}
     </>
   );
 }

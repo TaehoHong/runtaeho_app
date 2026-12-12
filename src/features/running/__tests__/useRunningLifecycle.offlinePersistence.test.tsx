@@ -31,7 +31,7 @@ const startTestRun = async (start: () => Promise<RunningRecord>, durationMs = 12
 
 jest.mock('~/services/PermissionManager', () => ({
   permissionManager: {
-    checkRequiredPermissions: async () => ({ canStartRunning: true }),
+    requestForRunning: async () => ({ canStartRunning: true }),
   },
 }));
 

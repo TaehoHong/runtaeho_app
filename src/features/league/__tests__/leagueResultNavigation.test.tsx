@@ -50,23 +50,6 @@ jest.mock('~/features/character/session/hooks', () => ({
 jest.mock('~/features/character/session/services/CharacterService', () => ({
   characterService: {},
 }));
-jest.mock('~/shared/hooks/usePermissionRequest', () => ({
-  usePermissionRequest: () => ({
-    isPermissionChecked: false,
-    requestPermissionsOnFirstLogin: jest.fn(),
-  }),
-}));
-jest.mock('~/features/healthImport/hooks/useHealthPermissionModal', () => ({
-  useHealthPermissionModal: () => ({
-    visible: false,
-    showIfNeeded: jest.fn(),
-    close: jest.fn(),
-    requestPermission: jest.fn(),
-  }),
-}));
-jest.mock('~/features/healthImport/components/HealthPermissionModal', () => ({
-  HealthPermissionModal: () => null,
-}));
 jest.mock('~/features/running/contexts/RunningContext', () => ({
   RunningProvider: ({ children }: React.PropsWithChildren) => children,
 }));

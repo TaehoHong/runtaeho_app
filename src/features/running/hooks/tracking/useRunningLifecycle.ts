@@ -25,7 +25,11 @@ import { SessionSupersededError } from '~/utils/storage/errors';
 import { getRunningRejectionCode } from '../../services/runningRejection';
 import { RunningClock } from '../../models/RunningClock';
 import type { EndRunningRecord } from '../../models/EndRunningRecord';
-import { updateRunningRecord, type RunningRecord } from '../../models/RunningRecord';
+import {
+  MIN_SAVED_DISTANCE_METERS,
+  updateRunningRecord,
+  type RunningRecord,
+} from '../../models/RunningRecord';
 import {
   useStartRunning,
   useEndRunning,
@@ -112,7 +116,16 @@ export const useRunningLifecycle = ({
         checkCurrent();
         if (isRequested && !isRequested())
           throw new RunningStartError('cancelled', 'Running start cancelled');
-        const permissionCheck = await permissionManager.checkRequiredPermissions();
+        const permissionCheck = await permissionManager
+          .requestForRunning(
+            () =>
+              generation === generationRef.current &&
+              isSessionCurrent(session) &&
+              (!isRequested || isRequested()),
+          )
+          .catch(() => {
+            throw new RunningStartError('permission', 'Unable to check running permissions');
+          });
         checkCurrent();
         if (isRequested && !isRequested())
           throw new RunningStartError('cancelled', 'Running start cancelled');
@@ -158,7 +171,8 @@ export const useRunningLifecycle = ({
       } catch (error) {
         checkCurrent();
         if (error instanceof RunningStartError && error.reason === 'cancelled') throw error;
-        console.error('[useRunningLifecycle] Failed to start running:', error);
+        if (!(error instanceof RunningStartError))
+          console.error('[useRunningLifecycle] Failed to start running:', error);
 
         resetGpsTracking();
         pedometerService.stopTracking();
@@ -309,7 +323,7 @@ export const useRunningLifecycle = ({
           setCurrentRecord(finalRecord);
 
           // 4. 10m 미만이면 API 호출 없이 완료 화면으로 전환
-          if (finalDistance < 10) {
+          if (finalDistance < MIN_SAVED_DISTANCE_METERS) {
             setWasRunTooShort(true);
             console.log('[useRunningLifecycle] 거리 10m 미만, API 호출 스킵');
             setRunningState(RunningState.Finished);

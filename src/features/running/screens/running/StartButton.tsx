@@ -32,9 +32,16 @@ export const StartButton: React.FC<StartButtonProps> = ({
         accessibilityRole="button"
         accessibilityLabel={t('러닝 시작')}
         accessibilityState={{ disabled }}
+        accessibilityHint={
+          haveRunningRecord
+            ? undefined
+            : t('거리와 걸음 수 측정에 정확한 위치와 활동 권한이 필요해요.')
+        }
       >
-        <Text style={styles.subText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>
-          {haveRunningRecord ? t('다시 달려볼까요?') : t('한번 달려볼까요?')}
+        <Text style={styles.subText}>
+          {haveRunningRecord
+            ? t('다시 달려볼까요?')
+            : t('거리와 걸음 수 측정에 정확한 위치와 활동 권한이 필요해요.')}
         </Text>
         <Text style={styles.mainText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>
           {t('START !')}
@@ -62,11 +69,12 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   subText: {
+    paddingHorizontal: 8,
     fontFamily: 'Pretendard',
     fontSize: 12,
     fontWeight: '600',
     lineHeight: 16,
-    color: PRIMARY[600],
+    color: PRIMARY[950],
     textAlign: 'center',
   },
   mainText: {

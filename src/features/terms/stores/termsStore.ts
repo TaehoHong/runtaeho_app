@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { useAuthStore } from '~/features/auth/stores/authStore';
-import { readAssignedTerms } from '../models/termDocuments';
+import { hasRequiredAgreements, readAssignedTerms } from '../models/termDocuments';
 import type { AssignedTerms, TermsAgreementRequests } from '../models/types';
 import { termsApiService } from '../api/termsApi';
 
@@ -75,9 +75,7 @@ export const useTermsStore = create<TermsState>((set, get) => {
     getAgreementRequest: (documents) => {
       const { termsData, agreedIds } = get();
       if (!documents || termsData !== documents) return null;
-      if (documents.terms.some(({ id, isRequired }) => isRequired && !agreedIds.has(id))) {
-        return null;
-      }
+      if (!hasRequiredAgreements(documents, agreedIds)) return null;
       return {
         snapshot: documents.snapshot,
         requests: documents.terms.map(({ id }) => ({ termId: id, isAgreed: agreedIds.has(id) })),

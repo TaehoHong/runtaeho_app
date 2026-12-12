@@ -508,13 +508,14 @@ const syncHealthWorkouts = async (
     return { importedCount: 0, duplicateCount: 0, personalOnlyCount: 0, awardedPoint: 0 };
   }
 
-  const permission =
-    Platform.OS === 'android' ? await healthImportBridge.getPermissionStatus() : 'granted';
-  assertCurrentSession(snapshot);
-  logHealthImport('permission checked', { permission });
-  if (permission !== 'granted') {
-    logHealthImport('sync skipped: permission not granted', { permission });
-    return { importedCount: 0, duplicateCount: 0, personalOnlyCount: 0, awardedPoint: 0 };
+  if (Platform.OS === 'android') {
+    const permission = await healthImportBridge.getPermissionStatus();
+    assertCurrentSession(snapshot);
+    logHealthImport('permission checked', { permission });
+    if (permission !== 'granted') {
+      logHealthImport('sync skipped: permission not granted', { permission });
+      return { importedCount: 0, duplicateCount: 0, personalOnlyCount: 0, awardedPoint: 0 };
+    }
   }
 
   if (

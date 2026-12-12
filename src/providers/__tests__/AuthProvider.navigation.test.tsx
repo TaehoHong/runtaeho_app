@@ -188,6 +188,14 @@ describe('AuthProvider navigation', () => {
     expect(useAppStore.getState().viewState).toBe(ViewState.Loaded);
   });
 
+  it('keeps protected screens closed when only the persisted login flag was restored', async () => {
+    useAuthStore.setState({ isLoggedIn: true, accessToken: null, refreshToken: null });
+    renderProvider();
+    await waitFor(() => expect(routerMock.replace).toHaveBeenCalled());
+    expect(routerMock.replace).toHaveBeenLastCalledWith('/auth/login');
+    expect(useAppStore.getState().authenticatedNavigationSession).toBeNull();
+  });
+
   it('routes login, both terms transitions, and logout while preserving unchanged terms', async () => {
     renderProvider();
     const auth = renderHook(() => useAuth());

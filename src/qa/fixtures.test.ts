@@ -14,6 +14,53 @@ const request = (url: string, method = 'get', data?: unknown, params?: object) =
 
 beforeEach(() => { configureQaScenario('populated'); });
 
+it('only lists and counts a run after its end request', async () => {
+  configureQaScenario('empty');
+  const startTimestamp = Date.parse('2026-12-12T03:00:00Z') / 1000;
+  const { data: { id } } = await request('/running', 'post', { startTimestamp });
+  const summary = () => request('/running/statistics', 'get', undefined, {
+    timeZone: 'Asia/Seoul', statisticType: 'MONTHLY',
+    startDateTime: '2026-11-30T15:00:00.000', endDateTime: '2026-12-31T14:59:59.999',
+  });
+
+  expect((await request('/running')).data.content).toEqual([]);
+  expect((await summary()).data).toMatchObject({ runningCount: 0, chartData: [] });
+
+  await request(`/running/${id}/end`, 'post', { distance: 132, durationSec: 108 });
+  expect((await request('/running')).data.content).toMatchObject([{ id, distance: 132 }]);
+  expect((await summary()).data).toMatchObject({ runningCount: 1, totalDistance: 132 });
+});
+
+it('uses UTC bounds and groups runs by the requested calendar day or month', async () => {
+  configureQaScenario('empty');
+  const addRun = async (at: string) => {
+    const { data } = await request('/running', 'post', { startTimestamp: Date.parse(at) / 1000 });
+    await request(`/running/${data.id}/end`, 'post', { distance: 1000, durationSec: 300 });
+  };
+  await addRun('2026-11-30T14:59:59Z');
+  await addRun('2026-11-30T15:00:00Z');
+  await addRun('2026-12-01T04:00:00Z');
+  await addRun('2026-12-02T05:00:00Z');
+  await addRun('2026-12-31T15:00:00Z');
+  const range = {
+    timeZone: 'Asia/Seoul',
+    startDateTime: '2026-11-30T15:00:00.000',
+    endDateTime: '2026-12-31T14:59:59.999',
+  };
+  const summary = (statisticType: string) =>
+    request('/running/statistics', 'get', undefined, { ...range, statisticType });
+  expect((await summary('MONTHLY')).data).toMatchObject({
+    runningCount: 3, totalDistance: 3000,
+    chartData: [
+      { datetime: '2026-12-01', distance: 2000, durationSec: 600, paceSec: 0.3 },
+      { datetime: '2026-12-02', distance: 1000 },
+    ],
+  });
+  expect((await summary('YEARLY')).data.chartData).toMatchObject([
+    { datetime: '2026-12-01', distance: 3000, durationSec: 900 },
+  ]);
+});
+
 it.each([
   [false, 'local', '1'], [true, 'production', '1'], [true, 'development', '1'], [true, 'local', undefined],
 ])('does not enable QA outside the explicit local development opt-in: %s %s %s', (dev, env, flag) => {
@@ -137,4 +184,19 @@ it('serves item filters and cursors and tracks local catalog progress after purc
   });
   const empty = (await request('/item-catalog/items', 'get', undefined, { ...filters, tier: 'EPIC' })).data;
   expect(empty).toEqual({ content: [], cursor: null, hasNext: false });
+});
+
+it('sets the QA health reward cutoff only on first activation', async () => {
+  const toggle = (healthImportEnabled: boolean) =>
+    request('/users/configuration', 'patch', { healthImportEnabled });
+  expect((await request('/users/configuration')).data.healthImportRewardCutoffTimestamp).toBeNull();
+  const started = (await toggle(true)).data.healthImportRewardCutoffTimestamp;
+  expect(started).toEqual(expect.any(Number));
+  await toggle(false);
+  const now = jest.spyOn(Date, 'now').mockReturnValue((started + 60) * 1000);
+  try {
+    expect((await toggle(true)).data.healthImportRewardCutoffTimestamp).toBe(started);
+  } finally {
+    now.mockRestore();
+  }
 });

@@ -62,11 +62,13 @@
         <data android:scheme="${RUNTAEHO_URL_SCHEME}"/>
         <data android:scheme="${RUNTAEHO_DEV_CLIENT_SCHEME}"/>
       </intent-filter>
+    </activity>
+    <activity android:name=".health.HealthPrivacyActivity" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar">
       <intent-filter>
         <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE"/>
       </intent-filter>
     </activity>
-    <activity-alias android:name=".HealthConnectRationaleActivity" android:exported="true" android:targetActivity=".MainActivity" android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+    <activity-alias android:name=".HealthConnectRationaleActivity" android:exported="true" android:targetActivity=".health.HealthPrivacyActivity" android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
       <intent-filter>
         <action android:name="android.intent.action.VIEW_PERMISSION_USAGE"/>
         <category android:name="android.intent.category.HEALTH_PERMISSIONS"/>

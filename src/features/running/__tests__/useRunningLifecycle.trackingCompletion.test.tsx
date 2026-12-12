@@ -23,7 +23,7 @@ jest.mock('~/features/running/queries/runningQueries', () => ({
   useUpdateRunningRecord: () => ({ mutateAsync: jest.fn() }),
 }));
 jest.mock('~/services/PermissionManager', () => ({
-  permissionManager: { checkRequiredPermissions: async () => ({ canStartRunning: true }) },
+  permissionManager: { requestForRunning: async () => ({ canStartRunning: true }) },
 }));
 jest.mock('~/features/league/api/leagueApi', () => ({
   leagueService: { getCurrentLeague: async () => null },

@@ -19,6 +19,9 @@ interface AuthProviderProps {
   children: ReactNode;
 }
 
+type AuthRoute = 'loading' | 'login' | 'terms' | 'app';
+export const AuthRouteContext = React.createContext<AuthRoute>('loading');
+
 /**
  * 인증 상태를 관리하고 로그인 상태에 따라 네비게이션을 제어하는 Provider
  *
@@ -28,12 +31,13 @@ interface AuthProviderProps {
  * - Zustand persist 자동 복원
  */
 export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
-  const isLoggedIn = useAuthStore((state) => state.isLoggedIn);
   const sessionGeneration = useAuthStore((state) => state.sessionGeneration);
-  const requiresTermsAgreement = useAuthStore(
-    (state) =>
-      state.isLoggedIn && !!state.accessToken && !isAgreedOnTermsFromToken(state.accessToken),
-  );
+  const sessionRoute = useAuthStore((state) => {
+    if (!state.isLoggedIn || state.tokensRevoked || !state.accessToken) return 'login';
+    return isAgreedOnTermsFromToken(state.accessToken) ? 'app' : 'terms';
+  });
+  const isLoggedIn = sessionRoute !== 'login';
+  const requiresTermsAgreement = sessionRoute === 'terms';
   const { verifyAndRefreshToken, refreshUserData, user } = useAuth();
   const userId = user?.id;
   const { syncOfflineData } = useOfflineSync();
@@ -51,6 +55,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   // OTA 자동 업데이트 완료 여부 확인
   const isAutoUpdateCompleted = useUpdateStore((state) => state.isAutoUpdateCompleted);
+  // Keep the root stack's available screens and the initial navigation decision in sync.
+  const route: AuthRoute = !isNavigationReady
+    ? 'loading'
+    : isAutoUpdateCompleted && didRestorePersistedState
+      ? sessionRoute
+      : 'login';
 
   useEffect(
     () => () => {
@@ -213,15 +223,13 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
     // 로그인 상태에 따라 네비게이션 제어
     try {
-      if (isLoggedIn && didRestorePersistedState) {
-        if (requiresTermsAgreement) {
-          useAppStore.getState().setAuthenticatedNavigationSession(null);
-          // 약관 미동의 → 약관 동의 화면으로
-          console.log('📄 [AuthProvider] 약관 미동의 → 약관 동의 화면으로 이동');
-          router.replace('/auth/terms-agreement');
-          return;
-        }
-
+      if (route === 'terms') {
+        useAppStore.getState().setAuthenticatedNavigationSession(null);
+        console.log('📄 [AuthProvider] 약관 미동의 → 약관 동의 화면으로 이동');
+        router.replace('/auth/terms-agreement');
+        return;
+      }
+      if (route === 'app') {
         // 러닝 탭으로 이동 (리그 결과 확인은 RunningScreen에서 처리)
         console.log('✅ [AuthProvider] 로그인 상태 - 러닝 탭으로 이동');
         router.replace('/(tabs)/running');
@@ -230,9 +238,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         useAppStore.getState().setViewState(ViewState.Loaded);
         useAppStore.getState().setAuthenticatedNavigationSession(getSessionSnapshot());
         console.log('✅ [AuthProvider] 네비게이션 성공: /(tabs)/running - Loaded 상태로 전환');
-
-        // ⚠️ 권한 요청은 RunningScreen에서 캐릭터 로딩 완료 후 실행
-        // (권한 팝업이 앱을 inactive 상태로 만들어 캐릭터 초기화 실패 방지)
       } else {
         useAppStore.getState().setAuthenticatedNavigationSession(null);
         console.log('❌ [AuthProvider] 로그아웃 상태 - 로그인 화면으로 이동');
@@ -258,8 +263,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     userId,
     isNavigationReady,
     isAutoUpdateCompleted,
-    didRestorePersistedState,
+    route,
   ]);
 
-  return <>{children}</>;
+  return <AuthRouteContext.Provider value={route}>{children}</AuthRouteContext.Provider>;
 };

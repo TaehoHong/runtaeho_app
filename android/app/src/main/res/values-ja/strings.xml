@@ -1,0 +1,5 @@
+<resources>
+  <string name="health_privacy_title">Health Connect のプライバシー</string>
+  <string name="health_privacy_usage">RunTaeho はランニングの記録、距離、運動時間、心拍数、歩数、消費カロリーと許可されたルートを読み取ります。取り込みをオンにすると、履歴と統計に表示するためにアカウントに紐づけてサーバーに保存します。アクセス権は Health Connect で変更できます。連携しなくてもランニングを記録できます。</string>
+  <string name="health_privacy_full">プライバシーポリシー全文</string>
+</resources>

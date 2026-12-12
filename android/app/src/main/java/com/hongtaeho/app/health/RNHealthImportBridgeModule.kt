@@ -84,7 +84,7 @@ class RNHealthImportBridgeModule(
                 )
             } catch (error: Exception) {
                 logHealthImport("getGrantedPermissions failed", errorLog(error))
-                promise.resolve("denied")
+                promise.reject("health_permission_lookup_failed", "Unable to read Health Connect permissions.", error)
             }
         }
     }

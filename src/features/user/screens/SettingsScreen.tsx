@@ -86,8 +86,6 @@ export const SettingsScreen: React.FC = () => {
 
       console.log('[SettingsView] 로그아웃 완료');
       setShowLogoutAlert(false);
-
-      router.replace('/auth/login');
     } catch (error) {
       console.error('[SettingsView] 로그아웃 실패:', error);
       setShowLogoutAlert(false);

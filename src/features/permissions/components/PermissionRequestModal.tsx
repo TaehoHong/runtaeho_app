@@ -1,18 +1,17 @@
-import { t, useAppLanguage } from '~/i18n';
-/**
- * Permission Request Modal (v3.0)
- *
- * 러닝 시작 시 권한이 없을 경우 표시되는 모달 (화면 하단 절반)
- * - 위치 권한 (앱 사용 중)
- * - 동작/피트니스 권한
- * - 버튼 클릭 시 iOS 설정 화면으로 이동
- */
-
-import React, { useEffect, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Modal } from 'react-native';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { AppState, View, ScrollView, StyleSheet, TouchableOpacity, Modal } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { permissionManager } from '~/services/PermissionManager';
+import { getSessionSnapshot, isSessionCurrent } from '~/features/auth/stores/authStore';
+import { useAppTranslation } from '~/i18n';
+import {
+  permissionManager,
+  motionPermissionLabel,
+  type PermissionCheckResult,
+} from '~/services/PermissionManager';
+import { useScreenLifetime } from '~/shared/hooks/useScreenLifetime';
 import { PRIMARY, GREY } from '~/shared/styles';
+import { Text } from '~/shared/components/typography';
 import { Icon } from '~/shared/components/ui';
 
 interface PermissionRequestModalProps {
@@ -20,46 +19,65 @@ interface PermissionRequestModalProps {
   onClose: () => void;
 }
 
-export const PermissionRequestModal: React.FC<PermissionRequestModalProps> = ({
-  visible,
-  onClose,
-}) => {
-  useAppLanguage();
-  const [missingPermissions, setMissingPermissions] = useState<string>('');
+export function PermissionRequestModal({ visible, onClose }: PermissionRequestModalProps) {
+  const t = useAppTranslation();
   const insets = useSafeAreaInsets();
+  const captureLifetime = useScreenLifetime();
+  const [status, setStatus] = useState<PermissionCheckResult | 'error' | null>(null);
+  const revision = useRef(0);
+  const requesting = useRef(false);
 
-  /**
-   * 모달이 열릴 때마다 현재 권한 상태 확인
-   */
-  useEffect(() => {
-    if (visible) {
-      checkMissingPermissions();
-    }
-  }, [visible]);
+  const refresh = useCallback(
+    async (request = false) => {
+      if (requesting.current) return;
+      const isFocused = captureLifetime();
+      const session = getSessionSnapshot();
+      const current = ++revision.current;
+      const isCurrent = () =>
+        current === revision.current && isFocused() && isSessionCurrent(session);
+      requesting.current = request;
+      try {
+        const result = request
+          ? await permissionManager.requestForRunning(isCurrent)
+          : await permissionManager.checkRequiredPermissions();
+        if (!isCurrent()) return;
+        if (result.canStartRunning) onClose();
+        else setStatus(result);
+      } catch {
+        if (isCurrent()) setStatus('error');
+      } finally {
+        if (current === revision.current) requesting.current = false;
+      }
+    },
+    [captureLifetime, onClose],
+  );
 
-  /**
-   * 거부된 권한 확인 및 메시지 생성
-   */
-  const checkMissingPermissions = async () => {
-    try {
-      const permissionCheck = await permissionManager.checkRequiredPermissions();
-      const message = permissionManager.getMissingPermissionsMessage(permissionCheck);
-      setMissingPermissions(message);
-    } catch (error) {
-      console.error('[PermissionRequestModal] Failed to check permissions:', error);
-      setMissingPermissions(t('권한 확인 중 오류가 발생했습니다.'));
-    }
-  };
+  useFocusEffect(
+    useCallback(() => {
+      if (!visible) return;
+      void refresh();
+      const listener = AppState.addEventListener('change', (state) => {
+        if (state === 'active') void refresh();
+      });
+      return () => {
+        listener.remove();
+        revision.current++;
+        requesting.current = false;
+      };
+    }, [visible, refresh]),
+  );
 
-  /**
-   * 설정 화면으로 이동
-   */
-  const handleOpenSettings = async () => {
-    console.log('[PermissionRequestModal] Opening app settings...');
-    await permissionManager.openAppSettings();
-    // 설정에서 돌아올 때 권한 상태 재확인
-    checkMissingPermissions();
-  };
+  if (!visible || !status) return null;
+  const permissions = status === 'error' ? null : status;
+  const action = !permissions
+    ? t('다시 시도')
+    : permissions.canRequest
+      ? t('권한 요청')
+      : t('설정으로 이동');
+  function handlePress() {
+    if (permissions && !permissions.canRequest) void permissionManager.openAppSettings();
+    else void refresh(!!permissions);
+  }
 
   return (
     <Modal visible={visible} transparent={true} animationType="slide" onRequestClose={onClose}>
@@ -84,60 +102,66 @@ export const PermissionRequestModal: React.FC<PermissionRequestModalProps> = ({
                 {'\n'}
                 {t('권한이 필요해요')}
               </Text>
-              <Text style={styles.subtitle}>{t('설정에서 다음 권한을 허용해주세요')}</Text>
-              {missingPermissions ? (
-                <Text style={styles.missingPermissions}>{missingPermissions}</Text>
-              ) : null}
+              {!permissions && (
+                <Text style={styles.subtitle}>{t('권한 확인 중 오류가 발생했습니다.')}</Text>
+              )}
             </View>
 
             {/* 권한 목록 */}
             <View style={styles.permissionList}>
-              {/* 위치 권한 */}
-              <View style={styles.permissionItem}>
-                <View style={styles.iconContainer}>
-                  <Icon name="point" size={28} tintColor={PRIMARY[600]} />
+              {permissions && !permissions.location && (
+                <View style={styles.permissionItem}>
+                  <View style={styles.iconContainer}>
+                    <Icon name="point" size={28} tintColor={PRIMARY[600]} />
+                  </View>
+                  <View style={styles.permissionContent}>
+                    <Text style={styles.permissionTitle} lineBreakStrategyIOS="hangul-word">
+                      {permissions.needsPreciseLocation ? t('정확한 위치') : t('위치 권한')}
+                    </Text>
+                    <Text style={styles.permissionDescription} lineBreakStrategyIOS="hangul-word">
+                      {permissions.needsPreciseLocation
+                        ? t('거리와 경로를 기록하려면 설정에서 정확한 위치를 켜주세요.')
+                        : t('러닝 경로 추적 및 거리 측정에 사용됩니다.')}
+                    </Text>
+                  </View>
                 </View>
-                <View style={styles.permissionContent}>
-                  <Text style={styles.permissionTitle} lineBreakStrategyIOS="hangul-word">
-                    {t('위치 권한')}
-                  </Text>
-                  <Text style={styles.permissionDescription} lineBreakStrategyIOS="hangul-word">
-                    {t('러닝 경로 추적 및 거리 측정에 사용됩니다.')}
-                  </Text>
+              )}
+              {permissions && !permissions.motion && (
+                <View style={styles.permissionItem}>
+                  <View style={styles.iconContainer}>
+                    <Icon name="shoe" size={28} tintColor={PRIMARY[600]} />
+                  </View>
+                  <View style={styles.permissionContent}>
+                    <Text style={styles.permissionTitle} lineBreakStrategyIOS="hangul-word">
+                      {motionPermissionLabel()}
+                    </Text>
+                    <Text style={styles.permissionDescription} lineBreakStrategyIOS="hangul-word">
+                      {t('걸음 수 측정 및 활동량 분석에 사용됩니다.')}
+                    </Text>
+                  </View>
                 </View>
-              </View>
-
-              {/* 동작 및 피트니스 권한 */}
-              <View style={styles.permissionItem}>
-                <View style={styles.iconContainer}>
-                  <Icon name="shoe" size={28} tintColor={PRIMARY[600]} />
-                </View>
-                <View style={styles.permissionContent}>
-                  <Text style={styles.permissionTitle} lineBreakStrategyIOS="hangul-word">
-                    {t('동작 및 피트니스')}
-                  </Text>
-                  <Text style={styles.permissionDescription} lineBreakStrategyIOS="hangul-word">
-                    {t('걸음 수 측정 및 활동량 분석에 사용됩니다.')}
-                  </Text>
-                </View>
-              </View>
+              )}
             </View>
           </ScrollView>
 
-          {/* 설정으로 이동 버튼 */}
-          <TouchableOpacity style={styles.button} onPress={handleOpenSettings} activeOpacity={0.8}>
-            <Text style={styles.buttonText}>{t('설정으로 이동')}</Text>
+          <TouchableOpacity
+            style={styles.button}
+            accessibilityRole="button"
+            onPress={handlePress}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.buttonText}>{action}</Text>
           </TouchableOpacity>
 
           {/* 나중에 하기 */}
-          <TouchableOpacity style={styles.skipButton} onPress={onClose}>
+          <TouchableOpacity style={styles.skipButton} accessibilityRole="button" onPress={onClose}>
             <Text style={styles.skipButtonText}>{t('나중에 하기')}</Text>
           </TouchableOpacity>
         </View>
       </View>
     </Modal>
   );
-};
+}
 
 const styles = StyleSheet.create({
   backdrop: {
@@ -177,14 +201,7 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 14,
     fontWeight: '400',
-    color: GREY[500],
-    lineHeight: 20,
-  },
-  missingPermissions: {
-    fontSize: 13,
-    fontWeight: '500',
     color: GREY[700],
-    marginTop: 12,
     lineHeight: 20,
   },
   permissionList: {
@@ -219,7 +236,7 @@ const styles = StyleSheet.create({
   permissionDescription: {
     fontSize: 13,
     fontWeight: '400',
-    color: GREY[500],
+    color: GREY[700],
     lineHeight: 18,
   },
   button: {
@@ -231,13 +248,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 12,
   },
-  buttonDisabled: {
-    opacity: 0.6,
-  },
   buttonText: {
     fontSize: 16,
     fontWeight: '600',
-    color: GREY.WHITE,
+    color: GREY[900],
   },
   skipButton: {
     minHeight: 44,
@@ -248,6 +262,6 @@ const styles = StyleSheet.create({
   skipButtonText: {
     fontSize: 15,
     fontWeight: '500',
-    color: GREY[500],
+    color: GREY[700],
   },
 });

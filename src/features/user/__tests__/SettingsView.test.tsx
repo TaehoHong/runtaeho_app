@@ -130,17 +130,16 @@ describe('SettingsView', () => {
     expect(alertSpy).not.toHaveBeenCalled();
   });
 
-  it('USER-SET-001 opens logout modal and performs logout flow', async () => {
+  it('USER-SET-001 logs out and leaves navigation to AuthProvider', async () => {
     renderWithProviders(<SettingsScreen />);
 
     fireEvent.press(screen.getByTestId('settings-logout-menu'));
-    fireEvent.press(screen.getByTestId('settings-logout-confirm'));
-
-    await waitFor(() => {
-      expect(mockLogout).toHaveBeenCalledTimes(1);
-      expect(mockLogout).toHaveBeenCalledWith();
-      expect(routerMock.replace).toHaveBeenCalledWith('/auth/login');
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('settings-logout-confirm'));
     });
+    expect(mockLogout).toHaveBeenCalledTimes(1);
+    expect(mockLogout).toHaveBeenCalledWith();
+    expect(routerMock.replace).not.toHaveBeenCalled();
   });
 
   it('navigates to customer service and permission settings menus', () => {
