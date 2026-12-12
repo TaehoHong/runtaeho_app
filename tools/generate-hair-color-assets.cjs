@@ -17,15 +17,11 @@ const GENERATED_TS_PATH = path.join(
   'hairColorImages.generated.ts'
 );
 
-const HAIR_COLORS = [
-  { id: 1, name: '검정', hex: '#1A1A1A' },
-  { id: 2, name: '갈색', hex: '#8B4513' },
-  { id: 3, name: '금발', hex: '#FFD700' },
-  { id: 4, name: '빨강', hex: '#DC143C' },
-  { id: 5, name: '파랑', hex: '#4169E1' },
-  { id: 6, name: '보라', hex: '#9370DB' },
-  { id: 7, name: '흰색', hex: '#FFFFFF' },
-];
+const palette = require('../src/features/avatar/models/hairPalette.json');
+const HAIR_COLORS = Object.entries(palette).map(([id, color]) => ({
+  id: Number(id),
+  hex: color.tint ?? color.hex,
+}));
 
 function parseHexToRgb(hex) {
   const normalized = hex.trim().replace('#', '');
@@ -59,15 +55,26 @@ function colorizePng(buffer, rgb) {
     out.data[i + 3] = png.data[i + 3];
   }
 
-  return PNG.sync.write(out);
+  return out;
 }
 
 function ensureDir(dirPath) {
   fs.mkdirSync(dirPath, { recursive: true });
 }
 
-function generateImages() {
+function generateImages(verifyOnly) {
   const sourceFiles = getSourceHairFiles();
+  const manifest = require('../src/features/character/generated/spum-runtime-manifest.generated.json');
+  const hair = manifest.prefabs[0].nodes.find(
+    (node) => node.spriteRenderer?.matching?.partType === 'Hair'
+  ).spriteRenderer;
+  const defaultHair = manifest.itemSprites.find((item) => item.guid === hair.sprite?.guid);
+  const defaultFile = defaultHair ? defaultHair.name + '.png' : null;
+  const defaultRgb = {
+    r: Math.round(hair.color.r * 255),
+    g: Math.round(hair.color.g * 255),
+    b: Math.round(hair.color.b * 255),
+  };
   if (sourceFiles.length === 0) {
     throw new Error(`No source hair png files found in ${HAIR_DIR}`);
   }
@@ -75,14 +82,23 @@ function generateImages() {
   for (const color of HAIR_COLORS) {
     const colorRgb = parseHexToRgb(color.hex);
     const outputDir = path.join(HAIR_DIR, String(color.id));
-    ensureDir(outputDir);
+    if (!verifyOnly) ensureDir(outputDir);
 
     for (const fileName of sourceFiles) {
       const inputPath = path.join(HAIR_DIR, fileName);
       const outputPath = path.join(outputDir, fileName);
       const sourceBuffer = fs.readFileSync(inputPath);
-      const tintedBuffer = colorizePng(sourceBuffer, colorRgb);
-      fs.writeFileSync(outputPath, tintedBuffer);
+      const tint = color.id === 1 && fileName === defaultFile ? defaultRgb : colorRgb;
+      const expected = colorizePng(sourceBuffer, tint);
+      if (verifyOnly) {
+        const current = PNG.sync.read(fs.readFileSync(outputPath));
+        if (current.width !== expected.width || current.height !== expected.height ||
+            !current.data.equals(expected.data)) {
+          throw new Error(`Stale hair card: ${outputPath}`);
+        }
+      } else {
+        fs.writeFileSync(outputPath, PNG.sync.write(expected));
+      }
     }
   }
 
@@ -90,7 +106,6 @@ function generateImages() {
 }
 
 function buildGeneratedTs(sourceFiles) {
-  ensureDir(path.dirname(GENERATED_TS_PATH));
 
   const fileKeys = sourceFiles.map((fileName) => fileName.replace(/\.png$/i, ''));
 
@@ -119,55 +134,22 @@ function buildGeneratedTs(sourceFiles) {
   lines.push("export type HairColorImageName = keyof typeof HAIR_COLOR_IMAGES[1];");
   lines.push('');
 
-  fs.writeFileSync(GENERATED_TS_PATH, `${lines.join('\n')}\n`);
-}
-
-function verify() {
-  const sourceFiles = getSourceHairFiles();
-  const expectedCount = sourceFiles.length * HAIR_COLORS.length;
-  let missingCount = 0;
-
-  for (const color of HAIR_COLORS) {
-    for (const fileName of sourceFiles) {
-      const outputPath = path.join(HAIR_DIR, String(color.id), fileName);
-      if (!fs.existsSync(outputPath)) {
-        missingCount += 1;
-        console.error(`[missing] ${path.relative(ROOT_DIR, outputPath)}`);
-      }
-    }
-  }
-
-  if (!fs.existsSync(GENERATED_TS_PATH)) {
-    missingCount += 1;
-    console.error(`[missing] ${path.relative(ROOT_DIR, GENERATED_TS_PATH)}`);
-  }
-
-  if (missingCount > 0) {
-    console.error(
-      `[verify] failed: source=${sourceFiles.length}, expectedGenerated=${expectedCount}, missing=${missingCount}`
-    );
-    process.exit(1);
-  }
-
-  console.log(
-    `[verify] ok: source=${sourceFiles.length}, generated=${expectedCount}, map=${path.relative(
-      ROOT_DIR,
-      GENERATED_TS_PATH
-    )}`
-  );
+  return `${lines.join('\n')}\n`;
 }
 
 function main() {
-  const isVerifyOnly = process.argv.includes('--verify');
-
-  if (isVerifyOnly) {
-    verify();
-    return;
+  const verifyOnly = process.argv.includes('--verify');
+  const sourceFiles = generateImages(verifyOnly);
+  const map = buildGeneratedTs(sourceFiles);
+  if (verifyOnly) {
+    if (fs.readFileSync(GENERATED_TS_PATH, 'utf8') !== map) {
+      throw new Error(`Stale hair card map: ${GENERATED_TS_PATH}`);
+    }
+  } else {
+    ensureDir(path.dirname(GENERATED_TS_PATH));
+    fs.writeFileSync(GENERATED_TS_PATH, map);
   }
-
-  const sourceFiles = generateImages();
-  buildGeneratedTs(sourceFiles);
-  verify();
+  console.log(`[hair] ok: source=${sourceFiles.length}, generated=${sourceFiles.length * HAIR_COLORS.length}`);
 }
 
 main();

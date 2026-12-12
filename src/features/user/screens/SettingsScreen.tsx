@@ -117,7 +117,9 @@ export const SettingsScreen: React.FC = () => {
 
       await userService.withdraw();
       if (!isSessionCurrent(session)) return;
-      const logoutOperation = logout();
+      const logoutOperation = logout(
+        session.userId === null ? 'manual' : { withdrawnUserId: session.userId },
+      );
       followupSession = getSessionSnapshot();
       await logoutOperation;
 

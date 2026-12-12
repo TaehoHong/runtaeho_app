@@ -1,5 +1,6 @@
 import { useWatchSync } from '~/features/watchSync/useWatchSync';
 import { router } from 'expo-router';
+import { AppState } from 'react-native';
 import React, { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from '../features/auth/hooks/useAuth';
 import {
@@ -136,9 +137,17 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     )
       return;
     // 재전송 완료는 화면 준비 조건이 아니다. 큐·세션 수명은 useOfflineSync가 소유한다.
-    void syncOfflineData().catch((error) => {
-      console.error('⚠️ [AuthProvider] 오프라인 데이터 동기화 실패:', error);
+    const replay = () => {
+      if (!isSessionCurrent(initializedSession)) return;
+      void syncOfflineData().catch(() => {
+        console.warn('[AuthProvider] 오프라인 데이터 동기화 실패');
+      });
+    };
+    replay();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') replay();
     });
+    return () => subscription.remove();
   }, [initializedSession, sessionGeneration, isLoggedIn, userId, syncOfflineData]);
 
   /**

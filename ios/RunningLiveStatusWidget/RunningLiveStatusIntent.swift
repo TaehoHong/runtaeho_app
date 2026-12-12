@@ -4,10 +4,11 @@ import Foundation
 let runningLiveStatusPendingCommandKey = "running_live_status_pending_command"
 let runningLiveStatusCommandNotification = Notification.Name("runningLiveStatusCommand")
 
-private func storeRunningLiveStatusCommand(_ action: String) {
+private func storeRunningLiveStatusCommand(_ action: String, recordId: Int) {
   let command: [String: Any] = [
     "id": UUID().uuidString,
     "action": action,
+    "recordId": recordId,
     "createdAtMs": Int(Date().timeIntervalSince1970 * 1000),
   ]
   UserDefaults.standard.set(command, forKey: runningLiveStatusPendingCommandKey)
@@ -19,8 +20,13 @@ struct PauseRunningIntent: LiveActivityIntent {
   static var title: LocalizedStringResource = "일시정지"
   static var openAppWhenRun: Bool = false
 
+  @Parameter(title: "운동 ID") var recordId: Int
+
+  init() {}
+  init(recordId: Int) { self.recordId = recordId }
+
   func perform() async throws -> some IntentResult {
-    storeRunningLiveStatusCommand("pause")
+    storeRunningLiveStatusCommand("pause", recordId: recordId)
     return .result()
   }
 }
@@ -30,8 +36,13 @@ struct ResumeRunningIntent: LiveActivityIntent {
   static var title: LocalizedStringResource = "재개"
   static var openAppWhenRun: Bool = false
 
+  @Parameter(title: "운동 ID") var recordId: Int
+
+  init() {}
+  init(recordId: Int) { self.recordId = recordId }
+
   func perform() async throws -> some IntentResult {
-    storeRunningLiveStatusCommand("resume")
+    storeRunningLiveStatusCommand("resume", recordId: recordId)
     return .result()
   }
 }
@@ -41,8 +52,13 @@ struct StopRunningIntent: LiveActivityIntent {
   static var title: LocalizedStringResource = "종료"
   static var openAppWhenRun: Bool = true
 
+  @Parameter(title: "운동 ID") var recordId: Int
+
+  init() {}
+  init(recordId: Int) { self.recordId = recordId }
+
   func perform() async throws -> some IntentResult {
-    storeRunningLiveStatusCommand("stop")
+    storeRunningLiveStatusCommand("stop", recordId: recordId)
     return .result()
   }
 }

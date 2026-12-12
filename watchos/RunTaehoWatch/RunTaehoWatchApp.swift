@@ -53,7 +53,7 @@ struct RunView: View {
             }
             Button { recorder.start() } label: {
               Label("시작", systemImage: "play.fill").font(.system(size: 16, weight: .bold)).frame(maxWidth: .infinity, minHeight: 44)
-            }.tint(WatchPalette.primary).disabled(recorder.owner == nil)
+            }.tint(WatchPalette.primary).disabled(!recorder.canStart)
             settingsLink
             if recorder.owner == nil { Text("휴대폰에서 로그인하여 연결하세요.").font(.caption) }
             if recorder.lastServerSaved || recorder.hasPendingRecords {

@@ -45,6 +45,12 @@ struct RunCheckpointTests {
     assert(!run.accepts(.init(latitude: .nan, longitude: 127, timestampMs: 1001000, speed: 1, altitude: 2, accuracy: 5), nowMs: 1100000))
     assert(!run.accepts(.init(latitude: 37, longitude: 127, timestampMs: 1200000, speed: 1, altitude: 2, accuracy: 5), nowMs: 1100000))
     assert(run.accepts(.init(latitude: 37, longitude: 127, timestampMs: 1001000, speed: 1, altitude: 2, accuracy: 5), nowMs: 1100000))
+    let resumedAt = Date(timeIntervalSince1970: 1005)
+    let pausedPoint = RunCheckpoint.Point(latitude: 37, longitude: 127, timestampMs: 1004999, speed: 1, altitude: 2, accuracy: 5)
+    var resumedPoint = pausedPoint
+    resumedPoint.timestampMs = 1005000
+    assert(!run.accepts(pausedPoint, nowMs: 1006000, liveStartedAt: resumedAt))
+    assert(run.accepts(resumedPoint, nowMs: 1006000, liveStartedAt: resumedAt))
     let wire = try JSONSerialization.jsonObject(with: run.completedData()) as! [String: Any]
     assert(Set(wire.keys) == Set(["schemaVersion", "sessionId", "ownerUserId", "source", "startTimestamp", "endTimestamp", "distance", "durationSec", "cadence", "heartRate", "calorie", "gpsPoints"]))
     let points = wire["gpsPoints"] as! [[String: Any]]
@@ -52,9 +58,35 @@ struct RunCheckpointTests {
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: directory) }
-    let file = directory.appendingPathComponent("checkpoint.json")
+    let file = directory.appendingPathComponent("active.json")
+    assert(RunCheckpoint.canStart(at: file))
+    assert(!RunCheckpoint.canStart(at: directory.appendingPathComponent("unavailable/active.json")))
+    let unreadable = Data("{\"legacy\":true}".utf8)
+    try unreadable.write(to: file)
+    assert(!RunCheckpoint.canStart(at: file))
+    do {
+      _ = try RunCheckpoint.restore(from: file)
+      assertionFailure("An unknown checkpoint must not become a new run")
+    } catch is DecodingError {}
+    assert(RunCheckpoint.canStart(at: file))
+    let archived = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+    assert(archived.count == 1 && archived[0].pathExtension == "unreadable")
     try JSONEncoder().encode(run).write(to: file, options: .atomic)
-    let restored = try JSONDecoder().decode(RunCheckpoint.self, from: Data(contentsOf: file))
+    let preserved = try Data(contentsOf: archived[0])
+    assert(preserved == unreadable)
+    let original = try Data(contentsOf: file)
+    try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file.path)
+    do {
+      _ = try RunCheckpoint.restore(from: file)
+      assertionFailure("A temporarily inaccessible checkpoint must not be archived")
+    } catch let error as CocoaError {
+      assert(error.code == .fileReadNoPermission)
+    }
+    assert(!RunCheckpoint.canStart(at: file))
+    try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+    let readable = try Data(contentsOf: file)
+    assert(readable == original)
+    let restored = try RunCheckpoint.restore(from: file)
     assert(restored.sessionId == run.sessionId && restored.ownerUserId == 7)
     assert(restored.elapsed(at: start.addingTimeInterval(10000)) == 15)
     assert(restored.activeSince == nil)

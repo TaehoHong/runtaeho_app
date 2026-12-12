@@ -24,6 +24,7 @@ export interface RunningLiveStatusSnapshot {
 
 export interface RunningLiveStatusCommand {
   id: string;
+  recordId?: number; // Older native commands have no target and are discarded.
   action: RunningLiveStatusCommandAction;
   createdAtMs: number;
 }
@@ -92,6 +93,7 @@ const normalizeCommand = (value: unknown): RunningLiveStatusCommand | null => {
 
   return {
     id: candidate.id,
+    ...(typeof candidate.recordId === 'number' ? { recordId: candidate.recordId } : {}),
     action,
     createdAtMs: typeof candidate.createdAtMs === 'number' ? candidate.createdAtMs : Date.now(),
   };

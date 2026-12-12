@@ -123,6 +123,26 @@ afterEach(() => {
   else delete apiClient.defaults.adapter;
 });
 
+it('maps avatarItems from the server and still accepts the previous items format', async () => {
+  gate = {
+    method: 'put',
+    url: API_ENDPOINTS.AVATAR.UPDATE_EQUIPPED_ITEMS(1),
+    response: deferred(),
+  };
+  const request = { avatarId: 1, itemIds: [2], hairColor: '#112233' };
+  const expected = { id: 1, userId: 1, isMain: true, hairColor: '#112233', items: [paidHair] };
+  gate.response.resolve({
+    id: 1,
+    userId: 1,
+    isMain: true,
+    hairColor: '#112233',
+    avatarItems: [paidHair],
+  });
+  await expect(avatarService.updateEquippedItems(request)).resolves.toEqual(expected);
+  gate = undefined;
+  await expect(avatarService.updateEquippedItems(request)).resolves.toEqual(expected);
+});
+
 it('keeps acknowledged ownership when a catalog request started before purchase resolves late', async () => {
   const { result, client } = setup(usePurchaseItems);
   const key = dressingKey();

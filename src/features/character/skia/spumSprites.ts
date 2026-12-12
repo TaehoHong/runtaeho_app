@@ -1,4 +1,5 @@
 /** 아틀라스 좌표를 캔버스에 투영하는 행렬과 색상을 계산한다. */
+import hairPalette from '../../avatar/models/hairPalette.json';
 import { evaluateSpumAnimationClip } from '../animation/spumAnimationEvaluator';
 import { composeNodeMatrices, multiplyMat, type Mat2x3 } from '../rendering/spumMatrices';
 import type { SpumFrameRenderLayer } from '../rendering/spumFrameDrawCommands';
@@ -81,10 +82,20 @@ const texelToLocalMat = (layer: SpumFrameRenderLayer): Mat2x3 | null => {
 const resolveColor = (
   layer: SpumFrameRenderLayer,
   rendererColor: SpumSpriteColor | undefined,
+  defaultHair: string | undefined,
 ): SpumSpriteColor | null => {
   // 착색 우선순위: 기능 틴트(hairColor/eyeColor — 캐릭터에서 렌더러 컬러를 바꾸는
   // 조작에 해당) > 프리팹 renderer color. 알파는 항상 renderer color를 따른다.
-  const featureRgb = layer.tintColor ? parseHexRgb(layer.tintColor) : null;
+  let tint = layer.tintColor?.trim();
+  if (
+    layer.avatarSprite?.part === 'Hair' &&
+    tint?.replace(/^#/, '') === hairPalette[1].hex.slice(1)
+  ) {
+    // 기본 헤어는 프리팹의 남색, 나머지는 카드와 동일한 검정 명암을 사용한다.
+    if (layer.avatarSprite.itemName === defaultHair) return rendererColor ?? null;
+    tint = hairPalette[1].tint;
+  }
+  const featureRgb = tint ? parseHexRgb(tint) : null;
   if (featureRgb) {
     return { ...featureRgb, a: rendererColor?.a ?? 1 };
   }
@@ -114,6 +125,9 @@ export const buildSpumSprites = (options: BuildSpumSpritesOptions): SpumSprite[]
 
   const pose = evaluateSpumAnimationClip(clip, state.normalizedTime);
   const matrixByPath = composeNodeMatrices(prefab, pose);
+  const hairGuid = prefab.nodes.find((node) => node.spriteRenderer?.matching?.partType === 'Hair')
+    ?.spriteRenderer?.sprite?.guid;
+  const defaultHair = manifest.itemSprites.find((item) => item.guid === hairGuid)?.name;
   const rendererColorByPath = new Map<string, SpumSpriteColor>(
     prefab.nodes
       .filter((node) => node.spriteRenderer?.color)
@@ -168,7 +182,7 @@ export const buildSpumSprites = (options: BuildSpumSpritesOptions): SpumSprite[]
         0,
         1,
       ],
-      color: resolveColor(layer, rendererColorByPath.get(layer.path)),
+      color: resolveColor(layer, rendererColorByPath.get(layer.path), defaultHair),
     });
   }
 

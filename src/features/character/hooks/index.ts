@@ -1,8 +1,8 @@
-export { useCharacterBootstrap } from './useCharacterBootstrap';
+export { useCharacterRuntimeBootstrap } from './useCharacterRuntimeBootstrap';
 export type {
   CharacterBootstrapPhase,
   CharacterReadyEvent,
   InitialCharacterPayload,
-  UseCharacterBootstrapOptions,
-  UseCharacterBootstrapResult,
-} from './useCharacterBootstrap';
+  UseCharacterRuntimeBootstrapOptions,
+  UseCharacterRuntimeBootstrapResult,
+} from './useCharacterRuntimeBootstrap';

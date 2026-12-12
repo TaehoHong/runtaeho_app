@@ -17,7 +17,7 @@ export interface CharacterReadyEvent {
 
 export type InitialCharacterPayload = { items: Item[]; hairColor?: string } | null;
 
-export interface UseCharacterBootstrapOptions {
+export interface UseCharacterRuntimeBootstrapOptions {
   waitForAvatar?: boolean;
   onReady?: () => void;
   timeout?: number;
@@ -26,7 +26,7 @@ export interface UseCharacterBootstrapOptions {
   getInitialAvatarPayload?: () => InitialCharacterPayload;
 }
 
-export interface UseCharacterBootstrapResult {
+export interface UseCharacterRuntimeBootstrapResult {
   bootstrapPhase: CharacterBootstrapPhase;
   isInitialAvatarSynced: boolean;
   isReady: boolean;
@@ -58,9 +58,9 @@ const computeAvatarPayloadHash = (payload: InitialCharacterPayload): string | nu
   });
 };
 
-export const useCharacterBootstrap = (
-  options: UseCharacterBootstrapOptions = {},
-): UseCharacterBootstrapResult => {
+export const useCharacterRuntimeBootstrap = (
+  options: UseCharacterRuntimeBootstrapOptions = {},
+): UseCharacterRuntimeBootstrapResult => {
   const {
     getInitialAvatarPayload = () => null,
     waitForAvatar = true,
@@ -150,7 +150,7 @@ export const useCharacterBootstrap = (
             return;
           }
 
-          console.error('[useCharacterBootstrap] waitForReady failed:', error);
+          console.error('[useCharacterRuntimeBootstrap] waitForReady failed:', error);
           setCanSendMessage(false);
           setIsReady(false);
           setIsAvatarApplied(false);
@@ -306,7 +306,7 @@ export const useCharacterBootstrap = (
           return;
         }
 
-        console.error('[useCharacterBootstrap] initial avatar sync failed:', error);
+        console.error('[useCharacterRuntimeBootstrap] initial avatar sync failed:', error);
         setIsInitialAvatarSynced(false);
         setBootstrapPhase('error');
         scheduleRetry(requestId);

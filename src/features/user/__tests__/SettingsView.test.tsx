@@ -25,7 +25,7 @@ jest.mock('~/features/auth/stores/authStore', () => ({
 
 jest.mock('~/features/auth/hooks/useAuth', () => ({
   useAuth: () => ({
-    logout: () => mockLogout(),
+    logout: mockLogout,
   }),
 }));
 
@@ -138,6 +138,7 @@ describe('SettingsView', () => {
 
     await waitFor(() => {
       expect(mockLogout).toHaveBeenCalledTimes(1);
+      expect(mockLogout).toHaveBeenCalledWith();
       expect(routerMock.replace).toHaveBeenCalledWith('/auth/login');
     });
   });
@@ -196,6 +197,7 @@ describe('SettingsView', () => {
     await waitFor(() => {
       expect(mockWithdraw).toHaveBeenCalledTimes(1);
       expect(mockLogout).toHaveBeenCalledTimes(1);
+      expect(mockLogout).toHaveBeenCalledWith({ withdrawnUserId: 7 });
     });
   });
 

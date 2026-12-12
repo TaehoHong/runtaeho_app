@@ -1,6 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { QueryClient } from '@tanstack/react-query';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
+import {
+  removeWithdrawnUserRuns,
+  RUNNING_QUEUE_KEYS,
+} from '~/features/running/services/runningQueueStorage';
 import { useAppStore } from '~/stores/app/appStore';
 import { useAuthStore } from '~/features/auth/stores/authStore';
 import { useUserStore } from '~/stores/user/userStore';
@@ -14,7 +18,8 @@ import { detachPushRegistration } from '~/features/notifications/services/pushRe
 
 let logoutBarrier: Promise<void> | null = null;
 let cleanupFailed = false;
-let clearAllRequested = false;
+type ResetReason = 'manual' | 'auth-expired' | { withdrawnUserId: number };
+let cleanupReason: ResetReason = 'auth-expired';
 let retryCleanup: (() => Promise<void>) | null = null;
 
 /** Login must not race old Google sign-out or storage cleanup. */
@@ -25,15 +30,15 @@ export const waitForLogout = async (): Promise<void> => {
 
 export const resetAllAppData = (
   queryClient: QueryClient,
-  reason: 'manual' | 'auth-expired' = 'manual',
+  reason: ResetReason = 'manual',
 ): Promise<void> => {
   if (logoutBarrier && !cleanupFailed) {
-    if (reason === 'manual') clearAllRequested = true;
+    if (reason !== 'auth-expired' && typeof cleanupReason === 'string') cleanupReason = reason;
     return logoutBarrier;
   }
   cleanupFailed = false;
-  clearAllRequested = reason === 'manual';
-  retryCleanup = () => resetAllAppData(queryClient, clearAllRequested ? 'manual' : 'auth-expired');
+  cleanupReason = reason;
+  retryCleanup = () => resetAllAppData(queryClient, cleanupReason);
   // Revoke old asynchronous work before any external operation can yield.
   const pushCleanup = detachPushRegistration();
   useAuthStore.getState().logout();
@@ -56,11 +61,17 @@ export const resetAllAppData = (
         } catch {
           console.warn('[AppReset] Google sign-out failed');
         }
-        if (clearAllRequested) await AsyncStorage.clear();
-        else {
+        if (cleanupReason === 'auth-expired') {
           await AsyncStorage.multiRemove(['auth-storage', 'user-storage', 'backgroundEnterTime']);
-          // A manual logout can join an automatic cleanup while it is awaiting storage.
-          if (clearAllRequested) await AsyncStorage.clear();
+        }
+        // 만료 처리 중 수동 로그아웃이 합류할 수 있으므로 await 이후에도 확인한다.
+        if (cleanupReason !== 'auth-expired') {
+          const keys = await AsyncStorage.getAllKeys();
+          const disposable = keys.filter((key) => !RUNNING_QUEUE_KEYS.includes(key));
+          if (disposable.length) await AsyncStorage.multiRemove(disposable);
+          if (typeof cleanupReason === 'object') {
+            await removeWithdrawnUserRuns(cleanupReason.withdrawnUserId);
+          }
         }
       })(),
     ]);

@@ -61,7 +61,6 @@ export const useRunningLifecycle = ({
   distance,
   elapsedTime,
   stats,
-  currentSegmentItems,
 }: UseRunningLifecycleProps): UseRunningLifecycleReturn => {
   // App store
   const runningState = useAppStore((state) => state.runningState);
@@ -146,12 +145,6 @@ export const useRunningLifecycle = ({
         await pedometerService.startTracking((data) => {
           if (generation !== generationRef.current || !isSessionCurrent(session)) return;
           setPedometerData(data);
-          console.log(
-            '[useRunningLifecycle] Pedometer - Steps:',
-            data.steps,
-            'Cadence:',
-            data.cadence,
-          );
         });
         checkCurrent();
         console.log('[useRunningLifecycle] Pedometer started');
@@ -256,7 +249,6 @@ export const useRunningLifecycle = ({
       const pauseDuration = (now - pauseStartedAt) / 1000;
       setPausedDuration((prev) => prev + pauseDuration);
       pauseStartTimeRef.current = null;
-      console.log(`[useRunningLifecycle] Paused for ${pauseDuration}s before resume`);
     }
 
     resumeGpsTracking();
@@ -301,21 +293,7 @@ export const useRunningLifecycle = ({
 
           // 2. 종료 시점에 중지한 Pedometer의 최종 값 조회
           const finalSteps = pedometerService.getCurrentSteps();
-          const cadenceSnapshot = pedometerService.getCadenceSnapshot();
           const finalCadence = pedometerService.getFinalCadence();
-          console.log(
-            `[useRunningLifecycle] Pedometer stopped - Steps: ${finalSteps}, Cadence: ${finalCadence}, Measured: ${cadenceSnapshot.isMeasured}`,
-          );
-
-          console.log(`[useRunningLifecycle] Final stats:`, {
-            distance: finalDistance,
-            duration: elapsedTime,
-            segments: currentSegmentItems.length,
-            heartRate: stats.bpm,
-            cadence: stats.cadence,
-            calories: stats.calories ? Math.round(stats.calories) : undefined,
-          });
-
           // 3. 최종 기록 업데이트
           finalRecord = updateRunningRecord(record, {
             distance: Math.round(finalDistance),
@@ -375,10 +353,10 @@ export const useRunningLifecycle = ({
                 saved = await endRunningMutation(finalRecord, session);
               } catch (apiError) {
                 checkCurrent();
-                if (getRunningRejectionCode(apiError)) {
+                const rejectionCode = getRunningRejectionCode(apiError);
+                if (rejectionCode) {
                   setLeagueBeforeRunningEnd(null);
-                  await offlineStorageService.discardPendingSegments(record.id, session);
-                  await offlineStorageService.removePendingUpload(uploadId, session);
+                  await offlineStorageService.rejectPendingUpload(uploadId, rejectionCode, session);
                   throw apiError;
                 }
                 console.warn(
@@ -454,8 +432,6 @@ export const useRunningLifecycle = ({
     [
       currentRecord,
       stats,
-      elapsedTime,
-      currentSegmentItems,
       finalizeCurrentSegment,
       stopGpsTracking,
       pauseGpsTracking,

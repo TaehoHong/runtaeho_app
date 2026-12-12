@@ -20,6 +20,30 @@ const makeRuntime = async (): Promise<JsCharacterRuntime> => {
 };
 
 describe('buildSpumSprites', () => {
+  it('일반 검정 헤어는 카드와 같은 명암을 사용한다', async () => {
+    const runtime = await makeRuntime();
+    const result = await runtime.syncAvatar(
+      [
+        {
+          id: 1,
+          name: 'New_Hair_01',
+          itemType: { id: 1, name: 'Hair' },
+          point: 0,
+          unityFilePath: 'Assets/05.Resource/Hair/',
+          filePath: 'New_Hair_01',
+        },
+      ],
+      '#000000',
+    );
+    expect(result).toBe('applied');
+    const hair = buildSpumSprites({
+      runtime,
+      manifest: SPUM_RUNTIME_MANIFEST,
+      canvasSize: CANVAS,
+    }).find((sprite) => sprite.path.endsWith('/7_Hair'));
+    expect(hair?.color).toMatchObject({ r: 26 / 255, g: 26 / 255, b: 26 / 255 });
+  });
+
   it('기본 아바타는 그림자+바디+눈 스프라이트를 산출한다 (§2.5 완전체)', async () => {
     const runtime = await makeRuntime();
     const sprites = buildSpumSprites({
@@ -92,7 +116,7 @@ it('keeps both pant legs aligned with the feet across all share poses', async ()
   const pants = SPUM_RUNTIME_MANIFEST.itemSprites.filter((item) => item.category === 'Pant');
   expect(pants).toHaveLength(12);
   for (const { name } of pants) {
-    await runtime.syncAvatar(
+    const result = await runtime.syncAvatar(
       [
         {
           id: 3,
@@ -105,6 +129,12 @@ it('keeps both pant legs aligned with the feet across all share poses', async ()
       ],
       undefined,
     );
+    expect(result).toBe('applied');
+    const parts = runtime.getCurrentFrame()!.renderList;
+    for (const side of ['L', 'R']) {
+      const leg = parts.find((part) => part.path.endsWith(side + '_Cloth'));
+      expect(leg?.avatarSprite?.itemName).toBe(name);
+    }
     for (const motion of SPUM_RUNTIME_MANIFEST.requiredMotions) {
       await runtime.setCharacterMotion(motion);
       await runtime.setAnimationNormalizedTime(0.68);

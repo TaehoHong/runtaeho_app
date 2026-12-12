@@ -29,7 +29,10 @@ it('does not replay a different account record', async () => {
   const upload = jest.fn();
   await offlineStorageService.retryAllPendingUploads(upload);
   expect(upload).not.toHaveBeenCalled();
+  expect(await offlineStorageService.getPendingCount()).toBe(0);
+  mockSession = { userId: 1, generation: 3 };
   expect(await offlineStorageService.getPendingCount()).toBe(1);
+  expect(await offlineStorageService.getPendingUploads()).toMatchObject([{ ownerUserId: 1, runningRecordId: 10 }]);
 });
 
 it('verifies and persists legacy ownership before sending an unfinished record', async () => {
@@ -80,7 +83,10 @@ it('stops replay without deleting data when the session changes during upload', 
   await offlineStorageService.addPendingUpload(10, createRunningRecord(10));
   const upload = jest.fn(async () => { mockSession = { userId: 2, generation: 2 }; });
   await expect(offlineStorageService.retryAllPendingUploads(upload)).rejects.toThrow('Session superseded');
+  expect(await offlineStorageService.getPendingCount()).toBe(0);
+  mockSession = { userId: 1, generation: 3 };
   expect(await offlineStorageService.getPendingCount()).toBe(1);
+  expect(await offlineStorageService.getPendingUploads()).toMatchObject([{ ownerUserId: 1, runningRecordId: 10 }]);
 });
 
 it('quarantines a permanent rejection once and removes only the rejected owner segments', async () => {
@@ -180,4 +186,49 @@ it('replays a saved snapshot in a new login generation while the old session ope
     releaseOperation();
     await operation;
   }
+});
+
+it('sends a record once after repeated transient failures, only for the initiating account', async () => {
+  await offlineStorageService.addPendingUpload(41, createRunningRecord(41));
+  const offline = jest.fn().mockRejectedValue(new Error('offline'));
+  for (let i = 0; i < 3; i++) await offlineStorageService.retryAllPendingUploads(offline);
+  const upload = jest.fn();
+  mockSession = { userId: 2, generation: 2 };
+  await offlineStorageService.retryAllPendingUploads(upload);
+  expect(upload).not.toHaveBeenCalled();
+  mockSession = { userId: 1, generation: 3 };
+  await offlineStorageService.retryAllPendingUploads(upload);
+  await offlineStorageService.retryAllPendingUploads(upload);
+  expect(upload).toHaveBeenCalledTimes(1);
+  expect(await offlineStorageService.getFailedCount()).toBe(0);
+});
+
+it('recovers only the signed-in owner’s legacy transient failures and leaves permanent rejections alone', async () => {
+  const entry = { id: 'old', ownerUserId: 1, runningRecordId: 41, data: createRunningRecord(41), retryCount: 3 };
+  await AsyncStorage.setItem('@failed_running_uploads', JSON.stringify([
+    { ...entry, ownerUserId: 2 }, entry,
+    { ...entry, id: 'invalid', runningRecordId: 42, lastError: 'RUNNING_INVALID_GPS' },
+  ]));
+  const upload = jest.fn();
+  await offlineStorageService.retryAllPendingUploads(upload);
+  expect(upload).toHaveBeenCalledTimes(1);
+  expect(await offlineStorageService.getFailedUploads()).toMatchObject([{ ownerUserId: 2 }, { id: 'invalid' }]);
+});
+
+it('does not replace the pending queue if a read fails while moving an old failed record', async () => {
+  await offlineStorageService.addPendingUpload(41, createRunningRecord(41));
+  const entry = { id: 'old', ownerUserId: 1, runningRecordId: 42, data: createRunningRecord(42), retryCount: 3 };
+  await AsyncStorage.setItem('@failed_running_uploads', JSON.stringify([entry]));
+  const read = jest.mocked(AsyncStorage.getItem).getMockImplementation()!;
+  jest.mocked(AsyncStorage.getItem).mockImplementation((key) => {
+    if (key === '@pending_running_uploads') return Promise.reject(new Error('read failed'));
+    return read(key);
+  });
+  try {
+    await expect(offlineStorageService.retryFailedUpload('old')).rejects.toThrow('read failed');
+  } finally {
+    jest.mocked(AsyncStorage.getItem).mockImplementation(read);
+  }
+  expect(await offlineStorageService.getPendingUploads()).toMatchObject([{ runningRecordId: 41 }]);
+  expect(await offlineStorageService.getFailedUploads()).toMatchObject([{ runningRecordId: 42 }]);
 });

@@ -120,10 +120,10 @@ export function useAvatarViewModel(): AvatarViewModel {
   // Local State
   // ===================================
   const [selectedCategoryIndex, setSelectedCategoryIndex] = useState(0);
-  const [pendingEquippedItems, setPendingEquippedItems] = useState<EquippedItemsMap>(() =>
-    normalizeEquippedMap(globalEquippedItems),
-  );
-  const [pendingHairColor, setPendingHairColor] = useState<string>(() => globalHairColor);
+  const [draftItems, setDraftItems] = useState<EquippedItemsMap>();
+  const [draftHairColor, setDraftHairColor] = useState<string>();
+  const pendingEquippedItems = draftItems ?? globalEquippedMap;
+  const pendingHairColor = draftHairColor ?? globalHairColor;
   const [showPurchaseModal, setShowPurchaseModal] = useState(false);
   const [showInsufficientPointsAlert, setShowInsufficientPointsAlert] = useState(false);
 
@@ -183,12 +183,12 @@ export function useAvatarViewModel(): AvatarViewModel {
       if (hasCommitInProgress() || items.some((item) => item.acquisitionEnded && !isOwned(item)))
         return;
       setActionError(null);
-      setPendingEquippedItems((prev) => ({
-        ...prev,
+      setDraftItems((prev) => ({
+        ...(prev ?? globalEquippedMap),
         ...Object.fromEntries(items.map((item) => [item.itemType.id, item])),
       }));
     },
-    [hasCommitInProgress, isOwned],
+    [globalEquippedMap, hasCommitInProgress, isOwned],
   );
 
   // 캐릭터 프리뷰용 아이템
@@ -230,21 +230,18 @@ export function useAvatarViewModel(): AvatarViewModel {
   // Effects
   // ===================================
 
-  // Global 상태가 변경되면 Pending 상태 동기화
-  useEffect(() => {
-    setPendingEquippedItems(normalizeEquippedMap(globalEquippedItems));
-  }, [globalEquippedItems]);
-
-  // Global 헤어 색상이 변경되면 Pending 상태 동기화
-  useEffect(() => {
-    setPendingHairColor(globalHairColor);
-  }, [globalHairColor]);
+  // Keep a failed selection available for retry when the server refreshes the saved outfit.
+  const clearDraft = useCallback(() => {
+    setDraftItems(undefined);
+    setDraftHairColor(undefined);
+  }, []);
 
   useEffect(() => {
+    clearDraft();
     setActionError(null);
     setShowPurchaseModal(false);
     setShowInsufficientPointsAlert(false);
-  }, [viewSession]);
+  }, [clearDraft, viewSession]);
 
   // ===================================
   // Actions
@@ -274,7 +271,7 @@ export function useAvatarViewModel(): AvatarViewModel {
       }
 
       // Pending 상태 업데이트 - 캐릭터 동기화는 AvatarPreview에서 처리
-      setPendingHairColor(color.hex);
+      setDraftHairColor(color.hex);
 
       if (__DEV__) {
         console.log(`🎨 [AvatarViewModel] Hair color selected: ${color.name} (${color.hex})`);
@@ -297,12 +294,12 @@ export function useAvatarViewModel(): AvatarViewModel {
       }
 
       // Pending 상태 업데이트 - 캐릭터 동기화는 AvatarPreview에서 처리
-      setPendingEquippedItems((prev) => ({
-        ...prev,
+      setDraftItems((prev) => ({
+        ...(prev ?? globalEquippedMap),
         [item.itemType.id]: item,
       }));
     },
-    [hasCommitInProgress, pendingEquippedItems],
+    [globalEquippedMap, hasCommitInProgress, pendingEquippedItems],
   );
 
   /**
@@ -343,11 +340,12 @@ export function useAvatarViewModel(): AvatarViewModel {
       hairColor: pendingHairColor,
       purchaseItemIds: itemsToPurchase.map((item) => item.id),
       onPurchased: (ownedSelection) => {
-        setPendingEquippedItems(ownedSelection);
+        setDraftItems(ownedSelection);
         setShowPurchaseModal(false);
       },
     });
-    if (!failure || !isSessionCurrent(viewSession)) return;
+    if (!isSessionCurrent(viewSession)) return;
+    if (!failure) return clearDraft();
     setShowPurchaseModal(false);
     setActionError(
       failure === 'equip-after-purchase'
@@ -355,6 +353,7 @@ export function useAvatarViewModel(): AvatarViewModel {
         : t('아이템 구매에 실패했습니다.'),
     );
   }, [
+    clearDraft,
     commitSelection,
     hasCommitInProgress,
     itemsToPurchase,
@@ -376,11 +375,12 @@ export function useAvatarViewModel(): AvatarViewModel {
       items: pendingEquippedItems,
       hairColor: pendingHairColor,
     });
-    if (failure && isSessionCurrent(viewSession)) {
-      setActionError(t('착용 상태 업데이트에 실패했습니다.'));
-    }
+    if (!isSessionCurrent(viewSession)) return;
+    if (!failure) return clearDraft();
+    setActionError(t('착용 상태 업데이트에 실패했습니다.'));
   }, [
     attemptPurchase,
+    clearDraft,
     commitSelection,
     hasChanges,
     hasCommitInProgress,
@@ -398,16 +398,12 @@ export function useAvatarViewModel(): AvatarViewModel {
     setActionError(null);
     setShowPurchaseModal(false);
     setShowInsufficientPointsAlert(false);
-    // 아이템 상태 복원
-    setPendingEquippedItems(normalizeEquippedMap(globalEquippedItems));
-
-    // 헤어 색상 복원
-    setPendingHairColor(globalHairColor);
+    clearDraft();
 
     // 캐릭터 프리뷰 복원 (원래 상태로)
     const items = Object.values(globalEquippedItems).filter((item): item is Item => !!item);
     void characterService.syncAvatar(items, globalHairColor, { waitForReady: true });
-  }, [globalEquippedItems, globalHairColor, hasCommitInProgress]);
+  }, [clearDraft, globalEquippedItems, globalHairColor, hasCommitInProgress]);
 
   // ===================================
   // Return ViewModel

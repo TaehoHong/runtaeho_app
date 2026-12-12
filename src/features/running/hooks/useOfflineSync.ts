@@ -34,14 +34,6 @@ interface SyncResult {
  * ```
  */
 export const useOfflineSync = () => {
-  /**
-   * 오프라인 러닝 데이터 동기화
-   *
-   * 현재: 앱 시작 시 자동 동기화
-   * TODO: 네트워크 상태 감지 후 즉시 동기화로 업그레이드
-   * - @react-native-community/netinfo 설치
-   * - NetInfo.addEventListener로 실시간 감지
-   */
   const syncOfflineData = useCallback(async (): Promise<SyncResult | null> => {
     const session = getSessionSnapshot();
     if (session.userId === null) return null;
@@ -55,6 +47,7 @@ export const useOfflineSync = () => {
         if (!isSessionCurrent(session)) return null;
 
         const pendingCount = await offlineStorageService.getPendingCount();
+        const hasLegacyFailures = (await offlineStorageService.getFailedCount()) > 0;
 
         const result: SyncResult = {
           records: { success: 0, failed: 0 },
@@ -62,7 +55,7 @@ export const useOfflineSync = () => {
         };
 
         // 1. 러닝 메인 기록 동기화
-        if (pendingCount > 0) {
+        if (pendingCount > 0 || hasLegacyFailures) {
           console.log(
             `🔄 [useOfflineSync] ${pendingCount}개의 오프라인 러닝 데이터 동기화 시작...`,
           );
@@ -126,7 +119,12 @@ export const useOfflineSync = () => {
         }
 
         await offlineStorageService.retryPendingShoePatches(session);
-        return pendingCount === 0 && pendingSegmentCount === 0 ? null : result;
+        return pendingCount === 0 &&
+          pendingSegmentCount === 0 &&
+          !result.records.success &&
+          !result.records.failed
+          ? null
+          : result;
       });
     } catch (error) {
       console.error('❌ [useOfflineSync] 오프라인 데이터 동기화 실패:', error);

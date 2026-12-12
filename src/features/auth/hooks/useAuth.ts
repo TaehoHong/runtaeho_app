@@ -134,20 +134,23 @@ export const useAuth = () => {
   /**
    * 로그아웃 처리
    *
-   * 모든 인증 데이터 및 persist 데이터 삭제
+   * 인증 데이터 삭제. 미전송 운동은 본인 재로그인 시 복구한다.
    */
-  const logout = useCallback(async (): Promise<void> => {
-    try {
-      console.log('🚪 [useAuth] Starting logout process...');
+  const logout = useCallback(
+    async (reason: 'manual' | { withdrawnUserId: number } = 'manual'): Promise<void> => {
+      try {
+        console.log('🚪 [useAuth] Starting logout process...');
 
-      await resetAllAppData(queryClient);
+        await resetAllAppData(queryClient, reason);
 
-      console.log('✅ [useAuth] Logout successful');
-    } catch (error) {
-      console.error('[Auth] logout failed');
-      throw error;
-    }
-  }, []);
+        console.log('✅ [useAuth] Logout successful');
+      } catch (error) {
+        console.error('[Auth] logout failed');
+        throw error;
+      }
+    },
+    [],
+  );
 
   /**
    * 토큰 검증 및 자동 갱신

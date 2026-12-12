@@ -296,6 +296,10 @@ describe('useRunningLifecycle offline persistence', () => {
     await startTestRun(result.current.startRunning);
 
     await act(async () => { await expect(result.current.endRunning()).rejects.toBe(rejection); });
+    await act(async () => { await expect(result.current.endRunning()).rejects.toBe(rejection); });
+    expect(await offlineStorageService.getFailedUploads()).toMatchObject([
+      { ownerUserId: 1, runningRecordId: 404, lastError: code, segments: [expect.objectContaining({ orderIndex: 0 })] },
+    ]);
 
     expect(useAppStore.getState().runningState).toBe(RunningState.Paused);
     expect(useAppStore.getState().leagueBeforeRunningEnd).toBeNull();

@@ -219,6 +219,10 @@ export const useRunningLiveStatus = ({
     async (command: RunningLiveStatusCommand): Promise<boolean> => {
       const liveState = liveStateRef.current;
 
+      const { recordId } = command;
+      if (!recordId || !Number.isSafeInteger(recordId) || recordId < 0) return true;
+      if (liveState.currentRecord && liveState.currentRecord.id !== recordId) return true;
+
       if (command.action === 'pause') {
         if (liveState.runningState !== RunningState.Running || !liveState.currentRecord) {
           return true;
@@ -245,14 +249,8 @@ export const useRunningLiveStatus = ({
         session.userId !== null && storedSession?.ownerUserId === session.userId
           ? storedSession
           : null;
-      if (
-        !liveState.currentRecord &&
-        !restoredSession &&
-        (liveState.runningState === RunningState.Stopped ||
-          liveState.runningState === RunningState.Finished)
-      ) {
+      if ((liveStateRef.current.currentRecord?.id ?? restoredSession?.record.id) !== recordId)
         return true;
-      }
 
       await actionsRef.current.endRunning(
         restoredSession

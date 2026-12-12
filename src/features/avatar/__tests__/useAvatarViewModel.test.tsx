@@ -22,6 +22,7 @@ jest.mock('expo-router/react-navigation', () => ({
 jest.mock('../api/avatarApi', () => ({
   avatarService: {
     getItems: jest.fn(),
+    getMainAvatar: jest.fn(),
     getCatalogItems: jest.fn(),
     getCatalogProgress: jest.fn(),
     purchaseItems: jest.fn(),
@@ -102,7 +103,15 @@ beforeEach(() => {
     ],
   });
   jest.mocked(avatarService.purchaseItems).mockResolvedValue(undefined);
-  jest.mocked(avatarService.updateEquippedItems).mockResolvedValue(avatar);
+  jest
+    .mocked(avatarService.updateEquippedItems)
+    .mockImplementation(async ({ itemIds, hairColor }) => ({
+      ...avatar,
+      hairColor: hairColor ?? avatar.hairColor,
+      items: [hair, paidHair, cloth, paidCloth]
+        .filter((item) => itemIds.includes(item.id))
+        .map((item) => ({ ...item, isOwned: true })),
+    }));
   jest.mocked(pointService.getUserPoint).mockResolvedValue({ userId: 1, point: 500 });
 });
 
@@ -192,6 +201,39 @@ it('preserves selections when points are insufficient and restores the original 
   });
 });
 
+it.each([{ userId: 2 }, { id: 2 }, { isMain: false }])(
+  'rejects a mismatched outfit and refresh for %j',
+  async (mismatch) => {
+    const other = { ...avatar, ...mismatch, items: [paidHair, cloth] };
+    jest.mocked(avatarService.updateEquippedItems).mockResolvedValueOnce(other);
+    jest.mocked(avatarService.getMainAvatar).mockResolvedValueOnce(other);
+    const { result } = setup();
+    act(() => result.current.selectItem(paidHair));
+    await act(async () => result.current.confirmPurchase());
+    expect(avatarService.getMainAvatar).toHaveBeenCalledWith(getSessionSnapshot());
+    expect(useUserStore.getState().equippedItems[1]?.id).toBe(1);
+    expect(result.current.actionError).toContain('구매는 완료');
+    expect(result.current.shouldShowPurchaseButton).toBe(false);
+  },
+);
+
+it('rechecks a stale outfit without repurchasing or showing unsaved equipment', async () => {
+  jest.mocked(avatarService.updateEquippedItems).mockResolvedValueOnce(avatar);
+  jest
+    .mocked(avatarService.getMainAvatar)
+    .mockResolvedValueOnce({ ...avatar, hairColor: '#FFFFFF' });
+  const { result } = setup();
+  act(() => result.current.selectItem(paidHair));
+  await act(async () => result.current.confirmPurchase());
+  expect(useUserStore.getState().equippedItems[1]?.id).toBe(1);
+  expect(useUserStore.getState().hairColor).toBe('#FFFFFF');
+  expect(result.current.shouldShowPurchaseButton).toBe(false);
+  expect(result.current.actionError).toContain('구매는 완료');
+  await act(async () => result.current.confirmChanges());
+  expect(avatarService.purchaseItems).toHaveBeenCalledTimes(1);
+  expect(useUserStore.getState().equippedItems[1]?.id).toBe(2);
+});
+
 it('retries only equipping after a successful purchase and an equip failure', async () => {
   jest.mocked(avatarService.updateEquippedItems).mockRejectedValue(new Error('equip unavailable'));
   const { result } = setup();
@@ -203,7 +245,9 @@ it('retries only equipping after a successful purchase and an equip failure', as
     '구매는 완료됐지만 적용하지 못했어요. 다시 적용해주세요.',
   );
   expect(useUserStore.getState().equippedItems[1]?.id).toBe(1);
-  jest.mocked(avatarService.updateEquippedItems).mockResolvedValue(avatar);
+  jest
+    .mocked(avatarService.updateEquippedItems)
+    .mockResolvedValue({ ...avatar, items: [paidHair, cloth] });
   await act(async () => result.current.confirmChanges());
   expect(avatarService.purchaseItems).toHaveBeenCalledTimes(1);
   expect(result.current.hasChanges).toBe(false);

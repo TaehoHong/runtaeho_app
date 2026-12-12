@@ -76,6 +76,21 @@ describe('running cadence across pauses', () => {
     jest.useRealTimers();
   });
 
+  it('keeps sensor and workout measurements out of the console', async () => {
+    const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      const { result } = renderHook(() => useRunningLifecycle(createProps()));
+      await act(async () => { await result.current.startRunning(); });
+      jest.setSystemTime(60_000);
+      act(() => { mockStepCallback({ steps: 173 }); });
+      await act(async () => { await result.current.endRunning(); });
+      expect(JSON.stringify(log.mock.calls)).not.toContain('173');
+      expect(JSON.stringify(log.mock.calls)).not.toContain('"distance":500');
+    } finally {
+      log.mockRestore();
+    }
+  });
+
   it('ending while paused retains totals through repeated pause and resume transitions', async () => {
     const { result } = renderHook(() => useRunningLifecycle(createProps()));
     await act(async () => { await result.current.startRunning(); });

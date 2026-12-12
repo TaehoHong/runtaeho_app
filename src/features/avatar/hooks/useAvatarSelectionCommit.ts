@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isSessionCurrent, type SessionSnapshot } from '~/features/auth/stores/authStore';
 import { useUserStore } from '~/stores/user/userStore';
-import type { EquippedItemsMap } from '../models/Avatar';
+import { avatarService } from '../api/avatarApi';
+import type { Avatar, EquippedItemsMap } from '../models/Avatar';
 import { usePurchaseItems, useUpdateEquippedItems } from '../queries/avatarQueries';
 
 interface SelectionCommit {
@@ -54,16 +55,33 @@ export function useAvatarSelectionCommit(avatarId: number, session: SessionSnaps
           onPurchased?.(equipped);
         }
 
-        await equip.mutateAsync({
+        const itemIds = Object.values(equipped).map((item) => item.id);
+        const isTarget = (avatar: Avatar) =>
+          avatar.userId === session.userId && avatar.id === avatarId && avatar.isMain;
+        const matchesSelection = (avatar: Avatar) =>
+          isTarget(avatar) &&
+          avatar.hairColor?.toLowerCase() === hairColor.toLowerCase() &&
+          avatar.items?.length === itemIds.length &&
+          avatar.items.every((item) => equipped[item.itemType.id]?.id === item.id) &&
+          new Set(avatar.items.map((item) => item.id)).size === itemIds.length;
+        let saved = await equip.mutateAsync({
           avatarId,
-          itemIds: Object.values(equipped).flatMap((item) => (item?.id ? [item.id] : [])),
+          itemIds,
           hairColor,
           sessionSnapshot: session,
         });
         if (!isSessionCurrent(session)) return;
-        const user = useUserStore.getState();
-        user.setEquippedItems(equipped);
-        user.setHairColor(hairColor);
+        if (!matchesSelection(saved)) {
+          saved = await avatarService.getMainAvatar(session);
+          if (!isSessionCurrent(session)) return;
+        }
+        if (!isTarget(saved) || !saved.hairColor || !Array.isArray(saved.items)) return stage;
+        const equippedItems = Object.fromEntries(
+          saved.items.map((item) => [item.itemType.id, item]),
+        );
+        if (Object.keys(equippedItems).length !== saved.items.length) return stage;
+        useUserStore.setState({ equippedItems, hairColor: saved.hairColor });
+        if (!matchesSelection(saved)) return stage;
       } catch {
         if (isSessionCurrent(session)) return stage;
       } finally {
