@@ -2,7 +2,7 @@ import { useCallback, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
-import { useAuthStore } from '~/features/auth/stores/authStore';
+import { getSessionSnapshot, useAuthStore } from '~/features/auth/stores/authStore';
 import { createUser } from '~/features/user/models/User';
 import { useUserStore } from '~/stores/user/userStore';
 import { RunningState, useAppStore } from '~/stores/app/appStore';
@@ -14,6 +14,9 @@ import { createInitialPaceAccumulatorState } from '../services/gps/PaceFusion';
 import { useGpsTracking } from '../hooks/tracking/useGpsTracking';
 import { useRunningSegments } from '../hooks/tracking/useRunningSegments';
 import { useRunningLifecycle } from '../hooks/tracking/useRunningLifecycle';
+import { createRunningRecord } from '../models/RunningRecord';
+import { runningService } from '../api/runningApi';
+import { pedometerService } from '../services/sensors/PedometerService';
 import { DEFAULT_RUNNING_STATS, type PaceSnapshot } from '../models/RunningStats';
 
 const mockEndRunning = jest.fn();
@@ -53,7 +56,7 @@ jest.mock('~/features/running/services/LocationService', () => ({
     subscribeToLocation: jest.fn(() => jest.fn()),
     subscribeToTrackingData: jest.fn(() => jest.fn()),
     subscribeToPaceSignal: jest.fn(() => jest.fn()),
-    startTracking: jest.fn(), stopTracking: jest.fn(), pauseTracking: jest.fn(),
+    startTracking: jest.fn(), stopTracking: jest.fn(), pauseTracking: jest.fn(), resumeTracking: jest.fn(),
     getCurrentTrackingData: () => ({ totalDistance: 0, currentLocation: null }),
     getLatestPaceSignal: () => null,
     getPaceState: jest.fn(), getGpsFilterState: jest.fn(), allLocations: [],
@@ -63,16 +66,13 @@ jest.mock('~/features/running/services/LocationService', () => ({
 function useTrackingRun() {
   const statsRef = useRef(DEFAULT_RUNNING_STATS);
   const paceSnapshotsRef = useRef<PaceSnapshot[]>([]);
-  const activeElapsedRef = useRef<() => number>(() => 0);
-  const readActiveElapsedMs = useCallback(() => activeElapsedRef.current(), []);
+  const activeElapsedRef = useRef<(at?: number) => number>(() => 0);
+  const readActiveElapsedMs = useCallback((at?: number) => activeElapsedRef.current(at), []);
   const segments = useRunningSegments({ statsRef, getActiveElapsedMs: readActiveElapsedMs, getStepCount: () => 0 });
+  const autoPause = useRef<(at?: number) => void>(() => undefined);
   const gps = useGpsTracking({
-    statsRef, segmentStartTimeRef: segments.segmentStartTimeRef,
-    onSegmentCreate: segments.createSegment,
-    onDistanceUpdate: (distance, locations) => {
-      segments.setSegmentDistance(previous => previous + distance);
-      segments.setSegmentLocations(previous => [...previous, ...locations]);
-    },
+    onAutoPause: at => autoPause.current(at),
+    onDistanceUpdate: segments.processDistanceUpdate,
   });
   const lifecycle = useRunningLifecycle({
     ...gps, ...segments, statsRef, paceSnapshotsRef,
@@ -80,6 +80,7 @@ function useTrackingRun() {
     resetStats: jest.fn(), setStats: jest.fn(),
   });
   activeElapsedRef.current = lifecycle.getActiveElapsedMs;
+  autoPause.current = lifecycle.applyAutoPause;
   return { ...lifecycle, useBackgroundMode: gps.useBackgroundMode };
 }
 
@@ -104,6 +105,7 @@ describe('tracking completion snapshot', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
     await AsyncStorage.clear();
+    locationService.allLocations.length = 0;
     useAppStore.getState().resetAppState();
     useUserStore.setState({ currentUser: createUser({ id: 1, nickname: 'Runner' }) });
     Object.defineProperty(AppState, 'currentState', { configurable: true, value: 'background' });
@@ -118,6 +120,95 @@ describe('tracking completion snapshot', () => {
   });
 
   afterEach(() => jest.restoreAllMocks());
+
+  it('sends delayed points in measurement order, including the initial fix and paused tail', async () => {
+    Object.defineProperty(AppState, 'currentState', { configurable: true, value: 'active' });
+    mockEndRunning.mockResolvedValueOnce({ id: 404, acceptanceStatus: 'ACCEPTED' });
+    const { result } = renderHook(useTrackingRun);
+    await act(async () => { await result.current.startRunning(); });
+    const started = Date.now();
+    now.mockReturnValue(started + 15000);
+    act(() => {
+      for (const [second, totalDistance] of [[1, 0], [9, 11], [13, 15]] as const) {
+        const point = { ...backgroundLocation, timestamp: new Date(started + second * 1000) };
+        jest.mocked(locationService.subscribeToLocation).mock.calls[0]![0](point);
+        jest.mocked(locationService.subscribeToTrackingData).mock.calls[0]![0]({
+          currentLocation: point, totalDistance, currentSpeed: 3, averageSpeed: 3, accuracy: 5, isTracking: true,
+        });
+      }
+    });
+    now.mockReturnValue(started + 16000);
+    await act(async () => { result.current.pauseRunning(); });
+    now.mockReturnValue(started + 26000);
+    await act(async () => { result.current.resumeRunning(); });
+    now.mockReturnValue(started + 30000);
+    await act(async () => { await result.current.endRunning(); });
+    expect(result.current.currentRecord).toMatchObject({ distance: 15, durationSec: 20 });
+    await waitFor(() => expect(runningService.saveRunningRecordItems).toHaveBeenCalled());
+    expect(jest.mocked(runningService.saveRunningRecordItems).mock.calls[0]![0].items).toMatchObject([
+      { distance: 11, startTimeStamp: 1735689600, endTimeStamp: 1735689609, durationSec: 9,
+        gpsPoints: [{ timestampMs: started + 1000 }, { timestampMs: started + 9000 }] },
+      { distance: 4, startTimeStamp: 1735689609, endTimeStamp: 1735689630, durationSec: 11,
+        gpsPoints: [{ timestampMs: started + 13000 }] },
+    ]);
+  });
+
+  it('recovers the original route when the lock screen stops a freshly mounted tracker', async () => {
+    jest.spyOn(pedometerService, 'getCurrentSteps').mockReturnValue(180);
+    jest.spyOn(pedometerService, 'getFinalCadence').mockReturnValue(95);
+    const { result } = renderHook(useTrackingRun);
+    const currentRecord = createRunningRecord(404);
+    now.mockReturnValue(1735689720000);
+    await act(async () => {
+      await result.current.endRunning({ currentRecord, session: getSessionSnapshot(), distance: 5, elapsedTime: 120 });
+    });
+    const [saved] = await offlineStorageService.getPendingUploads();
+    expect(saved?.data).toMatchObject({ id: 404, distance: 100, durationSec: 120, steps: null, cadence: null });
+    expect(saved?.segments).toMatchObject([{
+      distance: 100, orderIndex: 0, startTimestamp: 1735689600, endTimestamp: 1735689720, durationSec: 120,
+      locations: [{ latitude: 37.5, timestamp: '2025-01-01T00:01:40.000Z' }],
+    }]);
+    expect(backgroundTaskService.clearBackgroundData).not.toHaveBeenCalled();
+  });
+
+  it('does not stop another record or show a paused runner if restoration fails', async () => {
+    jest.mocked(backgroundTaskService.takeBackgroundTrackingState).mockRejectedValueOnce(new Error('wrong record'));
+    const { result, unmount } = renderHook(useTrackingRun);
+    const currentRecord = createRunningRecord(404);
+    await act(async () => {
+      await expect(result.current.endRunning({
+        currentRecord, session: getSessionSnapshot(), distance: 5, elapsedTime: 120,
+      })).rejects.toThrow('wrong record');
+    });
+    expect(result.current.runningState).toBe(RunningState.Stopped);
+    unmount();
+    expect(await offlineStorageService.getPendingUploads()).toEqual([]);
+    expect(backgroundTaskService.stopBackgroundTracking).not.toHaveBeenCalled();
+    expect(backgroundTaskService.clearBackgroundData).not.toHaveBeenCalled();
+  });
+
+  it('pauses on failed background resume and keeps the route through successful resume', async () => {
+    const { result } = renderHook(useTrackingRun);
+    await act(async () => { await result.current.startRunning(); });
+    now.mockReturnValue(1735689700000);
+    await act(async () => { result.current.pauseRunning(); });
+    jest.mocked(backgroundTaskService.activateBackgroundSession).mockImplementationOnce(async () => {
+      now.mockReturnValue(1735689715000);
+      throw new Error('offline storage');
+    });
+    now.mockReturnValue(1735689710000);
+    await act(async () => { result.current.resumeRunning(); });
+    expect(result.current.runningState).toBe(RunningState.Paused);
+    expect(backgroundTaskService.clearBackgroundData).not.toHaveBeenCalled();
+    now.mockReturnValue(1735689730000);
+    await act(async () => { result.current.resumeRunning(); });
+    expect(result.current.runningState).toBe(RunningState.Running);
+    now.mockReturnValue(1735689750000);
+    await act(async () => { await result.current.endRunning(); });
+    const [saved] = await offlineStorageService.getPendingUploads();
+    expect(saved?.data).toMatchObject({ distance: 100, durationSec: 120 });
+    expect(saved?.segments).toMatchObject([{ locations: [{ latitude: 37.5 }] }]);
+  });
 
   it('persists the drained GPS segment when stop supersedes an active handoff', async () => {
     const handoff = deferred<ReturnType<typeof backgroundState>>();

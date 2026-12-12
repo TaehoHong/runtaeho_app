@@ -20,6 +20,7 @@ import { Icon } from '~/shared/components/ui';
 import { GREY, PRIMARY, RED } from '~/shared/styles';
 import { RunningStatusFormat } from '~/shared/utils/formatters';
 import type { ShoeViewModel } from '../../models/Shoe';
+import { ShoeListFooter } from '../../components/ShoeListFooter';
 import { useShoeActionConfirmation } from '../../hooks/useShoeActionConfirmation';
 import { useShoeViewModel } from '../../hooks/useShoeViewModel';
 import { AddShoeScreen } from '../addShoe/AddShoeScreen';
@@ -46,7 +47,12 @@ export const ShoesListScreen: React.FC<ShoesListViewProps> = ({ onClose }) => {
     disableShoe,
     deleteShoe,
     refreshShoes,
-  } = useShoeViewModel();
+    loadMoreShoes,
+    hasMoreShoes,
+    isFetchingNextPage,
+    listError,
+    retryShoes,
+  } = useShoeViewModel(true);
 
   // UI 전용 로컬 상태
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -63,6 +69,11 @@ export const ShoesListScreen: React.FC<ShoesListViewProps> = ({ onClose }) => {
   useEffect(() => {
     if (isLoading) setOpenShoeKey(null);
   }, [isLoading]);
+
+  // 상단 대표 신발은 등록 순서와 관계없이 스크롤 전에 표시한다.
+  useEffect(() => {
+    if (hasMoreShoes && !mainShoeViewModel && !listError) void loadMoreShoes();
+  }, [hasMoreShoes, mainShoeViewModel, listError, loadMoreShoes, shoeViewModels.length]);
 
   useFocusEffect(
     useCallback(() => {
@@ -141,7 +152,14 @@ export const ShoesListScreen: React.FC<ShoesListViewProps> = ({ onClose }) => {
                 onDelete={() => requestConfirmation('delete', item)}
               />
             )}
-            ListEmptyComponent={<EmptyState onAddPress={() => setShowAddShoeView(true)} />}
+            ListEmptyComponent={
+              listError ? null : <EmptyState onAddPress={() => setShowAddShoeView(true)} />
+            }
+            onEndReached={listError ? null : loadMoreShoes}
+            onEndReachedThreshold={0.5}
+            ListFooterComponent={
+              <ShoeListFooter loading={isFetchingNextPage} error={listError} onRetry={retryShoes} />
+            }
             refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />}
             contentContainerStyle={
               activeShoes.length === 0 ? styles.emptyListContent : styles.listContent

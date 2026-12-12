@@ -82,6 +82,17 @@ it('retains all four running queues through logout and discards only the withdra
   for (const key of keys) expect(await AsyncStorage.getItem(key)).toBe(JSON.stringify([entries[1]]));
 });
 
+it('preserves per-user health progress through logout and removes only a withdrawn owner', async () => {
+  const owned = ['@healthSyncCursor:v1:android:1', '@healthSyncDeferred:v1:android:1'];
+  const others = ['@healthSyncCursor:v1:ios:11', '@healthSyncDeferred:v1:ios:11'];
+  for (const key of [...owned, ...others]) await AsyncStorage.setItem(key, 'progress');
+  await resetAllAppData(new QueryClient());
+  for (const key of [...owned, ...others]) expect(await AsyncStorage.getItem(key)).toBe('progress');
+  await resetAllAppData(new QueryClient(), { withdrawnUserId: 1 });
+  for (const key of owned) expect(await AsyncStorage.getItem(key)).toBeNull();
+  for (const key of others) expect(await AsyncStorage.getItem(key)).toBe('progress');
+});
+
 it('keeps the original runner’s final record and segments through another account logging in and out', async () => {
   const login = (id: number) => {
     useAuthStore.setState({ isLoggedIn: true });

@@ -1,9 +1,9 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react-native';
+import { act, render, screen } from '@testing-library/react-native';
 import { Period } from '~/features/statistics/models';
 import { PeriodChart } from '~/features/statistics/screens/statistics/components/PeriodChart';
 import { PRIMARY } from '~/shared/styles';
-import { Platform } from 'react-native';
+import { Dimensions, Platform } from 'react-native';
 
 jest.mock('react-native-svg', () => {
   const React = require('react');
@@ -73,6 +73,47 @@ describe('PeriodChart', () => {
 
     expect(screen.getByTestId('period-chart-svg')).toHaveProp('height', 210);
   });
+
+  it.each([
+    ['2024-02', 29],
+    ['2026-04', 30],
+  ] as const)(
+    'centers labels over their bars in %s and leaves space for the last day',
+    (month, lastDay) => {
+      const original = Dimensions.get('window');
+      try {
+        act(() => Dimensions.set({ window: { ...original, width: 390 } }));
+        render(
+          <PeriodChart
+            period={Period.MONTH}
+            referenceDate={new Date(`${month}-01T12:00:00`)}
+            data={[
+              {
+                datetime: `${month}-25`,
+                distance: 3000,
+                durationSec: 1200,
+                paceSec: 0.4,
+                speed: 9,
+                calories: 0,
+              },
+            ]}
+            showTrendComparison={false}
+          />,
+        );
+        const bar = screen.getByTestId('period-chart-path').props.d as string;
+        const edges = Array.from(bar.matchAll(/[ML] ([\d.]+),/g), (match) => Number(match[1]));
+        expect(screen.getByText('25').props.x).toBeCloseTo(
+          (edges[0]! + edges[edges.length - 1]!) / 2,
+        );
+        const previous = screen.queryByText('28') ?? screen.getByText('25');
+        expect(screen.getByText(String(lastDay)).props.x - previous.props.x).toBeGreaterThanOrEqual(
+          14,
+        );
+      } finally {
+        act(() => Dimensions.set({ window: original }));
+      }
+    },
+  );
 
   it('keeps trend comparison UI hidden when current and comparison data are empty', () => {
     render(

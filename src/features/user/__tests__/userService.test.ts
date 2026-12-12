@@ -120,20 +120,28 @@ describe('userService.updateProfile', () => {
   });
 
   it('calls account connect/disconnect and delete endpoints', async () => {
-    await userService.connectAccount(1, 'GOOGLE', 'oauth-code');
-    await userService.disconnectAccount(33);
+    const sessionSnapshot = { generation: 3, userId: 1 };
+    const savedAccount = sampleUserDataDto.userAccounts[0];
+    mockApiClient.post.mockResolvedValueOnce({ data: savedAccount });
+    await expect(
+      userService.connectAccount(1, 'GOOGLE', 'oauth-code', sessionSnapshot),
+    ).resolves.toEqual(savedAccount);
+    await userService.disconnectAccount(33, sessionSnapshot);
     await userService.deleteUser();
-    await userService.withdraw();
+    await userService.withdraw(sessionSnapshot);
 
     expect(mockApiClient.post).toHaveBeenCalledWith(
       API_ENDPOINTS.USER.ACCOUNTS(1),
       expect.objectContaining({
         provider: 'GOOGLE',
         code: 'oauth-code',
-      })
+      }),
+      { sessionSnapshot },
     );
-    expect(mockApiClient.delete).toHaveBeenCalledWith(API_ENDPOINTS.USER.ACCOUNT_DISCONNECT(33));
+    expect(mockApiClient.delete).toHaveBeenCalledWith(API_ENDPOINTS.USER.ACCOUNT_DISCONNECT(33), {
+      sessionSnapshot,
+    });
     expect(mockApiClient.delete).toHaveBeenCalledWith(API_ENDPOINTS.USER.BASE);
-    expect(mockApiClient.delete).toHaveBeenCalledWith(API_ENDPOINTS.USER.ME);
+    expect(mockApiClient.delete).toHaveBeenCalledWith(API_ENDPOINTS.USER.ME, { sessionSnapshot });
   });
 });

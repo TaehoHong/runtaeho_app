@@ -9,6 +9,7 @@ import { apiClient } from '~/services/api/client';
 import { tokenStorage } from '~/utils/storage';
 import { SessionSupersededError } from '~/utils/storage/errors';
 import {
+  getSessionSnapshot,
   isSessionCurrent,
   isSessionGenerationCurrent,
   useAuthStore,
@@ -102,14 +103,26 @@ export class TokenRefreshInterceptor {
 
   private async performRefresh(generation: number): Promise<TokenPair> {
     try {
+      const session = getSessionSnapshot();
       const refreshToken = await tokenStorage.getRefreshToken();
-      if (!isSessionGenerationCurrent(generation)) throw new SessionSupersededError();
+      if (!isSessionCurrent(session)) throw new SessionSupersededError();
       if (!refreshToken) throw new Error('RefreshTokenNotFound');
       const pair = await silentTokenRefreshService.performSilentRefresh(refreshToken);
+      const payload = tokenUtils.parseToken(pair.accessToken);
+      const owner = payload?.jti ?? payload?.userId;
+      if (session.userId !== null && owner != null && String(owner) !== String(session.userId)) {
+        throw new SessionSupersededError();
+      }
+      const verified =
+        session.userId !== null && owner != null && payload && payload.exp > Date.now() / 1000;
       await tokenStorage.saveTokens(pair.accessToken, pair.refreshToken, {
-        isCurrent: () => isSessionGenerationCurrent(generation),
+        isCurrent: () => isSessionCurrent(session),
         onCommit: () =>
-          useAuthStore.setState({ accessToken: pair.accessToken, refreshToken: pair.refreshToken }),
+          useAuthStore.setState({
+            accessToken: pair.accessToken,
+            refreshToken: pair.refreshToken,
+            refreshedSession: verified ? session : null,
+          }),
       });
       return pair;
     } catch (error) {

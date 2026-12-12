@@ -20,7 +20,7 @@ import { t } from '~/i18n';
 import { useUserStore } from '~/stores/user/userStore';
 import { useAvatarSelectionCommit } from './useAvatarSelectionCommit';
 import type { EquippedItemsMap } from '../models/Avatar';
-import { ITEM_CATEGORIES, type HairColor } from '../models/avatarConstants';
+import { expandHairColorHex, ITEM_CATEGORIES, type HairColor } from '../models/avatarConstants';
 import { ItemStatus, type Item } from '../models/Item';
 
 // ===================================
@@ -75,7 +75,6 @@ export interface AvatarViewModel {
   // Actions
   selectCategory: (index: number) => void;
   resolveListItem: (item: Item) => Item;
-  trySet: (items: readonly Item[]) => void;
   selectItem: (item: Item) => void;
   isItemSelected: (itemId: number) => boolean;
   attemptPurchase: () => void;
@@ -99,7 +98,7 @@ export function useAvatarViewModel(): AvatarViewModel {
   const avatarId = useUserStore((state) => state.avatarId);
   const globalEquippedItems = useUserStore((state) => state.equippedItems);
   const totalPoint = useUserStore((state) => state.totalPoint);
-  const globalHairColor = useUserStore((state) => state.hairColor);
+  const globalHairColor = expandHairColorHex(useUserStore((state) => state.hairColor));
   const sessionGeneration = useAuthStore((state) => state.sessionGeneration);
   const userId = useUserStore((state) => state.currentUser?.id);
   const viewSession = useMemo<SessionSnapshot>(
@@ -177,18 +176,6 @@ export function useAvatarViewModel(): AvatarViewModel {
       };
     },
     [isOwned, globalEquippedMap],
-  );
-  const trySet = useCallback(
-    (items: readonly Item[]) => {
-      if (hasCommitInProgress() || items.some((item) => item.acquisitionEnded && !isOwned(item)))
-        return;
-      setActionError(null);
-      setDraftItems((prev) => ({
-        ...(prev ?? globalEquippedMap),
-        ...Object.fromEntries(items.map((item) => [item.itemType.id, item])),
-      }));
-    },
-    [globalEquippedMap, hasCommitInProgress, isOwned],
   );
 
   // 캐릭터 프리뷰용 아이템
@@ -415,7 +402,6 @@ export function useAvatarViewModel(): AvatarViewModel {
     selectedCategoryIndex,
     selectedCategory,
     resolveListItem,
-    trySet,
     previewItems,
     changedItems,
     totalPoint,

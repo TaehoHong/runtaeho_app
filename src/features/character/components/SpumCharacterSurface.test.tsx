@@ -3,7 +3,16 @@ import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { JsCharacterRuntime } from '../runtime/JsCharacterRuntime';
 import { SPUM_RUNTIME_MANIFEST, SPUM_RUNTIME_ATLAS_MANIFEST } from '../generated';
 import { getGeneratedJsSkiaCharacterRuntime } from '../runtime';
+import * as spumImages from '../skia/spumImages';
 import { captureSpumScenePicture, SpumCharacterSurface } from './SpumCharacterSurface';
+
+jest.mock('../generated/spum-runtime-atlas-assets.generated', () => ({
+  SPUM_RUNTIME_ATLAS_ASSETS: {
+    ...jest.requireActual('../generated/spum-runtime-atlas-assets.generated')
+      .SPUM_RUNTIME_ATLAS_ASSETS,
+    'atlases/hair.png': 90123,
+  },
+}));
 
 const mockImageLoads = jest.fn();
 const mockGroup = jest.fn();
@@ -47,8 +56,13 @@ const makeRuntime = () =>
   });
 
 describe('SpumCharacterSurface', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   beforeEach(() => {
     jest.clearAllMocks();
+    mockImageLoads.mockReset();
   });
 
   it('renders the runtime scene selected when capture starts, even if it changes before drawing', async () => {
@@ -121,8 +135,16 @@ describe('SpumCharacterSurface', () => {
   });
 
   it('delivers the first frame after a transient atlas load rejection', async () => {
-    mockImageLoads.mockImplementationOnce(() => {
-      throw new Error('temporary asset read failure');
+    jest.isolateModules(() => {
+      const fresh = jest.requireActual<typeof spumImages>('../skia/spumImages');
+      jest.spyOn(spumImages, 'loadSpumAtlases').mockImplementation(fresh.loadSpumAtlases);
+    });
+    const hairAsset = jest.requireMock('../generated/spum-runtime-atlas-assets.generated')
+      .SPUM_RUNTIME_ATLAS_ASSETS['atlases/hair.png'];
+    let hairLoads = 0;
+    mockImageLoads.mockImplementation((source: number) => {
+      if (source === hairAsset && ++hairLoads === 1)
+        throw new Error('temporary atlas read failure');
     });
     const ready = jest.fn();
     const error = jest.fn();
@@ -139,6 +161,7 @@ describe('SpumCharacterSurface', () => {
     );
     expect(ready).not.toHaveBeenCalled();
     await waitFor(() => expect(ready).toHaveBeenCalledTimes(1));
+    expect(hairLoads).toBe(2);
     expect(error).not.toHaveBeenCalled();
   });
 

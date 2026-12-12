@@ -2,6 +2,8 @@ import React from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { Alert } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { useUserStore } from '~/stores/user/userStore';
+import { createUser } from '../models/User';
 import { ProfileEditScreen } from '../screens/ProfileEditScreen';
 
 const mockBack = jest.fn();
@@ -11,28 +13,45 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ back: mockBack }),
   useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]),
 }));
-jest.mock('~/features/auth/hooks/useAuth', () => ({ useAuth: () => ({
-  user: { nickname: 'before' }, refreshUserData: mockRefresh,
-}) }));
 jest.mock('~/shared/hooks', () => ({ useMediaPicker: () => ({ pickMedia: jest.fn() }) }));
-jest.mock('../api/userApi', () => ({ userService: { updateProfile: (...args: unknown[]) => mockUpdate(...args) } }));
-jest.mock('~/features/auth/stores/authStore', () => ({ getSessionSnapshot: () => ({ generation: 1, userId: 7 }), isSessionCurrent: () => true }));
-
-beforeEach(() => { mockUpdate.mockResolvedValue({}); mockRefresh.mockResolvedValue(undefined); });
+jest.mock('../api/userApi', () => ({
+  userService: {
+    getUserData: (...args: unknown[]) => mockRefresh(...args),
+    updateProfile: (...args: unknown[]) => mockUpdate(...args),
+  },
+}));
+const savedProfile = { id: 7, nickname: 'after', profileImageUrl: 'https://cdn.example/image.png' };
+beforeEach(() => {
+  useUserStore.setState({ currentUser: createUser({ id: 7, nickname: 'before' }) });
+  mockUpdate.mockResolvedValue(savedProfile);
+  mockRefresh.mockRejectedValue(new Error('Read failed after update'));
+});
 
 it('closing during a pending save leaves without a false discard promise and still refreshes the committed profile', async () => {
   let finish!: (value: unknown) => void;
-  mockUpdate.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  mockUpdate.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = resolve;
+    }),
+  );
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   const form = render(<ProfileEditScreen />);
   fireEvent.changeText(screen.getByPlaceholderText('닉네임을 입력하세요'), 'after');
   fireEvent.press(screen.getByText('저장'));
-  fireEvent.press(screen.UNSAFE_getAllByType(Ionicons).find(node => node.props.name === 'close')!);
+  fireEvent.press(
+    screen.UNSAFE_getAllByType(Ionicons).find((node) => node.props.name === 'close')!,
+  );
   expect(mockBack).toHaveBeenCalledTimes(1);
   expect(alert).not.toHaveBeenCalled();
   form.unmount();
-  await act(async () => { finish({}); });
+  await act(async () => {
+    finish(savedProfile);
+  });
   expect(mockRefresh).toHaveBeenCalledTimes(1);
+  expect(useUserStore.getState().currentUser).toMatchObject({
+    nickname: 'after',
+    profileImageURL: savedProfile.profileImageUrl,
+  });
   expect(alert).not.toHaveBeenCalled();
   alert.mockRestore();
 });
@@ -83,7 +102,7 @@ it('handles save and close in the same render without a discard alert or duplica
   expect(mockBack).toHaveBeenCalledTimes(1);
   expect(alert).not.toHaveBeenCalled();
   form.unmount();
-  await act(async () => { finish({}); });
+  await act(async () => { finish(savedProfile); });
   expect(alert).not.toHaveBeenCalled();
   alert.mockRestore();
 });

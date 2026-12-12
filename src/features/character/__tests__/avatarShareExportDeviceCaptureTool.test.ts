@@ -66,6 +66,26 @@ function writeSolidPng(filePath: string) {
 }
 
 describe('avatar share export device capture tool', () => {
+  it('rejects a fully transparent capture with several hidden RGB colors', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'avatar-device-capture-'));
+    const iosScreenshotPath = path.join(dir, 'invisible.png');
+    const png = new PNG({ width: 32, height: 32 });
+    for (let index = 0; index < png.data.length; index += 4) {
+      png.data[index] = index % 255;
+      png.data[index + 3] = 0;
+    }
+    fs.writeFileSync(iosScreenshotPath, PNG.sync.write(png));
+    const report = verifyShareExportDeviceCapture({
+      iosScreenshotPath,
+      androidScreenshotPath: path.join(dir, 'missing.png'),
+      detectDevices: false,
+    });
+    expect(report.summary.actualCaptureVerified).toBe(false);
+    expect(report.captures[0]).toMatchObject({
+      status: 'failed', issue: 'blank capture PNG', distinctColors: 0,
+    });
+  });
+
   it('verifies a nonblank actual device capture screenshot when one is present', () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'avatar-device-capture-'));
     const screenshotPath = path.join(tmpDir, 'share-export-device-ios.png');

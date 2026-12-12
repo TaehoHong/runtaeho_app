@@ -38,17 +38,3 @@ export const createUserAuthData = (data: {
   refreshToken: data.refreshToken,
   profileImageURL: data.profileImageURL ?? '',
 });
-
-export class AuthenticationError extends Error {
-  constructor(
-    message: string,
-    public cause?: Error,
-  ) {
-    super(message);
-    this.name = 'AuthenticationError';
-  }
-
-  static networkError(error: Error): AuthenticationError {
-    return new AuthenticationError('Network error occurred', error);
-  }
-}

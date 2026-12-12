@@ -31,6 +31,7 @@ export interface LoginAttempt {
 interface AuthState {
   tokensRevoked: boolean;
   sessionGeneration: number;
+  refreshedSession: SessionSnapshot | null;
   loginAttemptGeneration: number;
   beginLoginAttempt: () => LoginAttempt;
   invalidateSession: () => number;
@@ -68,6 +69,7 @@ export const useAuthStore = create<AuthState>()(
     (set, get) => ({
       tokensRevoked: false,
       sessionGeneration: 0,
+      refreshedSession: null,
       loginAttemptGeneration: 0,
       beginLoginAttempt: () => {
         const attempt = get().loginAttemptGeneration + 1;
@@ -78,6 +80,7 @@ export const useAuthStore = create<AuthState>()(
         const generation = get().sessionGeneration + 1;
         set({
           sessionGeneration: generation,
+          refreshedSession: null,
           loginAttemptGeneration: get().loginAttemptGeneration + 1,
         });
         return generation;

@@ -23,6 +23,48 @@ const submitInquiry = () => {
   return form;
 };
 
+it.each(['general', 'error'] as const)(
+  'allows 254 trimmed characters and reports 255 before submitting %s inquiries',
+  async (type) => {
+    const general = type === 'general';
+    render(general ? <InquiryScreen /> : <ErrorInquiryScreen />);
+    const submit = screen.getByRole('button', {
+      name: general ? '문의 보내기' : '오류 문의 보내기',
+    });
+    const email = screen.getByLabelText('답변 받을 이메일');
+    const validEmail =
+      'a'.repeat(64) + '@' + 'b'.repeat(63) + '.' + 'c'.repeat(63) + '.' + 'd'.repeat(57) + '.com';
+    expect(validEmail).toHaveLength(254);
+    fireEvent.changeText(email, 'a' + validEmail);
+    fireEvent.changeText(
+      screen.getByLabelText(general ? '문의 내용' : '어떤 문제가 있었나요?'),
+      'Details',
+    );
+    if (general) {
+      const title = screen.getByLabelText('제목');
+      fireEvent.changeText(title, '가'.repeat(255));
+      fireEvent.press(submit);
+      expect(screen.getByRole('alert')).toHaveTextContent('제목은 254자 이내로 입력해주세요.');
+      fireEvent.changeText(title, ' ' + '가'.repeat(254) + ' ');
+    }
+    fireEvent.press(submit);
+    expect(screen.getByRole('alert')).toHaveTextContent('회신 이메일은 254자 이내로 입력해주세요.');
+    expect(mockSubmit).not.toHaveBeenCalled();
+    mockSubmit.mockResolvedValueOnce({ trackingNo: 'OK' });
+    fireEvent.changeText(email, ' ' + validEmail + ' ');
+    await act(async () => {
+      fireEvent.press(submit);
+    });
+    expect(mockSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        replyEmail: validEmail,
+        ...(general && { title: '가'.repeat(254) }),
+      }),
+      expect.anything(),
+    );
+  },
+);
+
 it('leaving a submitted inquiry prevents its late success from replacing the current screen', async () => {
   let finish!: (value: { trackingNo: string }) => void;
   mockSubmit.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));

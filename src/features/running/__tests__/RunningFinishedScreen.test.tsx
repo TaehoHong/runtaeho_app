@@ -267,6 +267,19 @@ describe('RunningFinishedScreen', () => {
     });
   });
 
+  it('does not offer an unsavable shoe selection for a known duplicate', async () => {
+    const running = mockUseRunning();
+    mockUseRunning.mockReturnValue({
+      ...running,
+      currentRecord: { ...running.currentRecord, acceptanceStatus: 'DUPLICATE' },
+    });
+    renderWithProviders(<RunningFinishedScreen />);
+    expect(screen.queryByText('Pegasus')).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: '확인' }));
+    await waitFor(() => expect(mockRouterReplace).toHaveBeenCalledWith('/(tabs)/league'));
+    expect(mockAddPendingShoePatch).not.toHaveBeenCalled();
+  });
+
   it.each(['DUPLICATE', 'PERSONAL_ONLY'])(
     'shows no new earned points for %s and does not update league distance',
     async (acceptanceStatus) => {

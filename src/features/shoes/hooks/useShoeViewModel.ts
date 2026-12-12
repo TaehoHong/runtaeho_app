@@ -16,7 +16,7 @@ import {
  * Shoe ViewModel
  * Swift ShoeViewModel을 React Hook으로 마이그레이션
  */
-export function useShoeViewModel() {
+export function useShoeViewModel(isEnabled?: boolean) {
   const t = useAppTranslation();
   // 필터 상태
   const [shoeFilters, setShoeFilters] = useState<{
@@ -25,7 +25,7 @@ export function useShoeViewModel() {
     brand?: string;
     hasTarget?: boolean;
     isAchieved?: boolean;
-  }>({});
+  }>(isEnabled === undefined ? {} : { isEnabled });
 
   /**
    * 신발 목록 조회 (무한 스크롤)
@@ -186,10 +186,10 @@ export function useShoeViewModel() {
    * 더 많은 신발 로드 (무한 스크롤)
    */
   const loadMoreShoes = useCallback(async () => {
-    if (hasNextPage && !isFetchingNextPage) {
-      await fetchNextPage();
+    if (hasNextPage && !isFetchingShoes) {
+      await fetchNextPage({ cancelRefetch: false });
     }
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+  }, [hasNextPage, isFetchingShoes, fetchNextPage]);
 
   /**
    * 신발 새로고침
@@ -219,6 +219,12 @@ export function useShoeViewModel() {
 
     // Error states
     shoesError,
+    listError: query.isPaused
+      ? t('네트워크 연결을 확인해주세요.')
+      : hasError
+        ? t('신발 목록을 불러오지 못했어요.')
+        : null,
+    retryShoes: query.isFetchNextPageError ? loadMoreShoes : refreshShoes,
 
     // Actions
     handleAddShoe,

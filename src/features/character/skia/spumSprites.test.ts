@@ -20,7 +20,7 @@ const makeRuntime = async (): Promise<JsCharacterRuntime> => {
 };
 
 describe('buildSpumSprites', () => {
-  it('일반 검정 헤어는 카드와 같은 명암을 사용한다', async () => {
+  it.each(['#000000', '#000'])('일반 검정 헤어 %s는 카드와 같은 명암을 사용한다', async (hex) => {
     const runtime = await makeRuntime();
     const result = await runtime.syncAvatar(
       [
@@ -33,7 +33,7 @@ describe('buildSpumSprites', () => {
           filePath: 'New_Hair_01',
         },
       ],
-      '#000000',
+      hex,
     );
     expect(result).toBe('applied');
     const hair = buildSpumSprites({

@@ -16,6 +16,16 @@ import { clearUserContext } from '~/config/sentry';
 import { tokenStorage } from '~/utils/storage';
 import { detachPushRegistration } from '~/features/notifications/services/pushRegistration';
 
+const healthProgressKey = /^@healthSync(?:Cursor|Deferred):v1:(?:android|ios):(\d+)$/;
+
+/** A late DELETE can complete after logout or a new login. Never reset that newer session. */
+export async function removeWithdrawnUserData(userId: number): Promise<void> {
+  const keys = await AsyncStorage.getAllKeys();
+  const healthKeys = keys.filter((key) => healthProgressKey.exec(key)?.[1] === String(userId));
+  if (healthKeys.length) await AsyncStorage.multiRemove(healthKeys);
+  await removeWithdrawnUserRuns(userId);
+}
+
 let logoutBarrier: Promise<void> | null = null;
 let cleanupFailed = false;
 type ResetReason = 'manual' | 'auth-expired' | { withdrawnUserId: number };
@@ -67,10 +77,12 @@ export const resetAllAppData = (
         // 만료 처리 중 수동 로그아웃이 합류할 수 있으므로 await 이후에도 확인한다.
         if (cleanupReason !== 'auth-expired') {
           const keys = await AsyncStorage.getAllKeys();
-          const disposable = keys.filter((key) => !RUNNING_QUEUE_KEYS.includes(key));
+          const disposable = keys.filter(
+            (key) => !RUNNING_QUEUE_KEYS.includes(key) && !healthProgressKey.test(key),
+          );
           if (disposable.length) await AsyncStorage.multiRemove(disposable);
           if (typeof cleanupReason === 'object') {
-            await removeWithdrawnUserRuns(cleanupReason.withdrawnUserId);
+            await removeWithdrawnUserData(cleanupReason.withdrawnUserId);
           }
         }
       })(),

@@ -467,7 +467,7 @@ class RNHealthImportBridge: NSObject {
                 if seconds >= 0 {
                     items.append(["distance": roundedMeters - previousMeters, "durationSec": seconds,
                         "heartRate": Int((values["heartRate"]?[index] ?? 0).rounded()),
-                        "cadence": min(255, Int(((values["steps"]?[index] ?? 0) * 60 / Double(seconds)).rounded())),
+                        "cadence": seconds > 0 ? min(255, Int(((values["steps"]?[index] ?? 0) * 60 / Double(seconds)).rounded())) : 0,
                         "minHeartRate": 0, "maxHeartRate": 0, "orderIndex": items.count,
                         "startTimestamp": floor(start.timeIntervalSince1970), "endTimestamp": floor(end.timeIntervalSince1970)])
                     previousMeters = roundedMeters; previousActive = roundedActive

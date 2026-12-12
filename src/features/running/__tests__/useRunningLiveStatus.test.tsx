@@ -253,12 +253,13 @@ describe('useRunningLiveStatus', () => {
     );
   });
 
-  it('uses a persisted session when stop is drained after currentRecord is lost', async () => {
+  it.each([['running', 510], ['paused', 480]] as const)('restores a %s record at the stop command time', async (state, elapsedTime) => {
     const restoredRecord = createRecord(77);
+    jest.mocked(Date.now).mockReturnValue(1735690200000);
     mockService.loadSession.mockResolvedValue({
       record: restoredRecord,
       ownerUserId: 1,
-      state: 'running',
+      state,
       startTime: 1735689600000,
       pausedDuration: 0,
       distanceMeters: 1500,
@@ -278,13 +279,13 @@ describe('useRunningLiveStatus', () => {
         id: 'stop-1',
         recordId: 77,
         action: 'stop',
-        createdAtMs: 1000,
+        createdAtMs: 1735690110000,
       });
     });
 
     expect(props.endRunning).toHaveBeenCalledWith({
       currentRecord: restoredRecord,
-      elapsedTime: 480,
+      elapsedTime,
       distance: 1500,
       session: { userId: 1, generation: 0 },
     });

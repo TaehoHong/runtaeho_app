@@ -1,5 +1,4 @@
 import { renderHook } from '@testing-library/react-native';
-import { keepPreviousData } from '@tanstack/react-query';
 import { Period } from '~/features/statistics/models';
 import { useGetStatisticsSummary } from '~/features/statistics/queries/statisticsQueries';
 import { statisticsService } from '~/features/statistics/api/statisticsApi';
@@ -52,7 +51,6 @@ describe('useGetStatisticsSummary', () => {
     mockUseQuery.mock.calls[0]?.[0] as {
       queryKey: readonly unknown[];
       enabled: boolean;
-      placeholderData: unknown;
       queryFn: () => Promise<unknown>;
     };
 
@@ -78,13 +76,12 @@ describe('useGetStatisticsSummary', () => {
     );
   });
 
-  it('STAT-QUERY-002 forwards enabled and placeholder options', () => {
+  it('STAT-QUERY-002 forwards the enabled option', () => {
     renderSummaryHook();
 
     const queryOptions = getLastQueryOptions();
 
     expect(queryOptions.enabled).toBe(false);
-    expect(queryOptions.placeholderData).toBe(keepPreviousData);
   });
 
   it('STAT-QUERY-003 forwards original params to service via queryFn', async () => {

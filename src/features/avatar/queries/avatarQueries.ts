@@ -25,6 +25,7 @@ import {
 import { useEffect, useId, useRef } from 'react';
 import { isAxiosError } from 'axios';
 import { useAppLanguage } from '~/i18n';
+import { queryKeys } from '~/services/queryClient';
 import type { AppLanguage } from '~/i18n/language';
 import { useUserStore } from '~/stores/user/userStore';
 
@@ -202,6 +203,39 @@ export function useMainAvatar(): UseQueryResult<Avatar, Error> {
 // Mutations (변경)
 // ===================================
 
+async function purchaseOrVerifyOwnership(
+  request: PurchaseItemsRequest,
+  session: SessionSnapshot | undefined,
+  language: AppLanguage,
+): Promise<void> {
+  try {
+    await avatarService.purchaseItems(request, session);
+  } catch (error) {
+    if (!session || !isSessionCurrent(session)) throw error;
+    if (isAxiosError(error) && error.response && error.response.status < 500) throw error;
+
+    // 응답 유실 시 POST를 반복하지 않고, 필터와 무관하게 모든 구매 대상의 보유를 확인한다.
+    const missing = new Set(request.itemIds);
+    const visited = new Set<number>();
+    let cursor: number | null = null;
+    if (!missing.size) throw error;
+    while (missing.size) {
+      const page: AvatarItemPage = await avatarService.getItems(
+        { ownership: 'OWNED', language, cursor },
+        session,
+      );
+      if (!isSessionCurrent(session)) throw new SessionSupersededError();
+      for (const item of page.content) {
+        if (item.isOwned) missing.delete(item.id);
+      }
+      if (!missing.size) break;
+      if (!page.hasNext || page.cursor == null || visited.has(page.cursor)) throw error;
+      cursor = page.cursor;
+      visited.add(cursor);
+    }
+  }
+}
+
 async function reconcilePurchase(
   queryClient: ReturnType<typeof useQueryClient>,
   request: PurchaseOperation,
@@ -230,6 +264,7 @@ async function reconcilePurchase(
     });
   }
   void queryClient.invalidateQueries(sessionLists);
+  void queryClient.invalidateQueries({ queryKey: queryKeys.point.all });
   void queryClient.invalidateQueries({
     queryKey: avatarQueryKeys.catalogProgress(sessionSnapshot),
   });
@@ -278,9 +313,10 @@ async function reconcilePurchase(
 export function usePurchaseItems(): UseMutationResult<void, Error, PurchaseOperation, unknown> {
   const queryClient = useQueryClient();
 
+  const language = useAppLanguage();
   const mutation = useMutation<void, Error, PurchaseOperation>({
     mutationFn: ({ sessionSnapshot, ...request }) =>
-      avatarService.purchaseItems(request, sessionSnapshot),
+      purchaseOrVerifyOwnership(request, sessionSnapshot, language),
     onSuccess: (_, request) => reconcilePurchase(queryClient, request),
     retry: 0, // 포인트 차감 요청은 응답 유실 시 자동으로 재전송하지 않는다.
   });
@@ -396,6 +432,7 @@ export function usePurchaseAndEquipItems(): UseMutationResult<
   unknown
 > {
   const queryClient = useQueryClient();
+  const language = useAppLanguage();
   const scopeId = useId();
   const acknowledged = useRef<{ session: SessionSnapshot; itemIds: Set<number> } | null>(null);
 
@@ -410,7 +447,7 @@ export function usePurchaseAndEquipItems(): UseMutationResult<
       const receipt = acknowledged.current;
       const unpurchased = itemIds.filter((id) => !receipt.itemIds.has(id));
       if (unpurchased.length > 0) {
-        await avatarService.purchaseItems({ itemIds: unpurchased }, sessionSnapshot);
+        await purchaseOrVerifyOwnership({ itemIds: unpurchased }, sessionSnapshot, language);
         if (!isSessionCurrent(sessionSnapshot)) throw new SessionSupersededError();
         unpurchased.forEach((id) => receipt.itemIds.add(id));
         await reconcilePurchase(queryClient, { itemIds: unpurchased, sessionSnapshot });

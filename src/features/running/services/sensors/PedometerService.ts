@@ -143,6 +143,11 @@ export class PedometerService {
     }
 
     try {
+      this.currentSteps = 0;
+      this.currentCadence = 0;
+      this.lastMeasuredCadence = 0;
+      this.lastStepTimestamp = null;
+      this.isCadenceMeasured = false;
       const available = await this.isAvailable();
       if (generation !== this.trackingGeneration) return;
       if (!available) {
@@ -154,11 +159,6 @@ export class PedometerService {
       this.startSteps = 0;
       this.isPaused = false;
       this.onUpdate = callback;
-      this.currentSteps = 0;
-      this.currentCadence = 0;
-      this.lastMeasuredCadence = 0;
-      this.lastStepTimestamp = null;
-      this.isCadenceMeasured = false;
       this.isTracking = true;
 
       console.log('[PedometerService] Starting tracking...');

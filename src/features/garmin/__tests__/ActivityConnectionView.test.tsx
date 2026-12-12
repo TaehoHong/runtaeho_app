@@ -96,6 +96,49 @@ it('stops imports after confirmation and disables the row while revocation is pe
   expect(view.getByRole('button', { name: 'Garmin Connect' })).toBeDisabled();
 });
 
+it('keeps polling for disconnection when an older connected read finishes late', async () => {
+  jest.useFakeTimers();
+  const view = screen(connected);
+  try {
+    await view.findByText('연결됨');
+    let finish!: (value: GarminConnection) => void;
+    jest
+      .mocked(garminService.connection)
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+      )
+      .mockResolvedValue(disconnected);
+    jest
+      .mocked(garminService.disconnect)
+      .mockResolvedValue({ ...disconnected, status: 'DISCONNECTING' });
+    const read = clients[0]!.refetchQueries();
+    fireEvent.press(view.getByRole('button', { name: 'Garmin Connect' }));
+    await act(async () =>
+      jest
+        .mocked(Alert.alert)
+        .mock.calls.at(-1)?.[2]
+        ?.find((button) => button.text === '연결 해제')
+        ?.onPress?.(),
+    );
+    await view.findByText('연결 해제 중');
+    await act(async () => {
+      finish(connected);
+      await read;
+      jest.advanceTimersByTime(10000);
+    });
+    await waitFor(() =>
+      expect(
+        view.getByRole('button', { name: 'Garmin Connect' }).props.accessibilityValue.text,
+      ).toBe('연결 안 됨'),
+    );
+  } finally {
+    view.unmount();
+    jest.useRealTimers();
+  }
+});
+
 it('allows a new connection after the server finishes local disconnection', async () => {
   jest.mocked(garminService.disconnect).mockResolvedValue(disconnected);
   jest.mocked(garminService.connect).mockResolvedValue('cancelled');

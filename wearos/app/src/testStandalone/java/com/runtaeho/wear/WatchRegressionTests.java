@@ -22,6 +22,24 @@ public final class WatchRegressionTests {
         check(intervals.getJSONArray("items").getJSONObject(0).getInt("heartRate") == 130, "first interval keeps measured heart rate");
         check(intervals.getJSONArray("items").getJSONObject(1).getInt("heartRate") == 150, "second interval excludes earlier heart samples");
         check(intervals.getJSONArray("items").getJSONObject(1).getInt("cadence") == 180, "second interval excludes earlier cadence samples");
+        JSONObject fractional = new JSONObject().put("startTimestamp", 1000).put("items", new JSONArray())
+            .put("durationMs", 10900).put("distance", 30).put("lastMeasuredTime", 1011100);
+        WatchRecords.INSTANCE.captureInterval(fractional, false);
+        fractional.put("durationMs", 18100).put("distance", 50).put("lastMeasuredTime", 1018300)
+            .put("endTimestamp", 1018).put("durationSec", 18).put("gpsPoints", new JSONArray());
+        WatchRecords.INSTANCE.captureInterval(fractional, true);
+        JSONArray segments = fractional.getJSONArray("items");
+        check(segments.getJSONObject(0).getLong("endTimestamp") == 1010 &&
+            segments.getJSONObject(1).getLong("startTimestamp") == 1010 &&
+            segments.getJSONObject(1).getLong("endTimestamp") == 1018 &&
+            segments.getJSONObject(0).getLong("durationSec") == 10 &&
+            segments.getJSONObject(1).getLong("durationSec") == 8 &&
+            WatchRecords.INSTANCE.validTimeline(fractional), "fractional seconds preserve all active time across adjacent intervals");
+        segments.getJSONObject(0).put("endTimestamp", 1012);
+        segments.getJSONObject(1).put("startTimestamp", 1012);
+        WatchRecords.INSTANCE.captureInterval(fractional, true);
+        check(!WatchRecords.INSTANCE.validTimeline(fractional) && segments.getJSONObject(0).getLong("endTimestamp") == 1012,
+            "clock errors larger than a rounding second remain quarantined");
         check(ActiveTime.milliseconds(12000, 100000, 105000, true) == 17000, "active extrapolates checkpoint");
         check(ActiveTime.milliseconds(12000, 100000, 900000, false) == 12000, "pause/recovery excludes gap");
         check(ActiveTime.milliseconds(12000, 100000, 95000, true) == 12000, "clock rollback cannot subtract recorded time");

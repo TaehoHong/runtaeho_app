@@ -1,6 +1,6 @@
 /** 아틀라스 좌표를 캔버스에 투영하는 행렬과 색상을 계산한다. */
 import hairPalette from '../../avatar/models/hairPalette.json';
-import { evaluateSpumAnimationClip } from '../animation/spumAnimationEvaluator';
+import { expandHairColorHex } from '../../avatar/models/avatarConstants';
 import { composeNodeMatrices, multiplyMat, type Mat2x3 } from '../rendering/spumMatrices';
 import type { SpumFrameRenderLayer } from '../rendering/spumFrameDrawCommands';
 import type { JsCharacterRuntime, JsCharacterRuntimeManifest } from '../runtime/JsCharacterRuntime';
@@ -87,6 +87,7 @@ const resolveColor = (
   // 착색 우선순위: 기능 틴트(hairColor/eyeColor — 캐릭터에서 렌더러 컬러를 바꾸는
   // 조작에 해당) > 프리팹 renderer color. 알파는 항상 renderer color를 따른다.
   let tint = layer.tintColor?.trim();
+  if (layer.avatarSprite?.part === 'Hair' && tint) tint = expandHairColorHex(tint);
   if (
     layer.avatarSprite?.part === 'Hair' &&
     tint?.replace(/^#/, '') === hairPalette[1].hex.slice(1)
@@ -118,13 +119,11 @@ export const buildSpumSprites = (options: BuildSpumSpritesOptions): SpumSprite[]
     return [];
   }
   const prefab = manifest.prefabs.find((candidate) => candidate.source === frame.prefabSource);
-  const clip = manifest.animations[frame.motion];
-  if (!prefab || !clip) {
+  if (!prefab) {
     return [];
   }
 
-  const pose = evaluateSpumAnimationClip(clip, state.normalizedTime);
-  const matrixByPath = composeNodeMatrices(prefab, pose);
+  const matrixByPath = composeNodeMatrices(prefab, frame.pose);
   const hairGuid = prefab.nodes.find((node) => node.spriteRenderer?.matching?.partType === 'Hair')
     ?.spriteRenderer?.sprite?.guid;
   const defaultHair = manifest.itemSprites.find((item) => item.guid === hairGuid)?.name;

@@ -23,7 +23,7 @@ export class RunningClock {
 
   elapsed(now: number): number {
     if (this.startedAt === null) return 0;
-    return Math.max(0, (this.pausedAt ?? now) - this.startedAt - this.pausedMs);
+    return Math.max(0, Math.min(now, this.pausedAt ?? now) - this.startedAt - this.pausedMs);
   }
 
   reset(): void {

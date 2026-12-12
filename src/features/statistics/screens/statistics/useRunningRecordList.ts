@@ -7,10 +7,8 @@
  */
 
 import { useMemo } from 'react';
-import { useInfiniteQuery } from '@tanstack/react-query';
 import type { RunningRecord } from '../../../running/models';
-import { queryKeys } from '~/services/queryClient';
-import { runningService } from '../../../running/api/runningApi';
+import { useInfiniteRunningRecords } from '../../../running/queries/runningQueries';
 
 /**
  * Hook 파라미터 타입
@@ -31,6 +29,7 @@ export interface RunningRecordListState {
   // 상태
   isLoading: boolean;
   isError: boolean;
+  isFetchNextPageError: boolean;
   isFetchingNextPage: boolean;
   hasNextPage: boolean;
 
@@ -52,32 +51,20 @@ export const useRunningRecordList = (
 ): RunningRecordListState => {
   const { startDate, endDate, pageSize = 20 } = params;
 
-  // Query Key에 필터 조건 포함 (캐시 무효화 개선)
-  const queryKey = useMemo(
-    () =>
-      queryKeys.running.infinite({
-        ...(startDate && { startDate }),
-        ...(endDate && { endDate }),
-        size: pageSize,
-      }),
-    [startDate, endDate, pageSize],
-  );
-
-  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, isError, error } =
-    useInfiniteQuery({
-      queryKey,
-      queryFn: async ({ pageParam }) => {
-        const result = await runningService.getRunningRecords({
-          ...(pageParam !== undefined && { cursor: pageParam }),
-          size: pageSize,
-          ...(startDate && { startDate }),
-          ...(endDate && { endDate }),
-        });
-        return result;
-      },
-      getNextPageParam: (lastPage) => (lastPage.hasNext ? lastPage.cursor : undefined),
-      initialPageParam: undefined as number | undefined,
-    });
+  const {
+    data,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+    isFetchNextPageError,
+    isLoading,
+    isError,
+    error,
+  } = useInfiniteRunningRecords({
+    ...(startDate && { startDate }),
+    ...(endDate && { endDate }),
+    size: pageSize,
+  });
 
   // 전체 기록 리스트 (모든 페이지 병합)
   const records = useMemo(() => {
@@ -88,9 +75,10 @@ export const useRunningRecordList = (
     records,
     isLoading,
     isError,
+    isFetchNextPageError,
     isFetchingNextPage,
     hasNextPage: hasNextPage ?? false,
-    fetchNextPage,
-    error: error as Error | null,
+    fetchNextPage: () => void fetchNextPage({ cancelRefetch: false }),
+    error,
   };
 };

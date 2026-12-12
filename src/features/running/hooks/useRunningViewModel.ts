@@ -31,7 +31,7 @@ import { useRunningLiveStatus } from './tracking/useRunningLiveStatus';
  * @param isCharacterReady 캐릭터 준비 상태
  */
 export const useRunningViewModel = (isCharacterReady: boolean = false) => {
-  const autoPauseHandlerRef = useRef<(() => void) | null>(null);
+  const autoPauseHandlerRef = useRef<((at?: number) => void) | null>(null);
 
   // ============================================
   // 1. Stats Hook - 통계 계산 및 포맷팅
@@ -51,8 +51,8 @@ export const useRunningViewModel = (isCharacterReady: boolean = false) => {
     formatPace,
   } = useRunningStats();
 
-  const activeElapsedRef = useRef<() => number>(() => 0);
-  const readActiveElapsedMs = useCallback(() => activeElapsedRef.current(), []);
+  const activeElapsedRef = useRef<(at?: number) => number>(() => 0);
+  const readActiveElapsedMs = useCallback((at?: number) => activeElapsedRef.current(at), []);
   const readStepCount = useCallback(() => pedometerService.getCurrentSteps(), []);
 
   // ============================================
@@ -61,13 +61,10 @@ export const useRunningViewModel = (isCharacterReady: boolean = false) => {
   const {
     currentSegmentItems,
     segmentItemsRef,
-    segmentStartTimeRef,
-    createSegment,
+    processDistanceUpdate,
     finalizeCurrentSegment,
     initializeSegmentTracking,
     resetSegments,
-    setSegmentDistance,
-    setSegmentLocations,
   } = useRunningSegments({
     statsRef,
     getActiveElapsedMs: readActiveElapsedMs,
@@ -78,8 +75,8 @@ export const useRunningViewModel = (isCharacterReady: boolean = false) => {
   // 3. GPS Tracking Hook - GPS 추적
   // NOTE: runningState는 hook 내부에서 useAppStore로 직접 읽음
   // ============================================
-  const handleGpsAutoPause = useCallback(() => {
-    autoPauseHandlerRef.current?.();
+  const handleGpsAutoPause = useCallback((at?: number) => {
+    autoPauseHandlerRef.current?.(at);
   }, []);
 
   const {
@@ -94,13 +91,7 @@ export const useRunningViewModel = (isCharacterReady: boolean = false) => {
     resumeGpsTracking,
     resetGpsTracking,
   } = useGpsTracking({
-    segmentStartTimeRef,
-    statsRef,
-    onSegmentCreate: createSegment,
-    onDistanceUpdate: (distanceDelta, newLocations) => {
-      setSegmentDistance((prev) => prev + distanceDelta);
-      setSegmentLocations((prev) => [...prev, ...newLocations]);
-    },
+    onDistanceUpdate: processDistanceUpdate,
     onAutoPause: handleGpsAutoPause,
   });
 
@@ -118,6 +109,7 @@ export const useRunningViewModel = (isCharacterReady: boolean = false) => {
     sensorCadence,
     isStarting,
     isEnding,
+    endRejection,
     startRunning,
     pauseRunning,
     applyAutoPause,
@@ -153,7 +145,7 @@ export const useRunningViewModel = (isCharacterReady: boolean = false) => {
     endRunning: endRunningWithLiveStatus,
     resetRunning: resetLiveStatus,
   } = useRunningLiveStatus({
-    runningState,
+    runningState: endRejection ? RunningState.Stopped : runningState,
     currentRecord,
     startTime,
     pausedDuration,
@@ -276,6 +268,7 @@ export const useRunningViewModel = (isCharacterReady: boolean = false) => {
     // Loading states
     isStarting,
     isEnding,
+    endRejection,
 
     // Actions
     startRunning: startRunningWithLiveStatus,

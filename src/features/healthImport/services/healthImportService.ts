@@ -97,7 +97,10 @@ const normalizeCadence = (value: number | null | undefined): number => {
   return Math.min(normalizeNumber(value), 255);
 };
 
-const getGpsPoints = (workout: HealthRunningWorkout) => workout.gpsPoints ?? [];
+const countGpsPoints = (workout: HealthRunningWorkout) =>
+  workout.gpsPoints?.length ||
+  workout.items?.reduce((sum, item) => sum + item.gpsPoints.length, 0) ||
+  0;
 
 const summarizeWorkouts = (workouts: HealthRunningWorkout[]) => {
   const routeStatusCounts = ROUTE_STATUSES.reduce<Record<HealthRouteStatus | 'unknown', number>>(
@@ -111,9 +114,9 @@ const summarizeWorkouts = (workouts: HealthRunningWorkout[]) => {
   let totalGpsPoints = 0;
 
   workouts.forEach((workout) => {
-    const gpsPoints = getGpsPoints(workout);
-    if (gpsPoints.length > 0) workoutsWithGps += 1;
-    totalGpsPoints += gpsPoints.length;
+    const count = countGpsPoints(workout);
+    if (count > 0) workoutsWithGps += 1;
+    totalGpsPoints += count;
     routeStatusCounts[workout.routeStatus ?? 'unknown'] += 1;
   });
 
@@ -143,7 +146,7 @@ const sortWorkoutsForCursor = (workouts: HealthRunningWorkout[]): HealthRunningW
   });
 
 const toBatchRecord = (workout: HealthRunningWorkout): HealthImportBatchRecord => {
-  const gpsPoints = getGpsPoints(workout);
+  const gpsPoints = workout.gpsPoints ?? [];
   const requiredValues = [
     workout.distance,
     workout.durationSec,
@@ -167,6 +170,13 @@ const toBatchRecord = (workout: HealthRunningWorkout): HealthImportBatchRecord =
   if (distance > 0 && durationSec === 0)
     throw new RunningValidationError('RUNNING_INVALID_METRICS');
 
+  // Older Android bridges could deliver the full route only at the workout level.
+  const items = workout.items?.length ? workout.items : undefined;
+  const splitRoute =
+    gpsPoints.length > 0 && items?.every((item) => !item.gpsPoints.length)
+      ? [...gpsPoints].sort((left, right) => left.timestampMs - right.timestampMs)
+      : undefined;
+  let routeIndex = 0;
   return {
     externalId: workout.sourceRecordId,
     ...(workout.sourceBundleId !== undefined && { sourceBundleId: workout.sourceBundleId }),
@@ -180,14 +190,29 @@ const toBatchRecord = (workout: HealthRunningWorkout): HealthImportBatchRecord =
     startTimestamp,
     endTimestamp,
     items:
-      workout.items?.map((item, orderIndex) => ({
-        ...item,
-        orderIndex,
-        distance: Math.round(item.distance),
-        durationSec: Math.floor(item.durationSec),
-        cadence: normalizeCadence(item.cadence),
-        heartRate: normalizeNumber(item.heartRate),
-      })) ??
+      items?.map((item, orderIndex) => {
+        let points = item.gpsPoints;
+        if (splitRoute) {
+          const from = routeIndex;
+          const next = items[orderIndex + 1];
+          while (
+            routeIndex < splitRoute.length &&
+            (!next || splitRoute[routeIndex]!.timestampMs < next.startTimestamp * 1000)
+          ) {
+            routeIndex++;
+          }
+          points = splitRoute.slice(from, routeIndex);
+        }
+        return {
+          ...item,
+          orderIndex,
+          distance: Math.round(item.distance),
+          durationSec: Math.floor(item.durationSec),
+          cadence: normalizeCadence(item.cadence),
+          heartRate: normalizeNumber(item.heartRate),
+          gpsPoints: points,
+        };
+      }) ??
       (gpsPoints.length > 0
         ? [
             {
@@ -272,6 +297,7 @@ const importWorkouts = async (
   snapshot: SessionSnapshot,
   isolatePermanentRejections: boolean,
   result: HealthImportSyncResult,
+  deferFuture?: (record: HealthImportBatchRecord) => void,
 ): Promise<HealthImportSyncResult> => {
   const upload = async (records: HealthImportBatchRecord[]): Promise<void> => {
     assertCurrentSession(snapshot);
@@ -283,11 +309,12 @@ const importWorkouts = async (
       assertCurrentSession(snapshot);
       logHealthImport('import batch failed', { errorCode: getErrorCode(error) });
       const code = getRunningRejectionCode(error);
-      // Only the existing recognized HTTP 400 validation contract is terminal.
+      // Split only recognized HTTP 400 validation errors.
       // A size-50 batch takes at most 99 requests to isolate every rejected record.
       if (!isolatePermanentRejections || !code || error instanceof RunningValidationError)
         throw error;
       if (records.length === 1) {
+        if (code === 'RUNNING_FUTURE_END_TIME') deferFuture?.(records[0]!);
         addSyncResult(result, { ...emptySyncResult(), rejectedCount: 1, rejectionCodes: [code] });
         return;
       }
@@ -392,6 +419,34 @@ const syncChanges = async (
   const readChanges = healthImportBridge.readRunningWorkoutChanges;
   if (!readChanges) throw invalidChangePage();
   let cursor = await healthSyncCursorStore.read(snapshot);
+  const pending = await healthSyncCursorStore.readDeferred(snapshot);
+  const retry = new Map(pending);
+  const importPage = async (workouts: HealthRunningWorkout[], deletedIds: string[] = []) => {
+    let changed = false;
+    const forget = (id: string) => {
+      retry.delete(id);
+      if (pending.delete(id)) changed = true;
+    };
+    if (deletedIds.length) {
+      const deleted = new Set(deletedIds);
+      for (const id of pending.keys()) {
+        if (deleted.has(id.slice(id.lastIndexOf(':') + 1))) forget(id);
+      }
+    }
+    for (const workout of workouts) forget(workout.sourceRecordId);
+    await importWorkouts(
+      workouts,
+      snapshot,
+      true,
+      result,
+      ({ externalId, startTimestamp, endTimestamp }) => {
+        pending.set(externalId, { externalId, startTimestamp, endTimestamp });
+        changed = true;
+      },
+    );
+    // Persist only the lookup window, before committing a cursor that may never emit this ID again.
+    if (changed) await healthSyncCursorStore.writeDeferred(pending, snapshot);
+  };
   let resetAttempted = false;
   try {
     while (true) {
@@ -408,13 +463,28 @@ const syncChanges = async (
       if (page.hasMore && page.nextCursor === cursor) throw invalidChangePage();
       if (page.workouts.some((workout) => workout.routeStatus === 'readFailed'))
         throw invalidChangePage();
-      await importWorkouts(page.workouts, snapshot, true, result);
+      await importPage(page.workouts, page.deletedRecordIds);
       assertCurrentSession(snapshot);
       // Deletions are consumed without deleting existing history or rewards.
       await healthSyncCursorStore.write(page.nextCursor!, snapshot);
       cursor = page.nextCursor;
-      if (!page.hasMore) return result;
+      if (!page.hasMore) break;
     }
+    // Re-read from the original source. A fresh change above already handled that ID.
+    for (const { externalId, startTimestamp, endTimestamp } of retry.values()) {
+      assertCurrentSession(snapshot);
+      const candidates = await healthImportBridge.readRunningWorkouts({
+        startTimestamp,
+        endTimestamp: endTimestamp + 1,
+      });
+      assertCurrentSession(snapshot);
+      const workout = candidates.find((entry) => entry.sourceRecordId === externalId);
+      if (!workout) continue;
+      if (!isWorkoutShape(workout) || workout.routeStatus === 'readFailed')
+        throw invalidChangePage();
+      await importPage([workout]);
+    }
+    return result;
   } catch (error: unknown) {
     if (result.rejectedCount) throw new HealthImportPartialSyncError(error, result);
     throw error;
@@ -548,7 +618,7 @@ const syncHealthWorkouts = async (
   const importableWorkouts = sortWorkoutsForCursor(workouts);
   logHealthImport('importable workouts selected', {
     importableCount: importableWorkouts.length,
-    workoutsWithoutGps: importableWorkouts.filter((workout) => getGpsPoints(workout).length === 0)
+    workoutsWithoutGps: importableWorkouts.filter((workout) => countGpsPoints(workout) === 0)
       .length,
   });
 

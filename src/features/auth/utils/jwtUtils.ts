@@ -12,7 +12,8 @@
  * JWT Payload 인터페이스
  */
 export interface JWTPayload {
-  userId: number;
+  jti?: string; // 서버는 계정 ID를 JWT ID에 기록한다.
+  userId?: number; // 로컬 QA 토큰
   nickname: string;
   authority: string;
   isAgreedOnTerms: boolean; // 약관 동의 여부

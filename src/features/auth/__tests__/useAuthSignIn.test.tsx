@@ -4,7 +4,7 @@ import { act, renderHook } from '@testing-library/react-native';
 import { useAuthSignIn } from '~/features/auth/hooks/useAuthSignIn';
 import { AuthError } from '~/features/auth/models/AuthError';
 import { AuthProviderType } from '~/features/auth/models/AuthType';
-import { AuthenticationService } from '~/features/auth/services/AuthenticationService';
+import { authApiService } from '../api/authApi';
 
 const mockCompleteLogin = jest.fn();
 const mockGetStrategy = jest.fn();
@@ -29,9 +29,7 @@ describe('useAuthSignIn', () => {
     jest.clearAllMocks();
     jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());
 
-    jest.spyOn(AuthenticationService, 'shared', 'get').mockReturnValue({
-      getToken: getTokenMock,
-    } as unknown as AuthenticationService);
+    jest.spyOn(authApiService, 'getOAuthToken').mockImplementation(getTokenMock);
 
     mockGetStrategy.mockReturnValue({
       configure: jest.fn(),
@@ -65,6 +63,31 @@ describe('useAuthSignIn', () => {
     expect(mockCompleteLogin).toHaveBeenCalledWith('access-token', 'refresh-token', { attempt: expect.any(Number), generation: expect.any(Number) });
     expect(result.current.isLoading).toBe(false);
   });
+
+  it.each([
+    [undefined, '네트워크 오류', '인터넷 연결을 확인하고 다시 시도해주세요.'],
+    [
+      { status: 500, data: { code: 'INTERNAL_SERVER_ERROR' } },
+      '로그인 실패',
+      '서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.',
+    ],
+    [
+      { status: 409, data: { code: 'ACCOUNT_ALREADY_IN_USE' } },
+      '로그인 실패',
+      '다른 사용자가 이미 사용 중인 계정입니다.',
+    ],
+  ] as const)(
+    'reports a distinct token exchange failure for %j',
+    async (response, title, message) => {
+      getTokenMock.mockRejectedValueOnce({ isAxiosError: true, response });
+      const { result } = renderHook(() => useAuthSignIn());
+      await act(async () => {
+        await result.current.signInWithGoogle();
+      });
+      expect(jest.mocked(Alert.alert).mock.calls[0]?.slice(0, 2)).toEqual([title, message]);
+      expect(mockCompleteLogin).not.toHaveBeenCalled();
+    },
+  );
 
   it('AUTH-SIGNIN-002 shows no alert when login is cancelled', async () => {
     const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});

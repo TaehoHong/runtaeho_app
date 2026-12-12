@@ -9,7 +9,7 @@ import { NotificationInboxScreen } from '../screens/NotificationInboxScreen';
 import { NotificationSettingsScreen } from '../screens/NotificationSettingsScreen';
 import { notificationService } from '../api/notificationApi';
 import { leagueService } from '~/features/league/api/leagueApi';
-import { syncPushRegistration } from '../services/pushRegistration';
+import { requestPushPermission, syncPushRegistration } from '../services/pushRegistration';
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn(), dismissTo: jest.fn() }, useLocalSearchParams: () => ({ id: '42' }), useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]) }));
 jest.mock('~/shared/components', () => ({ TopScreenSafeAreaView: require('react-native').View }));
@@ -18,7 +18,12 @@ jest.mock('~/stores/user/userStore', () => ({ useUserStore: (select: (state: unk
 jest.mock('~/features/auth/stores/authStore', () => ({ getSessionSnapshot: () => ({ generation: 1, userId: 7 }), isSessionCurrent: () => true }));
 jest.mock('~/features/league/api/leagueApi', () => ({ leagueService: { getResult: jest.fn() } }));
 jest.mock('../api/notificationApi', () => ({ notificationService: { list: jest.fn(), open: jest.fn(), configuration: jest.fn(), configure: jest.fn() } }));
-jest.mock('../services/pushRegistration', () => ({ syncPushRegistration: jest.fn(), getPushPermission: jest.fn(async () => true), currentTimezone: () => 'Asia/Seoul' }));
+jest.mock('../services/pushRegistration', () => ({
+  syncPushRegistration: jest.fn(),
+  requestPushPermission: jest.fn(),
+  getPushPermission: jest.fn(async () => true),
+  currentTimezone: () => 'Asia/Seoul',
+}));
 
 const item = { id: 42, title: '공지 제목', body: '공지 본문', type: 'NOTICE' as const, leagueParticipantId: null, readDatetime: null, createdDatetime: '2026-10-13T00:00:00Z' };
 function view(element: React.ReactElement, client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })) {
@@ -98,14 +103,31 @@ it('opening an item uses the server ownership-checked read endpoint', async () =
   expect(notificationService.open).toHaveBeenCalledWith(42, 'ko');
 });
 
-it('permission rejection leaves the opt-in setting disabled', async () => {
-  jest.mocked(notificationService.configuration).mockResolvedValue({ pushEnabled: false, leaguePushEnabled: true, reminderPushEnabled: true, noticePushEnabled: true, timezone: 'Asia/Seoul' });
-  jest.mocked(syncPushRegistration).mockResolvedValue(false);
+it('a permission request exception reports an error and leaves opt-in disabled', async () => {
+  jest
+    .mocked(notificationService.configuration)
+    .mockResolvedValue({
+      pushEnabled: false,
+      leaguePushEnabled: true,
+      reminderPushEnabled: true,
+      noticePushEnabled: true,
+      timezone: 'Asia/Seoul',
+    });
+  jest
+    .mocked(requestPushPermission)
+    .mockRejectedValueOnce(new Error('Permission service unavailable'));
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   const screen = view(<NotificationSettingsScreen />);
   await waitFor(() => expect(screen.getByLabelText('푸시 알림')).toBeTruthy());
   fireEvent(screen.getByLabelText('푸시 알림'), 'valueChange', true);
-  await waitFor(() => expect(alert).toHaveBeenCalled());
+  await waitFor(() =>
+    expect(alert).toHaveBeenCalledWith(
+      '설정 변경 실패',
+      '알림 설정을 저장하지 못했어요. 다시 시도해주세요.',
+    ),
+  );
+  expect(requestPushPermission).toHaveBeenCalled();
+  expect(syncPushRegistration).not.toHaveBeenCalled();
   expect(notificationService.configure).not.toHaveBeenCalled();
   expect(screen.getByLabelText('푸시 알림').props.value).toBe(false);
   alert.mockRestore();

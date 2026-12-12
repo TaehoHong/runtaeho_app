@@ -17,9 +17,11 @@ import { createRunningRecordItem } from '../../models/RunningRecordItem';
 import type { RunningStats } from '../../models/RunningStats';
 import type { UseRunningSegmentsReturn } from './types';
 
+const SEGMENT_DISTANCE_THRESHOLD = 10;
+
 interface UseRunningSegmentsProps {
   statsRef: React.MutableRefObject<RunningStats>;
-  getActiveElapsedMs?: () => number;
+  getActiveElapsedMs?: (at?: number) => number;
   getStepCount: () => number;
 }
 
@@ -62,7 +64,7 @@ export const useRunningSegments = ({
    */
   const createSegment = useCallback(
     (distance: number, locations: Location[], startTime: number, now = Date.now()) => {
-      const activeNow = getActiveElapsedMs?.();
+      const activeNow = getActiveElapsedMs?.(now);
       const segmentDuration =
         activeNow !== undefined && segmentActiveStartRef.current !== null
           ? Math.max(0, activeNow - segmentActiveStartRef.current) / 1000
@@ -129,35 +131,44 @@ export const useRunningSegments = ({
   /**
    * 세그먼트 추적 초기화 (iOS initializeSegmentTracking 대응)
    */
-  const initializeSegmentTracking = useCallback(() => {
-    const now = Date.now();
-    segmentActiveStartRef.current = getActiveElapsedMs?.() ?? null;
-    segmentStepsRef.current = getStepCount();
-    segmentStartTimeRef.current = now;
-    setSegmentDistance(0);
-    setSegmentLocations([]);
-    setCurrentSegmentItems([]);
-    segmentItemsRef.current = [];
-    console.log('[useRunningSegments] Segment tracking initialized');
-  }, [getActiveElapsedMs, getStepCount, setSegmentDistance, setSegmentLocations]);
+  const initializeSegmentTracking = useCallback(
+    (now = Date.now()) => {
+      segmentActiveStartRef.current = getActiveElapsedMs?.(now) ?? null;
+      segmentStepsRef.current = getStepCount();
+      segmentStartTimeRef.current = now;
+      setSegmentDistance(0);
+      setSegmentLocations([]);
+      setCurrentSegmentItems([]);
+      segmentItemsRef.current = [];
+      console.log('[useRunningSegments] Segment tracking initialized');
+    },
+    [getActiveElapsedMs, getStepCount, setSegmentDistance, setSegmentLocations],
+  );
 
   /**
    * 거리 업데이트 처리 및 세그먼트 생성 여부 판단
    * @returns true if a new segment was created
    */
   const processDistanceUpdate = useCallback(
-    (distanceDelta: number, newLocations: Location[], threshold: number): boolean => {
-      if (distanceDelta <= 0) return false;
+    (distanceDelta: number, newLocations: Location[], stopping = false): boolean => {
+      if (distanceDelta < 0 || (distanceDelta === 0 && newLocations.length === 0)) return false;
 
       const newSegmentDistance = segmentDistanceRef.current + distanceDelta;
       setSegmentDistance(newSegmentDistance);
-      setSegmentLocations((prev) => [...prev, ...newLocations]);
+      if (newLocations.length) setSegmentLocations((prev) => [...prev, ...newLocations]);
 
       const currentSegmentStartTime = segmentStartTimeRef.current;
 
-      // threshold 달성 시 세그먼트 생성
-      if (newSegmentDistance >= threshold && currentSegmentStartTime !== null) {
-        createSegment(newSegmentDistance, segmentLocationsRef.current, currentSegmentStartTime);
+      // A delayed batch may contain the first point of the next segment.
+      // The final drain is closed separately at the original stop time.
+      if (
+        !stopping &&
+        newSegmentDistance >= SEGMENT_DISTANCE_THRESHOLD &&
+        currentSegmentStartTime !== null
+      ) {
+        const points = segmentLocationsRef.current;
+        const measuredAt = points[points.length - 1]?.timestamp.getTime() ?? Date.now();
+        createSegment(newSegmentDistance, points, currentSegmentStartTime, measuredAt);
         return true;
       }
 

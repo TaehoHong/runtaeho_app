@@ -27,8 +27,11 @@ export const useInfiniteShoes = (
         size: params.size || 10,
       }),
     initialPageParam: undefined as number | undefined,
-    getNextPageParam: (lastPage: CursorResult<Shoe>) =>
-      lastPage.hasNext ? lastPage.cursor : undefined,
+    getNextPageParam: (lastPage, _pages, cursor) => {
+      if (!lastPage.hasNext || lastPage.cursor == null || lastPage.cursor <= 0) return undefined;
+      if (typeof cursor === 'number' && lastPage.cursor >= cursor) return undefined;
+      return lastPage.cursor;
+    },
     ...(options?.enabled !== undefined && { enabled: options.enabled }),
   });
 };

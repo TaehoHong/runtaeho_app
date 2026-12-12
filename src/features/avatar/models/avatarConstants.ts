@@ -86,11 +86,16 @@ export function getHairColorById(id: number): HairColor | undefined {
   return HAIR_COLORS.find((color) => color.id === id);
 }
 
+export function expandHairColorHex(hex: string): string {
+  return hex.replace(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i, '#$1$1$2$2$3$3');
+}
+
 /**
  * HEX 값으로 헤어 색상 찾기
  */
 export function getHairColorByHex(hex: string): HairColor | undefined {
-  return HAIR_COLORS.find((color) => color.hex.toLowerCase() === hex.toLowerCase());
+  const normalized = expandHairColorHex(hex).toLowerCase();
+  return HAIR_COLORS.find((color) => color.hex.toLowerCase() === normalized);
 }
 
 // ===================================

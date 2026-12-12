@@ -72,6 +72,9 @@ export const StatVisibilityToggle: React.FC<StatVisibilityToggleProps> = ({
         {/* 아바타 토글 버튼 (첫 번째) */}
         <TouchableOpacity
           onPress={onAvatarToggle}
+          accessibilityRole="switch"
+          accessibilityLabel={AVATAR_METADATA.label}
+          accessibilityState={{ checked: avatarVisible }}
           activeOpacity={0.7}
           style={styles.toggleButtonWrapper}
         >
@@ -108,6 +111,9 @@ export const StatVisibilityToggle: React.FC<StatVisibilityToggleProps> = ({
             <TouchableOpacity
               key={element.type}
               onPress={() => onToggle(element.type)}
+              accessibilityRole="switch"
+              accessibilityLabel={metadata.label}
+              accessibilityState={{ checked: isVisible }}
               activeOpacity={0.7}
               style={styles.toggleButtonWrapper}
             >

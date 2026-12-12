@@ -236,12 +236,6 @@ export const processBackgroundLocationTask = async ({
           return;
         }
 
-        // 기존 위치 데이터 가져오기
-        const storedLocationsData = await AsyncStorage.getItem(STORAGE_KEYS.BACKGROUND_LOCATIONS);
-        const storedLocations: BackgroundLocationData[] = storedLocationsData
-          ? JSON.parse(storedLocationsData)
-          : [];
-
         const filterStateData = await AsyncStorage.getItem(STORAGE_KEYS.GPS_FILTER_STATE);
         let gpsFilterState: GpsFilterState = filterStateData
           ? createInitialGpsFilterState(JSON.parse(filterStateData))
@@ -305,20 +299,31 @@ export const processBackgroundLocationTask = async ({
         }
 
         // 업데이트된 데이터 저장
-        const updatedLocations = [...storedLocations, ...newLocations];
+        const updates: [string, string][] = [];
+        let locationCount = session.locationCount;
+        if (newLocations.length > 0) {
+          const raw =
+            (await AsyncStorage.getItem(STORAGE_KEYS.BACKGROUND_LOCATIONS))?.trim() || '[]';
+          const route: unknown = JSON.parse(raw);
+          if (!Array.isArray(route)) throw new Error('Invalid background route');
+          locationCount = route.length + newLocations.length;
+          // Validate the stored array, but serialize only the new points.
+          const batch = JSON.stringify(newLocations);
+          const combined = route.length ? raw.slice(0, -1) + ',' + batch.slice(1) : batch;
+          updates.push([STORAGE_KEYS.BACKGROUND_LOCATIONS, combined]);
+        }
         const updatedSession: BackgroundRunningSession = {
           ...session,
           totalDistance: session.totalDistance + totalDistanceAdded,
-          locationCount: updatedLocations.length,
+          locationCount,
         };
 
-        const updates: [string, string][] = [
-          [STORAGE_KEYS.BACKGROUND_LOCATIONS, JSON.stringify(updatedLocations)],
+        updates.push(
           [STORAGE_KEYS.RUNNING_SESSION, JSON.stringify(updatedSession)],
           [STORAGE_KEYS.TOTAL_DISTANCE, updatedSession.totalDistance.toString()],
           [STORAGE_KEYS.GPS_FILTER_STATE, JSON.stringify(gpsFilterState)],
           [STORAGE_KEYS.PACE_STATE, JSON.stringify(paceState)],
-        ];
+        );
 
         if (latestPaceSignal) {
           updates.push([STORAGE_KEYS.LATEST_PACE_SIGNAL, JSON.stringify(latestPaceSignal)]);
@@ -544,7 +549,7 @@ export class BackgroundTaskService {
   }
 
   /** Drain pending writes, close background processing, and preserve its final filter. */
-  async takeBackgroundTrackingState(): Promise<BackgroundTrackingState> {
+  async takeBackgroundTrackingState(expectedRecordId?: number): Promise<BackgroundTrackingState> {
     return enqueueBackgroundStateOperation(async () => {
       const entries = await AsyncStorage.multiGet([
         STORAGE_KEYS.RUNNING_SESSION,
@@ -556,6 +561,10 @@ export class BackgroundTaskService {
       ]);
       const values = new Map(entries);
       const sessionData = values.get(STORAGE_KEYS.RUNNING_SESSION);
+      const session = sessionData ? parseBackgroundRunningSession(sessionData) : null;
+      if (expectedRecordId !== undefined && session?.runningRecordId !== expectedRecordId) {
+        throw new Error('Background tracking record does not match the requested session');
+      }
       const distanceData = values.get(STORAGE_KEYS.TOTAL_DISTANCE);
       const locationsData = values.get(STORAGE_KEYS.BACKGROUND_LOCATIONS);
       const paceData = values.get(STORAGE_KEYS.LATEST_PACE_SIGNAL);
@@ -573,8 +582,7 @@ export class BackgroundTaskService {
         ),
       };
 
-      if (sessionData) {
-        const session = parseBackgroundRunningSession(sessionData);
+      if (session) {
         await AsyncStorage.setItem(
           STORAGE_KEYS.RUNNING_SESSION,
           JSON.stringify({ ...session, shouldProcessLocations: false }),

@@ -22,8 +22,15 @@ export const RunningRecordList: React.FC<RunningRecordListProps> = ({
   emptyMessage = t('러닝을 시작하면 기록이 생겨요!'),
 }) => {
   const t = useAppTranslation();
-  const { records, isLoading, isError, isFetchingNextPage, hasNextPage, fetchNextPage } =
-    useRunningRecordList({ ...(startDate && { startDate }), ...(endDate && { endDate }) });
+  const {
+    records,
+    isLoading,
+    isError,
+    isFetchNextPageError,
+    isFetchingNextPage,
+    hasNextPage,
+    fetchNextPage,
+  } = useRunningRecordList({ ...(startDate && { startDate }), ...(endDate && { endDate }) });
 
   if (isLoading) {
     return (
@@ -33,7 +40,7 @@ export const RunningRecordList: React.FC<RunningRecordListProps> = ({
     );
   }
 
-  if (isError) {
+  if (isError && records.length === 0) {
     return (
       <View style={styles.centerContainer}>
         <Text style={styles.errorText}>{t('기록을 불러올 수 없습니다')}</Text>
@@ -52,7 +59,7 @@ export const RunningRecordList: React.FC<RunningRecordListProps> = ({
         keyExtractor={(item) => item.id.toString()}
         renderItem={({ item }) => <RunningRecordCard record={item} />}
         onEndReached={() => {
-          if (hasNextPage && !isFetchingNextPage) {
+          if (hasNextPage && !isFetchingNextPage && !isFetchNextPageError) {
             fetchNextPage();
           }
         }}
@@ -61,6 +68,13 @@ export const RunningRecordList: React.FC<RunningRecordListProps> = ({
           isFetchingNextPage ? (
             <View style={styles.footerLoader}>
               <ActivityIndicator size="small" color={PRIMARY[600]} />
+            </View>
+          ) : isFetchNextPageError ? (
+            <View style={styles.footerLoader}>
+              <Text style={styles.errorText}>{t('기록을 불러올 수 없습니다')}</Text>
+              <Text accessibilityRole="button" style={styles.retry} onPress={fetchNextPage}>
+                {t('다시 시도')}
+              </Text>
             </View>
           ) : null
         }
@@ -88,4 +102,5 @@ const styles = StyleSheet.create({
     paddingVertical: 20,
     alignItems: 'center',
   },
+  retry: { color: PRIMARY[800], padding: 12 },
 });

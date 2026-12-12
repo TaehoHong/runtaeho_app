@@ -21,7 +21,6 @@ import { useUserStore } from '~/stores/user/userStore';
 import { isShareSurfaceAttached } from './shareCharacterSurfaceReady';
 
 const VALID_POSE_MOTIONS: CharacterMotion[] = ['IDLE', 'MOVE', 'ATTACK', 'DAMAGED', 'DEATH'];
-const POSITION_UPDATE_INTERVAL_MS = 16;
 
 // The portrait canvas crops both sides of the square character scene.
 const toSceneX = (x: number) => 0.5 + (x - 0.5) * (CANVAS_SIZE.width / CANVAS_SIZE.height);
@@ -100,7 +99,6 @@ export const useShareCharacterSync = ({
 
   const [isInitializing, setIsInitializing] = useState(true);
   const [hasInitializedCharacter, setHasInitializedCharacter] = useState(false);
-  const lastAnimationTimeCallRef = useRef(0);
   const initRequestIdRef = useRef(0);
   const isInitializingRef = useRef(false);
   const restoreInFlightRef = useRef<Promise<void> | null>(null);
@@ -486,13 +484,6 @@ export const useShareCharacterSync = ({
 
   const syncAnimationTime = useCallback(
     (time: number) => {
-      const now = Date.now();
-      if (now - lastAnimationTimeCallRef.current < POSITION_UPDATE_INTERVAL_MS) {
-        return;
-      }
-
-      lastAnimationTimeCallRef.current = now;
-
       if (!canSendMessage) {
         return;
       }

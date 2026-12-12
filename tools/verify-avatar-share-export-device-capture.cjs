@@ -117,6 +117,7 @@ function readPngIfExists(filePath) {
 function countNonWhitePixels(png) {
   let count = 0;
   for (let index = 0; index < png.data.length; index += 4) {
+    if (png.data[index + 3] === 0) continue;
     const isWhite =
       png.data[index] > 248
       && png.data[index + 1] > 248
@@ -132,6 +133,7 @@ function countNonWhitePixels(png) {
 function countDistinctColors(png) {
   const colors = new Set();
   for (let index = 0; index < png.data.length; index += 4) {
+    if (png.data[index + 3] === 0) continue;
     colors.add(`${png.data[index]},${png.data[index + 1]},${png.data[index + 2]},${png.data[index + 3]}`);
   }
   return colors.size;

@@ -1,3 +1,4 @@
+import { queryKeys } from '~/services/queryClient';
 import React, { type PropsWithChildren } from 'react';
 import { act, fireEvent, renderHook, screen, waitFor } from '@testing-library/react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -113,6 +114,13 @@ beforeEach(() => {
         .map((item) => ({ ...item, isOwned: true })),
     }));
   jest.mocked(pointService.getUserPoint).mockResolvedValue({ userId: 1, point: 500 });
+});
+
+it('shows shorthand hair colors in the picker without creating a draft', () => {
+  useUserStore.setState({ hairColor: '#000' });
+  const { result } = setup();
+  expect(result.current.pendingHairColor).toBe('#000000');
+  expect(result.current.hasChanges).toBe(false);
 });
 
 it('separates the try-on from the equipped item', () => {
@@ -275,6 +283,51 @@ it('blocks duplicate confirmation while the purchase is in flight', async () => 
     completePurchase();
     await first;
   });
+});
+
+it('does not reconcile a declined purchase as a lost response', async () => {
+  const { result } = setup();
+  jest.mocked(avatarService.purchaseItems).mockRejectedValueOnce({
+    isAxiosError: true,
+    response: { status: 400 },
+  });
+  act(() => result.current.selectItem(paidHair));
+  await act(async () => result.current.confirmPurchase());
+  expect(avatarService.getItems).not.toHaveBeenCalledWith(
+    expect.objectContaining({ ownership: 'OWNED' }),
+    expect.anything(),
+  );
+  expect(avatarService.updateEquippedItems).not.toHaveBeenCalled();
+  expect(result.current.actionError).toBe('아이템 구매에 실패했습니다.');
+});
+
+it('confirms ownership beyond the first page after a lost response without a second purchase', async () => {
+  const { result } = setup();
+  jest.mocked(avatarService.purchaseItems).mockRejectedValueOnce(new Error('response unavailable'));
+  jest.mocked(avatarService.getItems).mockImplementation(async ({ cursor, ownership }) => {
+    if (ownership !== 'OWNED') return { content: [], cursor: null, hasNext: false };
+    return cursor == null
+      ? { content: [hair], cursor: 1, hasNext: true }
+      : { content: [{ ...paidHair, isOwned: true }], cursor: null, hasNext: false };
+  });
+  jest.mocked(pointService.getUserPoint).mockResolvedValue({ userId: 1, point: 1500 });
+  act(() => result.current.selectItem(paidHair));
+  await act(async () => result.current.confirmPurchase());
+  expect(avatarService.purchaseItems).toHaveBeenCalledTimes(1);
+  expect(avatarService.updateEquippedItems).toHaveBeenCalledTimes(1);
+  expect(useUserStore.getState().totalPoint).toBe(1500);
+  expect(result.current.actionError).toBeNull();
+  act(() => result.current.selectItem(paidHair));
+  expect(result.current.itemsToPurchase).toEqual([]);
+});
+
+it('invalidates a previously viewed point history on purchase', async () => {
+  const { result, client } = setup();
+  const key = queryKeys.point.infiniteHistory({ size: 20 });
+  client.setQueryData(key, { pages: [{ content: [] }], pageParams: [null] });
+  act(() => result.current.selectItem(paidHair));
+  await act(async () => result.current.confirmPurchase());
+  expect(client.getQueryState(key)?.isInvalidated).toBe(true);
 });
 
 it('does not automatically repeat a failed purchase or equip unpurchased items', async () => {

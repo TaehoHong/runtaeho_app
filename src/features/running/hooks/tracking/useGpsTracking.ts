@@ -16,12 +16,7 @@ import type { Location } from '../../models/Location';
 import { RunningTrackingCoordinator } from '../../services/RunningTrackingCoordinator';
 import type { UseGpsTrackingProps, UseGpsTrackingReturn } from './types';
 
-const SEGMENT_DISTANCE_THRESHOLD = 10.0;
-
 export const useGpsTracking = ({
-  segmentStartTimeRef,
-  statsRef: _statsRef,
-  onSegmentCreate,
   onDistanceUpdate,
   onAutoPause,
 }: Omit<UseGpsTrackingProps, 'runningState'>): UseGpsTrackingReturn => {
@@ -30,12 +25,8 @@ export const useGpsTracking = ({
   const runningStateRef = useRef(runningState);
   const previousDistanceRef = useRef(0);
   const lastProcessedLocationCountRef = useRef(0);
-  const currentSegmentDistanceRef = useRef(0);
-  const currentSegmentLocationsRef = useRef<Location[]>([]);
   const isStoppingRef = useRef(false);
   const previousSourceRef = useRef<'idle' | 'foreground' | 'background'>('idle');
-  const segmentStartTimeSourceRef = useRef(segmentStartTimeRef);
-  const onSegmentCreateRef = useRef(onSegmentCreate);
   const onDistanceUpdateRef = useRef(onDistanceUpdate);
   const onAutoPauseRef = useRef(onAutoPause);
 
@@ -47,11 +38,9 @@ export const useGpsTracking = ({
   const paceStateRef = useRef(snapshot.paceState);
 
   useEffect(() => {
-    segmentStartTimeSourceRef.current = segmentStartTimeRef;
-    onSegmentCreateRef.current = onSegmentCreate;
     onDistanceUpdateRef.current = onDistanceUpdate;
     onAutoPauseRef.current = onAutoPause;
-  }, [onAutoPause, onDistanceUpdate, onSegmentCreate, segmentStartTimeRef]);
+  }, [onAutoPause, onDistanceUpdate]);
 
   useEffect(() => {
     const coordinator = coordinatorRef.current!;
@@ -61,39 +50,8 @@ export const useGpsTracking = ({
       const sourceChanged = previousSource !== nextSnapshot.source;
 
       const appendSegmentProgress = (distanceDelta: number, newLocations: Location[]) => {
-        if (distanceDelta < 0) {
-          return;
-        }
-
-        if (newLocations.length > 0) {
-          currentSegmentLocationsRef.current.push(...newLocations);
-        }
-
-        if (distanceDelta === 0 && newLocations.length === 0) {
-          return;
-        }
-
-        currentSegmentDistanceRef.current += distanceDelta;
-        onDistanceUpdateRef.current(distanceDelta, newLocations);
-
-        if (distanceDelta === 0) {
-          return;
-        }
-
-        const currentSegmentStartTime = segmentStartTimeSourceRef.current.current;
-        if (
-          !isStoppingRef.current &&
-          currentSegmentDistanceRef.current >= SEGMENT_DISTANCE_THRESHOLD &&
-          currentSegmentStartTime !== null
-        ) {
-          onSegmentCreateRef.current(
-            currentSegmentDistanceRef.current,
-            currentSegmentLocationsRef.current,
-            currentSegmentStartTime,
-          );
-          currentSegmentDistanceRef.current = 0;
-          currentSegmentLocationsRef.current = [];
-        }
+        if (distanceDelta < 0 || (distanceDelta === 0 && newLocations.length === 0)) return;
+        onDistanceUpdateRef.current(distanceDelta, newLocations, isStoppingRef.current);
       };
 
       if (sourceChanged) {
@@ -111,9 +69,6 @@ export const useGpsTracking = ({
             );
             appendSegmentProgress(handoffDistanceDelta, handoffLocations);
           }
-        } else {
-          currentSegmentDistanceRef.current = 0;
-          currentSegmentLocationsRef.current = [];
         }
 
         previousDistanceRef.current = nextSnapshot.distance;
@@ -122,8 +77,6 @@ export const useGpsTracking = ({
       } else if (nextSnapshot.distance < previousDistanceRef.current) {
         previousDistanceRef.current = nextSnapshot.distance;
         lastProcessedLocationCountRef.current = nextSnapshot.locations.length;
-        currentSegmentDistanceRef.current = 0;
-        currentSegmentLocationsRef.current = [];
       }
 
       if (
@@ -172,22 +125,18 @@ export const useGpsTracking = ({
   const startGpsTracking = useCallback(async (recordId: number) => {
     previousDistanceRef.current = 0;
     lastProcessedLocationCountRef.current = 0;
-    currentSegmentDistanceRef.current = 0;
-    currentSegmentLocationsRef.current = [];
     previousSourceRef.current = 'idle';
     await coordinatorRef.current!.startSession(recordId);
     console.log('[useGpsTracking] Tracking session started');
   }, []);
 
-  const stopGpsTracking = useCallback(async () => {
+  const stopGpsTracking = useCallback(async (restoredRecordId?: number) => {
     // Keep accepting the final source snapshot until the coordinator has drained it.
     // Lifecycle finalizes that progress with the original end-button timestamp.
     isStoppingRef.current = true;
     try {
-      const result = await coordinatorRef.current!.stopSession();
+      const result = await coordinatorRef.current!.stopSession(restoredRecordId);
       runningStateRef.current = RunningState.Stopped;
-      currentSegmentDistanceRef.current = 0;
-      currentSegmentLocationsRef.current = [];
       console.log('[useGpsTracking] Tracking session stopped');
       return result;
     } finally {
@@ -201,11 +150,12 @@ export const useGpsTracking = ({
   }, []);
 
   const resumeGpsTracking = useCallback(() => {
+    const requestedAt = Date.now();
     void coordinatorRef.current
       ?.resumeSession()
       .then((result) => {
         if (result?.autoPaused) {
-          onAutoPauseRef.current?.();
+          onAutoPauseRef.current?.(requestedAt);
         }
       })
       .catch((error) => console.error('[useGpsTracking] Tracking session resume failed:', error));
@@ -217,8 +167,6 @@ export const useGpsTracking = ({
     coordinatorRef.current?.resetSession();
     previousDistanceRef.current = 0;
     lastProcessedLocationCountRef.current = 0;
-    currentSegmentDistanceRef.current = 0;
-    currentSegmentLocationsRef.current = [];
     previousSourceRef.current = 'idle';
     console.log('[useGpsTracking] Tracking session reset');
   }, []);

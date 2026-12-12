@@ -210,6 +210,27 @@ describe('useShareEditor recovery', () => {
     expect(mockSetCharacterVisible).toHaveBeenCalledWith(true);
   });
 
+  it('shows the final slider value before capture even after two inputs 8ms apart', async () => {
+    readinessState.canSendMessage = true;
+    readinessState.isInitialAvatarSynced = true;
+    const { result } = renderHook(() => useShareEditor({ runningData: createRunningData() }));
+    await waitFor(() => expect(mockSetCharacterVisible).toHaveBeenCalledWith(true));
+    jest.useFakeTimers();
+    try {
+      act(() => {
+        result.current.setAnimationTime(0.2);
+        jest.advanceTimersByTime(8);
+        result.current.setAnimationTime(0.7);
+        jest.advanceTimersByTime(32);
+      });
+      expect(mockSetAnimationNormalizedTime).toHaveBeenLastCalledWith(0.7);
+      await act(async () => result.current.prepareSceneForCapture(() => true));
+      expect(mockSetAnimationNormalizedTime).toHaveBeenLastCalledWith(0.7);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('updates the live Character scene immediately while connected', async () => {
     readinessState.isReady = true;
     readinessState.canSendMessage = true;

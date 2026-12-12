@@ -60,6 +60,18 @@ export const useAuthSignIn = () => {
         ]);
         break;
 
+      case AuthErrorType.ACCOUNT_ALREADY_IN_USE:
+        Alert.alert(AuthMessages.LOGIN_FAILED, t('다른 사용자가 이미 사용 중인 계정입니다.'));
+        break;
+      case AuthErrorType.SERVER_ERROR:
+        Alert.alert(
+          AuthMessages.LOGIN_FAILED,
+          t('서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.'),
+        );
+        break;
+      case AuthErrorType.TOKEN_EXCHANGE_FAILED:
+        Alert.alert(AuthMessages.LOGIN_FAILED, AuthMessages.LOGIN_ERROR);
+        break;
       case AuthErrorType.UNKNOWN:
       default:
         // 기타 오류

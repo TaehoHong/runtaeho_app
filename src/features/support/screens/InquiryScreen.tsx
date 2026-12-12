@@ -18,6 +18,7 @@ import { Text, TextInput } from '~/shared/components/typography';
 import { GREY, PRIMARY, RED } from '~/shared/styles';
 import { useScreenLifetime } from '~/shared/hooks/useScreenLifetime';
 import { getSessionSnapshot, isSessionCurrent } from '~/features/auth/stores/authStore';
+import { validateInquiry } from '../models/Inquiry';
 import { inquiryService } from '../api/inquiryApi';
 
 export const InquiryScreen: React.FC = () => {
@@ -33,7 +34,7 @@ export const InquiryScreen: React.FC = () => {
 
   const submit = async () => {
     if (submittingRef.current) return;
-    const message = validate(title, content, replyEmail);
+    const message = validateInquiry(content, replyEmail, title);
     if (message) {
       setError(message);
       return;
@@ -148,17 +149,6 @@ export const InquiryScreen: React.FC = () => {
       </KeyboardAvoidingView>
     </TopScreenSafeAreaView>
   );
-};
-
-const validate = (title: string, content: string, email: string): string => {
-  if (!title.trim()) return '제목을 입력해주세요.';
-  if (!content.trim()) return '문의 내용을 입력해주세요.';
-  if (!isEmail(email.trim())) return '답변 받을 이메일을 확인해주세요.';
-  return '';
-};
-
-const isEmail = (value: string): boolean => {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 };
 
 interface HeaderProps {

@@ -20,7 +20,7 @@ import { GREY, PRIMARY, RED } from '~/shared/styles';
 import { useScreenLifetime } from '~/shared/hooks/useScreenLifetime';
 import { getSessionSnapshot, isSessionCurrent } from '~/features/auth/stores/authStore';
 import { inquiryService } from '../api/inquiryApi';
-import type { InquiryRequest } from '../models/Inquiry';
+import { validateInquiry, type InquiryRequest } from '../models/Inquiry';
 
 export const ErrorInquiryScreen: React.FC = () => {
   const t = useAppTranslation();
@@ -39,7 +39,7 @@ export const ErrorInquiryScreen: React.FC = () => {
 
   const submit = async () => {
     if (submittingRef.current) return;
-    const message = validate(content, replyEmail);
+    const message = validateInquiry(content, replyEmail);
     if (message) {
       setError(message);
       return;
@@ -170,16 +170,6 @@ export const ErrorInquiryScreen: React.FC = () => {
       </KeyboardAvoidingView>
     </TopScreenSafeAreaView>
   );
-};
-
-const validate = (content: string, email: string): string => {
-  if (!content.trim()) return '문의 내용을 입력해주세요.';
-  if (!isEmail(email.trim())) return '답변 받을 이메일을 확인해주세요.';
-  return '';
-};
-
-const isEmail = (value: string): boolean => {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 };
 
 const diagnostics = (params: {

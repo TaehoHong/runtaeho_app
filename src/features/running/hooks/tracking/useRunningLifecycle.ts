@@ -22,8 +22,13 @@ import {
   type SessionSnapshot,
 } from '~/features/auth/stores/authStore';
 import { SessionSupersededError } from '~/utils/storage/errors';
-import { getRunningRejectionCode } from '../../services/runningRejection';
+import {
+  getRunningRejectionCode,
+  RunningValidationError,
+  type RunningRejectionCode,
+} from '../../services/runningRejection';
 import { RunningClock } from '../../models/RunningClock';
+import { createRunningRecordItem } from '../../models/RunningRecordItem';
 import type { EndRunningRecord } from '../../models/EndRunningRecord';
 import {
   MIN_SAVED_DISTANCE_METERS,
@@ -77,7 +82,7 @@ export const useRunningLifecycle = ({
   const [startTime, setStartTime] = useState<number | null>(null);
   const [pausedDuration, setPausedDuration] = useState<number>(0);
   const clockRef = useRef(new RunningClock());
-  const getActiveElapsedMs = useCallback(() => clockRef.current.elapsed(Date.now()), []);
+  const getActiveElapsedMs = useCallback((at = Date.now()) => clockRef.current.elapsed(at), []);
   const pauseStartTimeRef = useRef<number | null>(null);
 
   // Sensor state
@@ -93,6 +98,7 @@ export const useRunningLifecycle = ({
   const endTimeRef = useRef<number | null>(null);
   const [isStarting, setIsStarting] = useState(false);
   const [isEnding, setIsEnding] = useState(false);
+  const [endRejection, setEndRejection] = useState<RunningRejectionCode | null>(null);
 
   // React Query Mutations
   const { mutateAsync: startRunningMutation } = useStartRunning();
@@ -112,10 +118,15 @@ export const useRunningLifecycle = ({
         if (generation !== generationRef.current || !isSessionCurrent(session))
           throw new SessionSupersededError();
       };
-      try {
+      let gpsStarted = false;
+      let pedometerStarted = false;
+      const checkRequested = () => {
         checkCurrent();
         if (isRequested && !isRequested())
           throw new RunningStartError('cancelled', 'Running start cancelled');
+      };
+      try {
+        checkRequested();
         const permissionCheck = await permissionManager
           .requestForRunning(
             () =>
@@ -126,9 +137,7 @@ export const useRunningLifecycle = ({
           .catch(() => {
             throw new RunningStartError('permission', 'Unable to check running permissions');
           });
-        checkCurrent();
-        if (isRequested && !isRequested())
-          throw new RunningStartError('cancelled', 'Running start cancelled');
+        checkRequested();
         if (!permissionCheck.canStartRunning) {
           throw new RunningStartError(
             'permission',
@@ -138,7 +147,7 @@ export const useRunningLifecycle = ({
         }
 
         const record = await startRunningMutation(session);
-        checkCurrent();
+        checkRequested();
         finalRecordRef.current = null;
         endTimeRef.current = null;
         setWasRunTooShort(false);
@@ -148,34 +157,37 @@ export const useRunningLifecycle = ({
         setStartTime(startedAt);
         setPausedDuration(0);
         pauseStartTimeRef.current = null;
+        gpsStarted = true;
         await startGpsTracking(record.id);
-        checkCurrent();
+        checkRequested();
 
         setSensorHeartRate(undefined);
         setSensorCadence(undefined);
         console.log('[useRunningLifecycle] Heart-rate monitoring skipped (not implemented)');
 
+        pedometerStarted = true;
         await pedometerService.startTracking((data) => {
           if (generation !== generationRef.current || !isSessionCurrent(session)) return;
           setPedometerData(data);
         });
-        checkCurrent();
+        checkRequested();
         console.log('[useRunningLifecycle] Pedometer started');
 
         resetStats();
         paceSnapshotsRef.current = [];
-        initializeSegmentTracking();
+        initializeSegmentTracking(startedAt);
         setRunningState(RunningState.Running);
 
         return record;
       } catch (error) {
         checkCurrent();
-        if (error instanceof RunningStartError && error.reason === 'cancelled') throw error;
         if (!(error instanceof RunningStartError))
           console.error('[useRunningLifecycle] Failed to start running:', error);
 
-        resetGpsTracking();
-        pedometerService.stopTracking();
+        if (gpsStarted) resetGpsTracking();
+        if (pedometerStarted) pedometerService.stopTracking();
+        setPedometerData(null);
+        clockRef.current.reset();
         setCurrentRecord(null);
         setStartTime(null);
         setPausedDuration(0);
@@ -219,9 +231,8 @@ export const useRunningLifecycle = ({
   );
 
   const applyPauseTransition = useCallback(
-    (reason: 'manual' | 'auto') => {
+    (reason: 'manual' | 'auto', now = Date.now()) => {
       if (pauseStartTimeRef.current === null) {
-        const now = Date.now();
         clockRef.current.pause(now);
         pedometerService.pauseTracking(now);
         pauseStartTimeRef.current = now;
@@ -241,9 +252,12 @@ export const useRunningLifecycle = ({
     applyPauseTransition('manual');
   }, [applyPauseTransition, pauseGpsTracking]);
 
-  const applyAutoPause = useCallback(() => {
-    applyPauseTransition('auto');
-  }, [applyPauseTransition]);
+  const applyAutoPause = useCallback(
+    (at?: number) => {
+      applyPauseTransition('auto', at);
+    },
+    [applyPauseTransition],
+  );
 
   /**
    * 러닝 재개
@@ -294,20 +308,43 @@ export const useRunningLifecycle = ({
           const endedAt = endTimeRef.current ?? Date.now();
           endTimeRef.current = endedAt;
           clockRef.current.pause(endedAt);
-          pedometerService.stopTracking();
+          if (currentRecord) pedometerService.stopTracking();
           const endTimestamp = Math.floor(endedAt / 1000);
           setLeagueBeforeRunningEnd(null);
           // 1. 마지막 source snapshot까지 수거한 뒤 세그먼트를 확정한다.
-          const { distance: stoppedDistance } = await stopGpsTracking();
+          const { distance: stoppedDistance, locations } = await stopGpsTracking(
+            restored?.currentRecord.id,
+          );
           checkCurrent();
-          const finalDistance = Math.max(stoppedDistance, restored?.distance ?? 0);
+          const finalDistance =
+            restored && Math.round(stoppedDistance) === restored.distance
+              ? stoppedDistance
+              : Math.max(stoppedDistance, restored?.distance ?? 0);
           const durationSec =
             restored?.elapsedTime ?? Math.floor(clockRef.current.elapsed(endedAt) / 1000);
-          finalizeCurrentSegment(endedAt);
+          if (restored && !currentRecord && locations.length) {
+            // A remounted tracker has no segment boundaries or step samples.
+            segmentItemsRef.current = [
+              createRunningRecordItem({
+                id: 1,
+                orderIndex: 0,
+                distance: finalDistance,
+                durationSec,
+                locations,
+                startTimestamp: record.startTimestamp,
+                endTimestamp,
+                cadence: null,
+                heartRate: null,
+                calories: 0,
+              }),
+            ];
+          } else {
+            finalizeCurrentSegment(endedAt);
+          }
 
           // 2. 종료 시점에 중지한 Pedometer의 최종 값 조회
-          const finalSteps = pedometerService.getCurrentSteps();
-          const finalCadence = pedometerService.getFinalCadence();
+          const finalSteps = currentRecord ? pedometerService.getCurrentSteps() : 0;
+          const finalCadence = currentRecord ? pedometerService.getFinalCadence() : null;
           // 3. 최종 기록 업데이트
           finalRecord = updateRunningRecord(record, {
             distance: Math.round(finalDistance),
@@ -371,6 +408,11 @@ export const useRunningLifecycle = ({
                 if (rejectionCode) {
                   setLeagueBeforeRunningEnd(null);
                   await offlineStorageService.rejectPendingUpload(uploadId, rejectionCode, session);
+                  checkCurrent();
+                  if (rejectionCode !== 'RUNNING_FUTURE_END_TIME') {
+                    setEndRejection(rejectionCode);
+                    throw new RunningValidationError(rejectionCode);
+                  }
                   throw apiError;
                 }
                 console.warn(
@@ -435,6 +477,10 @@ export const useRunningLifecycle = ({
           code: getRunningRejectionCode(error) ?? 'running_end_failed',
         });
 
+        if (restored && !currentRecord && !finalRecordRef.current) {
+          endTimeRef.current = null;
+          throw error;
+        }
         // 저장 실패 시 추적을 멈추되 최종 기록과 GPS는 재시도를 위해 유지한다.
         pauseGpsTracking();
         pedometerService.stopTracking();
@@ -460,7 +506,7 @@ export const useRunningLifecycle = ({
   const endRunning = useCallback(
     (restored?: RestoredRunningEnd): Promise<EndRunningRecord | null> => {
       if (endOperationRef.current) return endOperationRef.current;
-      if (runningState === RunningState.Finished) return Promise.resolve(null);
+      if (runningState === RunningState.Finished || endRejection) return Promise.resolve(null);
       setIsEnding(true);
       const operation = Promise.resolve()
         .then(() => performEnd(restored))
@@ -473,7 +519,7 @@ export const useRunningLifecycle = ({
       endOperationRef.current = operation;
       return operation;
     },
-    [performEnd, runningState],
+    [performEnd, runningState, endRejection],
   );
 
   /**
@@ -513,6 +559,7 @@ export const useRunningLifecycle = ({
     endTimeRef.current = null;
     setIsStarting(false);
     setIsEnding(false);
+    setEndRejection(null);
     setRunningState(RunningState.Stopped);
     setWasRunTooShort(false);
     setCurrentRecord(null);
@@ -575,6 +622,7 @@ export const useRunningLifecycle = ({
     // Loading states
     isStarting,
     isEnding,
+    endRejection,
 
     // Actions
     startRunning,

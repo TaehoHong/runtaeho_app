@@ -138,9 +138,18 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     };
   }, [initializeAuthState, sessionGeneration]);
 
+  // 첫 토큰 갱신이 실패해도 같은 계정의 새 토큰이 저장되면 한 번만 재전송을 시작한다.
+  const recovered = useAuthStore(
+    (state) =>
+      state.refreshedSession?.generation === sessionGeneration &&
+      state.refreshedSession.userId === userId,
+  );
+  const canReplay = initializedSession?.canReplay || (didRestorePersistedState && recovered);
+
   useEffect(() => {
     if (
-      !initializedSession?.canReplay ||
+      !initializedSession ||
+      !canReplay ||
       !isSessionCurrent(initializedSession) ||
       !isLoggedIn ||
       userId == null
@@ -158,7 +167,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       if (state === 'active') replay();
     });
     return () => subscription.remove();
-  }, [initializedSession, sessionGeneration, isLoggedIn, userId, syncOfflineData]);
+  }, [initializedSession, canReplay, sessionGeneration, isLoggedIn, userId, syncOfflineData]);
 
   /**
    * 인증 상태에 따른 네비게이션 제어

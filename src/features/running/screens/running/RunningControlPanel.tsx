@@ -4,7 +4,10 @@ import { t } from '~/i18n';
 import { useScreenLifetime } from '~/shared/hooks/useScreenLifetime';
 import { SessionSupersededError } from '~/utils/storage/errors';
 import { useRunning } from '../../contexts/RunningContext';
-import { getRunningRejectionMessage } from '../../services/runningRejection';
+import {
+  getRunningRejectionMessage,
+  RunningValidationError,
+} from '../../services/runningRejection';
 import { RunningState, useAppStore } from '~/stores/app/appStore';
 import { RunningFinishedScreen } from '../runningFinished/RunningFinishedScreen';
 import { RunningStartPanel } from './RunningStartPanel';
@@ -21,7 +24,12 @@ export function RunningControlPanel() {
     try {
       await endRunning();
     } catch (error) {
-      if (error instanceof SessionSupersededError || !isFocused() || !isSessionCurrent(session))
+      if (
+        error instanceof RunningValidationError ||
+        error instanceof SessionSupersededError ||
+        !isFocused() ||
+        !isSessionCurrent(session)
+      )
         return;
       console.error('[RunningControlPanel] 러닝 기록 저장 실패');
       Alert.alert(

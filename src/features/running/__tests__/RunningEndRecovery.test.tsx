@@ -9,6 +9,8 @@ import { renderWithProviders } from '~/test-utils/renderWithProviders';
 
 const mockEndRunning = jest.fn();
 const mockResumeRunning = jest.fn();
+const mockResetRunning = jest.fn();
+let mockEndRejection: string | null = null;
 let mockScreenFocused = true;
 let mockCurrentRecord: { endTimestamp?: number } | null = null;
 
@@ -23,6 +25,8 @@ jest.mock('~/features/running/screens/runningFinished/RunningFinishedScreen', ()
 jest.mock('~/features/running/contexts/RunningContext', () => ({
   useRunning: () => ({
     currentRecord: mockCurrentRecord,
+    endRejection: mockEndRejection,
+    resetRunning: mockResetRunning,
     pauseRunning: jest.fn(),
     resumeRunning: mockResumeRunning,
     endRunning: mockEndRunning,
@@ -56,6 +60,7 @@ describe('running end recovery', () => {
     jest.clearAllMocks();
     useAppStore.getState().resetAppState();
     mockCurrentRecord = null;
+    mockEndRejection = null;
     useUserStore.setState({ currentUser: { id: 1, nickname: 'runner', userAccounts: [], level: 1, createdAt: new Date(0) } });
     jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   });
@@ -88,6 +93,17 @@ describe('running end recovery', () => {
     fireEvent.press(screen.getByText('종료'));
 
     await waitFor(() => { expect(useAppStore.getState().runningState).toBe(RunningState.Finished); });
+  });
+
+  it('lets the runner close a preserved, permanently rejected run without resubmitting it', () => {
+    mockCurrentRecord = { endTimestamp: 1736091000 };
+    mockEndRejection = 'RUNNING_EXCESSIVE_AVERAGE_SPEED';
+    useAppStore.getState().setRunningState(RunningState.Paused);
+    renderWithProviders(<RunningControlPanel />);
+    expect(screen.getByText('평균 속도가 러닝 기록 허용 범위를 초과해 저장할 수 없어요.')).toBeOnTheScreen();
+    fireEvent.press(screen.getByRole('button', { name: '확인' }));
+    expect(mockResetRunning).toHaveBeenCalledTimes(1);
+    expect(mockEndRunning).not.toHaveBeenCalled();
   });
 
   it('does not offer resume after a finalized record failed to save', () => {

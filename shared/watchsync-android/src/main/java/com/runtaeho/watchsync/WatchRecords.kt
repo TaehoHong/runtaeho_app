@@ -1,5 +1,6 @@
 package com.runtaeho.watchsync
 
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
@@ -35,6 +36,37 @@ object WatchRecords {
             record.put("segment" + metric + "Count", record.optInt(metric + "Count"))
                 .put("segment" + metric + "Sum", record.optDouble(metric + "Sum", 0.0))
         }
+        if (force && record.has("endTimestamp")) {
+            alignIntervals(items, record.getLong("startTimestamp"), end, duration)
+        }
+    }
+
+    // Wall time and accumulated active milliseconds are truncated independently. Move only
+    // internal boundaries by at most one second, and only when the whole run still fits.
+    private fun alignIntervals(items: JSONArray, start: Long, end: Long, duration: Long) {
+        if (duration !in 0..(end - start)) return
+        var remaining = duration
+        var previous = start
+        var measured = start
+        val ends = LongArray(items.length())
+        for (index in ends.indices) {
+            val item = items.getJSONObject(index)
+            val seconds = item.getLong("durationSec")
+            if (seconds !in 0..remaining || item.getLong("startTimestamp") != measured) return
+            val next = item.getLong("endTimestamp")
+            if (next !in measured..end) return
+            remaining -= seconds
+            val adjusted = next.coerceIn(previous + seconds, end - remaining)
+            if (kotlin.math.abs(next - adjusted) > 1) return
+            ends[index] = adjusted
+            previous = adjusted
+            measured = next
+        }
+        if (remaining != 0L || measured != end) return
+        for (index in 1 until ends.size) {
+            items.getJSONObject(index - 1).put("endTimestamp", ends[index - 1])
+            items.getJSONObject(index).put("startTimestamp", ends[index - 1])
+        }
     }
 
     fun validRecord(record: JSONObject): Boolean = try {
@@ -54,8 +86,15 @@ object WatchRecords {
         val end = record.getLong("endTimestamp")
         val duration = record.getLong("durationSec")
         val route = record.getJSONArray("gpsPoints")
+        val items = record.optJSONArray("items") ?: JSONArray()
         var previous = start * 1000
         start in 0..253402300799L && end in start..253402300799L && duration in 0..(end - start) &&
+            (0 until items.length()).all { index ->
+                val item = items.getJSONObject(index)
+                val from = item.getLong("startTimestamp")
+                val to = item.getLong("endTimestamp")
+                from >= start && to <= end && item.getLong("durationSec") in 0..(to - from)
+            } &&
             (0 until route.length()).all { index ->
                 val timestamp = route.getJSONObject(index).getLong("timestampMs")
                 val valid = timestamp >= previous && timestamp >= start * 1000 && timestamp <= end * 1000 + 999

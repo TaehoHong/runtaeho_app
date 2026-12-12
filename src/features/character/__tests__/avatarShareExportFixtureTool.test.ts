@@ -31,6 +31,22 @@ function writeTestAvatarFrame(filePath: string) {
 }
 
 describe('avatar share export fixture tool', () => {
+  it('rejects a transparent avatar even when the background and overlays are visible', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'avatar-share-export-'));
+    const avatarFramePath = path.join(dir, 'avatar.png');
+    fs.writeFileSync(avatarFramePath, PNG.sync.write(new PNG({ width: 64, height: 64 })));
+    const report = renderAvatarShareExportFixture({
+      avatarFramePath,
+      outPngPath: path.join(dir, 'out.png'),
+      reportPath: path.join(dir, 'report.json'),
+      width: 320,
+      height: 400,
+    });
+    expect(report.checks.characterVisible.passed).toBe(false);
+    expect(report.checks.overlayVisible.passed).toBe(true);
+    expect(report.summary.failed).toBe(1);
+  });
+
   it('renders and verifies a nonblank export composition with character and overlays', () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'avatar-share-export-'));
     const avatarFramePath = path.join(tmpDir, 'avatar.png');

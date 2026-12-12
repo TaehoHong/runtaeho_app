@@ -21,7 +21,7 @@ import {
 import { PRIMARY, GREY } from '~/shared/styles';
 import { RunningStatusFormat } from '~/shared/utils/formatters';
 import { getNumberFontStyle } from '~/shared/components/typography/fontUtils';
-import { buildCumulativeTrend, getPeriodDateRatio } from './periodChartGeometry';
+import { buildCumulativeTrend, getMonthDayRatio, getPeriodDateRatio } from './periodChartGeometry';
 
 interface PeriodChartProps {
   data: ChartDataPoint[];
@@ -35,6 +35,7 @@ interface PeriodChartProps {
 const CHART_HEIGHT = 210;
 const CHART_PADDING = { top: 64, right: 38, bottom: 34, left: 35 };
 const X_AXIS_MARGIN = 10; // X축 양 끝 마진
+const MIN_DAY_LABEL_GAP = 14; // 10pt 두 자리 날짜와 간격
 const TITLE_LEFT_X = 16;
 const IN_CHART_OPTIONS_RESERVED_WIDTH = 72;
 const TREND_LINE_CURRENT_COLOR = PRIMARY[600];
@@ -410,12 +411,14 @@ const PeriodChartComponent: React.FC<PeriodChartProps> = ({
 
         {/* X축 라벨 */}
         {xAxisLabels.map((label, index) => {
-          // 막대와 동일하게 마진 적용
-          const effectiveChartWidth = chartInnerWidth - X_AXIS_MARGIN * 2;
-          const x =
-            CHART_PADDING.left +
-            X_AXIS_MARGIN +
-            (index / (xAxisLabels.length - 1)) * effectiveChartWidth;
+          const ratio =
+            period === Period.MONTH
+              ? getMonthDayRatio(Number(label), lastDayOfMonth)
+              : index / (xAxisLabels.length - 1);
+          const x = getXPosition(ratio);
+          if (period === Period.MONTH && ratio < 1 && getXPosition(1) - x < MIN_DAY_LABEL_GAP) {
+            return null;
+          }
           return (
             <SvgText
               key={`x-label-${index}`}

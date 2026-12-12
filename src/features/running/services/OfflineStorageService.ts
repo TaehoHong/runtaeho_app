@@ -58,6 +58,9 @@ interface PendingShoePatch {
 
 type OwnedUpload = { id: string; ownerUserId?: number; runningRecordId: number };
 
+const sameOwnedRecord = (upload: OwnedUpload) => (item: OwnedUpload) =>
+  item.ownerUserId === upload.ownerUserId && item.runningRecordId === upload.runningRecordId;
+
 /**
  * Offline Storage Service
  */
@@ -91,10 +94,8 @@ export class OfflineStorageService {
     await this.write(session, async () => {
       const pending = await this.readQueue<T>(key);
       this.assertSession(session);
-      const remaining = pending.filter(
-        (item) =>
-          item.runningRecordId !== upload.runningRecordId || item.ownerUserId !== session.userId,
-      );
+      const matches = sameOwnedRecord(upload);
+      const remaining = pending.filter((item) => !matches(item));
       await AsyncStorage.setItem(key, JSON.stringify([...remaining, upload]));
       this.assertSession(session);
     });
@@ -220,34 +221,42 @@ export class OfflineStorageService {
     }
   }
 
-  /**
-   * 업로드 성공 시 대기열에서 제거
-   */
-  async removePendingUpload(
-    uploadId: string,
-    session: SessionSnapshot = getSessionSnapshot(),
-  ): Promise<void> {
-    await this.removeOwned(STORAGE_KEYS.PENDING_UPLOADS, uploadId, session);
-  }
-
   async completePendingUpload(
     uploadId: string,
     session: SessionSnapshot,
     result?: EndRunningRecord | void,
   ): Promise<void> {
-    const pending = await this.readQueue<PendingUpload>(STORAGE_KEYS.PENDING_UPLOADS);
-    this.assertSession(session);
-    const upload = pending.find(
-      (item) => item.id === uploadId && item.ownerUserId === session.userId,
-    );
-    if (!upload) return;
-    if (result?.acceptanceStatus === 'DUPLICATE') {
-      await this.discardPendingSegments(upload.runningRecordId, session);
-    } else if (upload.segments?.length) {
-      // 세그먼트 큐 저장이 실패해도 최종 snapshot은 기록 큐에 남아 재시작 후 복구된다.
-      await this.addPendingSegmentUpload(upload.runningRecordId, upload.segments, session);
-    }
-    await this.removePendingUpload(uploadId, session);
+    await this.write(session, async () => {
+      const pending = await this.readQueue<PendingUpload>(STORAGE_KEYS.PENDING_UPLOADS);
+      const upload = pending.find(
+        (item) => item.id === uploadId && item.ownerUserId === session.userId,
+      );
+      this.assertSession(session);
+      if (!upload) return;
+      const matches = sameOwnedRecord(upload);
+      const failures = await this.readQueue<PendingUpload>(STORAGE_KEYS.FAILED_UPLOADS);
+      this.assertSession(session);
+
+      // 재수락된 구간이 저장된 뒤에만 실패 원본과 종료 대기를 해제한다.
+      const segments = upload.segments?.length ? upload.segments : failures.find(matches)?.segments;
+      if (result?.acceptanceStatus === 'DUPLICATE') {
+        await this.replaceQueuedSegments(upload.runningRecordId, null, session);
+      } else if (segments?.length) {
+        await this.replaceQueuedSegments(upload.runningRecordId, segments, session);
+      }
+      if (failures.some(matches)) {
+        await AsyncStorage.setItem(
+          STORAGE_KEYS.FAILED_UPLOADS,
+          JSON.stringify(failures.filter((item) => !matches(item))),
+        );
+        this.assertSession(session);
+      }
+      await AsyncStorage.setItem(
+        STORAGE_KEYS.PENDING_UPLOADS,
+        JSON.stringify(pending.filter((item) => item !== upload)),
+      );
+      this.assertSession(session);
+    });
   }
 
   /**
@@ -283,36 +292,30 @@ export class OfflineStorageService {
       const upload = pending.find(
         (item) => item.id === uploadId && item.ownerUserId === session.userId,
       );
-      if (!upload) return;
+      if (!upload) throw new Error('Missing pending running snapshot');
       const failed = await this.readQueue<PendingUpload>(STORAGE_KEYS.FAILED_UPLOADS);
       const segments = await this.readQueue<PendingSegmentUpload>(
         STORAGE_KEYS.PENDING_SEGMENT_UPLOADS,
       );
-      const otherFailures = failed.filter(
-        (item) =>
-          item.ownerUserId !== session.userId || item.runningRecordId !== upload.runningRecordId,
+      const matches = sameOwnedRecord(upload);
+      // 구버전은 종료 요약과 GPS를 별도 큐에 보관한다.
+      const original = upload.segments?.length
+        ? upload.segments
+        : (segments.find(matches)?.segments ?? failed.find(matches)?.segments);
+      this.assertSession(session);
+      await AsyncStorage.setItem(
+        STORAGE_KEYS.FAILED_UPLOADS,
+        JSON.stringify([
+          ...failed.filter((item) => !matches(item)),
+          { ...upload, segments: original, lastError: code },
+        ]),
       );
       this.assertSession(session);
       await AsyncStorage.multiSet([
-        [
-          STORAGE_KEYS.FAILED_UPLOADS,
-          JSON.stringify([...otherFailures, { ...upload, lastError: code }]),
-        ],
-        [
-          STORAGE_KEYS.PENDING_UPLOADS,
-          JSON.stringify(
-            pending.filter((item) => item.id !== uploadId || item.ownerUserId !== session.userId),
-          ),
-        ],
+        [STORAGE_KEYS.PENDING_UPLOADS, JSON.stringify(pending.filter((item) => item !== upload))],
         [
           STORAGE_KEYS.PENDING_SEGMENT_UPLOADS,
-          JSON.stringify(
-            segments.filter(
-              (item) =>
-                item.runningRecordId !== upload.runningRecordId ||
-                item.ownerUserId !== session.userId,
-            ),
-          ),
+          JSON.stringify(segments.filter((item) => !matches(item))),
         ],
       ]);
       this.assertSession(session);
@@ -502,38 +505,33 @@ export class OfflineStorageService {
     segments: RunningRecordItem[],
     session: SessionSnapshot = getSessionSnapshot(),
   ): Promise<void> {
-    this.assertSession(session);
-    await this.upsert(
-      STORAGE_KEYS.PENDING_SEGMENT_UPLOADS,
-      {
+    await this.write(session, () => this.replaceQueuedSegments(runningRecordId, segments, session));
+  }
+
+  // 반드시 다른 대기열 변경과 같은 쓰기 작업 안에서 호출한다. 중복 판정 시에만 null을 넘긴다.
+  private async replaceQueuedSegments(
+    runningRecordId: number,
+    segments: RunningRecordItem[] | null,
+    session: SessionSnapshot,
+  ): Promise<void> {
+    const key = STORAGE_KEYS.PENDING_SEGMENT_UPLOADS;
+    const pending = await this.readQueue<PendingSegmentUpload>(key);
+    const remaining = pending.filter(
+      (item) => item.runningRecordId !== runningRecordId || item.ownerUserId !== session.userId,
+    );
+    if (segments) {
+      remaining.push({
         id: this.generateId(),
         ownerUserId: session.userId!,
         runningRecordId,
         segments,
         timestamp: Date.now(),
         retryCount: 0,
-      },
-      session,
-    );
-  }
-
-  async discardPendingSegments(runningRecordId: number, session: SessionSnapshot): Promise<void> {
-    await this.write(session, async () => {
-      const pending = await this.readQueue<PendingSegmentUpload>(
-        STORAGE_KEYS.PENDING_SEGMENT_UPLOADS,
-      );
-      this.assertSession(session);
-      await AsyncStorage.setItem(
-        STORAGE_KEYS.PENDING_SEGMENT_UPLOADS,
-        JSON.stringify(
-          pending.filter(
-            (item) =>
-              item.runningRecordId !== runningRecordId || item.ownerUserId !== session.userId,
-          ),
-        ),
-      );
-      this.assertSession(session);
-    });
+      });
+    }
+    this.assertSession(session);
+    await AsyncStorage.setItem(key, JSON.stringify(remaining));
+    this.assertSession(session);
   }
 
   /**
@@ -581,6 +579,7 @@ export class OfflineStorageService {
     for (const upload of pending) {
       this.assertSession(session);
       try {
+        if (isRunningRejectionCode(upload.lastError)) continue;
         if (!(await this.claim(STORAGE_KEYS.PENDING_SEGMENT_UPLOADS, upload, session))) continue;
         const summaries = [
           ...(await this.readQueue<PendingUpload>(STORAGE_KEYS.PENDING_UPLOADS)),
@@ -602,8 +601,20 @@ export class OfflineStorageService {
         success++;
       } catch (error) {
         this.assertSession(session);
-        if (upload.ownerUserId === session.userId && getRunningRejectionCode(error)) {
-          await this.removePendingSegmentUpload(upload.id, session);
+        const code = getRunningRejectionCode(error);
+        if (upload.ownerUserId === session.userId && code) {
+          await this.write(session, async () => {
+            const key = STORAGE_KEYS.PENDING_SEGMENT_UPLOADS;
+            const entries = await this.readQueue<PendingSegmentUpload>(key);
+            const entry = entries.find(
+              (item) => item.id === upload.id && item.ownerUserId === session.userId,
+            );
+            if (!entry) return;
+            entry.lastError = code;
+            this.assertSession(session);
+            await AsyncStorage.setItem(key, JSON.stringify(entries));
+            this.assertSession(session);
+          });
         }
         failed++;
       }
@@ -729,7 +740,7 @@ export class OfflineStorageService {
    */
   async getPendingSegmentCount(): Promise<number> {
     const pending = await this.getPendingSegmentUploads();
-    return this.countForSync(pending);
+    return this.countForSync(pending.filter((item) => !isRunningRejectionCode(item.lastError)));
   }
 }
 

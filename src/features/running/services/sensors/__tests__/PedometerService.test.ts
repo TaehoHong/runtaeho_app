@@ -53,7 +53,7 @@ describe('PedometerService final cadence', () => {
     dateNowSpy.mockRestore();
   });
 
-  it('resets the stored final cadence when a new tracking session starts', async () => {
+  it('does not reuse steps or cadence when a subsequent authorized run has no sensor', async () => {
     const dateNowSpy = jest.spyOn(Date, 'now');
 
     dateNowSpy.mockReturnValue(0);
@@ -63,12 +63,14 @@ describe('PedometerService final cadence', () => {
     stepCountCallback?.({ steps: 8 });
     expect(pedometerService.getFinalCadence()).toBe(48);
 
-    pedometerService.reset();
+    pedometerService.stopTracking();
+    mockIsAvailableAsync.mockResolvedValueOnce(false);
 
     dateNowSpy.mockReturnValue(20_000);
     await pedometerService.startTracking(() => {});
 
     expect(pedometerService.getFinalCadence()).toBe(0);
+    expect(pedometerService.getCurrentSteps()).toBe(0);
 
     dateNowSpy.mockRestore();
   });

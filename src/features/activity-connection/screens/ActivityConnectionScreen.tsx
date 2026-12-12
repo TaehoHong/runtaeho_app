@@ -137,6 +137,9 @@ function ActivityConnectionRow({
     setBusy(true);
     try {
       const response = await provider.disconnect();
+      if (!isSessionCurrent(snapshot)) return;
+      // 전경 복귀 때 시작한 이전 조회가 해제 응답과 후속 폴링을 덮지 않게 한다.
+      await client.cancelQueries({ queryKey: key, exact: true });
       if (isSessionCurrent(snapshot)) client.setQueryData(key, response);
     } catch (error) {
       if (isSessionCurrent(snapshot) && !(error instanceof SessionSupersededError)) {
