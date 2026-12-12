@@ -149,8 +149,10 @@ const ShareEditorContent: React.FC<ShareEditorScreenProps> = ({ runningData }) =
     let closing = false;
     try {
       try {
+        // Resolve the tapped photo before layout can pick up a fallback background.
+        await prepareSceneForCapture(isCurrent);
+        if (!isCurrent()) return;
         const bounds = await prepareExportSurface();
-        if (isCurrent()) await prepareSceneForCapture(isCurrent);
         if (isCurrent()) result = await shareResult(exportStageRef, bounds, isCurrent);
       } catch (error) {
         if (isCurrent()) {

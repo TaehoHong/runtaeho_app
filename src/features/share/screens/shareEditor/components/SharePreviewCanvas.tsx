@@ -20,7 +20,11 @@ import type {
   StatType,
   CharacterTransform,
 } from '../../../models/types';
-import { DEFAULT_GESTURE_HIT_SLOP, SCALE_RANGES } from '../../../constants/shareOptions';
+import {
+  CANVAS_SIZE,
+  DEFAULT_GESTURE_HIT_SLOP,
+  SCALE_RANGES,
+} from '../../../constants/shareOptions';
 import { DraggableStat } from './DraggableStat';
 import { DraggableRouteMap } from './DraggableRouteMap';
 import { PRIMARY } from '~/shared/styles';
@@ -29,7 +33,7 @@ import { RunningStatusFormat } from '~/shared/utils/formatters';
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CANVAS_PADDING = 16;
 const PREVIEW_WIDTH = SCREEN_WIDTH - CANVAS_PADDING * 2;
-const PREVIEW_HEIGHT = PREVIEW_WIDTH * 1.25;
+const PREVIEW_HEIGHT = PREVIEW_WIDTH * (CANVAS_SIZE.height / CANVAS_SIZE.width);
 const DEFAULT_CANVAS_CORNER_RADIUS = 16;
 const CHARACTER_WIDTH = 0.25;
 const CHARACTER_HEIGHT = 0.2;

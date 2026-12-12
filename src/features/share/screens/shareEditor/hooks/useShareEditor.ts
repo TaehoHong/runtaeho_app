@@ -101,12 +101,16 @@ export const useShareEditor = ({ runningData }: UseShareEditorProps): UseShareEd
     prepareSceneForCapture,
   } = useShareCharacterSync({
     selectedBackground,
+    selectBackground,
     selectedPose,
     characterTransform,
     avatarVisible,
     animationTime,
   });
-  const { shareResult } = useShareCaptureActions({ runningData });
+  const { shareResult } = useShareCaptureActions({
+    runningData,
+    distanceVisible: statElements.some((stat) => stat.type === 'distance' && stat.visible),
+  });
 
   const setSelectedBackground = useCallback(
     async (background: BackgroundOption) => {
@@ -118,12 +122,10 @@ export const useShareEditor = ({ runningData }: UseShareEditorProps): UseShareEd
 
   const setSelectedPose = useCallback(
     async (pose: PoseOption) => {
-      const poseChanged = selectedPose.id !== pose.id;
       const nextAnimationTime = selectPose(pose);
-
-      await syncPose(pose, poseChanged ? nextAnimationTime : undefined);
+      await syncPose(pose, nextAnimationTime);
     },
-    [selectPose, selectedPose.id, syncPose],
+    [selectPose, syncPose],
   );
 
   const updateCharacterPosition = useCallback(

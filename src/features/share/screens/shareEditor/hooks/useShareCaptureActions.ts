@@ -8,6 +8,7 @@ import { RunningStatusFormat } from '~/shared/utils/formatters';
 
 interface UseShareCaptureActionsOptions {
   runningData: ShareRunningData;
+  distanceVisible: boolean;
 }
 
 interface UseShareCaptureActionsValue {
@@ -20,6 +21,7 @@ interface UseShareCaptureActionsValue {
 
 export const useShareCaptureActions = ({
   runningData,
+  distanceVisible,
 }: UseShareCaptureActionsOptions): UseShareCaptureActionsValue => {
   useAppLanguage();
   const shareResult = useCallback(
@@ -35,9 +37,15 @@ export const useShareCaptureActions = ({
         };
       }
 
-      const message = t('오늘 {{value0}} 달렸어요! #RunTaeho #러닝', {
-        value0: RunningStatusFormat.distance(runningData.distance),
-      });
+      let message = t('#RunTaeho #러닝');
+      if (distanceVisible) {
+        const values = { value0: RunningStatusFormat.distance(runningData.distance) };
+        const isToday =
+          new Date(runningData.startTimestamp).toDateString() === new Date().toDateString();
+        message = isToday
+          ? t('오늘 {{value0}} 달렸어요! #RunTaeho #러닝', values)
+          : t('{{value0}} 달렸어요! #RunTaeho #러닝', values);
+      }
 
       return captureAndShare(
         exportStageRef,
@@ -47,7 +55,7 @@ export const useShareCaptureActions = ({
         isCurrent,
       );
     },
-    [runningData.distance],
+    [distanceVisible, runningData.distance, runningData.startTimestamp],
   );
 
   return { shareResult };

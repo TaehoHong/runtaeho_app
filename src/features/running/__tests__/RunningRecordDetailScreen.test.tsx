@@ -3,7 +3,7 @@ import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { i18n } from '~/i18n';
-import { getSessionSnapshot } from '~/features/auth/stores/authStore';
+import { getSessionSnapshot, useAuthStore } from '~/features/auth/stores/authStore';
 import { useShareStore } from '~/features/share/stores/shareStore';
 import { useShareEntryTransitionStore } from '~/features/share/stores/shareEntryTransitionStore';
 import type { RunningRecord } from '~/features/running/models';
@@ -43,6 +43,7 @@ const findHeaderContainer = (node: TestNode): TestNode | null => {
 };
 
 jest.mock('expo-router', () => ({
+  useFocusEffect: (effect: () => () => void) => require('react').useEffect(effect, [effect]),
   router: {
     back: jest.fn(),
     push: jest.fn(),
@@ -349,6 +350,79 @@ describe('RunningRecordDetailScreen', () => {
     ]);
   });
 
+  it('waits for pending GPS points and opens one editor on repeated presses', async () => {
+    const refetch = jest.fn().mockResolvedValue({ data: routeItems });
+    mockUseGetRunningRecordItems.mockReturnValue({ isLoading: true, refetch });
+    renderWithProviders(<RunningRecordDetailScreen />);
+    const share = screen.getByRole('button', { name: '공유' });
+    fireEvent.press(share);
+    fireEvent.press(share);
+    expect(router.push).not.toHaveBeenCalled();
+    expect(share).toBeDisabled();
+    expect(share.props.accessibilityState.busy).toBe(true);
+    await waitFor(() => expect(router.push).toHaveBeenCalledTimes(1));
+    expect(refetch).toHaveBeenCalledTimes(1);
+    expect(refetch).toHaveBeenCalledWith({ cancelRefetch: false });
+    expect(useShareStore.getState().shareData?.locations).toHaveLength(2);
+  });
+
+  it('cancels pending sharing when the shoe picker opens and allows a new share', async () => {
+    let finishRoute!: (result: { data: typeof routeItems }) => void;
+    const pending = new Promise<{ data: typeof routeItems }>((resolve) => {
+      finishRoute = resolve;
+    });
+    mockUseGetRunningRecordItems.mockReturnValue({ isLoading: true, refetch: () => pending });
+    renderWithProviders(<RunningRecordDetailScreen />);
+    fireEvent.press(screen.getByRole('button', { name: '공유' }));
+    fireEvent.press(screen.getByText('신발 선택'));
+    await act(async () => finishRoute({ data: routeItems }));
+
+    expect(screen.getByText('연결 신발 변경')).toBeOnTheScreen();
+    expect(router.push).not.toHaveBeenCalled();
+    expect(useShareStore.getState().shareData).toBeNull();
+    expect(useShareEntryTransitionStore.getState().isEntryTransitionActive).toBe(false);
+
+    fireEvent.press(screen.getByRole('button', { name: '닫기' }));
+    const share = screen.getByRole('button', { name: '공유' });
+    expect(share).toBeEnabled();
+    fireEvent.press(share);
+    await waitFor(() => expect(router.push).toHaveBeenCalledTimes(1));
+    expect(useShareStore.getState().shareData?.locations).toHaveLength(2);
+  });
+
+  it('allows sharing without a map when the pending route fails', async () => {
+    mockUseGetRunningRecordItems.mockReturnValue({
+      isLoading: true,
+      refetch: async () => ({ isError: true }),
+    });
+    renderWithProviders(<RunningRecordDetailScreen />);
+    fireEvent.press(screen.getByRole('button', { name: '공유' }));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/share/editor'));
+    expect(useShareStore.getState().shareData?.locations).toEqual([]);
+  });
+
+  it.each(['unmount', 'session change'])(
+    'discards pending GPS results after %s',
+    async (reason) => {
+      const { sessionGeneration } = useAuthStore.getState();
+      mockUseGetRunningRecordItems.mockReturnValue({
+        isLoading: true,
+        refetch: async () => ({ data: routeItems }),
+      });
+      const view = renderWithProviders(<RunningRecordDetailScreen />);
+      try {
+        fireEvent.press(screen.getByRole('button', { name: '공유' }));
+        if (reason === 'unmount') view.unmount();
+        else useAuthStore.setState({ sessionGeneration: sessionGeneration + 1 });
+        await act(async () => {});
+        expect(useShareStore.getState().shareData).toBeNull();
+        expect(router.push).not.toHaveBeenCalled();
+      } finally {
+        useAuthStore.setState({ sessionGeneration });
+      }
+    },
+  );
+
   it('prepares the share payload and transition before navigating to the editor', () => {
     const push = jest.mocked(router.push);
     push.mockImplementation(() => {
@@ -372,7 +446,10 @@ describe('RunningRecordDetailScreen', () => {
     });
     renderWithProviders(<RunningRecordDetailScreen />);
 
-    fireEvent.press(screen.getByRole('button', { name: '공유' }));
+    const share = screen.getByRole('button', { name: '공유' });
+    fireEvent.press(share);
+    fireEvent.press(share);
+    expect(push).toHaveBeenCalledTimes(1);
     expect(push).toHaveBeenCalledWith('/share/editor');
     push.mockReset();
   });
