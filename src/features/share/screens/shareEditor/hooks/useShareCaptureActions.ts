@@ -5,6 +5,8 @@ import type { View } from 'react-native';
 import type { ShareResult, ShareRunningData } from '../../../models/types';
 import { captureAndShare, type ViewBounds } from '../../../services/shareService';
 import { RunningStatusFormat } from '~/shared/utils/formatters';
+import { getSessionSnapshot } from '~/features/auth/stores/authStore';
+import { reportActivityLog } from '~/features/auth/services/activityLog';
 
 interface UseShareCaptureActionsOptions {
   runningData: ShareRunningData;
@@ -47,13 +49,16 @@ export const useShareCaptureActions = ({
           : t('{{value0}} 달렸어요! #RunTaeho #러닝', values);
       }
 
-      return captureAndShare(
+      const session = getSessionSnapshot();
+      const result = await captureAndShare(
         exportStageRef,
         t('RunTaeho 러닝 기록'),
         message,
         exportStageBounds,
         isCurrent,
       );
+      if (result.success && !result.cancelled) reportActivityLog('RUN_SHARE', session);
+      return result;
     },
     [distanceVisible, runningData.distance, runningData.startTimestamp],
   );

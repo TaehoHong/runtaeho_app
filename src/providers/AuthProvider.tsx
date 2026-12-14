@@ -14,6 +14,7 @@ import { useOfflineSync } from '../features/running/hooks/useOfflineSync';
 import { waitForAuthSessionHydration } from '~/services/authSessionHydration';
 import { useAppStore, ViewState } from '~/stores/app/appStore';
 import { useUpdateStore } from '~/features/updates';
+import { replayActivityLog } from '~/features/auth/services/activityLog';
 
 interface AuthProviderProps {
   children: ReactNode;
@@ -158,6 +159,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     // 재전송 완료는 화면 준비 조건이 아니다. 큐·세션 수명은 useOfflineSync가 소유한다.
     const replay = () => {
       if (!isSessionCurrent(initializedSession)) return;
+      void replayActivityLog(initializedSession);
       void syncOfflineData().catch(() => {
         console.warn('[AuthProvider] 오프라인 데이터 동기화 실패');
       });

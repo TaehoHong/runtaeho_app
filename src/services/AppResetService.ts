@@ -7,6 +7,11 @@ import {
 } from '~/features/running/services/runningQueueStorage';
 import { useAppStore } from '~/stores/app/appStore';
 import { useAuthStore } from '~/features/auth/stores/authStore';
+import {
+  ACTIVITY_LOG_QUEUE_KEYS,
+  queueLogoutActivityLog,
+  removeWithdrawnUserActivityLogQueue,
+} from '~/features/auth/services/activityLog';
 import { useUserStore } from '~/stores/user/userStore';
 import { characterService } from '~/features/character/session/services/CharacterService';
 import { useCharacterStore } from '~/stores/character/characterStore';
@@ -24,6 +29,7 @@ export async function removeWithdrawnUserData(userId: number): Promise<void> {
   const healthKeys = keys.filter((key) => healthProgressKey.exec(key)?.[1] === String(userId));
   if (healthKeys.length) await AsyncStorage.multiRemove(healthKeys);
   await removeWithdrawnUserRuns(userId);
+  await removeWithdrawnUserActivityLogQueue(userId);
 }
 
 let logoutBarrier: Promise<void> | null = null;
@@ -51,6 +57,7 @@ export const resetAllAppData = (
   retryCleanup = () => resetAllAppData(queryClient, cleanupReason);
   // Revoke old asynchronous work before any external operation can yield.
   const pushCleanup = detachPushRegistration();
+  const auditCleanup = reason === 'manual' ? queueLogoutActivityLog() : Promise.resolve();
   useAuthStore.getState().logout();
   queryClient.clear();
   useAppStore.getState().resetAppState();
@@ -64,6 +71,7 @@ export const resetAllAppData = (
   const operation = (async () => {
     const results = await Promise.allSettled([
       pushCleanup,
+      auditCleanup,
       tokenCleanup,
       (async () => {
         try {
@@ -78,7 +86,10 @@ export const resetAllAppData = (
         if (cleanupReason !== 'auth-expired') {
           const keys = await AsyncStorage.getAllKeys();
           const disposable = keys.filter(
-            (key) => !RUNNING_QUEUE_KEYS.includes(key) && !healthProgressKey.test(key),
+            (key) =>
+              !RUNNING_QUEUE_KEYS.includes(key) &&
+              !ACTIVITY_LOG_QUEUE_KEYS.includes(key) &&
+              !healthProgressKey.test(key),
           );
           if (disposable.length) await AsyncStorage.multiRemove(disposable);
           if (typeof cleanupReason === 'object') {

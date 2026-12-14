@@ -22,6 +22,7 @@ import {
   type SessionSnapshot,
 } from '~/features/auth/stores/authStore';
 import { SessionSupersededError } from '~/utils/storage/errors';
+import { reportActivityLog } from '~/features/auth/services/activityLog';
 import {
   getRunningRejectionCode,
   RunningValidationError,
@@ -236,6 +237,7 @@ export const useRunningLifecycle = ({
         clockRef.current.pause(now);
         pedometerService.pauseTracking(now);
         pauseStartTimeRef.current = now;
+        if (sessionRef.current) reportActivityLog('RUN_PAUSE', sessionRef.current);
       }
 
       setRunningState(RunningState.Paused);
@@ -277,6 +279,7 @@ export const useRunningLifecycle = ({
       const pauseDuration = (now - pauseStartedAt) / 1000;
       setPausedDuration((prev) => prev + pauseDuration);
       pauseStartTimeRef.current = null;
+      if (sessionRef.current) reportActivityLog('RUN_RESUME', sessionRef.current);
     }
 
     resumeGpsTracking();
