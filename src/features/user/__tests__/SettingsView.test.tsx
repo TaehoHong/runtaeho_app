@@ -1,4 +1,5 @@
 import React from 'react';
+import Constants from 'expo-constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { RUNNING_STORAGE_KEYS } from '~/features/running/services/runningQueueStorage';
 import { Alert } from 'react-native';
@@ -62,6 +63,31 @@ describe('SettingsView', () => {
 
   afterEach(() => {
     alertSpy.mockRestore();
+  });
+
+  it.each([
+    ['local', 'runtaeho-dev', true],
+    ['development', 'runtaeho-dev', true],
+    ['production', 'app', false],
+    ['development', 'app', false],
+  ] as const)('gates AI connections for %s with scheme %s', (env, scheme, enabled) => {
+    const manifest = jest.replaceProperty(Constants, 'expoConfig', {
+      name: 'RunTaeho',
+      slug: 'runtaeho',
+      extra: { env },
+      scheme,
+    });
+    try {
+      renderWithProviders(<SettingsScreen />);
+      if (enabled) {
+        fireEvent.press(screen.getByText('AI 서비스 연결'));
+        expect(routerMock.push).toHaveBeenCalledWith('/user/mcp-connection');
+      } else {
+        expect(screen.queryByText('AI 서비스 연결')).toBeNull();
+      }
+    } finally {
+      manifest.restore();
+    }
   });
 
   it('opens the privacy options once on a repeated press and reports a current failure', async () => {

@@ -3,6 +3,7 @@ import { useNavigationContainerRef } from 'expo-router';
 import { DefaultTheme, ThemeProvider } from 'expo-router/react-navigation';
 import { useContext, useEffect } from 'react';
 import { AdsProvider } from '~/features/ads/AdsProvider';
+import { McpLinkHandler } from '~/features/mcp/McpLinkHandler';
 import { NotificationProvider } from '~/features/notifications/NotificationProvider';
 import { LanguageProvider } from '~/i18n/LanguageProvider';
 import { Image, Platform, StyleSheet, View } from 'react-native';
@@ -162,6 +163,7 @@ function RootLayout() {
           <ForceUpdateProvider checkOnLaunch={true} checkOnForeground={true}>
             <AuthProvider>
               <NotificationProvider />
+              <McpLinkHandler />
               <AdsProvider>
                 <AppStateProvider>
                   <UpdateProvider

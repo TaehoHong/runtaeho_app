@@ -16,6 +16,7 @@ import { useLanguageSettings } from '../hooks/useLanguageSettings';
 import { useUserStore } from '~/stores/user/userStore';
 import type { LanguagePreference } from '~/i18n/language';
 import { useAds } from '~/features/ads/AdsProvider';
+import { getMcpPairingScheme } from '~/features/mcp/mcpAppProfile';
 
 /**
  * 설정 화면
@@ -230,6 +231,17 @@ export const SettingsScreen: React.FC = () => {
             <Text style={styles.menuItemText}>{t('권한 설정')}</Text>
             <Ionicons name="chevron-forward" size={20} color={GREY[300]} />
           </TouchableOpacity>
+
+          {getMcpPairingScheme() === 'runtaeho-dev' && (
+            <TouchableOpacity
+              style={[styles.menuItem, styles.menuItemBorder]}
+              accessibilityRole="button"
+              onPress={() => router.push('/user/mcp-connection')}
+            >
+              <Text style={styles.menuItemText}>{t('AI 서비스 연결')}</Text>
+              <Ionicons name="chevron-forward" size={20} color={GREY[300]} />
+            </TouchableOpacity>
+          )}
 
           {privacyRequired && (
             <TouchableOpacity
