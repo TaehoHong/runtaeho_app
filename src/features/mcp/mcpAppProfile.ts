@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import { Platform } from 'react-native';
 
 export function getMcpPairingScheme(): 'app' | 'runtaeho-dev' | null {
   const config = Constants.expoConfig;
@@ -11,4 +12,8 @@ export function getMcpPairingScheme(): 'app' | 'runtaeho-dev' | null {
     return 'runtaeho-dev';
   }
   return null;
+}
+
+export function canResumeMcpInstall(): boolean {
+  return Platform.OS === 'android' && getMcpPairingScheme() === 'app';
 }

@@ -3,7 +3,7 @@ import { isSessionCurrent, type SessionSnapshot } from '~/features/auth/stores/a
 import type { RunningRecord } from '~/features/running/models/RunningRecord';
 import { apiClient } from '~/services/api/client';
 import { SessionSupersededError } from '~/utils/storage/errors';
-import { getMcpPairingScheme } from '../mcpAppProfile';
+import { canResumeMcpInstall, getMcpPairingScheme } from '../mcpAppProfile';
 
 const REQUESTS = '/mcp/authorization-requests';
 const CONNECTIONS = '/mcp/connections';
@@ -49,6 +49,10 @@ export class McpConnectionError extends Error {
 
 export function isMcpPairingCode(value: unknown): value is string {
   return typeof value === 'string' && value.length === 8 && /^[0-9]{8}$/.test(value);
+}
+
+export function isMcpInstallId(value: string): boolean {
+  return value.length === 43 && !/[^A-Za-z0-9_-]/.test(value);
 }
 
 function isOpaqueId(value: unknown): value is string {
@@ -129,6 +133,23 @@ async function withSession<T>(
 }
 
 export const mcpConnectionApi = {
+  resumeInstall(
+    snapshot: SessionSnapshot,
+    installId: string,
+    signal: AbortSignal,
+  ): Promise<string> {
+    return withSession(snapshot, signal, async (config) => {
+      if (!canResumeMcpInstall()) throw new McpConnectionError('unavailable');
+      if (!isMcpInstallId(installId)) throw new McpConnectionError('invalid-code');
+      const { data } = await apiClient.post<unknown>(`${REQUESTS}/preview`, { installId }, config);
+      const result = readObject(data);
+      if (Object.keys(result).length !== 1 || !isMcpPairingCode(result.userCode)) {
+        throw new McpConnectionError('invalid-response');
+      }
+      return result.userCode;
+    });
+  },
+
   preview(
     snapshot: SessionSnapshot,
     code: string,
