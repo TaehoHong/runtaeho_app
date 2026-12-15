@@ -3,11 +3,13 @@ import { useRunningCharacterControl } from '~/features/running/hooks/tracking/us
 import { RunningState } from '~/stores/app/appStore';
 
 const mockSetCharacterSpeed = jest.fn();
+const mockSetCharacterMotion = jest.fn();
 const mockStopCharacter = jest.fn();
 
 jest.mock('~/features/character/session/services/CharacterService', () => ({
   characterService: {
     setCharacterSpeed: (...args: unknown[]) => mockSetCharacterSpeed(...args),
+    setCharacterMotion: (...args: unknown[]) => mockSetCharacterMotion(...args),
     stopCharacter: (...args: unknown[]) => mockStopCharacter(...args),
   },
 }));
@@ -57,7 +59,69 @@ describe('useRunningCharacterControl', () => {
     expect(mockSetCharacterSpeed).toHaveBeenLastCalledWith(5.2);
   });
 
-  it('stops character when Character is ready and not running', () => {
+  it('finishes once, even if the speed changes, and skips short runs', () => {
+    const { rerender } = renderHook(
+      (props: Parameters<typeof useRunningCharacterControl>[0]) =>
+        useRunningCharacterControl(props),
+      {
+        initialProps: {
+          isCharacterReady: true,
+          runningState: RunningState.Finished,
+          speed: 9,
+          wasRunTooShort: false,
+        },
+      },
+    );
+    rerender({
+      isCharacterReady: true,
+      runningState: RunningState.Finished,
+      speed: 0,
+      wasRunTooShort: false,
+    });
+    rerender({
+      isCharacterReady: true,
+      runningState: RunningState.Stopped,
+      speed: 0,
+      wasRunTooShort: false,
+    });
+    rerender({
+      isCharacterReady: true,
+      runningState: RunningState.Finished,
+      speed: 0,
+      wasRunTooShort: true,
+    });
+    expect(mockSetCharacterMotion.mock.calls).toEqual([['ATTACK']]);
+  });
+
+  it('rests after breathing and a tired pose, cancelling pending steps on resume', () => {
+    jest.useFakeTimers();
+    try {
+      const { rerender, unmount } = renderHook(
+        (state: RunningState) =>
+          useRunningCharacterControl({
+            isCharacterReady: true,
+            runningState: state,
+            speed: 8,
+          }),
+        { initialProps: RunningState.Paused as RunningState },
+      );
+      jest.advanceTimersByTime(5120);
+      expect(mockSetCharacterMotion.mock.calls).toEqual([['BREATHE'], ['DAMAGED']]);
+      jest.advanceTimersByTime(2560);
+      expect(mockSetCharacterMotion).toHaveBeenLastCalledWith('DEATH');
+      rerender(RunningState.Running);
+      rerender(RunningState.Paused);
+      rerender(RunningState.Running);
+      jest.advanceTimersByTime(10000);
+      expect(mockSetCharacterMotion).toHaveBeenCalledTimes(4);
+      expect(mockSetCharacterSpeed).toHaveBeenLastCalledWith(8);
+      unmount();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('breathes while paused and returns to idle when stopped', () => {
     const { rerender } = renderHook(
       (props: { isCharacterReady: boolean; runningState: RunningState; speed: number }) =>
         useRunningCharacterControl(props),
@@ -70,7 +134,8 @@ describe('useRunningCharacterControl', () => {
       },
     );
 
-    expect(mockStopCharacter).toHaveBeenCalledTimes(1);
+    expect(mockSetCharacterMotion).toHaveBeenCalledWith('BREATHE');
+    expect(mockStopCharacter).not.toHaveBeenCalled();
     expect(mockSetCharacterSpeed).not.toHaveBeenCalled();
 
     rerender({
@@ -79,6 +144,6 @@ describe('useRunningCharacterControl', () => {
       speed: 6.7,
     });
 
-    expect(mockStopCharacter).toHaveBeenCalledTimes(2);
+    expect(mockStopCharacter).toHaveBeenCalledTimes(1);
   });
 });
