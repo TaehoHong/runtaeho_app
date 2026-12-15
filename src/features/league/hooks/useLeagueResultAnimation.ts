@@ -28,8 +28,7 @@ const getMotionForResult = (status: LeagueResultStatus): CharacterMotion => {
       // 유지: 기본 상태
       return 'IDLE';
     case LeagueResultStatus.RELEGATED:
-      // 강등: DAMAGED를 아쉬움 표현으로 활용
-      return 'DAMAGED';
+      return 'DOWN';
     case LeagueResultStatus.REBIRTH:
       // 재시작: MOVE를 새로운 시작으로 활용
       return 'MOVE';

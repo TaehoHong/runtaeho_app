@@ -276,6 +276,7 @@ const ShareEditorContent: React.FC<ShareEditorScreenProps> = ({ runningData }) =
               {/* 미리보기 캔버스 (전역 Character host + RN 오버레이) */}
               <View style={styles.previewContainer} onLayout={syncPreviewViewport}>
                 <SharePreviewCanvas
+                  onTrack={selectedBackground.sceneId === 'apricot'}
                   ref={canvasRef}
                   statElements={statElements}
                   onStatTransformChange={updateStatTransform}
@@ -351,6 +352,7 @@ const ShareEditorContent: React.FC<ShareEditorScreenProps> = ({ runningData }) =
                 testID="share-export-stage-container"
               >
                 <SharePreviewCanvas
+                  onTrack={selectedBackground.sceneId === 'apricot'}
                   ref={exportStageRef}
                   statElements={statElements}
                   onStatTransformChange={updateStatTransform}

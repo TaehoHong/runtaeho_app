@@ -317,7 +317,7 @@ describe('useShareEditor recovery', () => {
 
     expect(mockRunWhenReady).toHaveBeenCalledTimes(1);
     expect(mockSetBackground).toHaveBeenCalledTimes(1);
-    expect(mockSetBackground).toHaveBeenCalledWith('river');
+    expect(mockSetBackground).toHaveBeenCalledWith('apricot');
     expect(mockSetPoseForSlider).not.toHaveBeenCalled();
     expect(mockSetAnimationNormalizedTime).not.toHaveBeenCalled();
     expect(mockSetCharacterPosition).toHaveBeenCalledTimes(1);
@@ -358,7 +358,7 @@ describe('useShareEditor recovery', () => {
       await result.current.resetAll();
     });
 
-    expect(mockSetBackground).toHaveBeenCalledWith('river');
+    expect(mockSetBackground).toHaveBeenCalledWith('apricot');
     expect(mockSetPoseForSlider).toHaveBeenCalledWith('IDLE');
     expect(mockSetAnimationNormalizedTime).toHaveBeenCalledWith(0);
 
@@ -377,7 +377,7 @@ describe('useShareEditor recovery', () => {
     });
 
     expect(mockRunWhenReady).toHaveBeenCalledTimes(1);
-    expect(mockSetBackground).toHaveBeenCalledWith('river');
+    expect(mockSetBackground).toHaveBeenCalledWith('apricot');
     expect(mockSetPoseForSlider).not.toHaveBeenCalled();
     expect(mockSetAnimationNormalizedTime).not.toHaveBeenCalled();
     const replayPositionCall = mockSetCharacterPosition.mock.calls.at(-1);

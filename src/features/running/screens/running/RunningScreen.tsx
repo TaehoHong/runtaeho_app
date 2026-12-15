@@ -284,7 +284,11 @@ export function RunningScreen() {
                 (item): item is Item => !!item,
               );
 
-              if (currentRunningState === RunningState.Running) {
+              if (
+                currentRunningState === RunningState.Running ||
+                currentRunningState === RunningState.Paused ||
+                currentRunningState === RunningState.Finished
+              ) {
                 const syncResult = await characterService.syncAvatar(
                   items,
                   currentState.hairColor,
@@ -330,7 +334,7 @@ export function RunningScreen() {
     void characterService.runWhenReady(
       async () => {
         try {
-          if (runningState === RunningState.Running) {
+          if (runningState !== RunningState.Stopped) {
             console.log('✅ [RunningScreen] 초기화 완료 (러닝 중 상태 유지)');
           } else {
             await characterService.stopCharacter();

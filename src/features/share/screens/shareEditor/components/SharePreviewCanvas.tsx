@@ -51,6 +51,7 @@ interface SharePreviewCanvasProps {
   onCharacterRotationChange?: (rotation: number) => void;
   characterTransform?: CharacterTransform;
   avatarVisible?: boolean;
+  onTrack?: boolean;
   interactive?: boolean;
   containerPadding?: boolean;
   cornerRadius?: number;
@@ -67,6 +68,7 @@ export const SharePreviewCanvas = forwardRef<View, SharePreviewCanvasProps>(
       onCharacterRotationChange,
       characterTransform,
       avatarVisible = true,
+      onTrack = false,
       interactive = true,
       containerPadding = true,
       cornerRadius = DEFAULT_CANVAS_CORNER_RADIUS,
@@ -385,6 +387,7 @@ export const SharePreviewCanvas = forwardRef<View, SharePreviewCanvasProps>(
               if (element.type === 'map') {
                 return (
                   <DraggableRouteMap
+                    onTrack={onTrack}
                     key="map"
                     locations={runningData.locations ?? []}
                     transform={element.transform}
@@ -398,6 +401,7 @@ export const SharePreviewCanvas = forwardRef<View, SharePreviewCanvasProps>(
               const statData = formattedStats[element.type];
               return (
                 <DraggableStat
+                  onTrack={onTrack}
                   key={element.type}
                   type={element.type}
                   value={statData.value}
@@ -411,7 +415,9 @@ export const SharePreviewCanvas = forwardRef<View, SharePreviewCanvasProps>(
             })}
 
             <View style={styles.watermarkContainer}>
-              <Text style={styles.watermark}>{t('달려라 태호군')}</Text>
+              <Text style={[styles.watermark, onTrack && styles.trackWatermark]}>
+                {t('달려라 태호군')}
+              </Text>
             </View>
           </View>
         </View>
@@ -456,6 +462,7 @@ const styles = StyleSheet.create({
     right: 0,
     alignItems: 'center',
   },
+  trackWatermark: { color: PRIMARY[950], textShadowColor: 'transparent' },
   watermark: {
     fontSize: 12,
     color: PRIMARY[500],

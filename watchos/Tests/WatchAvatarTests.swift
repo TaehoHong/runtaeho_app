@@ -27,13 +27,16 @@ struct WatchAvatarTests {
     assert(WatchAvatar(png: Data([1, 2, 3])) == nil)
 
     let start = Date(timeIntervalSinceReferenceDate: 0)
-    assert(WatchAvatar.Motion.idle.frame(at: start.addingTimeInterval(1.15)) == 11)
-    assert(WatchAvatar.Motion.move.frame(at: start.addingTimeInterval(0.79)) == 23)
-    assert(WatchAvatar.Motion.move.frame(at: start.addingTimeInterval(4)) == 12)
+    assert(WatchAvatar.Motion.idle.frame(at: start.addingTimeInterval(2.55)) == 11)
+    for index in 0..<16 {
+      let timestamp = start.addingTimeInterval(Double(index) * 0.08 + 0.04)
+      let cell = WatchAvatar.Motion.move.frame(at: timestamp) - 12
+      assert((0..<12).contains(cell) && cell * 8 / 12 == index % 8)
+    }
     let completion = WatchAvatar.Motion.completed(start)
     assert(completion.frame(at: start) == 24)
-    assert(completion.frame(at: start.addingTimeInterval(0.99)) == 35)
-    assert(completion.frame(at: start.addingTimeInterval(1)) < 12)
+    assert(completion.frame(at: start.addingTimeInterval(1.27)) == 35)
+    assert(completion.frame(at: start.addingTimeInterval(1.281)) < 12)
     print("Watch avatar frame order and playback passed")
   }
 }

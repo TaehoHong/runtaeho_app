@@ -29,9 +29,9 @@ changing accounts clears it, and an active workout displays only its own owner's
 avatar. An older phone without a sheet uses the original text-only layout.
 
 `RunAvatarDrawable` selects 128 px cells from the 512 × 1152 sheet, four columns
-in row-major order. Each motion has 12 frames. Home and pause use IDLE (1.2 s),
-active running uses MOVE (0.8 s), and a successfully saved session plays ATTACK
-once (1 s) on return home. The activity stops frame scheduling on pause, loss of
+in row-major order. Each motion has 12 cells. Home and pause use IDLE (2.56 s),
+active running uses eight MOVE steps (0.64 s), and a successfully saved session plays ATTACK
+once (1.28 s) on return home. The activity stops frame scheduling on pause, loss of
 focus or a noninteractive display. All four metric slots remain tappable.
 
 `RunService` owns the foreground service. Health Services supplies workout state,

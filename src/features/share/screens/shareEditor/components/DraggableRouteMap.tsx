@@ -25,6 +25,7 @@ interface DraggableRouteMapProps {
   /** 표시 여부 */
   visible: boolean;
   /** 제스처 활성화 여부 */
+  onTrack?: boolean;
   interactive?: boolean;
 }
 
@@ -41,8 +42,10 @@ export const DraggableRouteMap: React.FC<DraggableRouteMapProps> = ({
   transform,
   onTransformChange,
   visible,
+  onTrack = false,
   interactive = true,
 }) => {
+  const routeColor = onTrack ? PRIMARY[950] : PRIMARY[500];
   const { combinedGesture, animatedStyle } = useDraggableTransformGesture({
     transform,
     scaleRange: SCALE_RANGES.map,
@@ -79,7 +82,7 @@ export const DraggableRouteMap: React.FC<DraggableRouteMapProps> = ({
         {/* 글로우 효과 (외곽선) */}
         <Path
           d={pathData.path}
-          stroke={`${PRIMARY[500]}4D`} // 30% 투명도
+          stroke={`${routeColor}4D`} // 30% 투명도
           strokeWidth={8}
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -89,7 +92,7 @@ export const DraggableRouteMap: React.FC<DraggableRouteMapProps> = ({
         {/* 메인 경로 라인 */}
         <Path
           d={pathData.path}
-          stroke={PRIMARY[500]}
+          stroke={routeColor}
           strokeWidth={4}
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -101,7 +104,7 @@ export const DraggableRouteMap: React.FC<DraggableRouteMapProps> = ({
           cx={pathData.startPoint.x}
           cy={pathData.startPoint.y}
           r={MARKER_OUTER_RADIUS}
-          fill={PRIMARY[500]}
+          fill={routeColor}
         />
         <Circle
           cx={pathData.startPoint.x}

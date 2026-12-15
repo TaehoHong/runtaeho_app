@@ -8,6 +8,8 @@ receives an event. Phone receipt is not server completion.
 
 ## Avatar delivery
 
+Pants and shoes occupy separate equipment slots. Changing only the shoe refreshes the phone-rendered sheet without changing the watch protocol.
+
 On login and saved outfit changes, `useWatchSync` links the owner and sends a
 transparent PNG through `setAvatarSheet(ownerUserId, pngBase64)`. An obsolete
 render is discarded on outfit or session change. Failed publication retries
@@ -15,7 +17,9 @@ when the phone returns to the foreground.
 
 The sheet is 512 × 1152 pixels. Read 128 × 128 cells left to right in four
 columns. Frames 0–11 are IDLE (ready or paused), 12–23 are MOVE (running),
-and 24–35 are ATTACK (completion). Both watches store the current owner's
+and 24–35 are ATTACK (completion). Durations are 2.56, 0.64 and 1.28 seconds.
+Both watches select MOVE offsets 0, 2, 3, 5, 6, 8, 9, 11 at 80 ms per step.
+The repeated cells remain for compatibility with older receivers. Both watches store the current owner's
 sheet for offline playback. Switching owners or signing out clears the old
 appearance when the new owner state arrives. Workout uploads and their ACKs
 use the separate contract below.

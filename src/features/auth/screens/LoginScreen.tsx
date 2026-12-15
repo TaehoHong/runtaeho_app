@@ -1,6 +1,10 @@
 import { useAppTranslation } from '~/i18n';
-import React, { useMemo } from 'react';
-import { Dimensions, Platform, StyleSheet, TouchableOpacity, View } from 'react-native';
+import React, { useState } from 'react';
+import { Platform, StyleSheet, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
+import { SpumCharacterSurface } from '~/features/character/components/SpumCharacterSurface';
+import { createGeneratedJsSkiaCharacterRuntime } from '~/features/character/runtime/generatedJsSkiaCharacterRuntime';
 import { Text } from '~/shared/components/typography';
 import { Icon } from '~/shared/components/ui';
 import { GREY, PRIMARY } from '~/shared/styles';
@@ -8,28 +12,19 @@ import { useAuthSignIn } from '../hooks/useAuthSignIn';
 import { AuthProviderType } from '../models/AuthType';
 import { useAutoUpdate, UpdateOverlay } from '~/features/updates';
 
-const DESIGN_WIDTH = 375;
-const DESIGN_HEIGHT = 812;
+const MINT_SKY = '#82E8C1';
 
 export const LoginScreen: React.FC = () => {
   const t = useAppTranslation();
   console.log('🔐 [LOGIN] 로그인 화면 렌더링');
 
-  // 화면 크기 기반 스케일 계산
-  const scale = useMemo(() => {
-    const { width, height } = Dimensions.get('window');
-    const widthScale = width / DESIGN_WIDTH;
-    const heightScale = height / DESIGN_HEIGHT;
-
-    // 85%~115% 범위로 제한
-    const boundedWidthScale = Math.max(0.85, Math.min(1.15, widthScale));
-    const boundedHeightScale = Math.max(0.85, Math.min(1.15, heightScale));
-
-    return {
-      sw: (size: number) => Math.round(size * boundedWidthScale),
-      sh: (size: number) => Math.round(size * boundedHeightScale),
-    };
-  }, []);
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const [runner] = useState(() => {
+    const runtime = createGeneratedJsSkiaCharacterRuntime();
+    void runtime.setCharacterMotion('MOVE');
+    return runtime;
+  });
 
   const { isLoading, pendingProvider, signInWithGoogle, signInWithApple } = useAuthSignIn();
 
@@ -57,174 +52,83 @@ export const LoginScreen: React.FC = () => {
 
   return (
     <View style={styles.container} testID="login-screen">
-      {/* 장식 아이콘들 - 배경 */}
-      <Icon
-        name="point"
-        style={[
-          styles.decorIcon,
-          { left: -26, top: 113, width: 108, height: 108, transform: [{ rotate: '-16.95deg' }] },
-        ]}
-      />
-      <Icon
-        name="pixel_shoes"
-        style={[
-          styles.decorIcon,
-          { left: -22, top: 361, width: 133, height: 119, transform: [{ rotate: '-15deg' }] },
-        ]}
-      />
-      <Icon
-        name="avatar"
-        style={[
-          styles.decorIcon,
-          { right: 0, top: 157, width: 111, height: 111, transform: [{ rotate: '15.98deg' }] },
-        ]}
-      />
-      <Icon
-        name="pixel_shoes"
-        style={[
-          styles.decorIcon,
-          {
-            right: 60,
-            top: -40,
-            width: 133,
-            height: 119,
-            opacity: 0.8,
-            transform: [{ rotate: '26.93deg' }],
-          },
-        ]}
-      />
-      <Icon
-        name="point"
-        style={[
-          styles.decorIcon,
-          { right: -57, top: 453, width: 175, height: 175, transform: [{ rotate: '21.31deg' }] },
-        ]}
-      />
-      <Icon
-        name="point"
-        style={[
-          styles.decorIcon,
-          {
-            right: 59,
-            top: 703,
-            width: 113,
-            height: 113,
-            opacity: 0.8,
-            transform: [{ rotate: '31.71deg' }],
-          },
-        ]}
-      />
-      <Icon
-        name="avatar"
-        style={[
-          styles.decorIcon,
-          { left: -49, top: 642, width: 135, height: 135, transform: [{ rotate: '-27.39deg' }] },
-        ]}
-      />
-
-      {/* 메인 컨텐츠 */}
-      <View style={styles.title_container}>
-        {/* 메인 텍스트 - 동적 크기 */}
-        <Icon
-          name="title_run"
-          style={[
-            styles.title_run,
-            {
-              width: scale.sw(200),
-              height: scale.sh(64),
-            },
-          ]}
+      <View style={styles.hero} pointerEvents="none">
+        <SpumCharacterSurface
+          track="login"
+          runtime={runner}
+          registerCaptureProvider={false}
+          width={width}
+          height={Math.min(width, height * 0.5)}
         />
-        <Icon
-          name="title_taeho"
-          style={[
-            styles.title_taeho,
-            {
-              width: scale.sw(201),
-              height: scale.sh(64),
-            },
-          ]}
+        <LinearGradient
+          colors={[PRIMARY[500], '#52E764', '#72E9A3', MINT_SKY, '#82E8C100']}
+          locations={[0, 0.28, 0.65, 0.79, 0.97]}
+          style={styles.sky}
         />
-
-        {/* 캐릭터들 - 동적 크기 */}
-        <Icon
-          name="character_2"
-          style={[
-            styles.character2,
-            {
-              width: scale.sw(29),
-              height: scale.sh(29),
-            },
-          ]}
-        />
-        <Icon
-          name="character_1"
-          style={[
-            styles.character1,
-            {
-              width: scale.sw(29),
-              height: scale.sh(29),
-            },
-          ]}
-        />
-        <Icon
-          name="character_3"
-          style={[
-            styles.character3,
-            {
-              width: scale.sw(33),
-              height: scale.sh(28),
-            },
-          ]}
-        />
+        <View style={[styles.title, { top: Math.max(insets.top + 8, height * 0.1) }]}>
+          <Icon
+            name="title_run"
+            style={[styles.titleRun, styles.shadow]}
+            tintColor={PRIMARY[950]}
+          />
+          <Icon name="title_run" style={styles.titleRun} />
+          <Icon
+            name="title_taeho"
+            style={[styles.titleTaeho, styles.shadow]}
+            tintColor={PRIMARY[950]}
+          />
+          <Icon name="title_taeho" style={styles.titleTaeho} />
+        </View>
       </View>
 
       {/* 로그인 버튼들 - 업데이트 완료 후에만 표시 */}
-      {showLoginButtons && (
-        <View style={styles.buttonContainer}>
-          {/* Google 로그인 버튼 */}
-          <TouchableOpacity
-            style={styles.googleButton}
-            onPress={signInWithGoogle}
-            disabled={isLoading}
-            testID="login-google-button"
-          >
-            <Icon name="google" style={styles.buttonIcon} />
-            <Text
-              style={styles.googleButtonText}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.7}
-            >
-              {pendingProvider === AuthProviderType.GOOGLE
-                ? t('로그인 중...')
-                : t('Google로 시작하기')}
-            </Text>
-          </TouchableOpacity>
-
-          {/* Apple 로그인 버튼 - iOS 전용 */}
-          {Platform.OS === 'ios' && (
+      <View style={[styles.buttonContainer, { paddingBottom: Math.max(12, insets.bottom) }]}>
+        {showLoginButtons && (
+          <>
+            {/* Google 로그인 버튼 */}
             <TouchableOpacity
-              style={styles.appleButton}
-              onPress={signInWithApple}
+              style={styles.googleButton}
+              onPress={signInWithGoogle}
               disabled={isLoading}
-              testID="login-apple-button"
+              testID="login-google-button"
             >
-              <Icon name="apple" style={styles.buttonIcon} />
+              <Icon name="google" style={styles.buttonIcon} />
               <Text
-                style={styles.appleButtonText}
+                style={styles.googleButtonText}
                 numberOfLines={1}
                 adjustsFontSizeToFit
                 minimumFontScale={0.7}
               >
-                {pendingProvider === AuthProviderType.APPLE
+                {pendingProvider === AuthProviderType.GOOGLE
                   ? t('로그인 중...')
-                  : t('Apple로 시작하기')}
+                  : t('Google로 시작하기')}
               </Text>
             </TouchableOpacity>
-          )}
-        </View>
-      )}
+
+            {/* Apple 로그인 버튼 - iOS 전용 */}
+            {Platform.OS === 'ios' && (
+              <TouchableOpacity
+                style={styles.appleButton}
+                onPress={signInWithApple}
+                disabled={isLoading}
+                testID="login-apple-button"
+              >
+                <Icon name="apple" style={styles.buttonIcon} />
+                <Text
+                  style={styles.appleButtonText}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.7}
+                >
+                  {pendingProvider === AuthProviderType.APPLE
+                    ? t('로그인 중...')
+                    : t('Apple로 시작하기')}
+                </Text>
+              </TouchableOpacity>
+            )}
+          </>
+        )}
+      </View>
 
       {/* 업데이트 오버레이 */}
       {isUpdating && (
@@ -245,86 +149,52 @@ export const LoginScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: PRIMARY[800],
+    backgroundColor: GREY[50],
   },
-
-  /** ---------- 배경 데코 공통 ---------- */
-  decorIcon: {
-    position: 'absolute',
-    opacity: 0.9,
-    // 터치 막기
-    pointerEvents: 'none' as const,
-    shadowColor: 'black',
-    shadowOpacity: 0.4,
-    shadowOffset: {
-      width: 15,
-      height: 15,
-    },
+  hero: {
+    flex: 1,
+    overflow: 'hidden',
+    justifyContent: 'flex-end',
+    backgroundColor: MINT_SKY,
   },
-
-  /** ---------- 메인 타이틀/캐릭터 영역 ---------- */
-  title_container: {
+  sky: {
     position: 'absolute',
-    left: '12.1%', // 45.5/375 = 12.1% (좌측 여백)
-    right: '12.1%', // 45.5/375 = 12.1% (우측 여백 - 좌우 대칭)
-    top: '20.6%', // 167/812 = 20.6%
-    height: 175,
-    // width 제거 - left + right로 자동 계산
-  },
-  title_run: {
-    position: 'absolute',
-    left: 0,
-    top: '12.6%', // 22/175 = 12.6%
-    zIndex: 1,
-    resizeMode: 'contain',
-    // width, height는 동적으로 전달됨
-  },
-  title_taeho: {
-    position: 'absolute',
-    left: '29.3%', // 83.25/284 = 29.3%
-    top: '63.6%', // 111.31/175 = 63.6%
-    zIndex: 1,
-    resizeMode: 'contain',
-    // width, height는 동적으로 전달됨
-  },
-  // 캐릭터 세 개: 타이틀 주변에 퍼센트 위치 (Figma 기준)
-  character2: {
-    position: 'absolute',
-    left: '27.8%', // 79/284 = 27.8%
     top: 0,
-    zIndex: 2,
-    resizeMode: 'contain',
-    // width, height는 동적으로 전달됨
+    width: '100%',
+    height: '46%',
   },
-  character1: {
+  title: {
     position: 'absolute',
-    left: '67.6%', // 192/284 = 67.6%
-    top: '10.9%', // 19/175 = 10.9%
-    transform: [{ rotate: '90deg' }],
-    zIndex: 2,
-    resizeMode: 'contain',
-    // width, height는 동적으로 전달됨
+    left: '12%',
+    right: '12%',
+    height: '25%',
   },
-  character3: {
+  titleRun: {
     position: 'absolute',
-    left: '51.1%', // 145/284 = 51.1%
-    top: '56%', // 98/175 = 56%
-    zIndex: 2,
-    resizeMode: 'contain',
-    // width, height는 동적으로 전달됨
-  },
-
-  /** ---------- 버튼 영역 ---------- */
-  buttonContainer: {
-    position: 'absolute',
-    bottom: 0,
     left: 0,
+    width: '70%',
+    height: '48%',
+  },
+  titleTaeho: {
+    position: 'absolute',
     right: 0,
+    bottom: 0,
+    width: '70%',
+    height: '48%',
+  },
+  shadow: {
+    transform: [{ translateY: 4 }],
+  },
+  buttonContainer: {
+    minHeight: '27%',
+    justifyContent: 'center',
     paddingHorizontal: 24,
-    paddingBottom: 104,
+    paddingTop: 12,
     gap: 16,
   },
   googleButton: {
+    borderColor: GREY[200],
+    borderWidth: 1,
     minHeight: 48, // 기본 높이 유지, 확대 글자는 자연 높이로 표시
     paddingHorizontal: 16,
     paddingVertical: 10,

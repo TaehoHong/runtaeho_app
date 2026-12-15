@@ -27,6 +27,7 @@ interface DraggableStatProps {
   /** 표시 여부 */
   visible: boolean;
   /** 제스처 활성화 여부 */
+  onTrack?: boolean;
   interactive?: boolean;
 }
 
@@ -37,6 +38,7 @@ export const DraggableStat: React.FC<DraggableStatProps> = ({
   transform,
   onTransformChange,
   visible,
+  onTrack = false,
   interactive = true,
 }) => {
   const { combinedGesture, animatedStyle } = useDraggableTransformGesture({
@@ -84,14 +86,14 @@ export const DraggableStat: React.FC<DraggableStatProps> = ({
     <View style={styles.contentContainer}>
       {/* time, pace: 세로 레이아웃 (라벨 위, 값 아래) */}
       {type === 'time' || type === 'pace' ? (
-        <View style={styles.verticalWrapper}>
-          <Text style={[styles.label, labelStyle]}>{label}</Text>
-          <Text style={[styles.value, valueStyle]}>{value}</Text>
+        <View style={[styles.verticalWrapper, onTrack && styles.flat]}>
+          <Text style={[styles.label, labelStyle, onTrack && styles.trackInk]}>{label}</Text>
+          <Text style={[styles.value, valueStyle, onTrack && styles.trackInk]}>{value}</Text>
         </View>
       ) : (
-        <View style={styles.contentWrapper}>
-          <Text style={[styles.value, valueStyle]}>{value}</Text>
-          <Text style={[styles.label, labelStyle]}>{label}</Text>
+        <View style={[styles.contentWrapper, onTrack && styles.flat]}>
+          <Text style={[styles.value, valueStyle, onTrack && styles.trackInk]}>{value}</Text>
+          <Text style={[styles.label, labelStyle, onTrack && styles.trackInk]}>{label}</Text>
         </View>
       )}
     </View>
@@ -125,6 +127,13 @@ const styles = StyleSheet.create({
     paddingBottom: DEFAULT_GESTURE_HIT_SLOP.bottom,
     paddingLeft: DEFAULT_GESTURE_HIT_SLOP.left,
     paddingRight: DEFAULT_GESTURE_HIT_SLOP.right,
+  },
+  flat: { shadowOpacity: 0 },
+  trackInk: {
+    color: GREY[900],
+    textShadowColor: GREY.WHITE,
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 2,
   },
   contentContainer: {
     alignItems: 'center',

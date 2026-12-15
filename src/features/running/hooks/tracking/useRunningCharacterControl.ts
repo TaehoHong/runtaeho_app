@@ -9,7 +9,8 @@
  * - Character Ready 상태 처리
  */
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { MOTIONS } from '~/features/character/runtime/CharacterMotion';
 import { characterService } from '../../../character/session/services/CharacterService';
 import { RunningState } from '~/stores/app/appStore';
 import type { UseRunningCharacterControlProps, UseRunningCharacterControlReturn } from './types';
@@ -18,22 +19,40 @@ export const useRunningCharacterControl = ({
   isCharacterReady,
   runningState,
   speed,
+  wasRunTooShort = false,
 }: UseRunningCharacterControlProps): UseRunningCharacterControlReturn => {
-  /**
-   * 러닝 상태에 따라 캐릭터 속도 제어
-   */
+  const celebrated = useRef(false);
+  // Changes in recorded speed must not restart a pause or completion.
+  const runningSpeed = runningState === RunningState.Running ? speed : 0;
   useEffect(() => {
-    console.log('[useRunningCharacterControl] isCharacterReady:', isCharacterReady);
-
+    if (runningState !== RunningState.Finished) celebrated.current = false;
     if (!isCharacterReady) return;
     if (runningState === RunningState.Running) {
-      void characterService.setCharacterSpeed(speed);
+      void characterService.setCharacterSpeed(runningSpeed);
       return;
     }
-
+    if (runningState === RunningState.Paused) {
+      void characterService.setCharacterMotion('BREATHE');
+      const breathing = 2 * MOTIONS.BREATHE.seconds;
+      const tired = setTimeout(
+        () => void characterService.setCharacterMotion('DAMAGED'),
+        breathing * 1000,
+      );
+      const rest = setTimeout(
+        () => void characterService.setCharacterMotion('DEATH'),
+        (breathing + MOTIONS.DAMAGED.seconds) * 1000,
+      );
+      return () => {
+        clearTimeout(tired);
+        clearTimeout(rest);
+      };
+    }
+    if (runningState === RunningState.Finished && !wasRunTooShort) {
+      if (!celebrated.current) void characterService.setCharacterMotion('ATTACK');
+      celebrated.current = true;
+      return;
+    }
     void characterService.stopCharacter();
-  }, [isCharacterReady, runningState, speed]);
-
-  // 이 hook은 순수하게 reactive하며, 외부로 노출하는 action이 없음
+  }, [isCharacterReady, runningState, runningSpeed, wasRunTooShort]);
   return {};
 };

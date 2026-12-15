@@ -19,9 +19,9 @@ Profile-specific shared schemes follow `../scripts/app-profiles.json`:
 
 | Profile | Watch scheme | Configuration | Watch bundle ID | Companion ID / display name |
 | --- | --- | --- | --- | --- |
-| local | `WatchLocal` | Debug | `com.runtaeho.runtaeho.dev.watchkitapp` | `com.runtaeho.runtaeho.dev` / `RunTaeho (local)` |
-| development | `WatchDevelopment` | Development | `com.runtaeho.runtaeho.dev.watchkitapp` | `com.runtaeho.runtaeho.dev` / `RunTaeho (dev)` |
-| production | `WatchProduction` | Release | `com.runtaeho.runtaeho.watchkitapp` | `com.runtaeho.runtaeho` / `RunTaeho` |
+| local | `WatchLocal` | Debug | `com.runtaeho.runtaeho.dev.watchkitapp` | `com.runtaeho.runtaeho.dev` / `[L]달려라 태호군` |
+| development | `WatchDevelopment` | Development | `com.runtaeho.runtaeho.dev.watchkitapp` | `com.runtaeho.runtaeho.dev` / `[D]달려라 태호군` |
+| production | `WatchProduction` | Release | `com.runtaeho.runtaeho.watchkitapp` | `com.runtaeho.runtaeho` / `달려라 태호군` |
 
 `WatchLocal` uses DEBUG compilation and unoptimized Swift for debugging.
 `WatchDevelopment` uses Release semantics for development testers; production
@@ -61,9 +61,9 @@ installation changes republish the current snapshot. The watch can animate its
 cached sheet offline. It hides the image during a run owned by another account.
 
 The sheet contains 4 columns × 9 rows of 128 px cells. Each motion uses 12
-consecutive cells in row-major order. Home and pause loop IDLE in 1.2 seconds,
-running loops MOVE in 0.8 seconds, and finishing a locally stored run plays
-ATTACK once for one second. Inactive or dimmed screens and Reduce Motion use a
+consecutive cells in row-major order. Home and pause loop IDLE in 2.56 seconds,
+running samples eight MOVE steps in 0.64 seconds, and finishing a locally stored run plays
+ATTACK once for 1.28 seconds. Inactive or dimmed screens and Reduce Motion use a
 still frame. Missing images keep the existing controls and metrics usable.
 
 For paired Simulator checks, include the matching WatchLocal app under

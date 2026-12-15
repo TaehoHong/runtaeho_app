@@ -10,14 +10,16 @@ import {
 import type { CharacterReadyEvent } from '~/stores/character/characterStore';
 import { useCharacterBootstrap } from '~/features/character/session/hooks';
 import { characterService } from '~/features/character/session/services/CharacterService';
-import type { CharacterMotion } from '~/features/character/runtime/CharacterMotion';
+import {
+  isCharacterMotion,
+  type CharacterMotion,
+} from '~/features/character/runtime/CharacterMotion';
 import type { Item } from '~/features/avatar';
 import { getSessionSnapshot, isSessionCurrent } from '~/features/auth/stores/authStore';
 import { useCharacterStore } from '~/stores/character/characterStore';
 import { useUserStore } from '~/stores/user/userStore';
 import { isShareSurfaceAttached } from './shareCharacterSurfaceReady';
 
-const VALID_POSE_MOTIONS: CharacterMotion[] = ['IDLE', 'MOVE', 'ATTACK', 'DAMAGED', 'DEATH'];
 const POSITION_UPDATE_INTERVAL_MS = 16;
 
 interface UseShareCharacterSyncOptions {
@@ -69,13 +71,8 @@ const resizeImageToBase64 = async (uri: string, maxSize: number = 1080): Promise
   }
 };
 
-const toCharacterMotion = (trigger: string): CharacterMotion => {
-  if (VALID_POSE_MOTIONS.includes(trigger as CharacterMotion)) {
-    return trigger as CharacterMotion;
-  }
-
-  return 'IDLE';
-};
+const toCharacterMotion = (trigger: string): CharacterMotion =>
+  isCharacterMotion(trigger) ? trigger : 'IDLE';
 
 export const useShareCharacterSync = ({
   selectedBackground,

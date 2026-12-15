@@ -179,7 +179,8 @@ export const useRunningViewModel = (isCharacterReady: boolean = false) => {
   useRunningCharacterControl({
     isCharacterReady,
     runningState,
-    speed: stats.speed,
+    wasRunTooShort,
+    speed: stats.instantPace.totalSeconds > 0 ? 3600 / stats.instantPace.totalSeconds : stats.speed,
   });
 
   const liveStatsInputsRef = useRef({

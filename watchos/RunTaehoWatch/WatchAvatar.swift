@@ -9,11 +9,13 @@ struct WatchAvatar {
       let time = max(0, date.timeIntervalSinceReferenceDate)
       switch self {
       case .move:
-        return 12 + Int(time * 15) % 12
-      case .completed(let start) where date.timeIntervalSince(start) < 1:
-        return 24 + Int(max(0, date.timeIntervalSince(start)) * 12)
+        // 8 evenly spaced strides in the existing 12-cell block.
+        let stride = Int(time / 0.08) % 8
+        return 12 + (stride * 12 + 7) / 8
+      case .completed(let start) where date.timeIntervalSince(start) < 1.28:
+        return 24 + Int(max(0, date.timeIntervalSince(start)) * 12 / 1.28)
       default:
-        return Int(time * 10) % 12
+        return Int(time * 12 / 2.56) % 12
       }
     }
   }

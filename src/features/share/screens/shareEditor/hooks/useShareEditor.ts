@@ -118,12 +118,11 @@ export const useShareEditor = ({ runningData }: UseShareEditorProps): UseShareEd
 
   const setSelectedPose = useCallback(
     async (pose: PoseOption) => {
-      const poseChanged = selectedPose.id !== pose.id;
       const nextAnimationTime = selectPose(pose);
 
-      await syncPose(pose, poseChanged ? nextAnimationTime : undefined);
+      await syncPose(pose, nextAnimationTime);
     },
-    [selectPose, selectedPose.id, syncPose],
+    [selectPose, syncPose],
   );
 
   const updateCharacterPosition = useCallback(

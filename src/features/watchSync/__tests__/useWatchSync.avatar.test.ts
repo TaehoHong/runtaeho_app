@@ -49,6 +49,20 @@ it('discards a slow previous outfit and unlinks the watch on logout', async () =
   expect(mockBridge.setOwnerUserId).toHaveBeenLastCalledWith(null);
 });
 
+it('sends a fresh sheet when only the equipped shoe changes', async () => {
+  const pants = { name: 'New_Pant_02', itemType: { id: 3 } };
+  const shoe = { name: 'New_Shoe_02', itemType: { id: 4 } };
+  mockUser.equippedItems = { 3: pants, 4: shoe };
+  mockRender.mockResolvedValueOnce('starter').mockResolvedValueOnce('solar');
+  const view = renderHook(() => useWatchSync(true));
+  await waitFor(() => expect(mockBridge.setAvatarSheet).toHaveBeenCalledWith('7', 'starter'));
+  const next = { ...shoe, name: 'solar-shoes' };
+  mockUser = { ...mockUser, equippedItems: { 3: pants, 4: next } };
+  view.rerender({});
+  await waitFor(() => expect(mockBridge.setAvatarSheet).toHaveBeenCalledWith('7', 'solar'));
+  expect(mockRender).toHaveBeenLastCalledWith([pants, next], mockUser.hairColor);
+});
+
 it('retries failed watch delivery on foreground and stops after success', async () => {
   const listeners = new Set<(state: AppStateStatus) => void>();
   jest.spyOn(AppState, 'addEventListener').mockImplementation((_, listener) => {

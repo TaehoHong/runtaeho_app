@@ -18,6 +18,15 @@ import type {
 export const BACKGROUND_OPTIONS: BackgroundOption[] = [
   // 캐릭터 배경 (기본 선택)
   {
+    id: 'bg_apricot',
+    get name() {
+      return t('한강 트랙');
+    },
+    source: 'bg_apricot',
+    type: 'scene',
+    sceneId: 'apricot',
+  },
+  {
     id: 'bg_river',
     get name() {
       return t('강 배경');
@@ -37,7 +46,7 @@ export const POSE_OPTIONS: PoseOption[] = [
   {
     id: 'idle',
     get name() {
-      return t('기본');
+      return t('대기');
     },
     trigger: 'IDLE',
     icon: 'body-outline',
@@ -49,14 +58,6 @@ export const POSE_OPTIONS: PoseOption[] = [
     },
     trigger: 'MOVE',
     icon: 'footsteps-outline',
-  },
-  {
-    id: 'jump',
-    get name() {
-      return t('점프');
-    },
-    trigger: 'ATTACK',
-    icon: 'flash-outline',
   },
   {
     id: 'tired',
@@ -72,7 +73,31 @@ export const POSE_OPTIONS: PoseOption[] = [
       return t('휴식');
     },
     trigger: 'DEATH',
-    icon: 'battery-dead-outline',
+    icon: 'bed-outline',
+  },
+  {
+    id: 'breathe',
+    get name() {
+      return t('숨 고르기');
+    },
+    trigger: 'BREATHE',
+    icon: 'fitness-outline',
+  },
+  {
+    id: 'jump',
+    get name() {
+      return t('완주 · 승급');
+    },
+    trigger: 'ATTACK',
+    icon: 'trophy-outline',
+  },
+  {
+    id: 'down',
+    get name() {
+      return t('좌절');
+    },
+    trigger: 'DOWN',
+    icon: 'trending-down-outline',
   },
 ];
 
@@ -108,28 +133,28 @@ export const INITIAL_CHARACTER_TRANSFORM: CharacterTransform = {
 
 /**
  * 초기 통계 요소 설정 배열
- * NOTE: 1:1 비율 캔버스에 맞게 y 좌표 조정됨 (9:16 → 1:1, 약 0.56배)
+ * 4:5 미리보기에서 상단은 경로, 하단은 트랙 위 캐릭터의 동작 공간으로 남긴다.
  */
 export const INITIAL_STAT_ELEMENTS: StatElementConfig[] = [
   {
     type: 'distance',
     visible: true,
-    transform: { x: 0, y: -20, scale: 1, rotation: 0 },
+    transform: { x: 0, y: -63, scale: 1, rotation: 0 },
   },
   {
     type: 'time',
     visible: true,
-    transform: { x: -60, y: 53, scale: 1, rotation: 0 },
+    transform: { x: -60, y: 2, scale: 1, rotation: 0 },
   },
   {
     type: 'pace',
     visible: true,
-    transform: { x: 60, y: 53, scale: 1, rotation: 0 },
+    transform: { x: 60, y: 2, scale: 1, rotation: 0 },
   },
   {
     type: 'map',
     visible: true,
-    transform: { x: 0, y: -135, scale: 0.65, rotation: 0 },
+    transform: { x: 0, y: -143, scale: 0.5, rotation: 0 },
   },
 ];
 
@@ -139,8 +164,10 @@ export const INITIAL_STAT_ELEMENTS: StatElementConfig[] = [
 export const INITIAL_POSE_ANIMATION_TIMES: Record<string, number> = {
   IDLE: 0,
   MOVE: 0,
-  ATTACK: 0,
-  DAMAGED: 0,
+  ATTACK: 7 / 16,
+  BREATHE: 3 / 16,
+  DOWN: 11 / 16,
+  DAMAGED: 4 / 16,
   DEATH: 0,
 };
 
@@ -155,7 +182,10 @@ export const createInitialShareEditorState = (options: { includeMap?: boolean } 
     (element) => options.includeMap !== false || element.type !== 'map',
   ).map((element) => ({
     ...element,
-    transform: { ...element.transform },
+    transform: {
+      ...element.transform,
+      y: element.transform.y - (options.includeMap === false ? 42 : 0),
+    },
   })),
   characterTransform: { ...INITIAL_CHARACTER_TRANSFORM },
   avatarVisible: true,

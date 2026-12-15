@@ -6,6 +6,13 @@ import { LoginScreen } from '~/features/auth/screens/LoginScreen';
 import { renderWithProviders } from '~/test-utils/renderWithProviders';
 import { resetAllStores } from '~/test-utils/resetState';
 
+jest.mock('~/features/character/components/SpumCharacterSurface', () => ({
+  SpumCharacterSurface: (props: object) => {
+    const { View } = require('react-native');
+    return <View testID="login-runner" {...props} />;
+  },
+}));
+
 const mockUseAuthSignIn = jest.fn();
 const mockUseAutoUpdate = jest.fn();
 
@@ -47,8 +54,27 @@ describe('Login view', () => {
     expect(mockUseAutoUpdate).toHaveBeenCalledWith({ autoStart: true });
   });
 
+  it('keeps sign-in unavailable during an update', () => {
+    mockUseAutoUpdate.mockReturnValue({ status: 'downloading' });
+    renderWithProviders(<LoginScreen />);
+    expect(screen.queryByTestId('login-google-button')).toBeNull();
+    expect(screen.queryByTestId('login-apple-button')).toBeNull();
+  });
+
+  it('runs the default outfit independently of the user and share capture', () => {
+    renderWithProviders(<LoginScreen />);
+    const { runtime, registerCaptureProvider, track } = screen.getByTestId('login-runner').props;
+    expect(track).toBe('login');
+    expect(registerCaptureProvider).toBe(false);
+    expect(runtime.getState()).toMatchObject({ motion: 'MOVE', avatar: { items: [] } });
+    expect(runtime).not.toBe(
+      require('~/features/character/runtime/generatedJsSkiaCharacterRuntime').getGeneratedJsSkiaCharacterRuntime(),
+    );
+  });
+
   it.each([AuthProviderType.APPLE, AuthProviderType.GOOGLE])(
-    'shows pending state only on the selected %s button', pendingProvider => {
+    'shows pending state only on the selected %s button',
+    (pendingProvider) => {
       const originalOS = Platform.OS;
       Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
       try {
@@ -60,8 +86,8 @@ describe('Login view', () => {
         });
         renderWithProviders(<LoginScreen />);
         const selected = pendingProvider === AuthProviderType.APPLE ? 'apple' : 'google';
-        const otherLabel = pendingProvider === AuthProviderType.APPLE
-          ? 'Google로 시작하기' : 'Apple로 시작하기';
+        const otherLabel =
+          pendingProvider === AuthProviderType.APPLE ? 'Google로 시작하기' : 'Apple로 시작하기';
         expect(screen.getByTestId(`login-${selected}-button`)).toHaveTextContent('로그인 중...');
         expect(screen.getByText(otherLabel)).toBeTruthy();
         expect(screen.getByTestId('login-google-button')).toBeDisabled();
@@ -69,6 +95,6 @@ describe('Login view', () => {
       } finally {
         Object.defineProperty(Platform, 'OS', { configurable: true, value: originalOS });
       }
-    }
+    },
   );
 });
