@@ -12,6 +12,7 @@ import {
 } from '../../services/RunningLiveStatusService';
 import type { RunningStats } from '../../models/RunningStats';
 import type { RestoredRunningEnd } from './types';
+import { RunningValidationError } from '../../services/runningRejection';
 
 interface UseRunningLiveStatusProps {
   runningState: RunningState;
@@ -94,7 +95,10 @@ export const useRunningLiveStatus = ({
         state: snapshot.state,
         startTime: snapshot.startedAtMs,
         pausedDuration: liveStateRef.current.pausedDuration,
-        distanceMeters: snapshot.distanceMeters,
+        distanceMeters:
+          liveStateRef.current.currentRecord?.id === record.id
+            ? liveStateRef.current.distance
+            : snapshot.distanceMeters,
         elapsedSec: snapshot.elapsedSec,
         paceSecPerKm: snapshot.paceSecPerKm,
         updatedAtMs: snapshot.updatedAtMs,
@@ -115,7 +119,11 @@ export const useRunningLiveStatus = ({
       const record = liveState.currentRecord;
       const nextState = stateOverride ?? liveState.runningState;
 
-      if (!record || !runningLiveStatusService.isLiveState(nextState)) {
+      if (
+        !record ||
+        record.endTimestamp !== undefined ||
+        !runningLiveStatusService.isLiveState(nextState)
+      ) {
         return null;
       }
 
@@ -219,6 +227,10 @@ export const useRunningLiveStatus = ({
     async (command: RunningLiveStatusCommand): Promise<boolean> => {
       const liveState = liveStateRef.current;
 
+      const { recordId } = command;
+      if (!recordId || !Number.isSafeInteger(recordId) || recordId < 0) return true;
+      if (liveState.currentRecord && liveState.currentRecord.id !== recordId) return true;
+
       if (command.action === 'pause') {
         if (liveState.runningState !== RunningState.Running || !liveState.currentRecord) {
           return true;
@@ -245,25 +257,34 @@ export const useRunningLiveStatus = ({
         session.userId !== null && storedSession?.ownerUserId === session.userId
           ? storedSession
           : null;
-      if (
-        !liveState.currentRecord &&
-        !restoredSession &&
-        (liveState.runningState === RunningState.Stopped ||
-          liveState.runningState === RunningState.Finished)
-      ) {
+      if ((liveStateRef.current.currentRecord?.id ?? restoredSession?.record.id) !== recordId)
         return true;
-      }
 
-      await actionsRef.current.endRunning(
-        restoredSession
-          ? {
-              currentRecord: restoredSession.record,
-              elapsedTime: restoredSession.elapsedSec,
-              distance: restoredSession.distanceMeters,
-              session,
-            }
-          : undefined,
-      );
+      const stoppedAt = Math.min(command.createdAtMs, Date.now());
+      const restoredElapsed =
+        restoredSession?.state === 'running'
+          ? Math.floor(
+              (stoppedAt - restoredSession.startTime) / 1000 - restoredSession.pausedDuration,
+            )
+          : 0;
+      await actionsRef.current
+        .endRunning(
+          restoredSession
+            ? {
+                currentRecord: restoredSession.record,
+                elapsedTime: Math.max(
+                  restoredSession.elapsedSec,
+                  Number.isFinite(restoredElapsed) ? restoredElapsed : 0,
+                ),
+                distance: restoredSession.distanceMeters,
+                session,
+              }
+            : undefined,
+        )
+        .catch((error) => {
+          // A permanent rejection is consumed only after the owner saved the failed record.
+          if (!(error instanceof RunningValidationError)) throw error;
+        });
       await runningLiveStatusService.endLiveStatus();
       await runningLiveStatusService.clearSession();
       activeRecordIdRef.current = null;

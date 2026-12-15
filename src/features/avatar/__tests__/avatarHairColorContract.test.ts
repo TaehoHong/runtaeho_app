@@ -21,6 +21,8 @@ function createHairItem(name: string): Item {
 describe('avatar hair color contract', () => {
   it('maps backend black hex (#000000) to black hair color id', () => {
     expect(getHairColorByHex('#000000')?.id).toBe(1);
+    expect(getHairColorByHex('#000')?.id).toBe(1);
+    expect(getHairColorByHex('#fff')?.id).toBe(7);
   });
 
   it('resolves hair image from black color set when backend returns #000000', () => {

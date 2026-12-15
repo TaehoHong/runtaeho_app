@@ -186,6 +186,7 @@ function drawText(png, text, x, y, color, scale = 4) {
 }
 
 function isBackgroundLike(png, sourceIndex) {
+  if (png.data[sourceIndex + 3] === 0) return true;
   return (
     png.data[sourceIndex] > 245
     && png.data[sourceIndex + 1] > 245
@@ -346,15 +347,18 @@ function drawWatermark(png) {
   );
 }
 
-function countNonBackgroundPixels(png, background) {
+function countChangedPixels(png, before, [left, top, right, bottom]) {
   let count = 0;
-  for (let index = 0; index < png.data.length; index += 4) {
-    const different =
-      Math.abs(png.data[index] - background.r) > 12
-      || Math.abs(png.data[index + 1] - background.g) > 12
-      || Math.abs(png.data[index + 2] - background.b) > 12;
-    if (different) {
-      count += 1;
+  for (let y = Math.floor(top * png.height); y < bottom * png.height; y += 1) {
+    for (let x = Math.floor(left * png.width); x < right * png.width; x += 1) {
+      const index = (y * png.width + x) * 4;
+      if (png.data[index + 3] === 0) continue;
+      if (
+        png.data[index] !== before[index]
+        || png.data[index + 1] !== before[index + 1]
+        || png.data[index + 2] !== before[index + 2]
+        || png.data[index + 3] !== before[index + 3]
+      ) count += 1;
     }
   }
   return count;
@@ -369,9 +373,13 @@ function renderAvatarShareExportFixture(rawOptions = {}) {
     height: rawOptions.height ?? 1350,
   };
   const drawnLayerOrder = [];
-  const drawLayer = (layerName, draw) => {
+  const changedPixels = {};
+  const drawLayer = (layerName, draw, region) => {
     drawnLayerOrder.push(layerName);
-    return draw();
+    const before = region && Uint8Array.from(output.data);
+    const result = draw();
+    if (region) changedPixels[layerName] = countChangedPixels(output, before, region);
+    return result;
   };
 
   if (!fs.existsSync(options.avatarFramePath)) {
@@ -389,25 +397,33 @@ function renderAvatarShareExportFixture(rawOptions = {}) {
       Math.round(options.width * 0.62),
       Math.round(options.height * 0.76),
       Math.round(options.height * 0.28)
-    )
+    ),
+    [0.44, 0.48, 0.80, 0.76]
   );
-  const mapOverlay = drawLayer('map-overlay', () => drawMapOverlay(output));
-  drawLayer('text-overlay', () => drawTextOverlay(output));
-  drawLayer('watermark', () => drawWatermark(output));
+  const mapOverlay = drawLayer('map-overlay', () => drawMapOverlay(output), [0.12, 0.58, 0.50, 0.76]);
+  drawLayer('text-overlay', () => drawTextOverlay(output), [0.12, 0.11, 0.93, 0.34]);
+  drawLayer('watermark', () => drawWatermark(output), [0.38, 0.91, 0.75, 0.97]);
 
   fs.mkdirSync(path.dirname(options.outPngPath), { recursive: true });
   fs.writeFileSync(options.outPngPath, PNG.sync.write(output));
 
-  const overlayPixels = countNonBackgroundPixels(output, { r: 246, g: 249, b: 251 });
+  const overlayPixels = changedPixels['map-overlay'] + changedPixels['text-overlay'] + changedPixels.watermark;
   const issues = [];
   const checks = {
     characterVisible: {
-      passed: avatarResult.drawnPixels > 100,
+      passed: changedPixels['js-avatar'] > 100,
       drawnPixels: avatarResult.drawnPixels,
+      changedPixels: changedPixels['js-avatar'],
     },
     overlayVisible: {
-      passed: overlayPixels > options.width * options.height * 0.05,
+      passed: changedPixels['map-overlay'] > 0
+        && changedPixels['text-overlay'] > 0
+        && changedPixels.watermark > 0
+        && overlayPixels > options.width * options.height * 0.05,
       nonBackgroundPixels: overlayPixels,
+      mapPixels: changedPixels['map-overlay'],
+      textPixels: changedPixels['text-overlay'],
+      watermarkPixels: changedPixels.watermark,
     },
     noCharacterClipping: {
       passed: avatarResult.clippedPixels === 0,

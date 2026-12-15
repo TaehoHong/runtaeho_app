@@ -1,7 +1,5 @@
-import type { MutableRefObject } from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
-import { DEFAULT_RUNNING_STATS, type RunningStats } from '../models/RunningStats';
 import type { UseGpsTrackingProps } from '~/features/running/hooks/tracking/types';
 import { useGpsTracking } from '~/features/running/hooks/tracking/useGpsTracking';
 import { RunningState, useAppStore } from '~/stores/app/appStore';
@@ -59,12 +57,6 @@ describe('useGpsTracking subscription stability', () => {
   let appStateSpy: jest.SpyInstance;
   let consoleLogSpy: jest.SpyInstance;
 
-  const createStatsRef = (): MutableRefObject<RunningStats> => ({
-    current: {
-      ...DEFAULT_RUNNING_STATS,
-    },
-  });
-
   const createSnapshot = (overrides: Partial<MockSnapshot> = {}): MockSnapshot => ({
     distance: 0,
     locations: [],
@@ -75,9 +67,6 @@ describe('useGpsTracking subscription stability', () => {
   });
 
   const createProps = (overrides: Partial<GpsHookProps> = {}): GpsHookProps => ({
-    segmentStartTimeRef: { current: 1_740_000_000_000 },
-    statsRef: createStatsRef(),
-    onSegmentCreate: jest.fn(),
     onDistanceUpdate: jest.fn(),
     ...overrides,
   });
@@ -147,7 +136,6 @@ describe('useGpsTracking subscription stability', () => {
     rerender(
       createProps({
         onDistanceUpdate: jest.fn(),
-        onSegmentCreate: jest.fn(),
         onAutoPause: jest.fn(),
       })
     );
@@ -157,9 +145,7 @@ describe('useGpsTracking subscription stability', () => {
 
   it('uses the latest segment callbacks after rerender without resubscribing', () => {
     const initialDistanceUpdate = jest.fn();
-    const initialSegmentCreate = jest.fn();
     const latestDistanceUpdate = jest.fn();
-    const latestSegmentCreate = jest.fn();
     const location = {
       latitude: 37.5003,
       longitude: 127.0003,
@@ -172,14 +158,12 @@ describe('useGpsTracking subscription stability', () => {
     const { rerender } = renderHook((props: GpsHookProps) => useGpsTracking(props), {
       initialProps: createProps({
         onDistanceUpdate: initialDistanceUpdate,
-        onSegmentCreate: initialSegmentCreate,
       }),
     });
 
     rerender(
       createProps({
         onDistanceUpdate: latestDistanceUpdate,
-        onSegmentCreate: latestSegmentCreate,
       })
     );
 
@@ -202,13 +186,7 @@ describe('useGpsTracking subscription stability', () => {
 
     expect(mockSubscribe).toHaveBeenCalledTimes(1);
     expect(initialDistanceUpdate).not.toHaveBeenCalled();
-    expect(initialSegmentCreate).not.toHaveBeenCalled();
-    expect(latestDistanceUpdate).toHaveBeenCalledWith(12, [location]);
-    expect(latestSegmentCreate).toHaveBeenCalledWith(
-      12,
-      [location],
-      1_740_000_000_000
-    );
+    expect(latestDistanceUpdate).toHaveBeenCalledWith(12, [location], false);
   });
 
   it('uses the latest auto-pause callback without recreating the app-state subscription', async () => {

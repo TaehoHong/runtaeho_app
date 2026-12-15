@@ -48,7 +48,9 @@ export const FAQScreen: React.FC = () => {
               icon="logo-android"
               title="Android"
               primary={t('Health Connect > 앱 권한 > 달려라 태호군')}
-              secondary={t('운동과 경로 읽기 권한을 허용해주세요.')}
+              secondary={t(
+                '운동, 거리, 활동 칼로리, 심박수, 걸음 수 읽기 권한을 허용해주세요. 과거 기록과 경로 읽기는 선택 사항이에요.',
+              )}
             />
           ) : (
             <FAQStep
@@ -92,7 +94,9 @@ export const FAQScreen: React.FC = () => {
                 icon="logo-android"
                 title="Android"
                 primary={t('Health Connect > 앱 권한 > 달려라 태호군')}
-                secondary={t('운동과 경로 읽기 권한을 허용해주세요.')}
+                secondary={t(
+                  '운동, 거리, 활동 칼로리, 심박수, 걸음 수 읽기 권한을 허용해주세요. 과거 기록과 경로 읽기는 선택 사항이에요.',
+                )}
               />
             ))}
 

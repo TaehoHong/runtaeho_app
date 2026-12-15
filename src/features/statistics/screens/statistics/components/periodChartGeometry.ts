@@ -1,12 +1,16 @@
 import { getLastDayOfPeriod, getStartOfWeek, parseChartDate } from '../../../models/dateHelpers';
 import { Period, type ChartDataPoint } from '../../../models/types';
 
+export function getMonthDayRatio(day: number, monthDays: number): number {
+  return monthDays <= 1 ? 0 : (day - 1) / (monthDays - 1);
+}
+
 export function getPeriodDateRatio(date: Date, period: Period, monthDays: number): number {
   switch (period) {
     case Period.WEEK:
       return ((date.getDay() + 6) % 7) / 6;
     case Period.MONTH:
-      return monthDays <= 1 ? 0 : (date.getDate() - 1) / (monthDays - 1);
+      return getMonthDayRatio(date.getDate(), monthDays);
     case Period.YEAR:
       return date.getMonth() / 11;
   }

@@ -1,3 +1,5 @@
+import { toSegmentPayload } from '../services/segmentPayload';
+import { createRunningRecordItem } from '../models/RunningRecordItem';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { offlineStorageService } from '../services/OfflineStorageService';
 import { createRunningRecord } from '../models/RunningRecord';
@@ -29,7 +31,10 @@ it('does not replay a different account record', async () => {
   const upload = jest.fn();
   await offlineStorageService.retryAllPendingUploads(upload);
   expect(upload).not.toHaveBeenCalled();
+  expect(await offlineStorageService.getPendingCount()).toBe(0);
+  mockSession = { userId: 1, generation: 3 };
   expect(await offlineStorageService.getPendingCount()).toBe(1);
+  expect(await offlineStorageService.getPendingUploads()).toMatchObject([{ ownerUserId: 1, runningRecordId: 10 }]);
 });
 
 it('verifies and persists legacy ownership before sending an unfinished record', async () => {
@@ -80,7 +85,10 @@ it('stops replay without deleting data when the session changes during upload', 
   await offlineStorageService.addPendingUpload(10, createRunningRecord(10));
   const upload = jest.fn(async () => { mockSession = { userId: 2, generation: 2 }; });
   await expect(offlineStorageService.retryAllPendingUploads(upload)).rejects.toThrow('Session superseded');
+  expect(await offlineStorageService.getPendingCount()).toBe(0);
+  mockSession = { userId: 1, generation: 3 };
   expect(await offlineStorageService.getPendingCount()).toBe(1);
+  expect(await offlineStorageService.getPendingUploads()).toMatchObject([{ ownerUserId: 1, runningRecordId: 10 }]);
 });
 
 it('quarantines a permanent rejection once and removes only the rejected owner segments', async () => {
@@ -149,16 +157,77 @@ it('retains rejected data when the account changes during the failed upload', as
   expect(await offlineStorageService.getFailedUploads()).toHaveLength(0);
 });
 
-it('removes only a permanently rejected segment upload and leaves network failures queued', async () => {
-  await offlineStorageService.addPendingSegmentUpload(10, []);
-  await offlineStorageService.addPendingSegmentUpload(11, []);
+const gpsSegment = createRunningRecordItem({
+  id: 1, distance: 10, cadence: null, heartRate: null, calories: 1,
+  orderIndex: 0, durationSec: 5, startTimestamp: 100,
+  locations: [{ latitude: 37, longitude: 127, timestamp: new Date(102000), speed: -1, altitude: 10 }],
+});
+
+it('sends an unknown GPS speed as zero without changing the recorded point', () => {
+  expect(toSegmentPayload(gpsSegment).gpsPoints).toMatchObject([{ speed: 0, timestampMs: 102000 }]);
+  expect(gpsSegment.locations?.[0]?.speed).toBe(-1);
+});
+
+it('retains a permanently rejected route but only retries a network failure', async () => {
+  await offlineStorageService.addPendingSegmentUpload(10, [gpsSegment]);
+  await offlineStorageService.addPendingSegmentUpload(11, [gpsSegment]);
   const upload = jest.fn().mockRejectedValueOnce({
     isAxiosError: true, response: { status: 400, data: { extra: { code: 'RUNNING_INVALID_GPS' } } },
   }).mockRejectedValueOnce(new Error('network unavailable'));
 
   expect(await offlineStorageService.retryAllPendingSegmentUploads(upload)).toEqual({ success: 0, failed: 2 });
+  expect(await offlineStorageService.getPendingSegmentCount()).toBe(1);
+  upload.mockClear();
+  await offlineStorageService.retryAllPendingSegmentUploads(upload);
+  expect(upload).toHaveBeenCalledTimes(1);
+  expect(upload).toHaveBeenCalledWith(11, [gpsSegment]);
+  expect(await offlineStorageService.getPendingSegmentUploads()).toMatchObject([
+    { ownerUserId: 1, runningRecordId: 10, lastError: 'RUNNING_INVALID_GPS', segments: [gpsSegment] },
+  ]);
+  expect(await offlineStorageService.getPendingSegmentCount()).toBe(0);
+});
 
-  expect(await offlineStorageService.getPendingSegmentUploads()).toMatchObject([{ runningRecordId: 11 }]);
+it('preserves a legacy route stored separately through rejection and later acceptance', async () => {
+  const record = createRunningRecord(10);
+  const first = await offlineStorageService.addPendingUpload(10, record);
+  await offlineStorageService.addPendingSegmentUpload(10, [gpsSegment]);
+  await offlineStorageService.rejectPendingUpload(first, 'RUNNING_FUTURE_END_TIME', mockSession);
+  expect(await offlineStorageService.getFailedUploads()).toMatchObject([
+    { ownerUserId: 1, runningRecordId: 10, segments: [{ locations: [{ speed: -1 }] }] },
+  ]);
+  const retry = await offlineStorageService.addPendingUpload(10, record);
+  jest.mocked(AsyncStorage.setItem).mockRejectedValueOnce(new Error('disk full'));
+  await expect(offlineStorageService.completePendingUpload(retry, mockSession)).rejects.toThrow('disk full');
+  expect(await offlineStorageService.getFailedUploads()).toHaveLength(1);
+  expect(await offlineStorageService.getPendingCount()).toBe(1);
+  await offlineStorageService.completePendingUpload(retry, mockSession);
+  expect(await offlineStorageService.getFailedUploads()).toHaveLength(0);
+  expect(await offlineStorageService.getPendingSegmentUploads()).toMatchObject([
+    { ownerUserId: 1, runningRecordId: 10, segments: [gpsSegment] },
+  ]);
+});
+
+it('unblocks the accepted owner’s route and shoe only after a rejected end is accepted', async () => {
+  const record = createRunningRecord(10);
+  const reject = () => offlineStorageService.withPendingUpload(record, [gpsSegment], mockSession,
+    id => offlineStorageService.rejectPendingUpload(id, 'RUNNING_FUTURE_END_TIME', mockSession));
+  await reject();
+  mockSession = { userId: 2, generation: 2 };
+  await reject();
+  await offlineStorageService.addPendingShoePatch(10, 22);
+  await offlineStorageService.withPendingUpload(record, [gpsSegment], mockSession,
+    id => offlineStorageService.completePendingUpload(id, mockSession));
+  const upload = jest.fn();
+  await offlineStorageService.retryAllPendingSegmentUploads(upload);
+  await offlineStorageService.retryPendingShoePatches(mockSession);
+  expect(upload).toHaveBeenCalledWith(10, [gpsSegment]);
+  expect(mockPatch).toHaveBeenCalledWith({ runningRecordId: 10, shoeId: 22 }, mockSession);
+  expect(await offlineStorageService.getFailedUploads()).toMatchObject([{ ownerUserId: 1, runningRecordId: 10 }]);
+});
+
+it('does not report a durable rejection if the pending snapshot is missing', async () => {
+  await expect(offlineStorageService.rejectPendingUpload('missing', 'RUNNING_INVALID_METRICS', mockSession))
+    .rejects.toThrow();
 });
 
 it('replays a saved snapshot in a new login generation while the old session operation is stalled', async () => {
@@ -180,4 +249,49 @@ it('replays a saved snapshot in a new login generation while the old session ope
     releaseOperation();
     await operation;
   }
+});
+
+it('sends a record once after repeated transient failures, only for the initiating account', async () => {
+  await offlineStorageService.addPendingUpload(41, createRunningRecord(41));
+  const offline = jest.fn().mockRejectedValue(new Error('offline'));
+  for (let i = 0; i < 3; i++) await offlineStorageService.retryAllPendingUploads(offline);
+  const upload = jest.fn();
+  mockSession = { userId: 2, generation: 2 };
+  await offlineStorageService.retryAllPendingUploads(upload);
+  expect(upload).not.toHaveBeenCalled();
+  mockSession = { userId: 1, generation: 3 };
+  await offlineStorageService.retryAllPendingUploads(upload);
+  await offlineStorageService.retryAllPendingUploads(upload);
+  expect(upload).toHaveBeenCalledTimes(1);
+  expect(await offlineStorageService.getFailedCount()).toBe(0);
+});
+
+it('recovers only the signed-in owner’s legacy transient failures and leaves permanent rejections alone', async () => {
+  const entry = { id: 'old', ownerUserId: 1, runningRecordId: 41, data: createRunningRecord(41), retryCount: 3 };
+  await AsyncStorage.setItem('@failed_running_uploads', JSON.stringify([
+    { ...entry, ownerUserId: 2 }, entry,
+    { ...entry, id: 'invalid', runningRecordId: 42, lastError: 'RUNNING_INVALID_GPS' },
+  ]));
+  const upload = jest.fn();
+  await offlineStorageService.retryAllPendingUploads(upload);
+  expect(upload).toHaveBeenCalledTimes(1);
+  expect(await offlineStorageService.getFailedUploads()).toMatchObject([{ ownerUserId: 2 }, { id: 'invalid' }]);
+});
+
+it('does not replace the pending queue if a read fails while moving an old failed record', async () => {
+  await offlineStorageService.addPendingUpload(41, createRunningRecord(41));
+  const entry = { id: 'old', ownerUserId: 1, runningRecordId: 42, data: createRunningRecord(42), retryCount: 3 };
+  await AsyncStorage.setItem('@failed_running_uploads', JSON.stringify([entry]));
+  const read = jest.mocked(AsyncStorage.getItem).getMockImplementation()!;
+  jest.mocked(AsyncStorage.getItem).mockImplementation((key) => {
+    if (key === '@pending_running_uploads') return Promise.reject(new Error('read failed'));
+    return read(key);
+  });
+  try {
+    await expect(offlineStorageService.retryFailedUpload('old')).rejects.toThrow('read failed');
+  } finally {
+    jest.mocked(AsyncStorage.getItem).mockImplementation(read);
+  }
+  expect(await offlineStorageService.getPendingUploads()).toMatchObject([{ runningRecordId: 41 }]);
+  expect(await offlineStorageService.getFailedUploads()).toMatchObject([{ runningRecordId: 42 }]);
 });

@@ -20,7 +20,7 @@ jest.mock('expo-sensors', () => ({
   },
 }));
 jest.mock('~/services/PermissionManager', () => ({
-  permissionManager: { checkRequiredPermissions: async () => ({ canStartRunning: true }) },
+  permissionManager: { requestForRunning: async () => ({ canStartRunning: true }) },
 }));
 jest.mock('../queries/runningQueries', () => ({
   useStartRunning: () => ({ mutateAsync: async () => ({ id: 71, startTimestamp: 0 }) }),
@@ -74,6 +74,21 @@ describe('running cadence across pauses', () => {
   afterEach(() => {
     pedometerService.reset();
     jest.useRealTimers();
+  });
+
+  it('keeps sensor and workout measurements out of the console', async () => {
+    const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      const { result } = renderHook(() => useRunningLifecycle(createProps()));
+      await act(async () => { await result.current.startRunning(); });
+      jest.setSystemTime(60_000);
+      act(() => { mockStepCallback({ steps: 173 }); });
+      await act(async () => { await result.current.endRunning(); });
+      expect(JSON.stringify(log.mock.calls)).not.toContain('173');
+      expect(JSON.stringify(log.mock.calls)).not.toContain('"distance":500');
+    } finally {
+      log.mockRestore();
+    }
   });
 
   it('ending while paused retains totals through repeated pause and resume transitions', async () => {

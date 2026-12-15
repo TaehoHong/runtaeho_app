@@ -14,7 +14,7 @@ export const toSegmentPayload = (segment: RunningRecordItem) => ({
     latitude: point.latitude,
     longitude: point.longitude,
     timestampMs: point.timestamp.getTime(),
-    speed: point.speed,
+    speed: Math.max(0, point.speed),
     altitude: point.altitude,
     ...(point.accuracy !== undefined && { accuracy: point.accuracy }),
   })),

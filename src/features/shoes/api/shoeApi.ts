@@ -24,6 +24,7 @@ export const shoeService = {
     const { data } = await apiClient.get<CursorResult<Shoe>>(API_ENDPOINTS.SHOE.BASE, {
       ...options,
       params: {
+        paged: true,
         cursor: params.cursor,
         isEnabled: params.isEnabled,
         size: params.size || 10,

@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert } from 'react-native';
+import { t } from '~/i18n';
 import * as FileSystem from 'expo-file-system/legacy';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import type { BackgroundOption, CharacterTransform, PoseOption } from '../../../models/types';
 import {
+  CANVAS_SIZE,
   DEFAULT_BACKGROUND,
   DEFAULT_POSE,
   INITIAL_CHARACTER_TRANSFORM,
@@ -20,10 +23,14 @@ import { useCharacterStore } from '~/stores/character/characterStore';
 import { useUserStore } from '~/stores/user/userStore';
 import { isShareSurfaceAttached } from './shareCharacterSurfaceReady';
 
-const POSITION_UPDATE_INTERVAL_MS = 16;
+// The portrait canvas crops both sides of the square character scene.
+const toSceneX = (x: number) => 0.5 + (x - 0.5) * (CANVAS_SIZE.width / CANVAS_SIZE.height);
+
+type BackgroundPhoto = { uri: string; pending: Promise<string> };
 
 interface UseShareCharacterSyncOptions {
   selectedBackground: BackgroundOption;
+  selectBackground: (background: BackgroundOption) => void;
   selectedPose: PoseOption;
   characterTransform: CharacterTransform;
   avatarVisible: boolean;
@@ -35,7 +42,7 @@ interface UseShareCharacterSyncValue {
   isCharacterReady: boolean;
   handleCharacterReady: (event: CharacterReadyEvent) => void;
   syncBackground: (background: BackgroundOption) => Promise<void>;
-  syncPose: (pose: PoseOption, animationTime?: number) => Promise<void>;
+  syncPose: (pose: PoseOption, animationTime: number) => Promise<void>;
   syncCharacterPosition: (x: number, y: number) => void;
   syncCharacterScale: (scale: number) => void;
   syncCharacterRotation: (rotation: number) => void;
@@ -76,6 +83,7 @@ const toCharacterMotion = (trigger: string): CharacterMotion =>
 
 export const useShareCharacterSync = ({
   selectedBackground,
+  selectBackground,
   selectedPose,
   characterTransform,
   avatarVisible,
@@ -87,13 +95,19 @@ export const useShareCharacterSync = ({
 
   const [isInitializing, setIsInitializing] = useState(true);
   const [hasInitializedCharacter, setHasInitializedCharacter] = useState(false);
-  const lastAnimationTimeCallRef = useRef(0);
   const initRequestIdRef = useRef(0);
   const isInitializingRef = useRef(false);
   const restoreInFlightRef = useRef<Promise<void> | null>(null);
   const hasRestoredDefaultsRef = useRef(false);
   const backgroundRequestIdRef = useRef(0);
-  const backgroundPhotoRef = useRef<{ uri: string; pending: Promise<string> } | null>(null);
+  const backgroundPhotoRef = useRef<BackgroundPhoto | null>(null);
+  const appliedBackgroundRef = useRef<{
+    background: BackgroundOption;
+    photo: BackgroundPhoto | null;
+  }>({
+    background: DEFAULT_BACKGROUND,
+    photo: null,
+  });
   const visualOperationIdRef = useRef(0);
   const latestVisualStateRef = useRef({
     selectedBackground,
@@ -149,31 +163,34 @@ export const useShareCharacterSync = ({
     async (background: BackgroundOption, requestId = backgroundRequestIdRef.current) => {
       if (requestId !== backgroundRequestIdRef.current) return;
       const session = getSessionSnapshot();
+      const isCurrent = () =>
+        requestId === backgroundRequestIdRef.current && isSessionCurrent(session);
       if (background.type === 'scene' && background.sceneId) {
         await characterService.setBackground(background.sceneId);
-        return;
-      }
-
-      if (background.type === 'photo' && background.photoUri) {
-        if (backgroundPhotoRef.current?.uri !== background.photoUri) {
-          const uri = background.photoUri;
-          const pending = resizeImageToBase64(uri).catch((error) => {
-            if (backgroundPhotoRef.current?.pending === pending) backgroundPhotoRef.current = null;
-            throw error;
-          });
-          backgroundPhotoRef.current = { uri, pending };
+      } else if (background.type === 'photo' && background.photoUri) {
+        const uri = background.photoUri;
+        if (backgroundPhotoRef.current?.uri !== uri) {
+          backgroundPhotoRef.current = { uri, pending: resizeImageToBase64(uri) };
         }
-        const photo = await backgroundPhotoRef.current.pending;
-        if (requestId !== backgroundRequestIdRef.current || !isSessionCurrent(session)) return;
-        await characterService.setBackgroundFromPhoto(photo);
-        return;
-      }
-
-      if (background.type === 'color' && typeof background.source === 'string') {
+        try {
+          const photo = await backgroundPhotoRef.current.pending;
+          if (!isCurrent()) return;
+          await characterService.setBackgroundFromPhoto(photo);
+        } catch (error) {
+          if (!isCurrent()) return;
+          backgroundPhotoRef.current = appliedBackgroundRef.current.photo;
+          latestVisualStateRef.current.selectedBackground = appliedBackgroundRef.current.background;
+          selectBackground(appliedBackgroundRef.current.background);
+          throw error;
+        }
+      } else if (background.type === 'color' && typeof background.source === 'string') {
         await characterService.setBackgroundColor(background.source);
       }
+      if (!isCurrent()) return;
+      if (background.type !== 'photo') backgroundPhotoRef.current = null;
+      appliedBackgroundRef.current = { background, photo: backgroundPhotoRef.current };
     },
-    [],
+    [selectBackground],
   );
 
   const applyDefaultCharacterVisualState = useCallback(
@@ -186,7 +203,7 @@ export const useShareCharacterSync = ({
       await applyBackgroundToCharacter(DEFAULT_BACKGROUND);
       assertCurrent();
       await characterService.setCharacterPosition(
-        INITIAL_CHARACTER_TRANSFORM.x,
+        toSceneX(INITIAL_CHARACTER_TRANSFORM.x),
         1 - INITIAL_CHARACTER_TRANSFORM.y,
       );
       assertCurrent();
@@ -233,7 +250,7 @@ export const useShareCharacterSync = ({
           );
           if (!isCurrent()) return;
           await characterService.setCharacterPosition(
-            latestVisualStateRef.current.characterTransform.x,
+            toSceneX(latestVisualStateRef.current.characterTransform.x),
             1 - latestVisualStateRef.current.characterTransform.y,
           );
           if (!isCurrent()) return;
@@ -369,6 +386,8 @@ export const useShareCharacterSync = ({
 
   const syncBackground = useCallback(
     async (background: BackgroundOption) => {
+      // Capture can start before React commits the selection.
+      latestVisualStateRef.current.selectedBackground = background;
       const requestId = ++backgroundRequestIdRef.current;
       if (restoreInFlightRef.current) visualOperationIdRef.current += 1;
       hasRestoredDefaultsRef.current = false;
@@ -379,6 +398,9 @@ export const useShareCharacterSync = ({
       try {
         await applyBackgroundToCharacter(background, requestId);
       } catch (error) {
+        if (background.type === 'photo' && requestId === backgroundRequestIdRef.current) {
+          Alert.alert(t('오류'), t('사진을 불러오는 중 오류가 발생했습니다.'));
+        }
         console.error('[useShareCharacterSync] Failed to change Character background:', error);
       }
     },
@@ -386,7 +408,7 @@ export const useShareCharacterSync = ({
   );
 
   const syncPose = useCallback(
-    async (pose: PoseOption, nextAnimationTime?: number) => {
+    async (pose: PoseOption, nextAnimationTime: number) => {
       if (!canSendMessage) {
         return;
       }
@@ -396,9 +418,7 @@ export const useShareCharacterSync = ({
         await characterService.setPoseForSlider(toCharacterMotion(pose.trigger));
         if (operationId !== visualOperationIdRef.current) return;
 
-        if (typeof nextAnimationTime === 'number') {
-          await characterService.setAnimationNormalizedTime(nextAnimationTime);
-        }
+        await characterService.setAnimationNormalizedTime(nextAnimationTime);
       } catch (error) {
         console.error('[useShareCharacterSync] Failed to change pose:', error);
       }
@@ -412,7 +432,7 @@ export const useShareCharacterSync = ({
         return;
       }
 
-      characterService.setCharacterPosition(x, 1 - y).catch((error) => {
+      characterService.setCharacterPosition(toSceneX(x), 1 - y).catch((error) => {
         console.warn('[useShareCharacterSync] Position update failed:', error);
       });
     },
@@ -460,13 +480,6 @@ export const useShareCharacterSync = ({
 
   const syncAnimationTime = useCallback(
     (time: number) => {
-      const now = Date.now();
-      if (now - lastAnimationTimeCallRef.current < POSITION_UPDATE_INTERVAL_MS) {
-        return;
-      }
-
-      lastAnimationTimeCallRef.current = now;
-
       if (!canSendMessage) {
         return;
       }
@@ -518,7 +531,10 @@ export const useShareCharacterSync = ({
       checkCurrent();
       await characterService.setAnimationNormalizedTime(animationTime);
       checkCurrent();
-      await characterService.setCharacterPosition(characterTransform.x, 1 - characterTransform.y);
+      await characterService.setCharacterPosition(
+        toSceneX(characterTransform.x),
+        1 - characterTransform.y,
+      );
       checkCurrent();
       await characterService.setCharacterScale(characterTransform.scale);
       checkCurrent();

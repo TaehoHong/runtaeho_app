@@ -171,12 +171,17 @@ describe('SwipeablePeriodChart', () => {
       referenceDate: new Date('2026-06-25T12:00:00+09:00'),
     };
 
-    rerender(<SwipeablePeriodChart {...weekProps} data={[]} isBackgroundFetching={true} />);
+    rerender(
+      <SwipeablePeriodChart
+        {...weekProps}
+        comparisonData={[chartDataPoint]}
+        isBackgroundFetching={true}
+      />,
+    );
 
-    // Keep the last chart while keepPreviousData still belongs to the old month.
-    expect(
-      within(screen.getAllByTestId('period-chart-svg')[1]!).getByText('27일~5월3일'),
-    ).toBeTruthy();
+    const cached = within(screen.getAllByTestId('period-chart-svg')[1]!);
+    expect(cached.getByText('2026년 5월')).toBeTruthy();
+    expect(cached.queryByText(/지난주보다/)).toBeNull();
 
     rerender(<SwipeablePeriodChart {...weekProps} data={[]} isBackgroundFetching={false} />);
 

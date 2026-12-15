@@ -1,5 +1,5 @@
 import { t } from '~/i18n';
-import { GREY } from '~/shared/styles';
+import hairPalette from './hairPalette.json';
 /**
  * 아바타 기능 관련 상수
  *
@@ -23,49 +23,49 @@ export const HAIR_COLORS = [
     get name() {
       return t('검정');
     },
-    hex: '#000000',
+    hex: hairPalette[1].hex,
   },
   {
     id: 2,
     get name() {
       return t('갈색');
     },
-    hex: '#8B4513',
+    hex: hairPalette[2].hex,
   },
   {
     id: 3,
     get name() {
       return t('금발');
     },
-    hex: '#FFD700',
+    hex: hairPalette[3].hex,
   },
   {
     id: 4,
     get name() {
       return t('빨강');
     },
-    hex: '#DC143C',
+    hex: hairPalette[4].hex,
   },
   {
     id: 5,
     get name() {
       return t('파랑');
     },
-    hex: '#4169E1',
+    hex: hairPalette[5].hex,
   },
   {
     id: 6,
     get name() {
       return t('보라');
     },
-    hex: '#9370DB',
+    hex: hairPalette[6].hex,
   },
   {
     id: 7,
     get name() {
       return t('흰색');
     },
-    hex: GREY.WHITE,
+    hex: hairPalette[7].hex,
   },
 ] as const;
 
@@ -86,11 +86,16 @@ export function getHairColorById(id: number): HairColor | undefined {
   return HAIR_COLORS.find((color) => color.id === id);
 }
 
+export function expandHairColorHex(hex: string): string {
+  return hex.replace(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i, '#$1$1$2$2$3$3');
+}
+
 /**
  * HEX 값으로 헤어 색상 찾기
  */
 export function getHairColorByHex(hex: string): HairColor | undefined {
-  return HAIR_COLORS.find((color) => color.hex.toLowerCase() === hex.toLowerCase());
+  const normalized = expandHairColorHex(hex).toLowerCase();
+  return HAIR_COLORS.find((color) => color.hex.toLowerCase() === normalized);
 }
 
 // ===================================
@@ -161,17 +166,6 @@ export function getCategoryPartName(typeId: number): string {
 }
 
 /**
- * ItemType ID → 장비 파트명 매핑
- * getSpumPartName 함수를 통해 접근 권장
- */
-export const ITEM_TYPE_TO_CHARACTER_PART: Record<number, string> = {
-  1: 'Hair', // HAIR
-  2: 'Cloth', // CLOTH
-  3: 'Pant',
-  4: 'Shoe',
-} as const;
-
-/**
  * ItemType ID를 장비 파트명으로 변환
  *
  * @param itemTypeId - 아이템 타입 ID (1: Hair, 2: Cloth, 3: Pant, 4: Shoe)
@@ -179,11 +173,9 @@ export const ITEM_TYPE_TO_CHARACTER_PART: Record<number, string> = {
  * @throws Error - 알 수 없는 아이템 타입 ID인 경우
  */
 export function getSpumPartName(itemTypeId: number): string {
-  const partName = ITEM_TYPE_TO_CHARACTER_PART[itemTypeId];
+  const partName = getCategoryPartName(itemTypeId);
   if (!partName) {
-    throw new Error(
-      `Unknown item type ID: ${itemTypeId}. Valid IDs: 1 (Hair), 2 (Cloth), 3 (Pant), 4 (Shoe)`,
-    );
+    throw new Error(`Unknown item type ID: ${itemTypeId}`);
   }
   return partName;
 }

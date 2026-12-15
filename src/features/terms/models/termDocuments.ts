@@ -8,6 +8,10 @@ export const termTitles = {
 
 const termTypes = [TermType.SERVICE, TermType.PRIVATE, TermType.LOCATION];
 
+export function hasRequiredAgreements(documents: AssignedTerms, agreedIds: ReadonlySet<number>) {
+  return documents.terms.every(({ id, isRequired }) => !isRequired || agreedIds.has(id));
+}
+
 /** Only accept an unambiguous HTTPS authority, including on React Native's URL implementation. */
 export function getTermsOrigin(url: unknown): string | null {
   if (typeof url !== 'string' || /[\s\\]/.test(url)) return null;

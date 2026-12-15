@@ -43,8 +43,8 @@ export function RunningFinishedScreen() {
 
   // 신발 데이터 가져오기
   const { shoes, mainShoe, isLoadingShoes, hasError: hasShoeError, retry } = useActiveShoeChoices();
-  const isWaitingForShoeChoices =
-    isLoadingShoes && !wasRunTooShort && currentRecord?.acceptanceStatus !== 'DUPLICATE';
+  const canSelectShoe = !wasRunTooShort && currentRecord?.acceptanceStatus !== 'DUPLICATE';
+  const isWaitingForShoeChoices = isLoadingShoes && canSelectShoe;
   const [shoeSelection, setShoeSelection] = useState<{
     recordId: number | undefined;
     shoeId: number;
@@ -63,12 +63,13 @@ export function RunningFinishedScreen() {
   const availableShoes = useMemo(() => shoes.filter((shoe) => shoe.isEnabled), [shoes]);
   const recordId = currentRecord?.id;
   const explicitShoeId = shoeSelection?.recordId === recordId ? shoeSelection?.shoeId : undefined;
-  const selectedShoeId = hasShoeError
-    ? null
-    : (availableShoes.find((shoe) => shoe.id === explicitShoeId)?.id ??
-      mainShoe?.id ??
-      availableShoes.find((shoe) => shoe.id === currentRecord?.shoeId)?.id ??
-      null);
+  const selectedShoeId =
+    !canSelectShoe || hasShoeError
+      ? null
+      : (availableShoes.find((shoe) => shoe.id === explicitShoeId)?.id ??
+        mainShoe?.id ??
+        availableShoes.find((shoe) => shoe.id === currentRecord?.shoeId)?.id ??
+        null);
 
   const finalSummary = useMemo(
     () =>
@@ -150,8 +151,11 @@ export function RunningFinishedScreen() {
           totalPoints={totalPoints}
         />
 
-        {/* 신발 선택 영역 - 조건부 렌더링 */}
-        {isLoadingShoes ? (
+        {wasRunTooShort ? (
+          <Text style={styles.unsaved} accessibilityRole="alert">
+            {translate('측정 거리가 10m 미만이라 기록이 저장되지 않았어요.')}
+          </Text>
+        ) : !canSelectShoe ? null : isLoadingShoes ? (
           <View style={styles.loadingContainer}>
             <ActivityIndicator size="small" color={GREY[800]} />
           </View>
@@ -183,7 +187,7 @@ export function RunningFinishedScreen() {
 
         {/* 버튼 영역 */}
         <View style={styles.buttonRow}>
-          <ShareButton onPress={handleShare} disabled={isUpdating} />
+          {!wasRunTooShort && <ShareButton onPress={handleShare} disabled={isUpdating} />}
           <CompleteButton
             onPress={handleComplete}
             disabled={isUpdating || isWaitingForShoeChoices}
@@ -195,6 +199,7 @@ export function RunningFinishedScreen() {
 }
 
 const styles = StyleSheet.create({
+  unsaved: { color: GREY[800], fontSize: 15, lineHeight: 22, textAlign: 'center', padding: 16 },
   container: {
     width: width,
     flex: 1,

@@ -29,6 +29,7 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
   private var timer: Timer?
   private let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Runs")
   private var checkpoint: URL { directory.appendingPathComponent("active.json") }
+  var canStart: Bool { owner != nil && RunCheckpoint.canStart(at: checkpoint) }
   var hasPendingRecords: Bool {
     (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil).contains {
       $0.pathExtension == "json" && $0.lastPathComponent != "active.json"
@@ -48,11 +49,7 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
         errorMessage = "시계 변경으로 확인이 필요한 기록은 기기에 보관되어 있습니다. 서버에 전송되지 않습니다."
       }
       if FileManager.default.fileExists(atPath: checkpoint.path) {
-        var saved = try JSONDecoder().decode(RunCheckpoint.self, from: Data(contentsOf: checkpoint))
-        // Recovery resumes from the last durable checkpoint, paused. Never count
-        // process downtime or claim continuous GPS across a restart.
-        saved.activeSince = nil
-        record = saved
+        record = try RunCheckpoint.restore(from: checkpoint)
         errorMessage = "기록이 복구되었습니다. 종료하여 저장하세요."
       }
     } catch { errorMessage = "저장된 기록을 읽지 못했습니다." }
@@ -77,7 +74,7 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
     catch { errorMessage = "기록 저장 실패. 저장 공간을 확인하세요."; return false }
   }
   func start() {
-    guard record == nil, !starting, let owner, owner > 0 else { return }
+    guard record == nil, !starting, canStart, let owner, owner > 0 else { return }
     starting = true
     clearLiveMetrics()
     measuredCalories = nil
@@ -89,6 +86,7 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
         guard let self else { return }
         self.starting = false
         guard success, error == nil else { self.errorMessage = "건강 권한을 확인하세요."; return }
+        guard self.canStart, self.owner == owner else { return }
         do {
           let configuration = HKWorkoutConfiguration(); configuration.activityType = .running; configuration.locationType = .outdoor
           let workout = try HKWorkoutSession(healthStore: self.health, configuration: configuration)
@@ -202,11 +200,9 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
     var accepted: [CLLocation] = []
     for point in valid {
       let sample = RunCheckpoint.Point(latitude: point.coordinate.latitude, longitude: point.coordinate.longitude, timestampMs: Int64(point.timestamp.timeIntervalSince1970 * 1000), speed: point.speed.isFinite ? max(0, point.speed) : 0, altitude: point.altitude, accuracy: point.horizontalAccuracy)
-      guard record?.accepts(sample, nowMs: Int64(Date().timeIntervalSince1970 * 1000)) == true else { continue }
+      guard record?.accepts(sample, nowMs: Int64(Date().timeIntervalSince1970 * 1000), liveStartedAt: liveStartedAt) == true else { continue }
       guard (record?.gpsPoints.count ?? 0) < 100_000 else { errorMessage = "GPS 저장 한도에 도달했습니다. 기록을 종료하세요."; togglePause(); return }
-      if point.timestamp >= liveStartedAt {
-        liveSpeed = point.speed.isFinite && point.speed >= 0 ? WatchLiveSample(value: point.speed, timestamp: point.timestamp) : nil
-      }
+      liveSpeed = point.speed.isFinite && point.speed >= 0 ? WatchLiveSample(value: point.speed, timestamp: point.timestamp) : nil
       record?.gpsPoints.append(sample)
       accepted.append(point)
     }

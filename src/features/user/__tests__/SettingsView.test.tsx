@@ -1,4 +1,7 @@
 import React from 'react';
+import Constants from 'expo-constants';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { RUNNING_STORAGE_KEYS } from '~/features/running/services/runningQueueStorage';
 import { Alert } from 'react-native';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { SettingsScreen } from '~/features/user/screens/SettingsScreen';
@@ -18,6 +21,7 @@ jest.mock('expo-router', () => ({
     require('react').useEffect(() => (mockFocused ? effect() : undefined), [effect, mockFocused]),
 }));
 jest.mock('~/features/auth/stores/authStore', () => ({
+  ...jest.requireActual('~/features/auth/stores/authStore'),
   getSessionSnapshot: () => ({ ...mockSnapshot }),
   isSessionCurrent: (snapshot: typeof mockSnapshot) =>
     snapshot.generation === mockSnapshot.generation && snapshot.userId === mockSnapshot.userId,
@@ -25,7 +29,7 @@ jest.mock('~/features/auth/stores/authStore', () => ({
 
 jest.mock('~/features/auth/hooks/useAuth', () => ({
   useAuth: () => ({
-    logout: () => mockLogout(),
+    logout: mockLogout,
   }),
 }));
 
@@ -59,6 +63,31 @@ describe('SettingsView', () => {
 
   afterEach(() => {
     alertSpy.mockRestore();
+  });
+
+  it.each([
+    ['local', 'runtaeho-dev', true],
+    ['development', 'runtaeho-dev', true],
+    ['production', 'app', false],
+    ['development', 'app', false],
+  ] as const)('gates AI connections for %s with scheme %s', (env, scheme, enabled) => {
+    const manifest = jest.replaceProperty(Constants, 'expoConfig', {
+      name: 'RunTaeho',
+      slug: 'runtaeho',
+      extra: { env },
+      scheme,
+    });
+    try {
+      renderWithProviders(<SettingsScreen />);
+      if (enabled) {
+        fireEvent.press(screen.getByText('AI 서비스 연결'));
+        expect(routerMock.push).toHaveBeenCalledWith('/user/mcp-connection');
+      } else {
+        expect(screen.queryByText('AI 서비스 연결')).toBeNull();
+      }
+    } finally {
+      manifest.restore();
+    }
   });
 
   it('opens the privacy options once on a repeated press and reports a current failure', async () => {
@@ -130,16 +159,16 @@ describe('SettingsView', () => {
     expect(alertSpy).not.toHaveBeenCalled();
   });
 
-  it('USER-SET-001 opens logout modal and performs logout flow', async () => {
+  it('USER-SET-001 logs out and leaves navigation to AuthProvider', async () => {
     renderWithProviders(<SettingsScreen />);
 
     fireEvent.press(screen.getByTestId('settings-logout-menu'));
-    fireEvent.press(screen.getByTestId('settings-logout-confirm'));
-
-    await waitFor(() => {
-      expect(mockLogout).toHaveBeenCalledTimes(1);
-      expect(routerMock.replace).toHaveBeenCalledWith('/auth/login');
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('settings-logout-confirm'));
     });
+    expect(mockLogout).toHaveBeenCalledTimes(1);
+    expect(mockLogout).toHaveBeenCalledWith();
+    expect(routerMock.replace).not.toHaveBeenCalled();
   });
 
   it('navigates to customer service and permission settings menus', () => {
@@ -196,7 +225,34 @@ describe('SettingsView', () => {
     await waitFor(() => {
       expect(mockWithdraw).toHaveBeenCalledTimes(1);
       expect(mockLogout).toHaveBeenCalledTimes(1);
+      expect(mockLogout).toHaveBeenCalledWith({ withdrawnUserId: 7 });
     });
+  });
+
+  it('keeps the session and runs on an Apple release failure and allows retry', async () => {
+    const queue = RUNNING_STORAGE_KEYS.PENDING_UPLOADS;
+    await AsyncStorage.setItem(queue, JSON.stringify([{ ownerUserId: 7 }]));
+    mockWithdraw.mockRejectedValueOnce({
+      isAxiosError: true,
+      response: { status: 503, data: { code: 'APPLE_TOKEN_REVOCATION_FAILED' } },
+    });
+    renderWithProviders(<SettingsScreen />);
+    fireEvent.press(screen.getByText('회원 탈퇴'));
+    await act(async () => {
+      fireEvent.press(screen.getByText('탈퇴하기'));
+    });
+    expect(alertSpy).toHaveBeenCalledWith(
+      '회원 탈퇴 실패',
+      'Apple 계정 연결을 해제하지 못해 탈퇴가 완료되지 않았습니다. 잠시 후 다시 탈퇴해주세요.',
+      expect.any(Array),
+    );
+    expect(mockLogout).not.toHaveBeenCalled();
+    expect(await AsyncStorage.getItem(queue)).toBe(JSON.stringify([{ ownerUserId: 7 }]));
+    fireEvent.press(screen.getByText('회원 탈퇴'));
+    await act(async () => {
+      fireEvent.press(screen.getByText('탈퇴하기'));
+    });
+    expect(mockLogout).toHaveBeenCalledWith({ withdrawnUserId: 7 });
   });
 
   it('shows alert when withdraw fails', async () => {
@@ -226,25 +282,33 @@ describe('SettingsView', () => {
     expect(mockWithdraw).not.toHaveBeenCalled();
     expect(mockLogout).not.toHaveBeenCalled();
   });
-});
 
-it('a late withdrawal response cannot log out a replacement session', async () => {
-  let finish!: () => void;
-  mockWithdraw.mockReturnValueOnce(
-    new Promise<void>((resolve) => {
-      finish = resolve;
-    }),
-  );
-  renderWithProviders(<SettingsScreen />);
-  fireEvent.press(screen.getByText('회원 탈퇴'));
-  fireEvent.press(screen.getByText('탈퇴하기'));
-  fireEvent.press(screen.getByText('취소'));
-  // A logs out and B signs in while the DELETE response is pending.
-  mockSnapshot.generation = 3;
-  mockSnapshot.userId = 8;
-  await act(async () => {
-    finish();
+  it('a late withdrawal cleans only the original owner and keeps the replacement session', async () => {
+    const queue = RUNNING_STORAGE_KEYS.PENDING_UPLOADS;
+    await AsyncStorage.setItem('@healthSyncDeferred:v1:android:7', 'A');
+    await AsyncStorage.setItem('@healthSyncDeferred:v1:android:8', 'B');
+    const retained = [{ ownerUserId: 8 }, { legacy: true }];
+    await AsyncStorage.setItem(queue, JSON.stringify([{ ownerUserId: 7 }, ...retained]));
+    let finish!: () => void;
+    mockWithdraw.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    renderWithProviders(<SettingsScreen />);
+    fireEvent.press(screen.getByText('회원 탈퇴'));
+    fireEvent.press(screen.getByText('탈퇴하기'));
+    fireEvent.press(screen.getByText('취소'));
+    // A logs out and B signs in while the DELETE response is pending.
+    mockSnapshot.generation = 3;
+    mockSnapshot.userId = 8;
+    await act(async () => {
+      finish();
+    });
+    expect(mockLogout).not.toHaveBeenCalled();
+    expect(routerMock.replace).not.toHaveBeenCalled();
+    expect(await AsyncStorage.getItem(queue)).toBe(JSON.stringify(retained));
+    expect(await AsyncStorage.getItem('@healthSyncDeferred:v1:android:7')).toBeNull();
+    expect(await AsyncStorage.getItem('@healthSyncDeferred:v1:android:8')).toBe('B');
   });
-  expect(mockLogout).not.toHaveBeenCalled();
-  expect(routerMock.replace).not.toHaveBeenCalled();
 });

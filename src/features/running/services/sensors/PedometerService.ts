@@ -143,6 +143,11 @@ export class PedometerService {
     }
 
     try {
+      this.currentSteps = 0;
+      this.currentCadence = 0;
+      this.lastMeasuredCadence = 0;
+      this.lastStepTimestamp = null;
+      this.isCadenceMeasured = false;
       const available = await this.isAvailable();
       if (generation !== this.trackingGeneration) return;
       if (!available) {
@@ -154,11 +159,6 @@ export class PedometerService {
       this.startSteps = 0;
       this.isPaused = false;
       this.onUpdate = callback;
-      this.currentSteps = 0;
-      this.currentCadence = 0;
-      this.lastMeasuredCadence = 0;
-      this.lastStepTimestamp = null;
-      this.isCadenceMeasured = false;
       this.isTracking = true;
 
       console.log('[PedometerService] Starting tracking...');
@@ -215,8 +215,6 @@ export class PedometerService {
           source: DataSource.PHONE_SENSORS,
         };
 
-        console.log(`[PedometerService] Steps: ${data.steps}, Cadence: ${data.cadence} steps/min`);
-
         this.onUpdate?.(data);
       } catch (error) {
         console.error('[PedometerService] Callback error:', error);
@@ -265,9 +263,7 @@ export class PedometerService {
       this.isPaused = false;
       this.onUpdate = null;
 
-      console.log(
-        `[PedometerService] Tracking stopped. Final steps: ${this.currentSteps}, Final cadence: ${this.currentCadence}`,
-      );
+      console.log('[PedometerService] Tracking stopped');
     } catch (error) {
       console.error('[PedometerService] Failed to stop tracking:', error);
     }

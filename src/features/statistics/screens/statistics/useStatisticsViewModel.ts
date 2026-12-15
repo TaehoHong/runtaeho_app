@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { type Query, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '~/services/queryClient';
 import type {
   ChartDataPoint,
@@ -114,7 +114,6 @@ export const useStatisticsViewModel = (
     error,
     isLoading, // 초기 로딩 (캐시 없음)
     isFetching, // 백그라운드 페칭 포함
-    refetch,
   } = useGetStatisticsSummary({
     startDateTime,
     endDateTime,
@@ -203,12 +202,25 @@ export const useStatisticsViewModel = (
   }, [nextSummary]);
 
   // 새로고침 핸들러
-  const handleRefresh = useCallback(async () => {
-    await Promise.all([
-      refetch(),
-      queryClient.invalidateQueries({ queryKey: queryKeys.running.all }),
-    ]);
-  }, [refetch, queryClient]);
+  const handleRefresh = useCallback(
+    async (beforeSync?: ReadonlyMap<string, number>) => {
+      // Health가 이미 갱신한 기간이나 목록의 요청은 반복하지 않는다.
+      const predicate = (query: Query) =>
+        !beforeSync?.has(query.queryHash) ||
+        beforeSync.get(query.queryHash) === query.state.dataUpdateCount;
+      await Promise.all([
+        queryClient.invalidateQueries(
+          { queryKey: queryKeys.statistics.all, predicate },
+          { cancelRefetch: false },
+        ),
+        queryClient.invalidateQueries(
+          { queryKey: queryKeys.running.all, predicate },
+          { cancelRefetch: false },
+        ),
+      ]);
+    },
+    [queryClient],
+  );
 
   // 통계 데이터 유효성 검사
   const hasValidData = useMemo(() => {

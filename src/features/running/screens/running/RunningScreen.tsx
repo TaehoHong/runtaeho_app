@@ -7,9 +7,6 @@ import { CharacterLoadingState } from '~/features/character/session/components/C
 import { useCharacterBootstrap } from '~/features/character/session/hooks';
 import { characterService } from '~/features/character/session/services/CharacterService';
 import { LoadingView } from '~/shared/components';
-import { usePermissionRequest } from '~/shared/hooks/usePermissionRequest';
-import { HealthPermissionModal } from '~/features/healthImport/components/HealthPermissionModal';
-import { useHealthPermissionModal } from '~/features/healthImport/hooks/useHealthPermissionModal';
 import { ViewState, RunningState, useAppStore } from '~/stores/app/appStore';
 import { useLeagueCheckStore } from '~/stores/league/leagueCheckStore';
 import { useAuthStore } from '~/features/auth/stores/authStore';
@@ -40,15 +37,7 @@ export function RunningScreen() {
   useLeagueResultNavigation();
   const { checkUncheckedLeagueResult } = useLeagueCheck();
 
-  const { requestPermissionsOnFirstLogin, isPermissionChecked } = usePermissionRequest();
-  const {
-    visible: isHealthPermissionModalVisible,
-    showIfNeeded: showHealthPermissionModalIfNeeded,
-    requestPermission: requestHealthPermission,
-  } = useHealthPermissionModal();
-
   const isInitialMount = useRef(true);
-  const hasRequestedPermissionRef = useRef(false);
   const hasInitializedCharacterRef = useRef(false);
   const focusSyncInFlightRef = useRef(false);
   const [presentedCharacter, setPresentedCharacter] = useState<{
@@ -204,16 +193,15 @@ export function RunningScreen() {
   );
 
   /**
-   * 🔑 리그 결과 확인 - 캐릭터 로딩 완료 + 권한 체크 완료 후 실행
+   * 🔑 리그 결과 확인 - 캐릭터 로딩 완료 후 실행
    */
   const hasCheckedLeagueRef = useRef(false);
   useEffect(() => {
-    // 조건: 캐릭터 준비됨 + 권한 체크 완료 + 러닝 중 아님 + 최초 1회만
+    // 조건: 캐릭터 준비됨 + 러닝 중 아님 + 최초 1회만
     if (
       !isRunningActive ||
       !isCharacterReady ||
       !isInitialAvatarSynced ||
-      !isPermissionChecked ||
       runningState !== RunningState.Stopped
     ) {
       return;
@@ -225,14 +213,13 @@ export function RunningScreen() {
     hasCheckedLeagueRef.current = true;
 
     // 리그 결과 확인 (맨 마지막)
-    console.log('🏆 [RunningScreen] Character + 권한 준비 완료 → 리그 결과 확인');
+    console.log('🏆 [RunningScreen] Character 준비 완료 → 리그 결과 확인');
     useLeagueCheckStore.getState().allowRecheck();
     checkUncheckedLeagueResult();
   }, [
     isInitialAvatarSynced,
     isRunningActive,
     isCharacterReady,
-    isPermissionChecked,
     runningState,
     checkUncheckedLeagueResult,
   ]);
@@ -342,25 +329,11 @@ export function RunningScreen() {
           }
         } catch (error) {
           console.error('❌ [RunningScreen] 초기화 실패:', error);
-        } finally {
-          if (!hasRequestedPermissionRef.current) {
-            hasRequestedPermissionRef.current = true;
-            console.log('📱 [RunningScreen] 캐릭터 로딩 완료 → 권한 요청 시작');
-            await requestPermissionsOnFirstLogin();
-            await showHealthPermissionModalIfNeeded();
-          }
         }
       },
       { waitForAvatar: false, timeoutMs: 3000, forceReadyOnTimeout: true },
     );
-  }, [
-    isInitialAvatarSynced,
-    isRunningActive,
-    isCharacterReady,
-    requestPermissionsOnFirstLogin,
-    runningState,
-    showHealthPermissionModalIfNeeded,
-  ]);
+  }, [isInitialAvatarSynced, isRunningActive, isCharacterReady, runningState]);
 
   useEffect(() => {
     if (!isRunningActive || !isCharacterReady || !isInitialAvatarSynced) {
@@ -409,10 +382,6 @@ export function RunningScreen() {
 
         {/* 알림 들 (iOS alert 대응) */}
         <RunningAlerts />
-        <HealthPermissionModal
-          visible={isHealthPermissionModalVisible}
-          onRequestPermission={requestHealthPermission}
-        />
 
         {/* Loading 오버레이 - 캐릭터가 백그라운드에서 초기화되는 동안 표시 */}
         {isLoading && (

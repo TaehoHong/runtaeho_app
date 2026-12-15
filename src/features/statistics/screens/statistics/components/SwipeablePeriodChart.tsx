@@ -63,6 +63,8 @@ const EMPTY_CHART_DATA: ChartDataPoint[] = [];
  */
 interface CachedChartData {
   data: ChartDataPoint[];
+  period: Period;
+  comparisonData: ChartDataPoint[];
   isEmpty: boolean;
   referenceDate: Date;
 }
@@ -78,7 +80,7 @@ const SwipeablePeriodChartComponent: React.FC<SwipeablePeriodChartProps> = ({
   isTrendComparisonEnabled = true,
   onTrendComparisonToggle,
   // 비교 데이터
-  comparisonData,
+  comparisonData = EMPTY_CHART_DATA,
   prevComparisonData,
   nextComparisonData,
   // 프리페치 데이터
@@ -101,6 +103,8 @@ const SwipeablePeriodChartComponent: React.FC<SwipeablePeriodChartProps> = ({
   // 새 데이터가 로딩되는 동안 이전 데이터를 계속 표시
   const [cachedChart, setCachedChart] = useState<CachedChartData>({
     data,
+    period,
+    comparisonData,
     isEmpty,
     referenceDate,
   });
@@ -120,10 +124,12 @@ const SwipeablePeriodChartComponent: React.FC<SwipeablePeriodChartProps> = ({
     // 데이터 페칭 완료 후 캐시 업데이트
     setCachedChart({
       data,
+      period,
+      comparisonData,
       isEmpty,
       referenceDate,
     });
-  }, [data, isEmpty, referenceDate, isBackgroundFetching]);
+  }, [data, period, comparisonData, isEmpty, referenceDate, isBackgroundFetching]);
 
   // 이전 기간의 referenceDate 계산 (캐시된 날짜 기준)
   const previousReferenceDate = useMemo(() => {
@@ -141,8 +147,8 @@ const SwipeablePeriodChartComponent: React.FC<SwipeablePeriodChartProps> = ({
   }, [nextReferenceDate, period]);
 
   const hasTrendOption = useMemo(() => {
-    return cachedChart.data.length > 0 || (comparisonData?.length ?? 0) > 0;
-  }, [cachedChart.data.length, comparisonData]);
+    return cachedChart.data.length > 0 || cachedChart.comparisonData.length > 0;
+  }, [cachedChart.data.length, cachedChart.comparisonData.length]);
 
   const isChartOptionsButtonVisible = hasTrendOption && Boolean(onTrendComparisonToggle);
 
@@ -173,12 +179,16 @@ const SwipeablePeriodChartComponent: React.FC<SwipeablePeriodChartProps> = ({
         if (capturedDirection === PeriodDirection.NEXT && nextData && nextRefDateProp) {
           setCachedChart({
             data: nextData,
+            period,
+            comparisonData: nextComparisonData ?? EMPTY_CHART_DATA,
             isEmpty: nextIsEmptyProp ?? nextData.length === 0,
             referenceDate: nextRefDateProp,
           });
         } else if (capturedDirection === PeriodDirection.PREVIOUS && prevData && prevRefDateProp) {
           setCachedChart({
             data: prevData,
+            period,
+            comparisonData: prevComparisonData ?? EMPTY_CHART_DATA,
             isEmpty: prevIsEmptyProp ?? prevData.length === 0,
             referenceDate: prevRefDateProp,
           });
@@ -204,6 +214,9 @@ const SwipeablePeriodChartComponent: React.FC<SwipeablePeriodChartProps> = ({
     [
       onSwipePeriodChange,
       screenWidth,
+      period,
+      nextComparisonData,
+      prevComparisonData,
       nextData,
       nextIsEmptyProp,
       nextRefDateProp,
@@ -256,9 +269,9 @@ const SwipeablePeriodChartComponent: React.FC<SwipeablePeriodChartProps> = ({
         <View style={{ width: screenWidth }}>
           <PeriodChart
             data={cachedChart.data}
-            comparisonData={comparisonData ?? EMPTY_CHART_DATA}
+            comparisonData={cachedChart.comparisonData}
             showTrendComparison={isTrendComparisonEnabled}
-            period={period}
+            period={cachedChart.period}
             isEmpty={cachedChart.isEmpty}
             referenceDate={cachedChart.referenceDate}
           />

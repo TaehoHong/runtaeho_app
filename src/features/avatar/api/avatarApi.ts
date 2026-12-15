@@ -122,8 +122,12 @@ export const avatarService = {
    *
    * 백엔드 API: GET /api/v1/avatars/main
    */
-  getMainAvatar: async (): Promise<Avatar> => {
-    const { data } = await apiClient.get<AvatarResponse>(API_ENDPOINTS.AVATAR.MAIN);
+  getMainAvatar: async (
+    sessionSnapshot: SessionSnapshot = getSessionSnapshot(),
+  ): Promise<Avatar> => {
+    const { data } = await apiClient.get<AvatarResponse>(API_ENDPOINTS.AVATAR.MAIN, {
+      sessionSnapshot,
+    });
 
     return toAvatar(data);
   },

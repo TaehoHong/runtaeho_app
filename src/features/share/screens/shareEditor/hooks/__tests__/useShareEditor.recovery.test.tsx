@@ -1,6 +1,9 @@
 import { manipulateAsync } from 'expo-image-manipulator';
 import * as FileSystem from 'expo-file-system/legacy';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
+import { Alert, type View } from 'react-native';
+import { getSpumSceneFrame } from '~/features/character/skia/spumSprites';
+import { CANVAS_SIZE } from '~/features/share/constants/shareOptions';
 import type { BackgroundOption, PoseOption, ShareRunningData } from '~/features/share/models/types';
 import { useShareEditor } from '~/features/share/screens/shareEditor/hooks/useShareEditor';
 import { useCharacterStore } from '~/stores/character/characterStore';
@@ -85,6 +88,14 @@ describe('useShareEditor recovery', () => {
     type: 'color',
   };
 
+  const photo = (id: string): BackgroundOption => ({
+    id,
+    name: id,
+    type: 'photo',
+    photoUri: `file://${id}.jpg`,
+    source: `file://${id}.jpg`,
+  });
+
   const customPose: PoseOption = {
     id: 'jump',
     name: '점프',
@@ -134,6 +145,25 @@ describe('useShareEditor recovery', () => {
     });
   });
 
+  it('shares the distance only while visible and only calls a local same-day run today', async () => {
+    const stage = { current: {} as View };
+    const data = { ...createRunningData(), startTimestamp: new Date().toISOString() };
+    const { result, rerender } = renderHook(
+      (runningData: ShareRunningData) => useShareEditor({ runningData }),
+      { initialProps: data },
+    );
+    await result.current.shareResult(stage);
+    expect(mockCaptureAndShare.mock.calls.at(-1)?.[2]).toBe(
+      '오늘 3.00 km 달렸어요! #RunTaeho #러닝',
+    );
+    rerender({ ...data, startTimestamp: '2020-01-01T00:00:00Z' });
+    await result.current.shareResult(stage);
+    expect(mockCaptureAndShare.mock.calls.at(-1)?.[2]).toBe('3.00 km 달렸어요! #RunTaeho #러닝');
+    act(() => result.current.toggleStatVisibility('distance'));
+    await result.current.shareResult(stage);
+    expect(mockCaptureAndShare.mock.calls.at(-1)?.[2]).toBe('#RunTaeho #러닝');
+  });
+
   it('replays the latest live Character state when canSendMessage recovers', async () => {
     const { result, rerender } = renderHook(() =>
       useShareEditor({ runningData: createRunningData() }),
@@ -173,11 +203,32 @@ describe('useShareEditor recovery', () => {
     expect(mockSetPoseForSlider).toHaveBeenCalledWith('ATTACK');
     expect(mockSetAnimationNormalizedTime).toHaveBeenCalledWith(0.45);
     const lastPositionCall = mockSetCharacterPosition.mock.calls.at(-1);
-    expect(lastPositionCall?.[0]).toBeCloseTo(0.7);
+    expect(lastPositionCall?.[0]).toBeCloseTo(0.66);
     expect(lastPositionCall?.[1]).toBeCloseTo(0.2);
     expect(mockSetCharacterScale).toHaveBeenCalledWith(1.8);
     expect(mockSetCharacterRotation).toHaveBeenCalledWith(30);
     expect(mockSetCharacterVisible).toHaveBeenCalledWith(true);
+  });
+
+  it('shows the final slider value before capture even after two inputs 8ms apart', async () => {
+    readinessState.canSendMessage = true;
+    readinessState.isInitialAvatarSynced = true;
+    const { result } = renderHook(() => useShareEditor({ runningData: createRunningData() }));
+    await waitFor(() => expect(mockSetCharacterVisible).toHaveBeenCalledWith(true));
+    jest.useFakeTimers();
+    try {
+      act(() => {
+        result.current.setAnimationTime(0.2);
+        jest.advanceTimersByTime(8);
+        result.current.setAnimationTime(0.7);
+        jest.advanceTimersByTime(32);
+      });
+      expect(mockSetAnimationNormalizedTime).toHaveBeenLastCalledWith(0.7);
+      await act(async () => result.current.prepareSceneForCapture(() => true));
+      expect(mockSetAnimationNormalizedTime).toHaveBeenLastCalledWith(0.7);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('updates the live Character scene immediately while connected', async () => {
@@ -225,7 +276,7 @@ describe('useShareEditor recovery', () => {
       expect(mockSetAnimationNormalizedTime).toHaveBeenCalledWith(0.6);
     });
     const lastPositionCall = mockSetCharacterPosition.mock.calls.at(-1);
-    expect(lastPositionCall?.[0]).toBeCloseTo(0.65);
+    expect(lastPositionCall?.[0]).toBeCloseTo(0.62);
     expect(lastPositionCall?.[1]).toBeCloseTo(0.25);
     expect(mockSetCharacterScale).toHaveBeenCalledWith(1.4);
     expect(mockSetCharacterRotation).toHaveBeenCalledWith(45);
@@ -427,6 +478,68 @@ describe('useShareEditor recovery', () => {
     expect(mockSetCharacterVisible).not.toHaveBeenCalled();
     expect(mockStopCharacter).not.toHaveBeenCalled();
   });
+
+  it('keeps the selected frame when the same pose is pressed again', async () => {
+    readinessState.canSendMessage = true;
+    const { result } = renderHook(() => useShareEditor({ runningData: createRunningData() }));
+    await act(async () => result.current.setSelectedPose(customPose));
+    act(() => result.current.setAnimationTime(0.35));
+    mockSetAnimationNormalizedTime.mockClear();
+    await act(async () => result.current.setSelectedPose(customPose));
+    expect(mockSetAnimationNormalizedTime).toHaveBeenLastCalledWith(0.35);
+    await act(async () => result.current.prepareSceneForCapture(() => true));
+    expect(mockSetAnimationNormalizedTime).toHaveBeenLastCalledWith(0.35);
+  });
+
+  it.each([0, 0.5, 1])('aligns the preview and export with the gesture at x=%s', async (x) => {
+    readinessState.canSendMessage = true;
+    const { result } = renderHook(() => useShareEditor({ runningData: createRunningData() }));
+    const { width, height } = CANVAS_SIZE;
+    const scene = getSpumSceneFrame(width, height);
+    act(() => result.current.updateCharacterPosition(x, 0.75));
+    await act(async () => result.current.prepareSceneForCapture(() => true));
+    expect(mockSetCharacterPosition).toHaveBeenCalledTimes(2);
+    for (const [sceneX, sceneY] of mockSetCharacterPosition.mock.calls) {
+      expect(scene.x + sceneX * scene.side).toBeCloseTo(x * width);
+      expect(sceneY).toBeCloseTo(0.25);
+    }
+  });
+
+  it('restores the last usable photo and reports a failed selection once', async () => {
+    readinessState.canSendMessage = true;
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    try {
+      const { result } = renderHook(() => useShareEditor({ runningData: createRunningData() }));
+      await act(async () => result.current.setSelectedBackground(photo('A')));
+      jest.mocked(manipulateAsync).mockRejectedValueOnce(new Error('unreadable'));
+      await act(async () => result.current.setSelectedBackground(photo('B')));
+      expect(result.current.selectedBackground).toEqual(photo('A'));
+      expect(alert).toHaveBeenCalledTimes(1);
+      expect(alert).toHaveBeenCalledWith('오류', '사진을 불러오는 중 오류가 발생했습니다.');
+      await act(async () => result.current.prepareSceneForCapture(() => true));
+      expect(manipulateAsync).toHaveBeenCalledTimes(2);
+      expect(mockSetBackgroundFromPhoto).toHaveBeenLastCalledWith('photo-base64');
+    } finally {
+      alert.mockRestore();
+    }
+  });
+
+  it('rejects capture if a photo selected in the same render fails to load', async () => {
+    readinessState.canSendMessage = true;
+    const { result } = renderHook(() => useShareEditor({ runningData: createRunningData() }));
+    await act(async () => result.current.setSelectedBackground(photo('A')));
+    mockSetBackgroundFromPhoto.mockClear();
+    jest.mocked(manipulateAsync).mockRejectedValueOnce(new Error('unreadable'));
+
+    await act(async () => {
+      const changing = result.current.setSelectedBackground(photo('B'));
+      await expect(result.current.prepareSceneForCapture(() => true)).rejects.toThrow('unreadable');
+      await changing;
+    });
+    expect(result.current.selectedBackground).toEqual(photo('A'));
+    expect(mockSetBackgroundFromPhoto).not.toHaveBeenCalled();
+  });
+
   it('does not replay a resized photo after a newer color selection or result restore', async () => {
     readinessState.canSendMessage = true;
     readinessState.isInitialAvatarSynced = true;
@@ -473,13 +586,6 @@ describe('useShareEditor recovery', () => {
     const { result } = renderHook(() => useShareEditor({ runningData: createRunningData() }));
     await waitFor(() => expect(mockSetCharacterVisible).toHaveBeenCalled());
 
-    const photo = (id: string): BackgroundOption => ({
-      id,
-      name: id,
-      type: 'photo',
-      photoUri: `file://${id}.jpg`,
-      source: `file://${id}.jpg`,
-    });
     const resize = (name: string) => ({
       uri: `file://resized-${name}.jpg`,
       width: 1080,

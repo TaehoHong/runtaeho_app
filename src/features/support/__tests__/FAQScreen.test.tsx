@@ -22,7 +22,12 @@ describe('FAQScreen', () => {
       expect(screen.queryByText(other)).toBeNull();
       fireEvent.press(screen.getByRole('button', { name: toggleLabel }));
       expect(screen.getByText(other)).toBeOnTheScreen();
-      expect(screen.getByRole('button', { name: toggleLabel })).toHaveAccessibilityState({ expanded: true });
+      expect(
+        screen.getByText(
+          '운동, 거리, 활동 칼로리, 심박수, 걸음 수 읽기 권한을 허용해주세요. 과거 기록과 경로 읽기는 선택 사항이에요.',
+        ),
+      ).toBeOnTheScreen();
+      expect(screen.getByRole('button', { name: toggleLabel, expanded: true })).toBeOnTheScreen();
       fireEvent.press(screen.getByRole('button', { name: toggleLabel }));
       expect(screen.queryByText(other)).toBeNull();
       expect(screen.getByText('Garmin Connect 앱을 열어 동기화가 완료됐는지 확인해주세요.')).toBeOnTheScreen();

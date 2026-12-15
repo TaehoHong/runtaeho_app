@@ -1,14 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { getSessionSnapshot } from '~/features/auth/stores/authStore';
+import { getSessionSnapshot, isSessionCurrent } from '~/features/auth/stores/authStore';
 import { useShareEntryTransitionStore } from '~/features/share/stores/shareEntryTransitionStore';
 import { useShareStore } from '~/features/share/stores/shareStore';
 import { useActiveShoeChoices } from '~/features/shoes/hooks/useActiveShoeChoices';
 import { useAppTranslation } from '~/i18n';
 import { Text } from '~/shared/components/typography';
+import { useScreenLifetime } from '~/shared/hooks/useScreenLifetime';
 import { GREY, PRIMARY } from '~/shared/styles';
 import { formatRecordDate } from '~/shared/utils/dateUtils';
 import { RunningStatusFormat } from '~/shared/utils/formatters';
@@ -42,6 +43,14 @@ function RunningRecordDetailContent({ recordId }: { recordId: number }) {
   const [isShoeSheetVisible, setIsShoeSheetVisible] = useState(false);
   const [selectedSheetShoeId, setSelectedSheetShoeId] = useState<number | null>(null);
   const isShoeSaveInFlight = useRef(false);
+  const captureScreen = useScreenLifetime();
+  const shareRequestRef = useRef<(() => boolean) | null>(null);
+  const [isWaitingForRoute, setIsWaitingForRoute] = useState(false);
+  const cancelShare = useCallback(() => {
+    shareRequestRef.current = null;
+    setIsWaitingForRoute(false);
+  }, []);
+  useFocusEffect(useCallback(() => cancelShare, [cancelShare]));
 
   const recordQuery = useGetRunningRecord(recordId, { enabled: isValidRecordId });
   const itemsQuery = useGetRunningRecordItems(recordId, { enabled: isValidRecordId });
@@ -94,10 +103,11 @@ function RunningRecordDetailContent({ recordId }: { recordId: number }) {
       return;
     }
 
+    cancelShare();
     resetUpdateShoe();
     setSelectedSheetShoeId(record.shoeId ?? record.connectedShoe?.id ?? null);
     setIsShoeSheetVisible(true);
-  }, [isUpdatingRecordShoe, record, resetUpdateShoe]);
+  }, [cancelShare, isUpdatingRecordShoe, record, resetUpdateShoe]);
 
   const handleCloseShoeSheet = useCallback(() => {
     if (isShoeSaveInFlight.current || isUpdatingRecordShoe) {
@@ -155,9 +165,24 @@ function RunningRecordDetailContent({ recordId }: { recordId: number }) {
     updateRunningRecordShoe,
   ]);
 
-  const handleShare = useCallback(() => {
-    if (!record) {
-      return;
+  const { isLoading: isLoadingItems, refetch: refetchItems } = itemsQuery;
+  const handleShare = useCallback(async () => {
+    if (!record || isShoeSheetVisible || shareRequestRef.current?.()) return;
+
+    const isFocused = captureScreen();
+    const session = getSessionSnapshot();
+    const isCurrent = () => isFocused() && isSessionCurrent(session);
+    if (!isCurrent()) return;
+    shareRequestRef.current = isCurrent;
+
+    let locations = routeLocations;
+    if (isLoadingItems) {
+      setIsWaitingForRoute(true);
+      const { data } = await refetchItems({ cancelRefetch: false });
+      if (shareRequestRef.current !== isCurrent) return;
+      setIsWaitingForRoute(false);
+      if (!isCurrent()) return;
+      locations = runningRecordItemsToLocations(data ?? []);
     }
 
     const { setShareData } = useShareStore.getState();
@@ -169,12 +194,12 @@ function RunningRecordDetailContent({ recordId }: { recordId: number }) {
       pace: RunningStatusFormat.pace(calculateAveragePace(record)),
       startTimestamp: new Date(record.startTimestamp * 1000).toISOString(),
       earnedPoints: Math.floor(record.distance / 100),
-      locations: routeLocations,
+      locations,
     });
 
     beginEntryTransition();
     router.push('/share/editor');
-  }, [record, routeLocations]);
+  }, [captureScreen, isLoadingItems, isShoeSheetVisible, record, refetchItems, routeLocations]);
 
   if (recordQuery.isLoading && !record) {
     return (
@@ -230,6 +255,7 @@ function RunningRecordDetailContent({ recordId }: { recordId: number }) {
         topInset={insets.top}
         onBack={() => router.back()}
         onShare={handleShare}
+        isWaitingForRoute={isWaitingForRoute}
       />
       <ScrollView
         style={styles.scrollView}
@@ -271,9 +297,10 @@ interface HeaderProps {
   topInset: number;
   onBack: () => void;
   onShare?: () => void;
+  isWaitingForRoute?: boolean;
 }
 
-function Header({ title, topInset, onBack, onShare }: HeaderProps) {
+function Header({ title, topInset, onBack, onShare, isWaitingForRoute = false }: HeaderProps) {
   const t = useAppTranslation();
   return (
     <View
@@ -299,12 +326,18 @@ function Header({ title, topInset, onBack, onShare }: HeaderProps) {
       {onShare ? (
         <TouchableOpacity
           onPress={onShare}
+          disabled={isWaitingForRoute}
+          accessibilityState={{ busy: isWaitingForRoute, disabled: isWaitingForRoute }}
           style={styles.headerButton}
           activeOpacity={0.7}
           accessibilityRole="button"
           accessibilityLabel={t('공유')}
         >
-          <Ionicons name="share-social-outline" size={24} color={GREY[900]} />
+          {isWaitingForRoute ? (
+            <ActivityIndicator size="small" color={GREY[900]} />
+          ) : (
+            <Ionicons name="share-social-outline" size={24} color={GREY[900]} />
+          )}
         </TouchableOpacity>
       ) : (
         <View style={styles.headerButton} />

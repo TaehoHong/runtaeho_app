@@ -1,4 +1,5 @@
 import { useFocusEffect } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 import {
   getSessionSnapshot,
@@ -16,7 +17,10 @@ import { useScreenLifetime } from '~/shared/hooks/useScreenLifetime';
 import { useUserStore } from '~/stores/user/userStore';
 import { SessionSupersededError } from '~/utils/storage/errors';
 
-export function useStatisticsRefresh(refreshStatistics: () => Promise<void>) {
+export function useStatisticsRefresh(
+  refreshStatistics: (beforeSync: ReadonlyMap<string, number>) => Promise<void>,
+) {
+  const queryClient = useQueryClient();
   const captureLifetime = useScreenLifetime();
   const generation = useAuthStore((state) => state.sessionGeneration);
   const userId = useUserStore((state) => state.currentUser?.id ?? null);
@@ -30,6 +34,12 @@ export function useStatisticsRefresh(refreshStatistics: () => Promise<void>) {
       const isCurrent = () => isScreenCurrent() && isSessionCurrent(session);
       if (!isCurrent()) return;
 
+      const beforeSync = new Map(
+        queryClient
+          .getQueryCache()
+          .findAll({ type: 'active' })
+          .map((query) => [query.queryHash, query.state.dataUpdateCount]),
+      );
       try {
         const result = await healthImportService.sync(session);
         if (!isCurrent()) return;
@@ -44,9 +54,9 @@ export function useStatisticsRefresh(refreshStatistics: () => Promise<void>) {
         });
       }
 
-      if (isCurrent()) await refreshStatistics();
+      if (isCurrent()) await refreshStatistics(beforeSync);
     },
-    [captureLifetime, refreshStatistics],
+    [captureLifetime, queryClient, refreshStatistics],
   );
 
   const handleManualRefresh = useCallback(async () => {

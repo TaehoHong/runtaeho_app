@@ -16,6 +16,7 @@ import { Icon } from '~/shared/components/ui';
 import { GREY, RED } from '~/shared/styles';
 import { RunningStatusFormat } from '~/shared/utils/formatters';
 import type { ShoeViewModel } from '../../models/Shoe';
+import { ShoeListFooter } from '../../components/ShoeListFooter';
 import { useShoeActionConfirmation } from '../../hooks/useShoeActionConfirmation';
 import { useShoeViewModel } from '../../hooks/useShoeViewModel';
 import { StoredShoeActionDialog, type StoredShoeConfirmation } from './StoredShoeActionDialog';
@@ -29,7 +30,17 @@ interface StoredShoesListViewProps {
 
 export const StoredShoesListScreen: React.FC<StoredShoesListViewProps> = ({ onClose }) => {
   useAppLanguage();
-  const { shoeViewModels, isLoading, enableShoe, deleteShoe, refreshShoes } = useShoeViewModel();
+  const {
+    shoeViewModels,
+    isLoading,
+    enableShoe,
+    deleteShoe,
+    refreshShoes,
+    loadMoreShoes,
+    isFetchingNextPage,
+    listError,
+    retryShoes,
+  } = useShoeViewModel(false);
 
   // UI 전용 로컬 상태
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -69,7 +80,12 @@ export const StoredShoesListScreen: React.FC<StoredShoesListViewProps> = ({ onCl
                 onDelete={() => showConfirmation({ action: 'delete', shoe: item })}
               />
             )}
-            ListEmptyComponent={<EmptyState />}
+            ListEmptyComponent={listError ? null : <EmptyState />}
+            onEndReached={listError ? null : loadMoreShoes}
+            onEndReachedThreshold={0.5}
+            ListFooterComponent={
+              <ShoeListFooter loading={isFetchingNextPage} error={listError} onRetry={retryShoes} />
+            }
             refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />}
             contentContainerStyle={
               storedShoes.length === 0 ? styles.emptyListContent : styles.listContent

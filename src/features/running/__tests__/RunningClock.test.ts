@@ -5,6 +5,7 @@ describe('active running clock', () => {
     const clock = new RunningClock();
     clock.start(0);
     clock.pause(5000);
+    expect(clock.elapsed(4000)).toBe(4000);
     expect(clock.elapsed(65000)).toBe(5000);
     clock.resume(65000);
     expect(clock.elapsed(70000)).toBe(10000);

@@ -23,6 +23,8 @@ import { Text, NativeTextInput as TextInput } from '~/shared/components/typograp
 import { getAndroidFontStyle } from '~/shared/components/typography/fontUtils';
 import { useMediaPicker } from '~/shared/hooks';
 import { GREY, PRIMARY } from '~/shared/styles';
+import { useUserStore } from '~/stores/user/userStore';
+import { buildFullImageUrl } from '../models/UserDataDto';
 import { userService } from '../api/userApi';
 
 /**
@@ -122,9 +124,13 @@ export const ProfileEditScreen: React.FC = () => {
         };
       }
 
-      await userService.updateProfile(updateParams);
-
-      if (!isSessionCurrent(session)) return;
+      const saved = await userService.updateProfile(updateParams, session);
+      if (!isSessionCurrent(session) || saved.id !== session.userId) return;
+      const profileImageURL = buildFullImageUrl(saved.profileImageUrl);
+      useUserStore.getState().updateProfile({
+        nickname: saved.nickname,
+        ...(profileImageURL && { profileImageURL }),
+      });
 
       // 사용자 정보 새로고침
       await refreshUserData();

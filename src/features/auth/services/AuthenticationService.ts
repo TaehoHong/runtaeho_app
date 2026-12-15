@@ -9,9 +9,11 @@
  * - TokenRefreshInterceptor: 401 자동 처리 + 요청 큐
  */
 
+import { isAxiosError } from 'axios';
+import { AuthError, AuthErrorType } from '../models/AuthError';
 import { authApiService } from '../api/authApi';
 import { AuthProviderType } from '../models/AuthType';
-import { type TokenDto, AuthenticationError } from '../models/UserAuthData';
+import type { TokenDto } from '../models/UserAuthData';
 
 export class AuthenticationService {
   private static instance: AuthenticationService;
@@ -62,7 +64,15 @@ export class AuthenticationService {
     } catch (error) {
       const duration = Date.now() - startTime;
       console.error(`[Auth] OAuth request failed`, { provider, duration });
-      throw AuthenticationError.networkError(error as Error);
+      if (isAxiosError<{ code?: string }>(error)) {
+        const response = error.response;
+        if (!response) throw AuthError.networkError();
+        if (response.status === 409 && response.data?.code === 'ACCOUNT_ALREADY_IN_USE') {
+          throw new AuthError(AuthErrorType.ACCOUNT_ALREADY_IN_USE, 'Account already in use');
+        }
+        if (response.status >= 500) throw new AuthError(AuthErrorType.SERVER_ERROR, 'Server error');
+      }
+      throw new AuthError(AuthErrorType.TOKEN_EXCHANGE_FAILED, 'Token exchange failed');
     }
   }
 }

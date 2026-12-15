@@ -3,7 +3,6 @@
  * 앱 전체에서 재사용되는 커스텀 훅들을 export
  */
 
-export { usePermissionRequest } from './usePermissionRequest';
 export { useMediaPicker } from './useMediaPicker';
 export { useBottomActionOffset } from './useBottomActionOffset';
 

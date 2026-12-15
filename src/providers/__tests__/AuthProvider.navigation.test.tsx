@@ -1,6 +1,12 @@
 import React from 'react';
 import { act, render, renderHook, waitFor } from '@testing-library/react-native';
-import { View } from 'react-native';
+import { createUser } from '~/features/user/models/User';
+import { createRunningRecord } from '~/features/running/models/RunningRecord';
+import { offlineStorageService } from '~/features/running/services/OfflineStorageService';
+import { silentTokenRefreshService } from '~/features/auth/services/SilentTokenRefreshService';
+import { tokenRefreshInterceptor } from '~/services/TokenRefreshInterceptor';
+import { SessionSupersededError } from '~/utils/storage/errors';
+import { AppState, View } from 'react-native';
 import { useAuth } from '~/features/auth/hooks/useAuth';
 import { useAuthStore } from '~/features/auth/stores/authStore';
 import { useUpdateStore } from '~/features/updates/stores/updateStore';
@@ -19,6 +25,7 @@ jest.mock('~/utils/storage', () => ({
   tokenStorage: {
     saveTokens: jest.fn(),
     getAccessToken: jest.fn(),
+    getRefreshToken: jest.fn(),
     loadTokens: jest.fn(),
   },
 }));
@@ -46,9 +53,9 @@ jest.mock('~/features/running/hooks/useOfflineSync', () => ({
 
 const mockTokenStorage = tokenStorage as jest.Mocked<typeof tokenStorage>;
 const mockGetUserData = userService.getUserData as jest.Mock;
-const buildToken = (agreed: boolean, revision = 1) => {
+const buildToken = (agreed: boolean, revision = 1, exp = 4_000_000_000, userId = 1) => {
   const payload = Buffer.from(JSON.stringify({
-    userId: 1, isAgreedOnTerms: agreed, iat: revision, exp: 4_000_000_000,
+    jti: String(userId), isAgreedOnTerms: agreed, iat: revision, exp,
   })).toString('base64url');
   return `header.${payload}.signature`;
 };
@@ -102,6 +109,72 @@ describe('AuthProvider navigation', () => {
     await act(async () => { finishReplay(); });
     expect(mockSyncOfflineData).toHaveBeenCalledTimes(1);
     expect(routerMock.replace).not.toHaveBeenCalled();
+  });
+
+  it('starts replay once after a failed cold-start refresh recovers, then follows foreground changes', async () => {
+    const send = jest.fn(async () => {});
+    mockSyncOfflineData.mockImplementation(() => offlineStorageService.retryAllPendingUploads(send));
+    useUserStore.setState({ currentUser: createUser({ id: 2, nickname: 'B' }) });
+    await offlineStorageService.addPendingUpload(202, createRunningRecord(202));
+    useUserStore.setState({ currentUser: createUser({ id: 1, nickname: 'A' }) });
+    await offlineStorageService.addPendingUpload(101, createRunningRecord(101));
+    useAuthStore.setState({
+      isLoggedIn: true,
+      accessToken: buildToken(true, 1, 1000),
+      refreshToken: 'refresh',
+    });
+    mockTokenStorage.getRefreshToken.mockResolvedValue('refresh');
+    const refresh = jest
+      .spyOn(silentTokenRefreshService, 'performSilentRefresh')
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce({
+        accessToken: buildToken(true, 2, 4_000_000_000, 2),
+        refreshToken: 'foreign-token',
+      })
+      .mockResolvedValueOnce({ accessToken: buildToken(true, 3), refreshToken: 'rotated' })
+      .mockResolvedValueOnce({ accessToken: buildToken(true, 4), refreshToken: 'rotated-again' });
+    const subscriptions = jest.mocked(AppState.addEventListener);
+    const provider = renderProvider();
+    try {
+      await expectRoute('/(tabs)/running');
+      expect(mockSyncOfflineData).not.toHaveBeenCalled();
+      await act(async () => {
+        await expect(tokenRefreshInterceptor.refreshTokens()).rejects.toBeInstanceOf(
+          SessionSupersededError,
+        );
+      });
+      expect(useAuthStore.getState().accessToken).toBe(buildToken(true, 1, 1000));
+      expect(mockSyncOfflineData).not.toHaveBeenCalled();
+      await act(async () => {
+        await tokenRefreshInterceptor.refreshTokens();
+      });
+      expect(mockSyncOfflineData).toHaveBeenCalledTimes(1);
+      await waitFor(async () => {
+        expect(await offlineStorageService.getPendingUploads()).toMatchObject([
+          { ownerUserId: 2, runningRecordId: 202 },
+        ]);
+      });
+      expect(send).toHaveBeenCalledWith(expect.objectContaining({ id: 101 }));
+      await act(async () => {
+        await tokenRefreshInterceptor.refreshTokens();
+      });
+      expect(mockSyncOfflineData).toHaveBeenCalledTimes(1);
+      const onChange = subscriptions.mock.calls.find(([type]) => type === 'change')?.[1];
+      await act(async () => {
+        onChange?.('active');
+        await mockSyncOfflineData.mock.results.at(-1)?.value;
+      });
+      expect(mockSyncOfflineData).toHaveBeenCalledTimes(2);
+      expect(send).toHaveBeenCalledTimes(1);
+      act(() => {
+        useAuthStore.getState().logout();
+        onChange?.('active');
+      });
+      expect(mockSyncOfflineData).toHaveBeenCalledTimes(2);
+    } finally {
+      provider.unmount();
+      refresh.mockRestore();
+    }
   });
 
   it('keeps the authenticated route ready when background replay rejects', async () => {
@@ -186,6 +259,14 @@ describe('AuthProvider navigation', () => {
     act(() => { useUpdateStore.getState().setAutoUpdateCompleted(true); });
     await expectRoute('/(tabs)/running');
     expect(useAppStore.getState().viewState).toBe(ViewState.Loaded);
+  });
+
+  it('keeps protected screens closed when only the persisted login flag was restored', async () => {
+    useAuthStore.setState({ isLoggedIn: true, accessToken: null, refreshToken: null });
+    renderProvider();
+    await waitFor(() => expect(routerMock.replace).toHaveBeenCalled());
+    expect(routerMock.replace).toHaveBeenLastCalledWith('/auth/login');
+    expect(useAppStore.getState().authenticatedNavigationSession).toBeNull();
   });
 
   it('routes login, both terms transitions, and logout while preserving unchanged terms', async () => {

@@ -1,5 +1,5 @@
 import type { Item } from '~/features/avatar';
-import { ITEM_TYPE_TO_CHARACTER_PART } from '~/features/avatar/models/avatarConstants';
+import { getCategoryPartName } from '~/features/avatar/models/avatarConstants';
 import sheet from '../generated/sprout.generated.json';
 
 export function resolveSproutSlots(items: readonly Item[]) {
@@ -10,7 +10,7 @@ export function resolveSproutSlots(items: readonly Item[]) {
     Pant: sheet.items.Pant.indexOf('New_Pant_02'),
   };
   for (const item of items) {
-    const part = ITEM_TYPE_TO_CHARACTER_PART[item.itemType.id];
+    const part = getCategoryPartName(item.itemType.id);
     if (part !== 'Hair' && part !== 'Cloth' && part !== 'Pant' && part !== 'Shoe') return null;
     const id = sheet.items[part].indexOf(item.name.replace(/\.png$/i, ''));
     if (id === -1) return null;

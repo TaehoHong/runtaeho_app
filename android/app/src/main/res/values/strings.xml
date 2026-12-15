@@ -3,4 +3,7 @@
   <string name="expo_system_ui_user_interface_style" translatable="false">automatic</string>
   <string name="expo_splash_screen_resize_mode" translatable="false">contain</string>
   <string name="expo_splash_screen_status_bar_translucent" translatable="false">false</string>
+  <string name="health_privacy_title">Health Connect privacy</string>
+  <string name="health_privacy_usage">RunTaeho reads your running workouts, distance, duration, heart rate, steps, calories and available routes. When you enable import, it sends these records to your RunTaeho account for your history and statistics. You can change access in Health Connect. You can record runs without connecting.</string>
+  <string name="health_privacy_full">Full privacy policy</string>
 </resources>

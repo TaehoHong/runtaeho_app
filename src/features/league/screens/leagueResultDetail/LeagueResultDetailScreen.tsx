@@ -3,6 +3,8 @@ import { ScrollView, StyleSheet, View, TouchableOpacity, useWindowDimensions } f
 import { NativeText as Text } from '~/shared/components/typography';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
+import { getSessionSnapshot, isSessionCurrent } from '~/features/auth/stores/authStore';
+import { useScreenLifetime } from '~/shared/hooks/useScreenLifetime';
 import { type LeagueResult, LeagueResultStatus, formatDistance } from '../../models/League';
 import { useConfirmResult } from '../../queries/leagueQueries';
 import { LeagueResultCharacterView } from './LeagueResultCharacterView';
@@ -24,21 +26,22 @@ export const LeagueResultDetailScreen = ({
   const expanded = fontScale > 1.3;
   const scrollSummary = height < 680 || expanded;
   // 결과 확인 완료 API (캐시 무효화 포함)
-  const confirmMutation = useConfirmResult(participantId);
+  const captureLifetime = useScreenLifetime();
+  const confirmMutation = useConfirmResult(
+    participantId ?? result.participants.find((participant) => participant.isMe)?.id,
+  );
 
   // 확인 버튼 클릭
   const handleConfirm = () => {
+    const isCurrent = captureLifetime();
+    const session = getSessionSnapshot();
     confirmMutation.mutate(undefined, {
-      onSuccess: () => {
+      onSettled: (_, error) => {
+        if (error) console.error('결과 확인 실패:', error);
+        if (!isCurrent() || !isSessionCurrent(session)) return;
         // /league 스택을 완전히 빠져나가기: 2번 back
         router.back(); // result-detail → result
         router.back(); // result → 탭(원래 위치)
-      },
-      onError: (error) => {
-        console.error('결과 확인 실패:', error);
-        // 에러가 나도 메인으로 이동
-        router.back();
-        router.back();
       },
     });
   };

@@ -98,29 +98,28 @@ const ProfileCard: React.FC<ProfileCardProps> = ({ user, totalPoint, onPointPres
         </View>
       </TouchableOpacity>
       <View style={styles.horizontalDivider} />
-      <View style={[styles.pointRow, styles.rowCentered]}>
+      <TouchableOpacity
+        style={[styles.pointRow, styles.rowCentered]}
+        onPress={onPointPress}
+        accessibilityRole="button"
+        testID="myinfo-point-history-open"
+      >
         <View style={[styles.pointLabel, styles.rowCentered]}>
           <Icon name="point" size={24} />
           <Text style={[styles.pointLabelText, styles.pointColor]}>{t('포인트')}</Text>
         </View>
-        <TouchableOpacity
-          style={styles.pointValueButton}
-          onPress={onPointPress}
-          testID="myinfo-point-history-open"
-        >
-          <View style={[styles.pointValue, styles.rowCentered]}>
-            <Text
-              style={[styles.pointValueText, styles.pointColor]}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.7}
-            >
-              {totalPoint || 0} P
-            </Text>
-            <Icon style={styles.chevronIcon} name="chevron" size={16} />
-          </View>
-        </TouchableOpacity>
-      </View>
+        <View style={[styles.pointValue, styles.rowCentered]}>
+          <Text
+            style={[styles.pointValueText, styles.pointColor]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.7}
+          >
+            {totalPoint || 0} P
+          </Text>
+          <Icon style={styles.chevronIcon} name="chevron" size={16} />
+        </View>
+      </TouchableOpacity>
     </View>
   );
 };
@@ -339,13 +338,12 @@ const styles = StyleSheet.create({
     marginHorizontal: 20,
     paddingHorizontal: 12, // 내부 패딩
     paddingTop: 12,
-    paddingBottom: 16,
-    gap: 12,
     borderRadius: 8,
     backgroundColor: '#fff',
   },
   profileHeader: {
     width: 173,
+    marginBottom: 12,
     gap: 12,
   },
   profileImage: {
@@ -382,6 +380,8 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
   },
   pointRow: {
+    paddingTop: 12,
+    paddingBottom: 16,
     gap: 8,
     justifyContent: 'space-between',
     alignSelf: 'stretch',
@@ -398,11 +398,9 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     textAlign: 'left',
   },
-  pointValueButton: {
+  pointValue: {
     flexShrink: 1,
     minWidth: 0,
-  },
-  pointValue: {
     gap: 4,
   },
   pointValueText: {

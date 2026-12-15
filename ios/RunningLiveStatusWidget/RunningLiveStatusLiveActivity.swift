@@ -6,7 +6,7 @@ import WidgetKit
 struct RunningLiveStatusLiveActivity: Widget {
   var body: some WidgetConfiguration {
     ActivityConfiguration(for: RunningLiveStatusAttributes.self) { context in
-      RunningLiveStatusContent(state: context.state)
+      RunningLiveStatusContent(state: context.state, recordId: context.attributes.recordId)
         .activityBackgroundTint(Color.black)
         .activitySystemActionForegroundColor(Color.white)
     } dynamicIsland: { context in
@@ -20,7 +20,7 @@ struct RunningLiveStatusLiveActivity: Widget {
             .font(.headline)
         }
         DynamicIslandExpandedRegion(.bottom) {
-          RunningLiveStatusActions(state: context.state.state)
+          RunningLiveStatusActions(state: context.state.state, recordId: context.attributes.recordId)
         }
       } compactLeading: {
         Text(formatDistance(context.state.distanceMeters))
@@ -37,6 +37,8 @@ struct RunningLiveStatusLiveActivity: Widget {
 private struct RunningLiveStatusContent: View {
   let state: RunningLiveStatusAttributes.ContentState
 
+  let recordId: Int
+
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
       HStack {
@@ -52,7 +54,7 @@ private struct RunningLiveStatusContent: View {
         metric("페이스", formatPace(state.paceSecPerKm))
       }
 
-      RunningLiveStatusActions(state: state.state)
+      RunningLiveStatusActions(state: state.state, recordId: recordId)
     }
     .padding(16)
   }
@@ -72,19 +74,21 @@ private struct RunningLiveStatusContent: View {
 private struct RunningLiveStatusActions: View {
   let state: String
 
+  let recordId: Int
+
   var body: some View {
     HStack(spacing: 12) {
       if state == "paused" {
-        Button(intent: ResumeRunningIntent()) {
+        Button(intent: ResumeRunningIntent(recordId: recordId)) {
           Text("재개")
         }
       } else if state != "ending" {
-        Button(intent: PauseRunningIntent()) {
+        Button(intent: PauseRunningIntent(recordId: recordId)) {
           Text("일시정지")
         }
       }
 
-      Button(intent: StopRunningIntent()) {
+      Button(intent: StopRunningIntent(recordId: recordId)) {
         Text("종료")
       }
       .tint(.red)

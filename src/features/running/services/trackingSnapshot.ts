@@ -62,17 +62,13 @@ const cloneTrackingData = (
   };
 };
 
-export function copyTrackingSnapshot(
-  snapshot: TrackingSnapshot,
-  resetPace = false,
-): TrackingSnapshot {
+export function copyTrackingSnapshot(snapshot: TrackingSnapshot): TrackingSnapshot {
   return {
     distance: snapshot.distance,
     locations: [...snapshot.locations],
     trackingData: cloneTrackingData(snapshot.trackingData),
-    latestPaceSignal:
-      !resetPace && snapshot.latestPaceSignal ? { ...snapshot.latestPaceSignal } : null,
-    paceState: createInitialPaceAccumulatorState(resetPace ? undefined : snapshot.paceState),
+    latestPaceSignal: snapshot.latestPaceSignal ? { ...snapshot.latestPaceSignal } : null,
+    paceState: createInitialPaceAccumulatorState(snapshot.paceState),
     source: snapshot.source,
   };
 }

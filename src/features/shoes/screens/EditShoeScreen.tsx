@@ -31,13 +31,13 @@ export const EditShoeScreen: React.FC<EditShoeViewProps> = ({ shoe, onClose, onS
   const { mutateAsync: patchShoe } = usePatchShoe();
   const [brand, setBrand] = useState(shoe.brand);
   const [model, setModel] = useState(shoe.model);
-  const originalTargetDistance = shoe.targetDistance ? String(shoe.targetDistance / 1000) : '';
+  const originalTargetDistance =
+    shoe.targetDistance == null ? '' : String(shoe.targetDistance / 1000);
   const [targetDistance, setTargetDistance] = useState(originalTargetDistance);
-  const [hasEditedTargetDistance, setHasEditedTargetDistance] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const hasChanges =
-    brand !== shoe.brand || model !== shoe.model || targetDistance !== originalTargetDistance;
+  const targetDistanceChanged = targetDistance !== originalTargetDistance;
+  const hasChanges = brand !== shoe.brand || model !== shoe.model || targetDistanceChanged;
 
   // 브랜드 입력 처리
   const handleBrandChange = (text: string) => {
@@ -55,12 +55,12 @@ export const EditShoeScreen: React.FC<EditShoeViewProps> = ({ shoe, onClose, onS
   const handleTargetDistanceChange = (text: string) => {
     if (isSubmitting) return;
     setTargetDistance(text);
-    setHasEditedTargetDistance(true);
   };
 
-  const isTargetDistanceValid = isShoeTargetDistanceInputValid(targetDistance);
+  const isTargetDistanceValid =
+    !targetDistanceChanged || isShoeTargetDistanceInputValid(targetDistance);
   const targetDistanceError =
-    hasEditedTargetDistance && targetDistance !== '' && !isTargetDistanceValid
+    targetDistance !== '' && !isTargetDistanceValid
       ? t('목표 거리는 숫자로만 입력이 가능해요.')
       : undefined;
 
@@ -79,7 +79,9 @@ export const EditShoeScreen: React.FC<EditShoeViewProps> = ({ shoe, onClose, onS
       const dto = createPatchShoeDto(shoe.id, {
         brand: brand.trim(),
         model: model.trim(),
-        targetDistance: shoeTargetDistanceInputToMeters(targetDistance),
+        ...(targetDistanceChanged && {
+          targetDistance: shoeTargetDistanceInputToMeters(targetDistance),
+        }),
       });
 
       await patchShoe(dto);

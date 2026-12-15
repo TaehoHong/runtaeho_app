@@ -62,6 +62,18 @@ it('retains the submitted edit through a pending failure and allows editing and 
   errorLog.mockRestore();
 });
 
+it.each([[0, '0'], [10500, '10.5']])('preserves %i metres on a model-only edit', async (targetDistance, displayed) => {
+  const shoe: Shoe = { id: 1, brand: 'Brand', model: 'Model', totalDistance: 0,
+    targetDistance: Number(targetDistance), isMain: false, isEnabled: true };
+  const patch = jest.mocked(shoeService.patchShoe);
+  patch.mockReset().mockResolvedValueOnce({ ...shoe, model: 'New' });
+  renderWithProviders(<EditShoeScreen shoe={createShoeViewModel(shoe)} />);
+  expect(screen.getByLabelText('목표 거리 (km)')).toHaveDisplayValue(String(displayed));
+  fireEvent.changeText(screen.getByLabelText('모델명'), 'New');
+  fireEvent.press(screen.getByRole('button', { name: '신발 수정하기' }));
+  await waitFor(() => expect(patch).toHaveBeenCalledWith({ id: 1, brand: 'Brand', model: 'New' }));
+});
+
 it('shows the localized distance error only after the existing distance is edited', async () => {
   const shoe: Shoe = { id: 1, brand: 'Brand', model: 'Model', totalDistance: 0,
     targetDistance: 10500, isMain: false, isEnabled: true };
@@ -73,6 +85,8 @@ it('shows the localized distance error only after the existing distance is edite
   fireEvent.changeText(distance, '');
   expect(screen.queryByText(numberError)).toBeNull();
   fireEvent.changeText(distance, '10.5');
+  expect(screen.queryByText(numberError)).toBeNull();
+  fireEvent.changeText(distance, '11.5');
   expect(screen.getByText(numberError)).toBeOnTheScreen();
 
   try {

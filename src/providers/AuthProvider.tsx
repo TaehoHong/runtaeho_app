@@ -1,5 +1,6 @@
 import { useWatchSync } from '~/features/watchSync/useWatchSync';
 import { router } from 'expo-router';
+import { AppState } from 'react-native';
 import React, { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from '../features/auth/hooks/useAuth';
 import {
@@ -13,10 +14,14 @@ import { useOfflineSync } from '../features/running/hooks/useOfflineSync';
 import { waitForAuthSessionHydration } from '~/services/authSessionHydration';
 import { useAppStore, ViewState } from '~/stores/app/appStore';
 import { useUpdateStore } from '~/features/updates';
+import { replayActivityLog } from '~/features/auth/services/activityLog';
 
 interface AuthProviderProps {
   children: ReactNode;
 }
+
+type AuthRoute = 'loading' | 'login' | 'terms' | 'app';
+export const AuthRouteContext = React.createContext<AuthRoute>('loading');
 
 /**
  * 인증 상태를 관리하고 로그인 상태에 따라 네비게이션을 제어하는 Provider
@@ -27,12 +32,13 @@ interface AuthProviderProps {
  * - Zustand persist 자동 복원
  */
 export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
-  const isLoggedIn = useAuthStore((state) => state.isLoggedIn);
   const sessionGeneration = useAuthStore((state) => state.sessionGeneration);
-  const requiresTermsAgreement = useAuthStore(
-    (state) =>
-      state.isLoggedIn && !!state.accessToken && !isAgreedOnTermsFromToken(state.accessToken),
-  );
+  const sessionRoute = useAuthStore((state) => {
+    if (!state.isLoggedIn || state.tokensRevoked || !state.accessToken) return 'login';
+    return isAgreedOnTermsFromToken(state.accessToken) ? 'app' : 'terms';
+  });
+  const isLoggedIn = sessionRoute !== 'login';
+  const requiresTermsAgreement = sessionRoute === 'terms';
   const { verifyAndRefreshToken, refreshUserData, user } = useAuth();
   const userId = user?.id;
   const { syncOfflineData } = useOfflineSync();
@@ -50,6 +56,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   // OTA 자동 업데이트 완료 여부 확인
   const isAutoUpdateCompleted = useUpdateStore((state) => state.isAutoUpdateCompleted);
+  // Keep the root stack's available screens and the initial navigation decision in sync.
+  const route: AuthRoute = !isNavigationReady
+    ? 'loading'
+    : isAutoUpdateCompleted && didRestorePersistedState
+      ? sessionRoute
+      : 'login';
 
   useEffect(
     () => () => {
@@ -127,19 +139,37 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     };
   }, [initializeAuthState, sessionGeneration]);
 
+  // 첫 토큰 갱신이 실패해도 같은 계정의 새 토큰이 저장되면 한 번만 재전송을 시작한다.
+  const recovered = useAuthStore(
+    (state) =>
+      state.refreshedSession?.generation === sessionGeneration &&
+      state.refreshedSession.userId === userId,
+  );
+  const canReplay = initializedSession?.canReplay || (didRestorePersistedState && recovered);
+
   useEffect(() => {
     if (
-      !initializedSession?.canReplay ||
+      !initializedSession ||
+      !canReplay ||
       !isSessionCurrent(initializedSession) ||
       !isLoggedIn ||
       userId == null
     )
       return;
     // 재전송 완료는 화면 준비 조건이 아니다. 큐·세션 수명은 useOfflineSync가 소유한다.
-    void syncOfflineData().catch((error) => {
-      console.error('⚠️ [AuthProvider] 오프라인 데이터 동기화 실패:', error);
+    const replay = () => {
+      if (!isSessionCurrent(initializedSession)) return;
+      void replayActivityLog(initializedSession);
+      void syncOfflineData().catch(() => {
+        console.warn('[AuthProvider] 오프라인 데이터 동기화 실패');
+      });
+    };
+    replay();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') replay();
     });
-  }, [initializedSession, sessionGeneration, isLoggedIn, userId, syncOfflineData]);
+    return () => subscription.remove();
+  }, [initializedSession, canReplay, sessionGeneration, isLoggedIn, userId, syncOfflineData]);
 
   /**
    * 인증 상태에 따른 네비게이션 제어
@@ -204,15 +234,13 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
     // 로그인 상태에 따라 네비게이션 제어
     try {
-      if (isLoggedIn && didRestorePersistedState) {
-        if (requiresTermsAgreement) {
-          useAppStore.getState().setAuthenticatedNavigationSession(null);
-          // 약관 미동의 → 약관 동의 화면으로
-          console.log('📄 [AuthProvider] 약관 미동의 → 약관 동의 화면으로 이동');
-          router.replace('/auth/terms-agreement');
-          return;
-        }
-
+      if (route === 'terms') {
+        useAppStore.getState().setAuthenticatedNavigationSession(null);
+        console.log('📄 [AuthProvider] 약관 미동의 → 약관 동의 화면으로 이동');
+        router.replace('/auth/terms-agreement');
+        return;
+      }
+      if (route === 'app') {
         // 러닝 탭으로 이동 (리그 결과 확인은 RunningScreen에서 처리)
         console.log('✅ [AuthProvider] 로그인 상태 - 러닝 탭으로 이동');
         router.replace('/(tabs)/running');
@@ -221,9 +249,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         useAppStore.getState().setViewState(ViewState.Loaded);
         useAppStore.getState().setAuthenticatedNavigationSession(getSessionSnapshot());
         console.log('✅ [AuthProvider] 네비게이션 성공: /(tabs)/running - Loaded 상태로 전환');
-
-        // ⚠️ 권한 요청은 RunningScreen에서 캐릭터 로딩 완료 후 실행
-        // (권한 팝업이 앱을 inactive 상태로 만들어 캐릭터 초기화 실패 방지)
       } else {
         useAppStore.getState().setAuthenticatedNavigationSession(null);
         console.log('❌ [AuthProvider] 로그아웃 상태 - 로그인 화면으로 이동');
@@ -249,8 +274,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     userId,
     isNavigationReady,
     isAutoUpdateCompleted,
-    didRestorePersistedState,
+    route,
   ]);
 
-  return <>{children}</>;
+  return <AuthRouteContext.Provider value={route}>{children}</AuthRouteContext.Provider>;
 };

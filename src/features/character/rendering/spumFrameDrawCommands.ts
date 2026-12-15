@@ -191,42 +191,57 @@ export interface BuildSpumFrameDrawCommandsOptions {
 const hasDrawableSpriteAsset = (sprite: SpumSpriteReference): boolean =>
   !!sprite.guid && sprite.fileID !== '0';
 
-const indexSpriteAssetsByGuid = (
-  spriteAssets: readonly SpumFrameSpriteAsset[],
-): Map<string, SpumFrameSpriteAsset> => {
-  const indexed = new Map<string, SpumFrameSpriteAsset>();
-  for (const asset of spriteAssets) {
-    indexed.set(asset.guid, asset);
-  }
-  return indexed;
-};
-
-const indexAssetManifestByImage = (
-  assetManifest: SpumFrameAssetManifest,
-): Map<string, SpumFrameAssetManifestEntry> => {
-  const indexed = new Map<string, SpumFrameAssetManifestEntry>();
-  for (const asset of assetManifest.assets) {
-    indexed.set(asset.image, asset);
-  }
-  return indexed;
-};
-
-const indexAtlasManifestByImage = (
-  atlasManifest: SpumFrameAtlasManifest,
-): Map<string, { atlas: SpumFrameAtlasManifestEntry; sprite: SpumFrameAtlasSprite }> => {
-  const indexed = new Map<
-    string,
-    { atlas: SpumFrameAtlasManifestEntry; sprite: SpumFrameAtlasSprite }
-  >();
-
-  for (const atlas of atlasManifest.atlases) {
-    for (const sprite of atlas.sprites) {
-      indexed.set(sprite.image, { atlas, sprite });
+// 런타임 번들은 불변이다. 교체된 자료는 별도로 인덱싱하고 이전 자료는 붙잡지 않는다.
+function cacheManifestIndex<T extends object, V>(build: (source: T) => Map<string, V>) {
+  const cache = new WeakMap<T, Map<string, V>>();
+  return (source: T) => {
+    let index = cache.get(source);
+    if (!index) {
+      index = build(source);
+      cache.set(source, index);
     }
-  }
+    return index;
+  };
+}
 
-  return indexed;
-};
+const indexSpriteAssetsByGuid = cacheManifestIndex(
+  (spriteAssets: readonly SpumFrameSpriteAsset[]): Map<string, SpumFrameSpriteAsset> => {
+    const indexed = new Map<string, SpumFrameSpriteAsset>();
+    for (const asset of spriteAssets) {
+      indexed.set(asset.guid, asset);
+    }
+    return indexed;
+  },
+);
+
+const indexAssetManifestByImage = cacheManifestIndex(
+  (assetManifest: SpumFrameAssetManifest): Map<string, SpumFrameAssetManifestEntry> => {
+    const indexed = new Map<string, SpumFrameAssetManifestEntry>();
+    for (const asset of assetManifest.assets) {
+      indexed.set(asset.image, asset);
+    }
+    return indexed;
+  },
+);
+
+const indexAtlasManifestByImage = cacheManifestIndex(
+  (
+    atlasManifest: SpumFrameAtlasManifest,
+  ): Map<string, { atlas: SpumFrameAtlasManifestEntry; sprite: SpumFrameAtlasSprite }> => {
+    const indexed = new Map<
+      string,
+      { atlas: SpumFrameAtlasManifestEntry; sprite: SpumFrameAtlasSprite }
+    >();
+
+    for (const atlas of atlasManifest.atlases) {
+      for (const sprite of atlas.sprites) {
+        indexed.set(sprite.image, { atlas, sprite });
+      }
+    }
+
+    return indexed;
+  },
+);
 
 const findAssetSubSprite = (asset: SpumFrameSpriteAsset | undefined, sprite: SpumSpriteReference) =>
   asset?.sprites?.find((subSprite) => subSprite.fileID === sprite.fileID);

@@ -13,7 +13,7 @@ import { useAuthStore } from '~/features/auth/stores/authStore';
 import { useAppTranslation } from '~/i18n';
 import { Colors } from '~/shared/styles';
 import { useTermsAgreement } from '../../hooks/useTermsAgreement';
-import { termTitles } from '../../models/termDocuments';
+import { hasRequiredAgreements, termTitles } from '../../models/termDocuments';
 import { TermType, type AssignedTerms, type TermItem } from '../../models/types';
 import { useTermsStore } from '../../stores/termsStore';
 import { TermsDetailModal } from './TermsDetailModal';
@@ -36,7 +36,6 @@ export const TermsAgreementScreen: React.FC = () => {
     setAgreement,
     setAllAgreements,
     fetchTermsContent,
-    getAgreementRequest,
   } = useTermsStore();
   const { isSubmitting, submitAgreement } = useTermsAgreement(termsData);
   const [selected, setSelected] = useState<{ term: TermItem; documents: AssignedTerms } | null>(
@@ -47,7 +46,7 @@ export const TermsAgreementScreen: React.FC = () => {
     if (!useTermsStore.getState().hasSavedAgreement) void fetchTermsContent();
   }, [fetchTermsContent, generation]);
 
-  const canProceed = getAgreementRequest(termsData) !== null;
+  const canProceed = termsData !== null && hasRequiredAgreements(termsData, agreedIds);
   const isAllAgreed = termsData?.terms.every(({ id }) => agreedIds.has(id)) ?? false;
   const isPartlyAgreed = !isAllAgreed && agreedIds.size > 0;
   const allLocked = hasSavedAgreement || (termsData?.terms.every((term) => term.isAgreed) ?? false);

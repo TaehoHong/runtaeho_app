@@ -28,27 +28,14 @@ export type Sheet = 'filter' | 'sort' | 'hair' | { name: string; parts: Item[] }
 interface Props {
   sheet: Sheet;
   close: () => void;
-  book: boolean;
   hair: string;
   filters: ItemListFilter;
   apply: (filters: ItemListFilter) => void;
   order: ItemListOrder;
   onSort: (order: ItemListOrder) => void;
   onHair: (color: HairColor) => void;
-  trySet: (items: Item[]) => void;
 }
-export function CatalogSheet({
-  sheet,
-  close,
-  book,
-  hair,
-  filters,
-  apply,
-  order,
-  onSort,
-  onHair,
-  trySet,
-}: Props) {
+export function CatalogSheet({ sheet, close, hair, filters, apply, order, onSort, onHair }: Props) {
   const t = useAppTranslation();
   const insets = useSafeAreaInsets();
   const [draft, setDraft] = useState(filters);
@@ -58,11 +45,6 @@ export function CatalogSheet({
       : t({ filter: '필터', sort: '정렬', hair: '헤어 색상' }[sheet]);
   const [draftOrder, setDraftOrder] = useState(order);
   const detail = typeof sheet === 'object' ? sheet : null;
-  const wearable =
-    detail &&
-    !book &&
-    new Set(detail.parts.map((i) => i.itemType.id)).size === detail.parts.length &&
-    detail.parts.every((i) => !i.acquisitionEnded || i.isOwned);
   return (
     <Modal transparent animationType="fade" onRequestClose={close}>
       <View style={s.overlay}>
@@ -189,22 +171,12 @@ export function CatalogSheet({
               return (
                 <View key={item.id} style={s.line}>
                   <View style={s.thumb}>
-                    {image && <ItemImage source={image} gray={book && !item.isOwned} />}
+                    {image && <ItemImage source={image} gray={!item.isOwned} />}
                   </View>
                   <View style={s.description}>
-                    {!book && <Text style={s.label}>{item.displayName ?? item.name}</Text>}
                     {item.description && <Text style={s.secondary}>{item.description}</Text>}
                     {!!info && <Text style={s.secondary}>{info}</Text>}
                   </View>
-                  {!book && (
-                    <Text style={s.text}>
-                      {item.isOwned
-                        ? t('보유')
-                        : item.point
-                          ? item.point.toLocaleString() + ' P'
-                          : t('무료')}
-                    </Text>
-                  )}
                 </View>
               );
             })}
@@ -230,20 +202,6 @@ export function CatalogSheet({
                 }}
               >
                 <Text style={s.label}>{t('적용')}</Text>
-              </Pressable>
-            </View>
-          )}
-          {wearable && (
-            <View style={s.actions}>
-              <Pressable
-                accessibilityRole="button"
-                style={s.primary}
-                onPress={() => {
-                  trySet(detail.parts);
-                  close();
-                }}
-              >
-                <Text style={s.label}>{t('전체 입어보기')}</Text>
               </Pressable>
             </View>
           )}

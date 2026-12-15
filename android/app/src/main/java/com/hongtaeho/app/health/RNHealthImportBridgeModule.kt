@@ -11,6 +11,7 @@ import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.permission.HealthPermission.Companion.PERMISSION_READ_HEALTH_DATA_HISTORY
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
 import androidx.health.connect.client.records.DistanceRecord
+import androidx.health.connect.client.records.ExerciseRoute
 import androidx.health.connect.client.records.ExerciseRouteResult
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.HeartRateRecord
@@ -20,6 +21,7 @@ import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.AggregateGroupByDurationRequest
 import androidx.health.connect.client.request.ChangesTokenRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
+import androidx.health.connect.client.response.ReadRecordsResponse
 import androidx.health.connect.client.time.TimeRangeFilter
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
@@ -28,12 +30,14 @@ import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.WritableArray
+import com.facebook.react.bridge.WritableMap
 import com.hongtaeho.app.BuildConfig
 import com.hongtaeho.app.HealthConnectPermissionRequester
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 import java.time.Instant
 import java.time.Duration
 import kotlin.math.roundToInt
@@ -84,7 +88,7 @@ class RNHealthImportBridgeModule(
                 )
             } catch (error: Exception) {
                 logHealthImport("getGrantedPermissions failed", errorLog(error))
-                promise.resolve("denied")
+                promise.reject("health_permission_lookup_failed", "Unable to read Health Connect permissions.", error)
             }
         }
     }
@@ -166,8 +170,17 @@ class RNHealthImportBridgeModule(
             try {
                 val granted = client.permissionController.getGrantedPermissions()
                 val effectiveStart = effectiveReadStart(start, granted)
-                val end = Instant.ofEpochSecond(maxOf(endSeconds, effectiveStart.epochSecond))
-                val records = readRunningWorkoutRecords(client, effectiveStart, end, pageSize)
+                val end = Instant.ofEpochSecond(endSeconds)
+                val records = Arguments.createArray()
+                if (effectiveStart < end) {
+                    var pageToken: String? = null
+                    var pageIndex = 0
+                    do {
+                        val page = readWorkoutPage(client, effectiveStart, end, pageSize, pageToken)
+                        appendRunningWorkouts(client, records, page, pageIndex++, forChanges = false)
+                        pageToken = page.pageToken
+                    } while (!pageToken.isNullOrBlank())
+                }
 
                 logHealthImport("readRunningWorkouts response", mapOf("recordCount" to records.size()))
                 promise.resolve(records)
@@ -196,19 +209,31 @@ class RNHealthImportBridgeModule(
                     return@launch
                 }
 
-                if (cursor == null) {
-                    // Reserve a token before reading so changes during the snapshot are replayed.
-                    val nextCursor = client.getChangesToken(
-                        ChangesTokenRequest(recordTypes = setOf(ExerciseSessionRecord::class))
-                    )
-                    check(nextCursor.isNotBlank()) { "Health Connect did not return a changes token." }
+                if (cursor == null || cursor.startsWith(SNAPSHOT_PREFIX)) {
                     val granted = client.permissionController.getGrantedPermissions()
-                    val start = effectiveReadStart(Instant.EPOCH, granted)
-                    val records = readRunningWorkoutRecords(
-                        client, start, Instant.now(), pageSize,
-                        excludeOwnApp = true, requireRouteReadSuccess = true
-                    )
-                    promise.resolve(changePage(records, Arguments.createArray(), nextCursor, true, false))
+                    val snapshot = if (cursor == null) {
+                        // Reserve the token once, before reading, to replay changes during the snapshot.
+                        val token = client.getChangesToken(
+                            ChangesTokenRequest(recordTypes = setOf(ExerciseSessionRecord::class))
+                        )
+                        check(token.isNotBlank()) { "Health Connect did not return a changes token." }
+                        HealthSnapshot(effectiveReadStart(Instant.EPOCH, granted), Instant.now(), token)
+                    } else HealthSnapshot.restore(cursor)
+                    if (snapshot == null || (snapshot.start == Instant.EPOCH && PERMISSION_READ_HEALTH_DATA_HISTORY !in granted)) {
+                        promise.resolve(changePage(Arguments.createArray(), Arguments.createArray(), null, false, true))
+                        return@launch
+                    }
+                    val page = try {
+                        readWorkoutPage(client, snapshot.start, snapshot.end, pageSize, snapshot.pageToken)
+                    } catch (error: IllegalArgumentException) {
+                        if (snapshot.pageToken == null) throw error
+                        // A rejected continuation can restart once under the JS cursor reset guard.
+                        promise.resolve(changePage(Arguments.createArray(), Arguments.createArray(), null, false, true))
+                        return@launch
+                    }
+                    val records = Arguments.createArray()
+                    appendRunningWorkouts(client, records, page, 0, forChanges = true)
+                    promise.resolve(changePage(records, Arguments.createArray(), snapshot.next(page.pageToken), true, false))
                     return@launch
                 }
 
@@ -255,18 +280,13 @@ class RNHealthImportBridgeModule(
         putBoolean("resetRequired", resetRequired)
     }
 
-    private suspend fun readRunningWorkoutRecords(
+    private suspend fun readWorkoutPage(
         client: HealthConnectClient,
         effectiveStart: Instant,
         end: Instant,
         pageSize: Int,
-        excludeOwnApp: Boolean = false,
-        requireRouteReadSuccess: Boolean = false
-    ): WritableArray {
-        val records = Arguments.createArray()
-        var pageToken: String? = null
-        var pageIndex = 0
-
+        pageToken: String?
+    ): ReadRecordsResponse<ExerciseSessionRecord> {
         logHealthImport(
             "ReadRecordsRequest request",
             mapOf(
@@ -276,38 +296,41 @@ class RNHealthImportBridgeModule(
             )
         )
 
-        do {
-            val response = client.readRecords(
-                ReadRecordsRequest(
-                    recordType = ExerciseSessionRecord::class,
-                    timeRangeFilter = TimeRangeFilter.between(effectiveStart, end),
-                    ascendingOrder = true,
-                    pageSize = pageSize,
-                    pageToken = pageToken
-                )
+        return client.readRecords(
+            ReadRecordsRequest(
+                recordType = ExerciseSessionRecord::class,
+                timeRangeFilter = TimeRangeFilter.between(effectiveStart, end),
+                ascendingOrder = true,
+                pageSize = pageSize,
+                pageToken = pageToken
             )
-            val runningSessions = response.records.filter {
-                it.exerciseType == ExerciseSessionRecord.EXERCISE_TYPE_RUNNING &&
-                    (!excludeOwnApp || it.metadata.dataOrigin.packageName != reactContext.packageName)
-            }
-            logHealthImport(
-                "ReadRecordsResponse response",
-                mapOf(
-                    "pageIndex" to pageIndex,
-                    "recordCount" to response.records.size,
-                    "runningRecordCount" to runningSessions.size,
-                    "hasNextPage" to !response.pageToken.isNullOrBlank()
-                )
+        )
+    }
+
+    private suspend fun appendRunningWorkouts(
+        client: HealthConnectClient,
+        records: WritableArray,
+        response: ReadRecordsResponse<ExerciseSessionRecord>,
+        pageIndex: Int,
+        forChanges: Boolean
+    ) {
+        val runningSessions = response.records.filter {
+            it.exerciseType == ExerciseSessionRecord.EXERCISE_TYPE_RUNNING &&
+                (!forChanges || it.metadata.dataOrigin.packageName != reactContext.packageName)
+        }
+        logHealthImport(
+            "ReadRecordsResponse response",
+            mapOf(
+                "pageIndex" to pageIndex,
+                "recordCount" to response.records.size,
+                "runningRecordCount" to runningSessions.size,
+                "hasNextPage" to !response.pageToken.isNullOrBlank()
             )
+        )
 
-            for ((sessionIndex, session) in runningSessions.withIndex()) {
-                records.pushMap(mapSession(client, session, pageIndex, sessionIndex, requireRouteReadSuccess))
-            }
-            pageToken = response.pageToken
-            pageIndex += 1
-        } while (!pageToken.isNullOrBlank())
-
-        return records
+        for ((sessionIndex, session) in runningSessions.withIndex()) {
+            records.pushMap(mapSession(client, session, pageIndex, sessionIndex, requireRouteReadSuccess = forChanges))
+        }
     }
 
     @ReactMethod
@@ -368,17 +391,15 @@ class RNHealthImportBridgeModule(
         putInt("calorie", calorie.roundToInt())
         putInt("cadence", cadence.roundToInt())
         putInt("heartRate", heartRate.roundToInt())
-        putArray("gpsPoints", gpsPoints.points)
         val intervals = client.aggregateGroupByDuration(AggregateGroupByDurationRequest(
             metrics = setOf(DistanceRecord.DISTANCE_TOTAL, HeartRateRecord.BPM_AVG, StepsCadenceRecord.RATE_AVG),
             timeRangeFilter = TimeRangeFilter.between(session.startTime, session.endTime),
             dataOriginFilter = setOf(session.metadata.dataOrigin),
             timeRangeSlicer = Duration.ofMinutes(1)
         ))
-        val items = Arguments.createArray()
+        val items = mutableListOf<Pair<Instant, WritableMap>>()
         var totalMeters = 0.0
         var previousRoundedMeters = 0
-        var routeIndex = 0
         val byIndex = intervals.associateBy { Duration.between(session.startTime, it.startTime).seconds / 60 }
         var windowStart = session.startTime
         while (windowStart < session.endTime) {
@@ -389,32 +410,48 @@ class RNHealthImportBridgeModule(
             val roundedMeters = totalMeters.roundToInt()
             val seconds = windowEnd.epochSecond - windowStart.epochSecond
             if (seconds > 0) {
-                items.pushMap(Arguments.createMap().apply {
+                items.add(windowEnd to Arguments.createMap().apply {
                     putInt("distance", roundedMeters - previousRoundedMeters)
                     putDouble("durationSec", seconds.toDouble())
                     putInt("heartRate", interval?.result?.get(HeartRateRecord.BPM_AVG)?.toInt() ?: 0)
                     putInt("cadence", interval?.result?.get(StepsCadenceRecord.RATE_AVG)?.roundToInt() ?: 0)
                     putInt("minHeartRate", 0); putInt("maxHeartRate", 0)
-                    putInt("orderIndex", items.size())
+                    putInt("orderIndex", items.size)
                     putDouble("startTimestamp", windowStart.epochSecond.toDouble())
                     putDouble("endTimestamp", windowEnd.epochSecond.toDouble())
-                    putArray("gpsPoints", Arguments.createArray().apply {
-                        while (routeIndex < gpsPoints.points.size()) {
-                            val point = gpsPoints.points.getMap(routeIndex) ?: break
-                            val timestamp = point.getDouble("timestampMs")
-                            if (timestamp >= windowEnd.toEpochMilli() && windowEnd != session.endTime) break
-                            pushMap(Arguments.makeNativeMap(point.toHashMap()))
-                            routeIndex++
-                        }
-                    })
                 })
                 previousRoundedMeters = roundedMeters
             }
             windowStart = windowEnd
         }
-        // With no interval distance, preserve the route without pretending the summary is a split.
-        if (previousRoundedMeters > 0 && kotlin.math.abs(previousRoundedMeters - distance.roundToInt()) <= 1) putArray("items", items)
+        // RN consumes arrays on putArray. Send each original point once, either in its split
+        // or as a summary route if the interval distances don't match the session.
+        val route = HealthRoute(gpsPoints.points)
+        if (previousRoundedMeters > 0 && kotlin.math.abs(previousRoundedMeters - distance.roundToInt()) <= 1) {
+            putArray("items", Arguments.createArray().apply {
+                items.forEachIndexed { index, (end, item) ->
+                    val points = route.takeBefore(if (index == items.lastIndex) null else end)
+                    item.putArray("gpsPoints", mapLocations(points))
+                    pushMap(item)
+                }
+            })
+        } else {
+            putArray("gpsPoints", mapLocations(route.takeBefore(null)))
+        }
         putString("routeStatus", gpsPoints.status)
+    }
+
+    private fun mapLocations(points: List<ExerciseRoute.Location>) = Arguments.createArray().apply {
+        points.forEach { location ->
+            pushMap(Arguments.createMap().apply {
+                putDouble("latitude", location.latitude)
+                putDouble("longitude", location.longitude)
+                putDouble("timestampMs", location.time.toEpochMilli().toDouble())
+                putDouble("speed", 0.0)
+                putDouble("altitude", location.altitude?.inMeters ?: 0.0)
+                location.horizontalAccuracy?.inMeters?.let { accuracy -> putDouble("accuracy", accuracy) }
+            })
+        }
     }
 
     private fun mapExerciseRoute(
@@ -425,7 +462,6 @@ class RNHealthImportBridgeModule(
     ): RouteReadResult {
         return when (routeResult) {
             is ExerciseRouteResult.Data -> {
-                val points = Arguments.createArray()
                 val route = routeResult.exerciseRoute.route
                 logHealthImport(
                     "ExerciseRouteResult response",
@@ -437,20 +473,8 @@ class RNHealthImportBridgeModule(
                         "locationCount" to route.size,
                     )
                 )
-                route.forEach { location ->
-                    points.pushMap(Arguments.createMap().apply {
-                        putDouble("latitude", location.latitude)
-                        putDouble("longitude", location.longitude)
-                        putDouble("timestampMs", location.time.toEpochMilli().toDouble())
-                        putDouble("speed", 0.0)
-                        putDouble("altitude", location.altitude?.inMeters ?: 0.0)
-                        location.horizontalAccuracy?.inMeters?.let { accuracy ->
-                            putDouble("accuracy", accuracy)
-                        }
-                    })
-                }
                 RouteReadResult(
-                    points = points,
+                    points = route,
                     status = if (route.isEmpty()) "notAvailable" else "available"
                 )
             }
@@ -460,7 +484,7 @@ class RNHealthImportBridgeModule(
                     mapOf("pageIndex" to pageIndex, "sessionIndex" to sessionIndex, "source" to source, "type" to "ConsentRequired")
                 )
                 RouteReadResult(
-                    points = Arguments.createArray(),
+                    points = emptyList(),
                     status = "permissionRequired"
                 )
             }
@@ -470,7 +494,7 @@ class RNHealthImportBridgeModule(
                     mapOf("pageIndex" to pageIndex, "sessionIndex" to sessionIndex, "source" to source, "type" to "NoData")
                 )
                 RouteReadResult(
-                    points = Arguments.createArray(),
+                    points = emptyList(),
                     status = "notAvailable"
                 )
             }
@@ -480,7 +504,7 @@ class RNHealthImportBridgeModule(
                     mapOf("pageIndex" to pageIndex, "sessionIndex" to sessionIndex, "source" to source, "type" to routeResultType(routeResult))
                 )
                 RouteReadResult(
-                    points = Arguments.createArray(),
+                    points = emptyList(),
                     status = "readFailed"
                 )
             }
@@ -683,7 +707,45 @@ class RNHealthImportBridgeModule(
     }
 
     private data class RouteReadResult(
-        val points: WritableArray,
+        val points: List<ExerciseRoute.Location>,
         val status: String,
     )
+}
+
+// Health Connect does not guarantee the input order of ExerciseRoute locations.
+internal class HealthRoute(points: List<ExerciseRoute.Location>) {
+    private val ordered = points.sortedBy { it.time }
+    private var offset = 0
+
+    fun takeBefore(end: Instant?): List<ExerciseRoute.Location> {
+        val from = offset
+        while (offset < ordered.size && (end == null || ordered[offset].time < end)) offset++
+        return ordered.subList(from, offset)
+    }
+}
+
+private const val SNAPSHOT_PREFIX = "health-snapshot:v1:"
+
+internal class HealthSnapshot(
+    val start: Instant, val end: Instant, val changesToken: String, val pageToken: String? = null
+) {
+    // Keep the original query window across process restarts. The final page hands off to
+    // the reserved changes token, exactly as a single-page snapshot does.
+    fun next(token: String?): String {
+        if (token.isNullOrBlank()) return changesToken
+        return SNAPSHOT_PREFIX + JSONObject().put("start", start.toString()).put("end", end.toString())
+            .put("changes", changesToken).put("page", token)
+    }
+
+    companion object {
+        fun restore(cursor: String): HealthSnapshot? = runCatching {
+            val data = JSONObject(cursor.removePrefix(SNAPSHOT_PREFIX))
+            val start = Instant.parse(data.getString("start"))
+            val end = Instant.parse(data.getString("end"))
+            val changes = data.getString("changes")
+            val page = data.getString("page")
+            require(start < end && changes.isNotBlank() && page.isNotBlank())
+            HealthSnapshot(start, end, changes, page)
+        }.getOrNull()
+    }
 }

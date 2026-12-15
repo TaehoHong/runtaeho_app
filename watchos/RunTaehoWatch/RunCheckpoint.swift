@@ -66,7 +66,26 @@ struct RunCheckpoint: Codable {
     }
     items = segments; segmentDistance = distance; segmentDuration = duration; segmentSamples = []
   }
-  func accepts(_ point: Point, nowMs: Int64) -> Bool {
+  static func canStart(at file: URL) -> Bool {
+    let entries = try? FileManager.default.contentsOfDirectory(atPath: file.deletingLastPathComponent().path)
+    return entries?.contains(file.lastPathComponent) == false
+  }
+
+  static func restore(from file: URL) throws -> RunCheckpoint {
+    let data = try Data(contentsOf: file)
+    do {
+      var saved = try JSONDecoder().decode(Self.self, from: data)
+      saved.activeSince = nil
+      return saved
+    } catch {
+      let archive = file.deletingLastPathComponent().appendingPathComponent(UUID().uuidString + ".unreadable")
+      try FileManager.default.moveItem(at: file, to: archive)
+      throw error
+    }
+  }
+
+  func accepts(_ point: Point, nowMs: Int64, liveStartedAt: Date = .distantPast) -> Bool {
+    point.timestampMs >= Int64(liveStartedAt.timeIntervalSince1970 * 1000) &&
     point.latitude.isFinite && point.longitude.isFinite && point.altitude.isFinite && point.speed.isFinite &&
       (-90...90).contains(point.latitude) && (-180...180).contains(point.longitude) &&
       point.timestampMs >= Int64(startTimestamp) * 1000 && point.timestampMs <= nowMs &&

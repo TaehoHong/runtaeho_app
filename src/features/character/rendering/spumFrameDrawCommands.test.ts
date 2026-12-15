@@ -18,6 +18,7 @@ import {
 const createFrame = (): SpumCharacterFrame => ({
   motion: 'IDLE',
   prefabSource: 'Assets/SPUM/Resources/Units/SPUM_Test.prefab',
+  pose: { sampleTimeSeconds: 0.25, nodes: {} },
   sampleTimeSeconds: 0.25,
   avatarSprites: [],
   unresolvedAvatarSprites: [],

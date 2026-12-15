@@ -54,13 +54,6 @@ jest.mock('~/features/league/hooks/useLeagueCheck', () => ({
   }),
 }));
 
-jest.mock('~/shared/hooks/usePermissionRequest', () => ({
-  usePermissionRequest: () => ({
-    requestPermissionsOnFirstLogin: jest.fn(),
-    isPermissionChecked: true,
-  }),
-}));
-
 jest.mock('~/features/character/session/services/CharacterService', () => ({
   characterService: {
     onReady: (...args: unknown[]) => mockOnReady(...args),

@@ -12,27 +12,26 @@ import { t, useAppLanguage } from '~/i18n';
  * - 사용자 데이터 자동 갱신
  */
 
+import { isAxiosError } from 'axios';
 import { useCallback, useMemo, useState } from 'react';
 import { Alert, Platform } from 'react-native';
 import { useAuth } from '~/features/auth/hooks/useAuth';
 import { AuthError, AuthErrorType } from '~/features/auth/models/AuthError';
-import { AuthProviderType, getAuthProviderInfo } from '~/features/auth/models';
-import { GoogleAuthStrategy } from '~/features/auth/strategies/GoogleAuthStrategy';
-import { userService } from '~/features/user/api/userApi';
+import { AuthProviderType, getAuthProviderInfo, supportsSignIn } from '~/features/auth/models';
+import { AuthStrategyFactory } from '~/features/auth/strategies/AuthStrategyFactory';
+import { getSessionSnapshot, isSessionCurrent } from '~/features/auth/stores/authStore';
+import { useScreenLifetime } from '~/shared/hooks/useScreenLifetime';
+import { useUserStore } from '~/stores/user/userStore';
+import { userService } from '../api/userApi';
+import { userAccountDataDtoToUserAccount } from '../models/UserDataDto';
 import type { UserAccount } from '../models/UserAccount';
-
-let appleAuth: any = null;
-if (Platform.OS === 'ios') {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const mod = require('@invertase/react-native-apple-authentication');
-  appleAuth = mod.appleAuth;
-}
 
 /**
  * 계정 연결 Hook
  */
 export const useAccountConnection = () => {
   useAppLanguage();
+  const captureLifetime = useScreenLifetime();
   const { user, refreshUserData } = useAuth();
   const [isConnecting, setIsConnecting] = useState(false);
   const [isDisconnecting, setIsDisconnecting] = useState(false);
@@ -54,19 +53,14 @@ export const useAccountConnection = () => {
     [user?.userAccounts],
   );
 
-  /**
-   * 계정 연결 해제 가능 여부 확인
-   * 최소 1개의 계정은 유지해야 함
-   */
+  // 해제 후 이 기기의 로그인 화면에서 사용할 수 있는 계정이 남아야 한다.
   const canDisconnect = useCallback(
-    (accountId: number): boolean => {
-      if (!user) return false;
-
-      // 연결된 계정이 2개 이상일 때만 해제 가능
-      const connected = connectedAccounts.length;
-      return connected > 1;
-    },
-    [user, connectedAccounts],
+    (accountId: number): boolean =>
+      connectedAccounts.some((account) => account.id === accountId) &&
+      connectedAccounts.some(
+        (account) => account.id !== accountId && supportsSignIn(account.provider, Platform.OS),
+      ),
+    [connectedAccounts],
   );
 
   /**
@@ -79,140 +73,78 @@ export const useAccountConnection = () => {
     [getAccountByProvider],
   );
 
-  /**
-   * Google 계정 연결
-   */
-  const connectGoogleAccount = useCallback(async (): Promise<void> => {
-    if (!user) {
-      Alert.alert(t('오류'), t('사용자 정보를 찾을 수 없습니다.'));
-      return;
-    }
-
-    if (isProviderConnected(AuthProviderType.GOOGLE)) {
-      Alert.alert(t('알림'), t('이미 Google 계정이 연결되어 있습니다.'));
-      return;
-    }
-
-    try {
-      setIsConnecting(true);
-      console.log('🔗 [useAccountConnection] Google 계정 연결 시작');
-
-      // GoogleAuthStrategy 사용 (SPOT - configure() 호출로 offlineAccess 설정 보장)
-      const googleStrategy = new GoogleAuthStrategy();
-      googleStrategy.configure();
-      const authResult = await googleStrategy.getAuthorizationCode();
-
-      // 계정 연결 API 호출
-      await userService.connectAccount(user.id, 'GOOGLE', authResult.authorizationCode);
-
-      // 사용자 데이터 갱신
-      await refreshUserData();
-
-      Alert.alert(t('성공'), t('Google 계정이 연결되었습니다.'));
-      console.log('✅ [useAccountConnection] Google 계정 연결 완료');
-    } catch (error: any) {
-      console.error('❌ [useAccountConnection] Google 계정 연결 실패:', error);
-
-      // AuthError 처리 (GoogleAuthStrategy에서 발생)
-      if (error instanceof AuthError) {
-        if (error.type === AuthErrorType.CANCELLED) {
-          // 사용자가 취소한 경우 - 아무것도 안 함
-          return;
-        }
-        Alert.alert(t('오류'), t('Google 계정 연결에 실패했습니다. 다시 시도해주세요.'));
-        return;
-      }
-
-      // API 에러 처리
-      if (error.code === 'ACCOUNT_ALREADY_CONNECTED') {
-        Alert.alert(t('알림'), t('이미 연결된 계정입니다.'));
-      } else if (error.code === 'ACCOUNT_ALREADY_IN_USE') {
-        Alert.alert(t('오류'), t('다른 사용자가 이미 사용 중인 계정입니다.'));
-      } else {
-        Alert.alert(t('오류'), t('Google 계정 연결에 실패했습니다. 다시 시도해주세요.'));
-      }
-    } finally {
-      setIsConnecting(false);
-    }
-  }, [user, isProviderConnected, refreshUserData]);
-
-  /**
-   * Apple 계정 연결 (iOS 전용)
-   */
-  const connectAppleAccount = useCallback(async (): Promise<void> => {
-    if (!user) {
-      Alert.alert(t('오류'), t('사용자 정보를 찾을 수 없습니다.'));
-      return;
-    }
-
-    if (Platform.OS !== 'ios') {
-      Alert.alert(t('오류'), t('Apple 계정 연결은 iOS에서만 지원됩니다.'));
-      return;
-    }
-
-    if (isProviderConnected(AuthProviderType.APPLE)) {
-      Alert.alert(t('알림'), t('이미 Apple 계정이 연결되어 있습니다.'));
-      return;
-    }
-
-    try {
-      setIsConnecting(true);
-      console.log('🔗 [useAccountConnection] Apple 계정 연결 시작');
-
-      const credential = await appleAuth.performRequest({
-        requestedOperation: appleAuth.Operation.LOGIN,
-        requestedScopes: [appleAuth.Scope.EMAIL, appleAuth.Scope.FULL_NAME],
-      });
-
-      if (!credential.authorizationCode) {
-        throw new Error(t('Apple 인증 코드를 받을 수 없습니다.'));
-      }
-
-      // 계정 연결 API 호출
-      await userService.connectAccount(user.id, 'APPLE', credential.authorizationCode);
-
-      // 사용자 데이터 갱신
-      await refreshUserData();
-
-      Alert.alert(t('성공'), t('Apple 계정이 연결되었습니다.'));
-      console.log('✅ [useAccountConnection] Apple 계정 연결 완료');
-    } catch (error: any) {
-      console.error('❌ [useAccountConnection] Apple 계정 연결 실패:', error);
-
-      if (error.code === 'ERR_CANCELED' || error.code === appleAuth?.Error?.CANCELED) {
-        // 사용자가 취소한 경우 - 아무것도 안 함
-        return;
-      }
-
-      if (error.code === 'ACCOUNT_ALREADY_CONNECTED') {
-        Alert.alert(t('알림'), t('이미 연결된 계정입니다.'));
-      } else if (error.code === 'ACCOUNT_ALREADY_IN_USE') {
-        Alert.alert(t('오류'), t('다른 사용자가 이미 사용 중인 계정입니다.'));
-      } else {
-        Alert.alert(t('오류'), t('Apple 계정 연결에 실패했습니다. 다시 시도해주세요.'));
-      }
-    } finally {
-      setIsConnecting(false);
-    }
-  }, [user, isProviderConnected, refreshUserData]);
-
-  /**
-   * 계정 연결 (Provider에 따라 자동 분기)
-   */
   const connectAccount = useCallback(
     async (provider: AuthProviderType): Promise<void> => {
-      switch (provider) {
-        case AuthProviderType.GOOGLE:
-          await connectGoogleAccount();
-          break;
-        case AuthProviderType.APPLE:
-          await connectAppleAccount();
-          break;
-        default:
-          Alert.alert(t('오류'), t('지원하지 않는 계정 유형입니다.'));
+      if (!user) {
+        Alert.alert(t('오류'), t('사용자 정보를 찾을 수 없습니다.'));
+        return;
+      }
+      if (!supportsSignIn(provider, Platform.OS)) {
+        Alert.alert(
+          t('오류'),
+          provider === AuthProviderType.APPLE
+            ? t('Apple 계정 연결은 iOS에서만 지원됩니다.')
+            : t('지원하지 않는 계정 유형입니다.'),
+        );
+        return;
+      }
+
+      const session = getSessionSnapshot();
+      const isScreenCurrent = captureLifetime();
+      const isCurrent = () => isScreenCurrent() && isSessionCurrent(session);
+      if (session.userId !== user.id || !isCurrent()) return;
+
+      const google = provider === AuthProviderType.GOOGLE;
+      if (isProviderConnected(provider)) {
+        Alert.alert(
+          t('알림'),
+          google
+            ? t('이미 Google 계정이 연결되어 있습니다.')
+            : t('이미 Apple 계정이 연결되어 있습니다.'),
+        );
+        return;
+      }
+
+      try {
+        setIsConnecting(true);
+        const strategy = AuthStrategyFactory.getStrategy(provider);
+        const { authorizationCode } = await strategy.getAuthorizationCode();
+        if (!isCurrent()) return;
+        const account = await userService.connectAccount(
+          user.id,
+          provider,
+          authorizationCode,
+          session,
+        );
+
+        // 저장된 변경은 화면을 떠나거나 후속 조회에 실패해도 현재 계정에 반영한다.
+        if (!isSessionCurrent(session)) return;
+        useUserStore.getState().connectAccount(userAccountDataDtoToUserAccount(account));
+        await refreshUserData();
+        if (!isCurrent()) return;
+        Alert.alert(
+          t('성공'),
+          google ? t('Google 계정이 연결되었습니다.') : t('Apple 계정이 연결되었습니다.'),
+        );
+      } catch (error) {
+        if (!isCurrent() || (error instanceof AuthError && error.type === AuthErrorType.CANCELLED))
+          return;
+        const response = isAxiosError<{ code?: string }>(error) ? error.response : undefined;
+        if (response?.status === 409 && response.data?.code === 'ACCOUNT_ALREADY_IN_USE') {
+          Alert.alert(t('오류'), t('다른 사용자가 이미 사용 중인 계정입니다.'));
+        } else {
+          Alert.alert(
+            t('오류'),
+            google
+              ? t('Google 계정 연결에 실패했습니다. 다시 시도해주세요.')
+              : t('Apple 계정 연결에 실패했습니다. 다시 시도해주세요.'),
+          );
+        }
+      } finally {
+        setIsConnecting(false);
       }
     },
-    [connectGoogleAccount, connectAppleAccount],
+    [user, isProviderConnected, refreshUserData, captureLifetime],
   );
 
   /**
@@ -224,6 +156,11 @@ export const useAccountConnection = () => {
         Alert.alert(t('오류'), t('사용자 정보를 찾을 수 없습니다.'));
         return;
       }
+
+      const session = getSessionSnapshot();
+      const isScreenCurrent = captureLifetime();
+      const isCurrent = () => isScreenCurrent() && isSessionCurrent(session);
+      if (session.userId !== user.id || !isCurrent()) return;
 
       // 마지막 계정인지 확인
       if (!canDisconnect(account.id)) {
@@ -249,31 +186,33 @@ export const useAccountConnection = () => {
             text: t('해제'),
             style: 'destructive',
             onPress: async () => {
+              if (!isCurrent()) return;
               try {
                 setIsDisconnecting(true);
-                console.log(
-                  `🔓 [useAccountConnection] ${providerInfo.displayName} 계정 연결 해제 시작`,
-                );
-
-                // 계정 연결 해제 API 호출
-                await userService.disconnectAccount(account.id);
-
-                // 사용자 데이터 갱신
+                await userService.disconnectAccount(account.id, session);
+                if (!isSessionCurrent(session)) return;
+                const store = useUserStore.getState();
+                if (
+                  store.currentUser?.userAccounts.some(
+                    (item) => item.id === account.id && item.provider === account.provider,
+                  )
+                ) {
+                  store.disconnectAccount(account.provider);
+                }
                 await refreshUserData();
-
+                if (!isCurrent()) return;
                 Alert.alert(
                   t('성공'),
                   t('{{value0}} 계정 연결이 해제되었습니다.', { value0: providerInfo.displayName }),
                 );
-                console.log(
-                  `✅ [useAccountConnection] ${providerInfo.displayName} 계정 연결 해제 완료`,
-                );
-              } catch (error: any) {
-                console.error('❌ [useAccountConnection] 계정 연결 해제 실패:', error);
-
-                if (error.response?.data?.code === 'LAST_ACCOUNT_CANNOT_DISCONNECT') {
+              } catch (error) {
+                if (!isCurrent()) return;
+                const code = isAxiosError<{ code?: string }>(error)
+                  ? error.response?.data?.code
+                  : undefined;
+                if (code === 'LAST_ACCOUNT_CANNOT_DISCONNECT') {
                   Alert.alert(t('오류'), t('마지막 계정은 해제할 수 없습니다.'));
-                } else if (error.response?.data?.code === 'ACCOUNT_NOT_FOUND') {
+                } else if (code === 'ACCOUNT_NOT_FOUND') {
                   Alert.alert(t('오류'), t('연결된 계정을 찾을 수 없습니다.'));
                 } else {
                   Alert.alert(t('오류'), t('계정 연결 해제에 실패했습니다. 다시 시도해주세요.'));
@@ -286,7 +225,7 @@ export const useAccountConnection = () => {
         ],
       );
     },
-    [user, canDisconnect, refreshUserData],
+    [user, canDisconnect, refreshUserData, captureLifetime],
   );
 
   return {

@@ -5,6 +5,7 @@ import { AppState, type AppStateStatus, View } from 'react-native';
 import { useAuthStore } from '~/features/auth/stores/authStore';
 import { AppStateProvider } from '~/providers/AppStateProvider';
 import { createUser } from '~/features/user/models/User';
+import { useCharacterStore } from '~/stores/character/characterStore';
 import { useUserStore } from '~/stores/user/userStore';
 import { resetAllStores } from '~/test-utils/resetState';
 
@@ -392,6 +393,29 @@ describe('AppStateProvider lifecycle', () => {
 
     await waitFor(() => expect(stored.get('backgroundEnterTime')).toBe('410000'));
     expect(mockRecoverConnection).not.toHaveBeenCalled();
+  });
+
+  it('keeps the preview when the avatar editor takes focus during a foreground sync', async () => {
+    useAuthStore.getState().setLoggedIn(true);
+    jest.spyOn(Date, 'now').mockReturnValue(2_000_000);
+    asyncStorageMock.getItem.mockResolvedValue(String(2_000_000 - 301_000));
+    useUserStore.setState({ currentUser: createUser({ id: 1, nickname: 'User 1' }) });
+    const point = createDeferred<{ userId: number; point: number }>();
+    mockGetUserPoint.mockReturnValue(point.promise);
+    renderProvider();
+    emitAppState('active');
+    await waitFor(() => expect(mockGetUserPoint).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      useCharacterStore.getState().setActiveViewport({
+        owner: 'avatar',
+        frame: { x: 0, y: 0, width: 120, height: 120 },
+        borderRadius: 16,
+      });
+      point.resolve({ userId: 1, point: 50 });
+    });
+    await waitFor(() => expect(mockRecoverConnection).toHaveBeenCalled());
+    expect(useUserStore.getState().totalPoint).toBe(50);
+    expect(mockSyncAvatar).not.toHaveBeenCalled();
   });
 
   it('does not apply account A point data after logout and account B login', async () => {

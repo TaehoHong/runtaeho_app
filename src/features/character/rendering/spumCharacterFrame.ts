@@ -8,6 +8,7 @@ import {
 } from '../avatar/spumAvatarSpriteResolver';
 import {
   evaluateSpumAnimationClip,
+  type EvaluatedSpumAnimationPose,
   type SpumAnimationClip,
 } from '../animation/spumAnimationEvaluator';
 import {
@@ -36,6 +37,7 @@ export interface BuildSpumCharacterFrameInput {
 export interface SpumCharacterFrame {
   motion: CharacterMotion;
   prefabSource: string;
+  pose: EvaluatedSpumAnimationPose;
   sampleTimeSeconds: number;
   avatarSprites: ResolvedSpumAvatarSprite[];
   unresolvedAvatarSprites: UnresolvedSpumAvatarSprite[];
@@ -98,6 +100,7 @@ export const buildSpumCharacterFrame = ({
   return {
     motion,
     prefabSource: prefab.source,
+    pose,
     sampleTimeSeconds: pose.sampleTimeSeconds,
     avatarSprites: avatarSpriteResolution.resolved,
     unresolvedAvatarSprites: avatarSpriteResolution.unresolved,

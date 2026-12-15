@@ -1,6 +1,6 @@
 import React from 'react';
 import { Alert, StyleSheet } from 'react-native';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import type { ShareRunningData } from '~/features/share/models/types';
 import { ShareEditorScreen } from '~/features/share/screens/shareEditor/ShareEditorScreen';
 import { GREY } from '~/shared/styles';
@@ -143,7 +143,7 @@ describe('ShareEditorScreen exit behavior', () => {
     mockCharacterStoreState.renderedViewport = null;
 
     mockResetAll.mockResolvedValue(undefined);
-    mockPrepareScene.mockResolvedValue(undefined);
+    mockPrepareScene.mockReset().mockResolvedValue(undefined);
     mockRestoreRunningResultDefaults.mockResolvedValue(undefined);
     mockShareResult.mockResolvedValue({ success: false, message: '' });
 
@@ -355,6 +355,30 @@ describe('ShareEditorScreen exit behavior', () => {
     expect(restoreCallOrder).toBeGreaterThan(0);
     expect(resetCallOrder).toBeGreaterThan(restoreCallOrder);
     expect(backCallOrder).toBeGreaterThan(resetCallOrder);
+  });
+
+  it('stops before export layout when the selected photo fails and allows an explicit retry', async () => {
+    let rejectPhoto!: (error: Error) => void;
+    mockPrepareScene.mockImplementationOnce(
+      () =>
+        new Promise<void>((_, reject) => {
+          rejectPhoto = reject;
+        }),
+    );
+    renderWithProviders(<ShareEditorScreen runningData={runningData} />);
+
+    fireEvent.press(screen.getByTestId('action-share'));
+    expect(mockPrepareScene).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('share-export-surface')).toBeNull();
+    await act(async () => rejectPhoto(new Error('Failed to load the selected photo')));
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    expect(mockShareResult).not.toHaveBeenCalled();
+    expect(routerMock.back).not.toHaveBeenCalled();
+
+    fireEvent.press(screen.getByTestId('action-share'));
+    await waitFor(() => expect(screen.getByTestId('share-export-stage-container')).toBeTruthy());
+    fireEvent(screen.getByTestId('share-export-stage-container'), 'layout');
+    await waitFor(() => expect(mockShareResult).toHaveBeenCalledTimes(1));
   });
 
   it('restores the editor after a canceled share without navigating', async () => {

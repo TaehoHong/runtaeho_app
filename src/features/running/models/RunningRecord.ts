@@ -3,6 +3,8 @@ import type { EndRunningRecord } from './EndRunningRecord';
 
 import { RunningStatusFormat } from '~/shared/utils/formatters';
 
+export const MIN_SAVED_DISTANCE_METERS = 10;
+
 export interface RunningRecord {
   id: number;
   shoeId?: number | null;

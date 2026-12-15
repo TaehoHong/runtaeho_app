@@ -84,7 +84,7 @@ export class RunningTrackingCoordinator {
       if (this.source !== 'foreground') return;
 
       const totalDistance = this.foregroundDistanceBase + trackingData.totalDistance;
-      const combinedLocations = this.getForegroundCombinedLocations();
+      const combinedLocations = this.snapshot.locations;
       const currentLocation =
         combinedLocations[combinedLocations.length - 1] ?? trackingData.currentLocation;
 
@@ -217,26 +217,40 @@ export class RunningTrackingCoordinator {
     }
   }
 
-  stopSession(): Promise<{ distance: number; locations: Location[] }> {
+  stopSession(restoredRecordId?: number): Promise<{ distance: number; locations: Location[] }> {
     const generation = ++this.generation;
     return this.enqueue(async () => {
       this.executingGeneration = generation;
-      return this.stopSessionInternal();
+      return this.stopSessionInternal(restoredRecordId);
     });
   }
 
-  private async stopSessionInternal(): Promise<{ distance: number; locations: Location[] }> {
+  private async stopSessionInternal(
+    restoredRecordId?: number,
+  ): Promise<{ distance: number; locations: Location[] }> {
+    this.assertCurrentOperation();
+    if (
+      restoredRecordId !== undefined &&
+      this.currentRecordId !== null &&
+      this.currentRecordId !== restoredRecordId
+    ) {
+      throw new Error('Tracking session superseded');
+    }
+    // Validate and freeze the matching route before stopping a shared native task.
+    if (
+      this.source === 'background' ||
+      (restoredRecordId !== undefined && this.currentRecordId === null)
+    ) {
+      const backgroundState = await this.takeBackgroundState(restoredRecordId);
+      this.assertCurrentOperation();
+      this.setSnapshot(backgroundState.snapshot, false);
+    }
     locationService.stopTracking();
     const hasRegisteredBackgroundTask = await backgroundTaskService.isTaskRegistered();
     this.assertCurrentOperation();
     if (hasRegisteredBackgroundTask) {
       await backgroundTaskService.stopBackgroundTracking();
       this.assertCurrentOperation();
-    }
-    if (this.source === 'background') {
-      const backgroundState = await this.takeBackgroundState();
-      this.assertCurrentOperation();
-      this.setSnapshot(backgroundState.snapshot, false);
     }
 
     // Retain the source on failure so a retry can drain the same pending data.
@@ -293,7 +307,12 @@ export class RunningTrackingCoordinator {
         if (resumesForeground) {
           return this.autoPauseAfterTrackingFailure(error, 'foreground_tracking_unavailable');
         }
-        throw error;
+        if (this.source !== 'background') {
+          return this.autoPauseAfterTrackingFailure(error, 'background_tracking_unavailable');
+        }
+        // The background route has not been drained. Keep it for retry or stop.
+        this.runningState = RunningState.Paused;
+        return { autoPaused: true, reason: 'background_tracking_unavailable' } as const;
       }
       if (generation !== this.generation || this.runningState !== RunningState.Running) return null;
       this.paceResetPending = false;
@@ -317,9 +336,11 @@ export class RunningTrackingCoordinator {
     this.runningState = RunningState.Stopped;
     return this.enqueue(async () => {
       this.executingGeneration = generation;
-      locationService.stopTracking();
       try {
-        await this.cleanupBackground();
+        if (this.currentRecordId !== null) {
+          locationService.stopTracking();
+          await this.cleanupBackground();
+        }
       } finally {
         this.resetFailedStartState();
       }
@@ -584,8 +605,10 @@ export class RunningTrackingCoordinator {
     };
   }
 
-  private async takeBackgroundState(): Promise<BackgroundResumeState> {
-    const state = await backgroundTaskService.takeBackgroundTrackingState();
+  private async takeBackgroundState(restoredRecordId?: number): Promise<BackgroundResumeState> {
+    const state = await backgroundTaskService.takeBackgroundTrackingState(
+      this.currentRecordId ?? restoredRecordId,
+    );
     return toBackgroundResumeState(
       state,
       this.snapshot.trackingData?.averageSpeed ?? 0,
@@ -630,7 +653,10 @@ export class RunningTrackingCoordinator {
           : this.snapshot.source,
     };
 
-    this.snapshot = copyTrackingSnapshot(merged, this.paceResetPending);
+    // Only getSnapshot publishes a defensive copy to consumers.
+    this.snapshot = this.paceResetPending
+      ? { ...merged, latestPaceSignal: null, paceState: createInitialPaceAccumulatorState() }
+      : merged;
 
     if (!emit) {
       return;

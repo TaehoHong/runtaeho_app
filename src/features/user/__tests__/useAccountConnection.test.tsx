@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react-native';
-import { Alert } from 'react-native';
+import { Alert, Platform } from 'react-native';
+import { useUserStore } from '~/stores/user/userStore';
 import { AuthError } from '~/features/auth/models/AuthError';
 import { AuthProviderType } from '~/features/auth/models';
 import { appleAuth } from '@invertase/react-native-apple-authentication';
@@ -7,7 +8,11 @@ import { useAccountConnection } from '~/features/user/hooks/useAccountConnection
 import { createUser } from '~/features/user/models/User';
 import { createUserAccount } from '~/features/user/models/UserAccount';
 
-const mockUseAuth = jest.fn();
+jest.mock('expo-router', () => ({
+  useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]),
+}));
+
+const mockRefreshUserData = jest.fn();
 const mockGoogleConfigure = jest.fn();
 const mockGoogleGetAuthorizationCode = jest.fn();
 const mockConnectAccountApi = jest.fn();
@@ -31,17 +36,13 @@ jest.mock('@invertase/react-native-apple-authentication', () => ({
 
 jest.mock('~/features/user/api/userApi', () => ({
   userService: {
+    getUserData: (...args: unknown[]) => mockRefreshUserData(...args),
     connectAccount: (...args: unknown[]) => mockConnectAccountApi(...args),
     disconnectAccount: (...args: unknown[]) => mockDisconnectAccountApi(...args),
   },
 }));
 
-jest.mock('~/features/auth/hooks/useAuth', () => ({
-  useAuth: () => mockUseAuth(),
-}));
-
 describe('useAccountConnection', () => {
-  const mockRefreshUserData = jest.fn();
   let alertSpy: jest.SpyInstance;
 
   const buildUser = (accounts: ReturnType<typeof createUserAccount>[]) =>
@@ -65,17 +66,17 @@ describe('useAccountConnection', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockRefreshUserData.mockRejectedValue(new Error('Read failed after account update'));
     alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
 
-    mockUseAuth.mockReturnValue({
-      user: buildUser([
+    useUserStore.setState({
+      currentUser: buildUser([
         createConnectedAccount({
           id: 11,
           provider: AuthProviderType.APPLE,
           email: 'runner@apple.com',
         }),
       ]),
-      refreshUserData: mockRefreshUserData,
     });
   });
 
@@ -84,15 +85,14 @@ describe('useAccountConnection', () => {
   });
 
   it('prevents disconnect when only one connected account exists', () => {
-    mockUseAuth.mockReturnValue({
-      user: buildUser([
+    useUserStore.setState({
+      currentUser: buildUser([
         createConnectedAccount({
           id: 11,
           provider: AuthProviderType.GOOGLE,
           email: 'runner@test.com',
         }),
       ]),
-      refreshUserData: mockRefreshUserData,
     });
 
     const { result } = renderHook(() => useAccountConnection());
@@ -100,33 +100,43 @@ describe('useAccountConnection', () => {
     expect(result.current.canDisconnect(11)).toBe(false);
   });
 
-  it('allows disconnect when at least two accounts are connected', () => {
-    mockUseAuth.mockReturnValue({
-      user: buildUser([
-        createConnectedAccount({
-          id: 11,
-          provider: AuthProviderType.GOOGLE,
-          email: 'runner@test.com',
-        }),
-        createConnectedAccount({
-          id: 12,
-          provider: AuthProviderType.APPLE,
-          email: 'runner@apple.com',
-        }),
-      ]),
-      refreshUserData: mockRefreshUserData,
-    });
+  it.each(['ios', 'android'] as const)('keeps a usable sign-in on %s', (platform) => {
+    const original = Platform.OS;
+    Object.defineProperty(Platform, 'OS', { value: platform });
+    try {
+      useUserStore.setState({
+        currentUser: buildUser([
+          createConnectedAccount({
+            id: 11,
+            provider: AuthProviderType.GOOGLE,
+            email: 'runner@test.com',
+          }),
+          createConnectedAccount({
+            id: 12,
+            provider: AuthProviderType.APPLE,
+            email: 'runner@apple.com',
+          }),
+        ]),
+      });
 
-    const { result } = renderHook(() => useAccountConnection());
+      const { result } = renderHook(() => useAccountConnection());
 
-    expect(result.current.canDisconnect(11)).toBe(true);
+      expect(result.current.canDisconnect(11)).toBe(platform === 'ios');
+      expect(result.current.canDisconnect(12)).toBe(true);
+    } finally {
+      Object.defineProperty(Platform, 'OS', { value: original });
+    }
   });
 
   it('USER-CONN-001 connects Google account successfully and refreshes user data', async () => {
     mockGoogleGetAuthorizationCode.mockResolvedValue({
       authorizationCode: 'google-auth-code',
     });
-    mockConnectAccountApi.mockResolvedValue(undefined);
+    mockConnectAccountApi.mockResolvedValue({
+      id: 21,
+      accountType: 'GOOGLE',
+      email: 'linked@test.com',
+    });
 
     const { result } = renderHook(() => useAccountConnection());
 
@@ -134,15 +144,68 @@ describe('useAccountConnection', () => {
       await result.current.connectAccount(AuthProviderType.GOOGLE);
     });
 
-    expect(mockGoogleConfigure).toHaveBeenCalledTimes(1);
     expect(mockGoogleGetAuthorizationCode).toHaveBeenCalledTimes(1);
-    expect(mockConnectAccountApi).toHaveBeenCalledWith(1, 'GOOGLE', 'google-auth-code');
+    expect(mockConnectAccountApi).toHaveBeenCalledWith(
+      1,
+      'GOOGLE',
+      'google-auth-code',
+      expect.objectContaining({ userId: 1 }),
+    );
+    expect(useUserStore.getState().currentUser?.userAccounts).toContainEqual(
+      expect.objectContaining({ id: 21, isConnected: true, email: 'linked@test.com' }),
+    );
     expect(mockRefreshUserData).toHaveBeenCalledTimes(1);
   });
 
+  it.each(['unmount', 'replacement'] as const)(
+    'ignores an SDK result after %s',
+    async (boundary) => {
+      const { result, unmount } = renderHook(() => useAccountConnection());
+      let finish!: (value: { authorizationCode: string }) => void;
+      mockGoogleGetAuthorizationCode.mockReturnValueOnce(
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+      );
+      let connecting!: Promise<void>;
+      act(() => {
+        connecting = result.current.connectAccount(AuthProviderType.GOOGLE);
+      });
+      if (boundary === 'unmount') unmount();
+      else
+        act(() => {
+          useUserStore.setState({ currentUser: createUser({ id: 2, nickname: 'B' }) });
+        });
+      await act(async () => {
+        finish({ authorizationCode: 'old-code' });
+        await connecting;
+      });
+      expect(mockConnectAccountApi).not.toHaveBeenCalled();
+      expect(alertSpy).not.toHaveBeenCalled();
+    },
+  );
+
+  it('suppresses the success alert after refresh signs out the user', async () => {
+    mockGoogleGetAuthorizationCode.mockResolvedValueOnce({ authorizationCode: 'code' });
+    mockConnectAccountApi.mockResolvedValueOnce({
+      id: 21,
+      accountType: 'GOOGLE',
+      email: 'linked@test.com',
+    });
+    mockRefreshUserData.mockImplementationOnce(async () =>
+      useUserStore.setState({ currentUser: null }),
+    );
+    const { result } = renderHook(() => useAccountConnection());
+    await act(async () => {
+      await result.current.connectAccount(AuthProviderType.GOOGLE);
+    });
+    expect(mockRefreshUserData).toHaveBeenCalled();
+    expect(alertSpy).not.toHaveBeenCalled();
+  });
+
   it('USER-CONN-002 shows alert and skips API when Google provider is already connected', async () => {
-    mockUseAuth.mockReturnValue({
-      user: buildUser([
+    useUserStore.setState({
+      currentUser: buildUser([
         createConnectedAccount({
           id: 11,
           provider: AuthProviderType.GOOGLE,
@@ -154,7 +217,6 @@ describe('useAccountConnection', () => {
           email: 'runner@apple.com',
         }),
       ]),
-      refreshUserData: mockRefreshUserData,
     });
 
     const { result } = renderHook(() => useAccountConnection());
@@ -184,15 +246,14 @@ describe('useAccountConnection', () => {
   });
 
   it('USER-CONN-003 blocks disconnect when only one account is connected', async () => {
-    mockUseAuth.mockReturnValue({
-      user: buildUser([
+    useUserStore.setState({
+      currentUser: buildUser([
         createConnectedAccount({
           id: 11,
           provider: AuthProviderType.GOOGLE,
           email: 'runner@test.com',
         }),
       ]),
-      refreshUserData: mockRefreshUserData,
     });
 
     const account = createConnectedAccount({
@@ -216,8 +277,8 @@ describe('useAccountConnection', () => {
   });
 
   it('USER-CONN-003 disconnects account after confirmation when multiple accounts are connected', async () => {
-    mockUseAuth.mockReturnValue({
-      user: buildUser([
+    useUserStore.setState({
+      currentUser: buildUser([
         createConnectedAccount({
           id: 11,
           provider: AuthProviderType.GOOGLE,
@@ -229,7 +290,6 @@ describe('useAccountConnection', () => {
           email: 'runner@apple.com',
         }),
       ]),
-      refreshUserData: mockRefreshUserData,
     });
     mockDisconnectAccountApi.mockResolvedValue(undefined);
 
@@ -246,8 +306,7 @@ describe('useAccountConnection', () => {
     });
 
     const actions = alertSpy.mock.calls[0][2] as
-      | { text: string; onPress?: () => Promise<void> | void }[]
-      | undefined;
+      { text: string; onPress?: () => Promise<void> | void }[] | undefined;
     const disconnectAction = actions?.find((action) => action.text === '해제');
 
     expect(disconnectAction).toBeDefined();
@@ -256,14 +315,48 @@ describe('useAccountConnection', () => {
       await disconnectAction?.onPress?.();
     });
 
-    expect(mockDisconnectAccountApi).toHaveBeenCalledWith(11);
+    expect(mockDisconnectAccountApi).toHaveBeenCalledWith(
+      11,
+      expect.objectContaining({ userId: 1 }),
+    );
+    expect(useUserStore.getState().currentUser?.userAccounts.filter((a) => a.isConnected)).toEqual([
+      expect.objectContaining({ id: 12 }),
+    ]);
     expect(mockRefreshUserData).toHaveBeenCalled();
   });
 
+  it('ignores a prior session disconnect confirmation', async () => {
+    const google = createConnectedAccount({
+      id: 11,
+      provider: AuthProviderType.GOOGLE,
+      email: 'a@test.com',
+    });
+    const apple = createConnectedAccount({
+      id: 12,
+      provider: AuthProviderType.APPLE,
+      email: 'other@test.com',
+    });
+    useUserStore.setState({ currentUser: buildUser([google, apple]) });
+    const { result } = renderHook(() => useAccountConnection());
+    await act(async () => {
+      await result.current.disconnectAccount(google);
+    });
+    const confirm = jest
+      .mocked(Alert.alert)
+      .mock.calls[0]?.[2]?.find((button) => button.text === '해제');
+    expect(confirm).toBeDefined();
+    act(() => {
+      useUserStore.setState({ currentUser: createUser({ id: 2, nickname: 'B' }) });
+    });
+    await act(async () => {
+      await confirm?.onPress?.();
+    });
+    expect(mockDisconnectAccountApi).not.toHaveBeenCalled();
+  });
+
   it('shows error alert when user context is missing during connect and disconnect', async () => {
-    mockUseAuth.mockReturnValue({
-      user: null,
-      refreshUserData: mockRefreshUserData,
+    useUserStore.setState({
+      currentUser: null,
     });
 
     const { result } = renderHook(() => useAccountConnection());
@@ -288,16 +381,13 @@ describe('useAccountConnection', () => {
     mockGoogleGetAuthorizationCode.mockResolvedValue({
       authorizationCode: 'google-auth-code',
     });
-    mockConnectAccountApi.mockRejectedValueOnce({ code: 'ACCOUNT_ALREADY_CONNECTED' });
-
-    const { result } = renderHook(() => useAccountConnection());
-
-    await act(async () => {
-      await result.current.connectAccount(AuthProviderType.GOOGLE);
+    mockConnectAccountApi.mockRejectedValueOnce({
+      isAxiosError: true,
+      code: 'ERR_BAD_REQUEST',
+      response: { status: 409, data: { code: 'ACCOUNT_ALREADY_IN_USE' } },
     });
 
-    expect(alertSpy).toHaveBeenCalledWith('알림', '이미 연결된 계정입니다.');
-    mockConnectAccountApi.mockRejectedValueOnce({ code: 'ACCOUNT_ALREADY_IN_USE' });
+    const { result } = renderHook(() => useAccountConnection());
 
     await act(async () => {
       await result.current.connectAccount(AuthProviderType.GOOGLE);
@@ -307,20 +397,23 @@ describe('useAccountConnection', () => {
   });
 
   it('connects Apple account successfully', async () => {
-    mockUseAuth.mockReturnValue({
-      user: buildUser([
+    useUserStore.setState({
+      currentUser: buildUser([
         createConnectedAccount({
           id: 11,
           provider: AuthProviderType.GOOGLE,
           email: 'runner@test.com',
         }),
       ]),
-      refreshUserData: mockRefreshUserData,
     });
     (appleAuth.performRequest as jest.Mock).mockResolvedValue({
       authorizationCode: 'apple-auth-code',
     });
-    mockConnectAccountApi.mockResolvedValue(undefined);
+    mockConnectAccountApi.mockResolvedValue({
+      id: 21,
+      accountType: 'APPLE',
+      email: 'linked@test.com',
+    });
 
     const { result } = renderHook(() => useAccountConnection());
 
@@ -328,7 +421,12 @@ describe('useAccountConnection', () => {
       await result.current.connectAccount(AuthProviderType.APPLE);
     });
 
-    expect(mockConnectAccountApi).toHaveBeenCalledWith(1, 'APPLE', 'apple-auth-code');
+    expect(mockConnectAccountApi).toHaveBeenCalledWith(
+      1,
+      'APPLE',
+      'apple-auth-code',
+      expect.objectContaining({ userId: 1 }),
+    );
     expect(mockRefreshUserData).toHaveBeenCalled();
   });
 
@@ -344,15 +442,14 @@ describe('useAccountConnection', () => {
   });
 
   it('USER-CONN-002 silently exits when Apple connect is cancelled', async () => {
-    mockUseAuth.mockReturnValue({
-      user: buildUser([
+    useUserStore.setState({
+      currentUser: buildUser([
         createConnectedAccount({
           id: 11,
           provider: AuthProviderType.GOOGLE,
           email: 'runner@test.com',
         }),
       ]),
-      refreshUserData: mockRefreshUserData,
     });
     (appleAuth.performRequest as jest.Mock).mockRejectedValue({ code: 'ERR_CANCELED' });
 
@@ -377,8 +474,8 @@ describe('useAccountConnection', () => {
   });
 
   it('shows account-not-found alert when disconnect API returns account missing code', async () => {
-    mockUseAuth.mockReturnValue({
-      user: buildUser([
+    useUserStore.setState({
+      currentUser: buildUser([
         createConnectedAccount({
           id: 11,
           provider: AuthProviderType.GOOGLE,
@@ -390,10 +487,9 @@ describe('useAccountConnection', () => {
           email: 'runner@apple.com',
         }),
       ]),
-      refreshUserData: mockRefreshUserData,
     });
     mockDisconnectAccountApi.mockRejectedValue({
-      response: { data: { code: 'ACCOUNT_NOT_FOUND' } },
+      isAxiosError:true, response: { data: { code: 'ACCOUNT_NOT_FOUND' } },
     });
 
     const account = createConnectedAccount({

@@ -21,6 +21,7 @@ jest.mock('expo-router', () => ({
   },
 }));
 jest.mock('~/services/PermissionManager', () => ({
+  ...jest.requireActual('~/services/PermissionManager'),
   permissionManager: {
     checkRequiredPermissions: () => mockCheckPermissions(),
   },
@@ -112,7 +113,7 @@ afterEach(async () => {
 
 it('shows location as enabled with only while-in-use permission', async () => {
   renderWithProviders(<PermissionSettingsScreen />);
-  expect(await screen.findByText('활성화')).toBeOnTheScreen();
+  expect(await screen.findAllByText('활성화')).toHaveLength(2);
   expect(screen.queryByText('비활성화')).toBeNull();
   expect(screen.getByText('Apple 건강 연동')).toBeOnTheScreen();
   expect(
@@ -120,67 +121,156 @@ it('shows location as enabled with only while-in-use permission', async () => {
   ).toBeOnTheScreen();
 });
 
-it('uses the first toggle session across a single native request and sync', async () => {
+async function openHealthPrompt() {
+  fireEvent(await readySwitch(), 'valueChange', true);
+  const next = await screen.findByText('계속');
+  expect(requestPermissions).not.toHaveBeenCalled();
+  expect(setHealthImportEnabled).not.toHaveBeenCalled();
+  fireEvent.press(next);
+  await waitFor(() => expect(requestPermissions).toHaveBeenCalledTimes(1));
+}
+
+it.each(['denied', 'partial', 'unavailable'] as const)(
+  'keeps Android import off after %s',
+  async (status) => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    requestPermissions.mockResolvedValue(status);
+    renderWithProviders(<PermissionSettingsScreen />);
+    await openHealthPrompt();
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalled());
+    expect(setHealthImportEnabled).not.toHaveBeenCalled();
+    expect(sync).not.toHaveBeenCalled();
+    expect((await readySwitch()).props.accessibilityState.checked).toBe(false);
+  },
+);
+
+it('enables and syncs Android only after the system grants access', async () => {
+  jest.replaceProperty(Platform, 'OS', 'android');
   const permission = deferred<HealthPermissionStatus>();
   requestPermissions.mockReturnValueOnce(permission.promise);
   getConfiguration.mockResolvedValueOnce(configuration).mockResolvedValue(enabledConfiguration);
   const session = getSessionSnapshot();
   renderWithProviders(<PermissionSettingsScreen />);
-  const setting = await readySwitch();
-
-  act(() => {
-    fireEvent(setting, 'valueChange', true);
-    fireEvent(setting, 'valueChange', true);
-  });
-  await waitFor(() => expect(requestPermissions).toHaveBeenCalledTimes(1));
+  await openHealthPrompt();
+  expect(setHealthImportEnabled).not.toHaveBeenCalled();
+  await act(async () => permission.resolve('granted'));
   expect(setHealthImportEnabled).toHaveBeenCalledTimes(1);
   expect(setHealthImportEnabled).toHaveBeenCalledWith(true, session);
-
-  await act(async () => permission.resolve('granted'));
   expect(sync).toHaveBeenCalledWith(session);
-  expect(screen.getByTestId('health-import-enabled-switch').props.value).toBe(true);
+  expect((await readySwitch()).props.accessibilityState.checked).toBe(true);
 });
 
-it('does not open a native request when the save completes in a new session', async () => {
-  const save = deferred<typeof enabledConfiguration>();
-  setHealthImportEnabled.mockReturnValueOnce(save.promise);
-  renderWithProviders(<PermissionSettingsScreen />);
-  fireEvent(await readySwitch(), 'valueChange', true);
-
-  act(() => {
-    useAuthStore.getState().invalidateSession();
-  });
-  await act(async () => save.resolve(enabledConfiguration));
-
-  expect((await readySwitch()).props.value).toBe(false);
-  expect(requestPermissions).not.toHaveBeenCalled();
-  expect(sync).not.toHaveBeenCalled();
-  expect(Alert.alert).not.toHaveBeenCalled();
-});
-
-it.each(['session replacement', 'blur'] as const)(
-  'drops deferred native permission completion after %s',
-  async (condition) => {
-    const permission = deferred<HealthPermissionStatus>();
-    requestPermissions.mockReturnValueOnce(permission.promise);
+it.each(['cancel', 'confirm', 'session replacement', 'blur'] as const)(
+  'requires a separate iOS opt-in for the requesting account after system return (%s)',
+  async (choice) => {
+    requestPermissions.mockResolvedValue('notDetermined');
     const view = renderWithProviders(<PermissionSettingsScreen />);
-    fireEvent(await readySwitch(), 'valueChange', true);
-    await waitFor(() => expect(requestPermissions).toHaveBeenCalledTimes(1));
-
-    if (condition === 'session replacement') {
+    await openHealthPrompt();
+    expect(setHealthImportEnabled).not.toHaveBeenCalled();
+    const confirm = await screen.findByRole('button', { name: '가져오기 켜기' });
+    if (choice === 'cancel') fireEvent.press(screen.getByRole('button', { name: '취소' }));
+    if (choice === 'session replacement')
       act(() => {
         useAuthStore.getState().invalidateSession();
       });
-    } else {
+    if (choice === 'blur') {
       mockFocused = false;
       view.rerender(<PermissionSettingsScreen />);
     }
-    await act(async () => permission.resolve('granted'));
+    if (choice === 'confirm') {
+      getConfiguration.mockResolvedValue(enabledConfiguration);
+      fireEvent.press(confirm);
+      await waitFor(() => expect(sync).toHaveBeenCalledTimes(1));
+      expect(setHealthImportEnabled).toHaveBeenCalledTimes(1);
+      expect(setHealthImportEnabled).toHaveBeenCalledWith(true, getSessionSnapshot());
+    } else {
+      expect(screen.queryByText('가져오기 켜기')).toBeNull();
+      expect(setHealthImportEnabled).not.toHaveBeenCalled();
+      expect(sync).not.toHaveBeenCalled();
+    }
+  },
+);
 
-    expect(Alert.alert).not.toHaveBeenCalled();
+it('does not enable a new session after a delayed Android grant', async () => {
+  jest.replaceProperty(Platform, 'OS', 'android');
+  const permission = deferred<HealthPermissionStatus>();
+  requestPermissions.mockReturnValueOnce(permission.promise);
+  renderWithProviders(<PermissionSettingsScreen />);
+  await openHealthPrompt();
+  act(() => {
+    useAuthStore.getState().invalidateSession();
+  });
+  await act(async () => permission.resolve('granted'));
+  expect(setHealthImportEnabled).not.toHaveBeenCalled();
+  expect(sync).not.toHaveBeenCalled();
+});
+
+it.each(['session replacement', 'blur'] as const)(
+  'does not start sync if saving completed after %s',
+  async (change) => {
+    const saved = deferred<typeof enabledConfiguration>();
+    setHealthImportEnabled.mockReturnValueOnce(saved.promise);
+    requestPermissions.mockResolvedValue('notDetermined');
+    const view = renderWithProviders(<PermissionSettingsScreen />);
+    await openHealthPrompt();
+    fireEvent.press(await screen.findByRole('button', { name: '가져오기 켜기' }));
+    await waitFor(() => expect(setHealthImportEnabled).toHaveBeenCalledTimes(1));
+    if (change === 'blur') {
+      mockFocused = false;
+      view.rerender(<PermissionSettingsScreen />);
+    } else {
+      act(() => {
+        useAuthStore.getState().invalidateSession();
+      });
+    }
+    await act(async () => saved.resolve(enabledConfiguration));
     expect(sync).not.toHaveBeenCalled();
   },
 );
+
+it('keeps iOS off if the system request fails', async () => {
+  requestPermissions.mockRejectedValueOnce(new Error('unavailable'));
+  renderWithProviders(<PermissionSettingsScreen />);
+  await openHealthPrompt();
+  await waitFor(() => expect(Alert.alert).toHaveBeenCalled());
+  expect(screen.queryByText('가져오기 켜기')).toBeNull();
+  expect(setHealthImportEnabled).not.toHaveBeenCalled();
+  expect(sync).not.toHaveBeenCalled();
+});
+
+it('omits the physical activity row before Android 10', async () => {
+  jest.replaceProperty(Platform, 'OS', 'android');
+  jest.spyOn(Platform, 'Version', 'get').mockReturnValue(28);
+  renderWithProviders(<PermissionSettingsScreen />);
+  await readySwitch();
+  expect(screen.queryByRole('button', { name: '신체 활동' })).toBeNull();
+});
+
+it('turns off import without requesting access', async () => {
+  getConfiguration.mockResolvedValueOnce(enabledConfiguration);
+  setHealthImportEnabled.mockResolvedValueOnce(configuration);
+  renderWithProviders(<PermissionSettingsScreen />);
+  fireEvent(await readySwitch(), 'valueChange', false);
+  await waitFor(() =>
+    expect(setHealthImportEnabled).toHaveBeenCalledWith(false, getSessionSnapshot()),
+  );
+  expect(requestPermissions).not.toHaveBeenCalled();
+  expect(sync).not.toHaveBeenCalled();
+});
+
+it('distinguishes approximate location and missing physical activity on Android', async () => {
+  jest.replaceProperty(Platform, 'OS', 'android');
+  jest.spyOn(Platform, 'Version', 'get').mockReturnValue(36);
+  mockCheckPermissions.mockResolvedValue({
+    location: false,
+    motion: false,
+    needsPreciseLocation: true,
+  });
+  renderWithProviders(<PermissionSettingsScreen />);
+  expect(await screen.findByText('대략적 위치')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: '신체 활동' })).toBeOnTheScreen();
+  expect(screen.getByText('비활성화')).toBeOnTheScreen();
+});
 
 it('keeps the newer foreground permission read when the initial read finishes last', async () => {
   const older = deferred<typeof configuration>();
@@ -206,7 +296,7 @@ it('distinguishes a failed setting read from off and recovers with retry', async
   expect(await screen.findByText('조회 실패')).toBeOnTheScreen();
   expect(screen.queryByTestId('health-import-enabled-switch')).toBeNull();
   fireEvent.press(screen.getByRole('button', { name: '다시 시도' }));
-  expect((await readySwitch()).props.value).toBe(false);
+  expect((await readySwitch()).props.accessibilityState.checked).toBe(false);
 });
 
 it('shows Android native read failure separately from a denied permission', async () => {

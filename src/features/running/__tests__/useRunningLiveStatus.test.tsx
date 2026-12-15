@@ -140,13 +140,43 @@ describe('useRunningLiveStatus', () => {
     );
   });
 
+  it.each(['pause', 'resume', 'stop'] as const)('ignores an earlier run’s %s command', async (action) => {
+    const props = buildProps({
+      runningState: action === 'resume' ? RunningState.Paused : RunningState.Running,
+      currentRecord: createRecord(42),
+    });
+    const { result } = renderHook(() => useRunningLiveStatus(props));
+    await act(async () => undefined);
+    await act(async () => {
+      await result.current.drainPendingCommand({ id: 'old', recordId: 41, action, createdAtMs: 1000 });
+    });
+    expect(props.endRunning).not.toHaveBeenCalled();
+    expect(props.pauseRunning).not.toHaveBeenCalled();
+    expect(props.resumeRunning).not.toHaveBeenCalled();
+    expect(mockService.clearPendingCommand).toHaveBeenCalledWith('old');
+  });
+
+  it('discards an untargeted legacy stop without ending the current run', async () => {
+    const props = buildProps({
+      runningState: RunningState.Running,
+      currentRecord: createRecord(),
+    });
+    const { result } = renderHook(() => useRunningLiveStatus(props));
+    await act(async () => undefined);
+    await act(async () => {
+      await result.current.drainPendingCommand({ id: 'legacy', action: 'stop', createdAtMs: 1000 });
+    });
+    expect(props.endRunning).not.toHaveBeenCalled();
+    expect(mockService.clearPendingCommand).toHaveBeenCalledWith('legacy');
+  });
+
   it('deduplicates repeated native pause commands', async () => {
     const props = buildProps({
       runningState: RunningState.Running,
       currentRecord: createRecord(),
     });
     const { result } = renderHook(() => useRunningLiveStatus(props));
-    const command = { id: 'command-1', action: 'pause' as const, createdAtMs: 1000 };
+    const command = { id: 'command-1', recordId: 42, action: 'pause' as const, createdAtMs: 1000 };
 
     await act(async () => {
       await result.current.drainPendingCommand(command);
@@ -176,6 +206,7 @@ describe('useRunningLiveStatus', () => {
         } else {
           await result.current.drainPendingCommand({
             id: 'retry-resume',
+            recordId: 42,
             action: 'resume',
             createdAtMs: 1000,
           });
@@ -208,6 +239,7 @@ describe('useRunningLiveStatus', () => {
     await act(async () => {
       await result.current.drainPendingCommand({
         id: 'resume-success',
+        recordId: 42,
         action: 'resume',
         createdAtMs: 1000,
       });
@@ -221,12 +253,13 @@ describe('useRunningLiveStatus', () => {
     );
   });
 
-  it('uses a persisted session when stop is drained after currentRecord is lost', async () => {
+  it.each([['running', 510], ['paused', 480]] as const)('restores a %s record at the stop command time', async (state, elapsedTime) => {
     const restoredRecord = createRecord(77);
+    jest.mocked(Date.now).mockReturnValue(1735690200000);
     mockService.loadSession.mockResolvedValue({
       record: restoredRecord,
       ownerUserId: 1,
-      state: 'running',
+      state,
       startTime: 1735689600000,
       pausedDuration: 0,
       distanceMeters: 1500,
@@ -244,14 +277,15 @@ describe('useRunningLiveStatus', () => {
     await act(async () => {
       await result.current.drainPendingCommand({
         id: 'stop-1',
+        recordId: 77,
         action: 'stop',
-        createdAtMs: 1000,
+        createdAtMs: 1735690110000,
       });
     });
 
     expect(props.endRunning).toHaveBeenCalledWith({
       currentRecord: restoredRecord,
-      elapsedTime: 480,
+      elapsedTime,
       distance: 1500,
       session: { userId: 1, generation: 0 },
     });
@@ -259,10 +293,13 @@ describe('useRunningLiveStatus', () => {
     expect(mockService.clearSession).toHaveBeenCalled();
   });
 
-  it('ignores a persisted run from a different signed-in user', async () => {
+  it.each([
+    { ownerUserId: 2, recordId: 77 },
+    { ownerUserId: 1, recordId: 78 },
+  ])('ignores a stop for a different persisted owner or run ($ownerUserId, $recordId)', async ({ ownerUserId, recordId }) => {
     mockService.loadSession.mockResolvedValue({
       record: createRecord(77),
-      ownerUserId: 2,
+      ownerUserId,
       state: 'running',
       startTime: 1735689600000,
       pausedDuration: 0,
@@ -278,6 +315,7 @@ describe('useRunningLiveStatus', () => {
     await act(async () => {
       await result.current.drainPendingCommand({
         id: 'other-user-stop',
+        recordId,
         action: 'stop',
         createdAtMs: 1000,
       });

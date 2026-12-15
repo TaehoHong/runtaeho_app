@@ -50,23 +50,6 @@ jest.mock('~/features/character/session/hooks', () => ({
 jest.mock('~/features/character/session/services/CharacterService', () => ({
   characterService: {},
 }));
-jest.mock('~/shared/hooks/usePermissionRequest', () => ({
-  usePermissionRequest: () => ({
-    isPermissionChecked: false,
-    requestPermissionsOnFirstLogin: jest.fn(),
-  }),
-}));
-jest.mock('~/features/healthImport/hooks/useHealthPermissionModal', () => ({
-  useHealthPermissionModal: () => ({
-    visible: false,
-    showIfNeeded: jest.fn(),
-    close: jest.fn(),
-    requestPermission: jest.fn(),
-  }),
-}));
-jest.mock('~/features/healthImport/components/HealthPermissionModal', () => ({
-  HealthPermissionModal: () => null,
-}));
 jest.mock('~/features/running/contexts/RunningContext', () => ({
   RunningProvider: ({ children }: React.PropsWithChildren) => children,
 }));
@@ -200,6 +183,59 @@ it.each([RunningState.Running, RunningState.Paused, RunningState.Finished])(
     act(() => useAppStore.getState().setRunningState(RunningState.Stopped));
     expect(routerMock.push).toHaveBeenCalledTimes(1);
     expect(useLeagueCheckStore.getState().pendingResult).toBeNull();
+  },
+);
+
+it('uses the viewed participation even when the automatic route has no explicit ID', async () => {
+  const participant = {
+    rank: 1,
+    nickname: 'Runner',
+    profileImageUrl: null,
+    distance: 1000,
+    isBot: false,
+  };
+  const viewed = {
+    ...pending,
+    participants: [
+      { ...participant, id: 22, isMe: false },
+      { ...participant, id: 77, isMe: true, rank: 2 },
+    ],
+  };
+  const post = jest.fn();
+  apiClient.defaults.adapter = async (config) => {
+    post(config.url);
+    return { config, data: null, status: 200, statusText: 'OK', headers: {} };
+  };
+  renderWithProviders(<LeagueResultDetailScreen result={viewed} />);
+  fireEvent.press(screen.getByRole('button', { name: '확인' }));
+  await waitFor(() => expect(routerMock.back).toHaveBeenCalledTimes(2));
+  expect(post).toHaveBeenCalledWith('/league/results/77/confirm');
+});
+
+it.each(['success', 'failure'])(
+  'keeps a newly opened notification after late %s',
+  async (outcome) => {
+    const detail = (focused: boolean) => (
+      <mockFocusContext.Provider value={focused}>
+        <LeagueResultDetailScreen result={pending} participantId={77} />
+      </mockFocusContext.Provider>
+    );
+    let settle!: () => void;
+    apiClient.defaults.adapter = async (config) => {
+      requestCount += 1;
+      await new Promise<void>((resolve) => {
+        settle = resolve;
+      });
+      if (outcome === 'failure') throw new Error('offline');
+      return { config, data: null, status: 200, statusText: 'OK', headers: {} };
+    };
+    const view = renderWithProviders(detail(true));
+    fireEvent.press(screen.getByRole('button', { name: '확인' }));
+    await waitFor(() => expect(requestCount).toBe(1));
+    view.rerender(detail(false));
+    await act(async () => settle());
+    await waitFor(() => expect(screen.getByRole('button', { name: '확인' })).toBeEnabled());
+    expect(routerMock.back).not.toHaveBeenCalled();
   },
 );
 

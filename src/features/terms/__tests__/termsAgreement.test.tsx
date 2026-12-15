@@ -1,4 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { transformSync } from '@babel/core';
+import { readFileSync } from 'fs';
+import { dirname, resolve } from 'path';
 import { Alert } from 'react-native';
 import { useAuthStore } from '~/features/auth/stores/authStore';
 import { i18n } from '~/i18n';
@@ -59,6 +62,38 @@ beforeEach(async () => {
 
 afterEach(() => {
   jest.restoreAllMocks();
+});
+
+it('updates the compiled submit button when only the checked IDs change', async () => {
+  const filename = resolve(__dirname, '../screens/termsAgreement/TermsAgreementScreen.tsx');
+  const compiled = transformSync(readFileSync(filename, 'utf8'), {
+    filename,
+    babelrc: false,
+    configFile: false,
+    parserOpts: { plugins: ['typescript', 'jsx'] },
+    plugins: ['babel-plugin-react-compiler'],
+  })!.code!;
+  expect(compiled).toContain('react/compiler-runtime');
+  const executable = transformSync(compiled, {
+    filename,
+    babelrc: false,
+    configFile: false,
+    presets: ['babel-preset-expo'],
+  })!.code!;
+  const sourceRequire = (id: string) =>
+    require(id.startsWith('.') ? resolve(dirname(filename), id) : id);
+  const module = { exports: {} as { TermsAgreementScreen: typeof TermsAgreementScreen } };
+  new Function('require', 'module', 'exports', executable)(sourceRequire, module, module.exports);
+  const CompiledScreen = module.exports.TermsAgreementScreen;
+
+  getAssignedTerms.mockResolvedValueOnce(assigned);
+  render(<CompiledScreen />);
+  const submit = await screen.findByRole('button', { name: '동의하고 시작하기' });
+  expect(submit).toBeDisabled();
+  fireEvent.press(screen.getByRole('checkbox', { name: '전체 동의' }));
+  expect(submit).toBeEnabled();
+  fireEvent.press(screen.getByRole('checkbox', { name: '(필수) 서비스 이용약관' }));
+  expect(submit).toBeDisabled();
 });
 
 it('submits the visible document IDs and exposes separate translated checkbox and detail controls', async () => {

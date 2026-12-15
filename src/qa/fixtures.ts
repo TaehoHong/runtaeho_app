@@ -12,6 +12,7 @@ import { avatarCatalog } from './avatarCatalog';
 import type { Item } from '~/features/avatar/models/Item';
 import type { AvatarAppearance } from '~/features/character/skia/avatarImages';
 import type { RunningRecord } from '~/features/running/models/RunningRecord';
+import { Period, type RunningChartDto } from '~/features/statistics/models/types';
 import type { GarminConnection } from '~/features/garmin/services/garminService';
 import { QA_TOKEN_PREFIX } from './config';
 
@@ -26,6 +27,7 @@ export const QA_SCENARIOS = [
   'guest',
 ] as const;
 export type QaScenario = (typeof QA_SCENARIOS)[number];
+type QaRunningRecord = RunningRecord & { isEnd: boolean };
 let scenario: QaScenario = 'populated';
 let failed = new Set<string>();
 const now = () => Math.floor(Date.now() / 1000);
@@ -43,7 +45,7 @@ const itemTiers = ['COMMON', 'RARE', 'EPIC', 'LEGENDARY'] as const;
 const parts = ['Hair', 'Cloth', 'Pant', 'Shoe'];
 let items: Item[];
 let shoes: Shoe[];
-let records: RunningRecord[];
+let records: QaRunningRecord[];
 let user: UserDataDto;
 let configuration: Record<string, unknown>;
 let notifications: Record<string, unknown>[];
@@ -91,6 +93,7 @@ export function configureQaScenario(value: string): QaScenario {
       ? []
       : Array.from({ length: 16 }, (_, index) => ({
           id: 101 + index,
+          isEnd: true,
           distance: index === 0 ? 5120 : 3200 + index * 314,
           durationSec: 1800 + index * 100,
           steps: 5100 + index * 100,
@@ -131,6 +134,8 @@ export function configureQaScenario(value: string): QaScenario {
     userId: user.id,
     healthImportEnabled: false,
     healthImportLastSyncedTimestamp: null,
+    healthImportFirstEnabledTimestamp: null,
+    healthImportRewardCutoffTimestamp: null,
     language: 'ko',
   };
   notifications =
@@ -187,6 +192,10 @@ function bodyOf(value: unknown): Record<string, any> {
     return Object.fromEntries(parts.map((part) => [part.fieldName, part.string]));
   }
   return (value ?? {}) as Record<string, any>;
+}
+
+function completedRuns() {
+  return records.filter((row) => row.isEnd);
 }
 
 function page<T extends { id: number }>(rows: T[], params: Record<string, any>) {
@@ -278,6 +287,14 @@ function resolve(
     return method === 'patch' ? { id: user.id, nickname: user.name } : user;
   }
   if (path === '/users/configuration') {
+    if (
+      body.healthImportEnabled === true &&
+      configuration.healthImportRewardCutoffTimestamp == null
+    ) {
+      const firstEnabled = Math.floor(Date.now() / 1000);
+      configuration.healthImportFirstEnabledTimestamp = firstEnabled;
+      configuration.healthImportRewardCutoffTimestamp = firstEnabled;
+    }
     Object.assign(configuration, body);
     return configuration;
   }
@@ -317,12 +334,30 @@ function resolve(
     return shoe;
   }
   if (path === '/running/statistics') {
-    const start = new Date(params.startDateTime);
-    const end = new Date(params.endDateTime);
-    const inPeriod = records.filter(
-      (row) =>
-        row.startTimestamp * 1000 >= start.getTime() && row.startTimestamp * 1000 <= end.getTime(),
-    );
+    // statisticsApi sends UTC bounds without the Z. Only grouping uses the requested time zone.
+    const start = Date.parse(`${params.startDateTime}Z`);
+    const end = Date.parse(`${params.endDateTime}Z`);
+    const inPeriod = completedRuns()
+      .filter((row) => row.startTimestamp * 1000 >= start && row.startTimestamp * 1000 <= end)
+      .sort((a, b) => a.startTimestamp - b.startTimestamp);
+    const formatter = new Intl.DateTimeFormat('en-US', {
+      timeZone: params.timeZone ?? 'UTC',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    const chart = new Map<string, RunningChartDto>();
+    for (const row of inPeriod) {
+      const { year, month, day } = Object.fromEntries(
+        formatter.formatToParts(row.startTimestamp * 1000).map(({ type, value }) => [type, value]),
+      );
+      const datetime = `${year}-${month}-${params.statisticType === Period.YEAR ? '01' : day}`;
+      const point = chart.get(datetime) ?? { datetime, distance: 0, durationSec: 0, paceSec: 0 };
+      point.distance += row.distance;
+      point.durationSec += row.durationSec;
+      point.paceSec = point.distance ? point.durationSec / point.distance : 0;
+      chart.set(datetime, point);
+    }
     const totalDistance = inPeriod.reduce((sum, row) => sum + row.distance, 0);
     const totalDurationSec = inPeriod.reduce((sum, row) => sum + row.durationSec, 0);
     return {
@@ -332,12 +367,7 @@ function resolve(
       totalDurationSec,
       averageDistance: inPeriod.length ? totalDistance / inPeriod.length : 0,
       averagePaceSec: totalDistance ? totalDurationSec / totalDistance : 0,
-      chartData: inPeriod.map((row) => ({
-        datetime: new Date(row.startTimestamp * 1000).toISOString().slice(0, 10),
-        distance: row.distance,
-        durationSec: row.durationSec,
-        paceSec: row.durationSec / row.distance,
-      })),
+      chartData: [...chart.values()],
     };
   }
   if (path === '/running') {
@@ -351,12 +381,13 @@ function resolve(
         calorie: 0,
         steps: null,
         ...body,
-      } as RunningRecord;
+        isEnd: false,
+      } as QaRunningRecord;
       records.unshift(row);
       return { id: row.id };
     }
     return page(
-      records.filter(
+      completedRuns().filter(
         (row) =>
           (params.startTimestamp == null || row.startTimestamp >= params.startTimestamp) &&
           (params.endTimestamp == null || row.startTimestamp <= params.endTimestamp),
@@ -401,6 +432,7 @@ function resolve(
     }
     if (method === 'put' || path.endsWith('/end')) Object.assign(row, body);
     if (path.endsWith('/end')) {
+      row.isEnd = true;
       user.totalPoint += 100;
       return { ...row, point: user.totalPoint, acceptanceStatus: 'ACCEPTED' };
     }

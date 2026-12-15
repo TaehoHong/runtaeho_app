@@ -31,7 +31,7 @@ const startTestRun = async (start: () => Promise<RunningRecord>, durationMs = 12
 
 jest.mock('~/services/PermissionManager', () => ({
   permissionManager: {
-    checkRequiredPermissions: async () => ({ canStartRunning: true }),
+    requestForRunning: async () => ({ canStartRunning: true }),
   },
 }));
 
@@ -295,7 +295,17 @@ describe('useRunningLifecycle offline persistence', () => {
     const { result } = renderHook(() => useRunningLifecycle(props));
     await startTestRun(result.current.startRunning);
 
-    await act(async () => { await expect(result.current.endRunning()).rejects.toBe(rejection); });
+    await act(async () => {
+      await expect(result.current.endRunning()).rejects.toMatchObject(
+        code === 'RUNNING_FUTURE_END_TIME' ? rejection : { code },
+      );
+    });
+    expect(result.current.endRejection).toBe(code === 'RUNNING_FUTURE_END_TIME' ? null : code);
+    await act(async () => { await result.current.endRunning().catch(() => undefined); });
+    expect(mockEndRunning).toHaveBeenCalledTimes(code === 'RUNNING_FUTURE_END_TIME' ? 2 : 1);
+    expect(await offlineStorageService.getFailedUploads()).toMatchObject([
+      { ownerUserId: 1, runningRecordId: 404, lastError: code, segments: [expect.objectContaining({ orderIndex: 0 })] },
+    ]);
 
     expect(useAppStore.getState().runningState).toBe(RunningState.Paused);
     expect(useAppStore.getState().leagueBeforeRunningEnd).toBeNull();
@@ -304,6 +314,21 @@ describe('useRunningLifecycle offline persistence', () => {
     expect(await offlineStorageService.getPendingCount()).toBe(0);
     expect(await offlineStorageService.getPendingSegmentCount()).toBe(0);
     expect(mockSaveItems).not.toHaveBeenCalled();
+  });
+
+  it('keeps the original result retryable when archiving a permanent rejection fails', async () => {
+    mockEndRunning.mockRejectedValueOnce({
+      isAxiosError: true, response: { status: 400, data: { extra: { code: 'RUNNING_INVALID_METRICS' } } },
+    });
+    jest.spyOn(offlineStorageService, 'rejectPendingUpload').mockRejectedValueOnce(new Error('disk-full'));
+    const { result } = renderHook(() => useRunningLifecycle(createProps()));
+    await startTestRun(result.current.startRunning);
+    await act(async () => { await expect(result.current.endRunning()).rejects.toThrow('disk-full'); });
+    expect(result.current.endRejection).toBeNull();
+    expect((await offlineStorageService.getPendingUploads())[0]?.data).toMatchObject({ id: 404, distance: 80 });
+    mockEndRunning.mockResolvedValueOnce({ acceptanceStatus: 'ACCEPTED' });
+    await act(async () => { await result.current.endRunning(); });
+    expect(result.current.runningState).toBe(RunningState.Finished);
   });
 
   it('completes a duplicate without uploading segments or preserving a reward animation', async () => {

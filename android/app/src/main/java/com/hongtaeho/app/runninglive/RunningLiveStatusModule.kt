@@ -44,16 +44,17 @@ class RunningLiveStatusModule(
     @Volatile
     private var instance: WeakReference<RunningLiveStatusModule>? = null
 
-    fun storePendingCommand(context: Context, action: String): WritableMap {
+    fun storePendingCommand(context: Context, action: String, recordId: Long): WritableMap? {
       val commandAction = when (action) {
         ACTION_PAUSE -> "pause"
         ACTION_RESUME -> "resume"
         ACTION_STOP -> "stop"
-        else -> "stop"
+        else -> return null
       }
       val command = JSONObject()
         .put("id", UUID.randomUUID().toString())
         .put("action", commandAction)
+        .put("recordId", recordId)
         .put("createdAtMs", System.currentTimeMillis())
 
       context
@@ -85,10 +86,11 @@ class RunningLiveStatusModule(
     }
 
     private fun JSONObject.toWritableMap(): WritableMap {
-      return Arguments.createMap().apply {
-        putString("id", getString("id"))
-        putString("action", getString("action"))
-        putDouble("createdAtMs", getLong("createdAtMs").toDouble())
+      return Arguments.createMap().also { result ->
+        result.putString("id", getString("id"))
+        result.putString("action", getString("action"))
+        if (has("recordId")) result.putDouble("recordId", getLong("recordId").toDouble())
+        result.putDouble("createdAtMs", getLong("createdAtMs").toDouble())
       }
     }
   }
@@ -199,6 +201,7 @@ class RunningLiveStatusModule(
   }
 
   private fun buildNotification(snapshot: ReadableMap): Notification {
+    val recordId = snapshot.getDouble("recordId").toLong()
     val state = snapshot.getString("state") ?: "running"
     val contentIntent = PendingIntent.getActivity(
       reactContext,
@@ -226,23 +229,24 @@ class RunningLiveStatusModule(
       .setWhen(snapshot.getDouble("updatedAtMs").toLong())
 
     if (state == "paused") {
-      builder.addAction(buildAction("재개", ACTION_RESUME, 1))
+      builder.addAction(buildAction("재개", ACTION_RESUME, recordId))
     } else if (state != "ending") {
-      builder.addAction(buildAction("일시정지", ACTION_PAUSE, 2))
+      builder.addAction(buildAction("일시정지", ACTION_PAUSE, recordId))
     }
-    builder.addAction(buildAction("종료", ACTION_STOP, 3))
+    builder.addAction(buildAction("종료", ACTION_STOP, recordId))
 
     return builder.build()
   }
 
-  private fun buildAction(title: String, action: String, requestCode: Int): Notification.Action {
+  private fun buildAction(title: String, action: String, recordId: Long): Notification.Action {
     val intent = Intent(reactContext, RunningLiveStatusReceiver::class.java).apply {
       this.action = action
+      data = android.net.Uri.parse("runtaeho://running/$recordId")
       setPackage(reactContext.packageName)
     }
     val pendingIntent = PendingIntent.getBroadcast(
       reactContext,
-      requestCode,
+      0,
       intent,
       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )

@@ -57,7 +57,7 @@ describe('useRunningSegments', () => {
     });
 
     act(() => {
-      const created = result.current.processDistanceUpdate(12, [createLocation()], 10);
+      const created = result.current.processDistanceUpdate(12, [createLocation()]);
       expect(created).toBe(true);
     });
 
@@ -69,7 +69,7 @@ describe('useRunningSegments', () => {
     expect(result.current.currentSegmentItems[0]?.heartRate).toBe(150);
   });
 
-  it('RUN-SEG-002 does not create a segment for non-positive distance delta', () => {
+  it('RUN-SEG-002 retains the initial GPS fix until distance arrives', () => {
     const statsRef = createStatsRef();
     const { result } = renderHook(() => useRunningSegments({ statsRef, getStepCount: () => 0 }));
 
@@ -78,13 +78,13 @@ describe('useRunningSegments', () => {
     });
 
     act(() => {
-      const created = result.current.processDistanceUpdate(0, [createLocation()], 10);
+      const created = result.current.processDistanceUpdate(0, [createLocation()]);
       expect(created).toBe(false);
     });
 
     expect(result.current.currentSegmentItems).toHaveLength(0);
     expect(result.current.segmentDistance).toBe(0);
-    expect(result.current.segmentLocations).toHaveLength(0);
+    expect(result.current.segmentLocations).toEqual([createLocation()]);
   });
 
   it('RUN-SEG-003 finalizes remaining segment and resets all segment state', () => {
@@ -119,18 +119,18 @@ describe('useRunningSegments', () => {
   it('uses active duration while preserving wall-clock end and GPS timestamps', () => {
     const now = jest.spyOn(Date, 'now').mockReturnValue(100000);
     let activeMs = 0;
-    const location = createLocation();
+    const location = { ...createLocation(), timestamp: new Date(170000) };
     const { result } = renderHook(() => useRunningSegments({ statsRef: createStatsRef(), getActiveElapsedMs: () => activeMs, getStepCount: () => 0 }));
     act(() => result.current.initializeSegmentTracking());
     now.mockReturnValue(170000);
     activeMs = 10000;
-    act(() => { result.current.processDistanceUpdate(12, [location], 10); });
+    act(() => { result.current.processDistanceUpdate(12, [location]); });
     const item = result.current.currentSegmentItems[0]!;
     expect(item.durationSec).toBe(10);
     expect(item.startTimestamp).toBe(100);
     expect(item.endTimestamp).toBe(170);
     expect(toSegmentPayload(item).endTimeStamp).toBe(170);
-    expect(toSegmentPayload(item).gpsPoints[0]?.timestampMs).toBe(1735689600000);
+    expect(toSegmentPayload(item).gpsPoints[0]?.timestampMs).toBe(170000);
     now.mockRestore();
   });
 

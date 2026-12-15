@@ -3,6 +3,9 @@ import * as SecureStore from 'expo-secure-store';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import { QueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '~/features/auth/stores/authStore';
+import { offlineStorageService } from '~/features/running/services/OfflineStorageService';
+import { createRunningRecord } from '~/features/running/models/RunningRecord';
+import { useUserStore } from '~/stores/user/userStore';
 import { tokenStorage } from '~/utils/storage';
 import { resetAllAppData, waitForLogout } from '../AppResetService';
 
@@ -23,7 +26,7 @@ beforeEach(async () => {
   await tokenStorage.saveTokens('a-access', 'a-refresh');
 });
 
-it('manual logout deletes actual secure keys and retains the full storage reset', async () => {
+it('manual logout deletes credentials and unrelated persisted data', async () => {
   await AsyncStorage.setItem('pending-running-data', 'owned-by-a');
   await resetAllAppData(new QueryClient());
   expect(disk.size).toBe(0);
@@ -65,4 +68,60 @@ it('retries failed cleanup before allowing a later login', async () => {
   await expect(waitForLogout()).resolves.toBeUndefined();
   await tokenStorage.saveTokens('b-access', 'b-refresh');
   expect(await tokenStorage.loadTokens()).toEqual({ accessToken: 'b-access', refreshToken: 'b-refresh' });
+});
+
+it('retains all four running queues through logout and discards only the withdrawn owner’s entries', async () => {
+  const keys = ['@pending_running_uploads', '@failed_running_uploads', '@pending_segment_uploads', '@pending_running_shoe_patches'];
+  const entries = [{ ownerUserId: 1, id: 'a' }, { ownerUserId: 2, id: 'b' }];
+  for (const key of keys) await AsyncStorage.setItem(key, JSON.stringify(entries));
+  await AsyncStorage.setItem('user-storage', 'profile');
+  await resetAllAppData(new QueryClient());
+  expect(await AsyncStorage.getItem('user-storage')).toBeNull();
+  for (const key of keys) expect(await AsyncStorage.getItem(key)).toBe(JSON.stringify(entries));
+  await resetAllAppData(new QueryClient(), { withdrawnUserId: 1 });
+  for (const key of keys) expect(await AsyncStorage.getItem(key)).toBe(JSON.stringify([entries[1]]));
+});
+
+it('preserves per-user health progress through logout and removes only a withdrawn owner', async () => {
+  const owned = ['@healthSyncCursor:v1:android:1', '@healthSyncDeferred:v1:android:1'];
+  const others = ['@healthSyncCursor:v1:ios:11', '@healthSyncDeferred:v1:ios:11'];
+  for (const key of [...owned, ...others]) await AsyncStorage.setItem(key, 'progress');
+  await resetAllAppData(new QueryClient());
+  for (const key of [...owned, ...others]) expect(await AsyncStorage.getItem(key)).toBe('progress');
+  await resetAllAppData(new QueryClient(), { withdrawnUserId: 1 });
+  for (const key of owned) expect(await AsyncStorage.getItem(key)).toBeNull();
+  for (const key of others) expect(await AsyncStorage.getItem(key)).toBe('progress');
+});
+
+it('keeps the original runner’s final record and segments through another account logging in and out', async () => {
+  const login = (id: number) => {
+    useAuthStore.setState({ isLoggedIn: true });
+    useUserStore.setState({ currentUser: { id, nickname: 'runner', userAccounts: [], level: 1, createdAt: new Date(0) } });
+  };
+  const send = jest.fn();
+  const sendSegments = jest.fn();
+  const replay = async () => {
+    await offlineStorageService.retryAllPendingUploads(send);
+    await offlineStorageService.retryAllPendingSegmentUploads(sendSegments);
+  };
+  login(7);
+  await offlineStorageService.addPendingUpload(404, createRunningRecord(404));
+  await offlineStorageService.addPendingSegmentUpload(404, []);
+  await resetAllAppData(new QueryClient());
+  login(8);
+  expect(await offlineStorageService.getPendingCount()).toBe(0);
+  expect(await offlineStorageService.getPendingSegmentCount()).toBe(0);
+  await replay();
+  expect(send).not.toHaveBeenCalled();
+  expect(sendSegments).not.toHaveBeenCalled();
+  await resetAllAppData(new QueryClient());
+  login(7);
+  await replay();
+  await replay();
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(send).toHaveBeenCalledWith(expect.objectContaining({ id: 404 }));
+  expect(sendSegments).toHaveBeenCalledTimes(1);
+  expect(sendSegments).toHaveBeenCalledWith(404, []);
+  expect(await offlineStorageService.getPendingCount()).toBe(0);
+  expect(await offlineStorageService.getPendingSegmentCount()).toBe(0);
 });

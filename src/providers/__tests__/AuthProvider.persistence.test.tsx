@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, render, renderHook, screen, waitFor } from '@testing-library/react-native';
-import { View } from 'react-native';
+import { AppState, View } from 'react-native';
 import { createJSONStorage, type StateStorage } from 'zustand/middleware';
 import { useAuthStore } from '~/features/auth/stores/authStore';
 import { useAuthSignIn } from '~/features/auth/hooks/useAuthSignIn';
@@ -116,6 +116,11 @@ describe('AuthProvider persisted startup', () => {
     expect(routerMock.replace).toHaveBeenCalledTimes(1);
     expect(useUserStore.getState().currentUser?.nickname).toBe('Fresh profile');
     expect(mockSyncOfflineData).toHaveBeenCalledTimes(1);
+    const changes = jest.mocked(AppState.addEventListener).mock.calls.filter(([type]) => type === 'change');
+    await act(async () => {
+      for (const [, listener] of changes) listener('active');
+    });
+    expect(mockSyncOfflineData).toHaveBeenCalledTimes(2);
     expect(JSON.parse(disk.get('auth-storage')!).state.isLoggedIn).toBe(true);
   });
 

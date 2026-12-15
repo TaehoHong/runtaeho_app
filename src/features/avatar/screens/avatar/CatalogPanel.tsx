@@ -265,14 +265,12 @@ export function CatalogPanel({
         <CatalogSheet
           sheet={sheet}
           close={() => setSheet(null)}
-          book={book}
           hair={hair}
           filters={filters}
           apply={setFilters}
           order={order}
           onSort={setOrder}
           onHair={vm.selectHairColor}
-          trySet={vm.trySet}
         />
       )}
     </View>

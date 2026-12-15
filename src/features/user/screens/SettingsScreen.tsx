@@ -1,5 +1,7 @@
 import { t as translateNow, useAppTranslation } from '~/i18n';
 import { Ionicons } from '@expo/vector-icons';
+import { isAxiosError } from 'axios';
+import { removeWithdrawnUserData } from '~/services/AppResetService';
 import { useRouter } from 'expo-router';
 import React, { useRef, useState } from 'react';
 import { Alert, Modal, StyleSheet, TouchableOpacity, View } from 'react-native';
@@ -14,6 +16,7 @@ import { useLanguageSettings } from '../hooks/useLanguageSettings';
 import { useUserStore } from '~/stores/user/userStore';
 import type { LanguagePreference } from '~/i18n/language';
 import { useAds } from '~/features/ads/AdsProvider';
+import { getMcpPairingScheme } from '~/features/mcp/mcpAppProfile';
 
 /**
  * 설정 화면
@@ -31,6 +34,7 @@ export const SettingsScreen: React.FC = () => {
   const [showLogoutAlert, setShowLogoutAlert] = useState(false);
   const [showWithdrawAlert, setShowWithdrawAlert] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const withdrawing = useRef(false);
   const [isWithdrawing, setIsWithdrawing] = useState(false);
   const [showLanguagePicker, setShowLanguagePicker] = useState(false);
   const language = useUserStore((state) => state.userPreferences.language);
@@ -86,8 +90,6 @@ export const SettingsScreen: React.FC = () => {
 
       console.log('[SettingsView] 로그아웃 완료');
       setShowLogoutAlert(false);
-
-      router.replace('/auth/login');
     } catch (error) {
       console.error('[SettingsView] 로그아웃 실패:', error);
       setShowLogoutAlert(false);
@@ -106,18 +108,25 @@ export const SettingsScreen: React.FC = () => {
    * 회원 탈퇴 핸들러
    */
   const handleWithdraw = async () => {
-    if (isWithdrawing) return;
+    if (withdrawing.current) return;
     const isScreenCurrent = captureLifetime();
     const session = getSessionSnapshot();
     let followupSession = session;
 
     try {
+      withdrawing.current = true;
       setIsWithdrawing(true);
       console.log('[SettingsView] 회원 탈퇴 시작...');
 
-      await userService.withdraw();
-      if (!isSessionCurrent(session)) return;
-      const logoutOperation = logout();
+      await userService.withdraw(session);
+      if (!isSessionCurrent(session)) {
+        // 이미 로그아웃했다면 새 세션을 초기화하지 않고 탈퇴한 계정의 대기열만 정리한다.
+        if (session.userId !== null) await removeWithdrawnUserData(session.userId);
+        return;
+      }
+      const logoutOperation = logout(
+        session.userId === null ? 'manual' : { withdrawnUserId: session.userId },
+      );
       followupSession = getSessionSnapshot();
       await logoutOperation;
 
@@ -127,15 +136,20 @@ export const SettingsScreen: React.FC = () => {
       // AuthProvider owns routing after logout invalidates the initiating session.
     } catch (error) {
       if (!isScreenCurrent() || !isSessionCurrent(followupSession)) return;
-      console.error('[SettingsView] 회원 탈퇴 실패:', error);
+      const response = isAxiosError<{ code?: string }>(error) ? error.response : undefined;
       setShowWithdrawAlert(false);
 
       Alert.alert(
         translateNow('회원 탈퇴 실패'),
-        translateNow('회원 탈퇴 중 오류가 발생했습니다. 다시 시도해주세요.'),
+        response?.status === 503 && response.data?.code === 'APPLE_TOKEN_REVOCATION_FAILED'
+          ? translateNow(
+              'Apple 계정 연결을 해제하지 못해 탈퇴가 완료되지 않았습니다. 잠시 후 다시 탈퇴해주세요.',
+            )
+          : translateNow('회원 탈퇴 중 오류가 발생했습니다. 다시 시도해주세요.'),
         [{ text: translateNow('확인'), style: 'default' }],
       );
     } finally {
+      withdrawing.current = false;
       setIsWithdrawing(false);
     }
   };
@@ -217,6 +231,17 @@ export const SettingsScreen: React.FC = () => {
             <Text style={styles.menuItemText}>{t('권한 설정')}</Text>
             <Ionicons name="chevron-forward" size={20} color={GREY[300]} />
           </TouchableOpacity>
+
+          {getMcpPairingScheme() === 'runtaeho-dev' && (
+            <TouchableOpacity
+              style={[styles.menuItem, styles.menuItemBorder]}
+              accessibilityRole="button"
+              onPress={() => router.push('/user/mcp-connection')}
+            >
+              <Text style={styles.menuItemText}>{t('AI 서비스 연결')}</Text>
+              <Ionicons name="chevron-forward" size={20} color={GREY[300]} />
+            </TouchableOpacity>
+          )}
 
           {privacyRequired && (
             <TouchableOpacity

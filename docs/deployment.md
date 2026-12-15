@@ -426,6 +426,13 @@ npm run submit:review:ios -- 1.9.0 4
 소스를 수정하거나 커밋했다면 새 배포로 준비한다. 이미 업로드된 빌드는 재업로드하지 말고
 필요한 플랫폼의 업로드/심사 명령만 실행한다.
 
+Android 이미지가 바뀌었다면 제출 전 AAB의 `base/assets/app.manifest`에 있는 `resourcesFilename`과
+`android/app/build/generated/res/react/productionRelease/`의 확장자를 뺀 파일 이름을 비교한다.
+배율별 중복과 Android가 생성하는 `raw/keep.xml`은 제외한다. Gradle이 `createProductionReleaseUpdatesResources`를
+`UP-TO-DATE`로 처리해 이전 목록이 남았다면 `android/app/build/generated/assets/createProductionReleaseUpdatesResources/app.manifest`를
+저장소 밖으로 옮기고 커밋 전에 `npm run deploy:prod:android -- --resume --no-submit`으로 다시 빌드한다.
+목록과 서명을 확인한 후 `npm run submit:android -- --path /absolute/path/app.aab`에 실제 AAB 경로를 넣어 제출한다.
+
 ### iOS 심사 자동화 사전 설정
 
 이미 설치된 fastlane을 사용한다. `ASC_API_KEY_PATH`에는 저장소 외부의 fastlane 형식

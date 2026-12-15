@@ -3,7 +3,7 @@
  * 기존 statisticApi.ts의 RTK Query hooks를 React Query로 마이그레이션
  */
 
-import { useQuery, keepPreviousData } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { queryKeys } from '../../../services/queryClient';
 import type { Period, StatisticsSummary } from '../models/types';
 import { statisticsService } from '../api/statisticsApi';
@@ -38,7 +38,5 @@ export const useGetStatisticsSummary = (
     ),
     queryFn: () => statisticsService.getStatisticsSummary(params),
     enabled: options?.enabled ?? true,
-    // 이전 데이터 유지로 스와이프 시 깜빡임 방지
-    placeholderData: keepPreviousData,
   });
 };

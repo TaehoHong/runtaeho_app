@@ -1,14 +1,15 @@
 import { Stack } from 'expo-router/stack';
 import { useNavigationContainerRef } from 'expo-router';
 import { DefaultTheme, ThemeProvider } from 'expo-router/react-navigation';
-import { useEffect } from 'react';
+import { useContext, useEffect } from 'react';
 import { AdsProvider } from '~/features/ads/AdsProvider';
+import { McpLinkHandler } from '~/features/mcp/McpLinkHandler';
 import { NotificationProvider } from '~/features/notifications/NotificationProvider';
 import { LanguageProvider } from '~/i18n/LanguageProvider';
 import { Image, Platform, StyleSheet, View } from 'react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '~/services/queryClient';
-import { AuthProvider } from '~/providers/AuthProvider';
+import { AuthProvider, AuthRouteContext } from '~/providers/AuthProvider';
 import { AppStateProvider } from '~/providers/AppStateProvider';
 import { UpdateProvider } from '~/features/updates';
 import { ForceUpdateProvider } from '~/features/forceUpdate';
@@ -38,6 +39,106 @@ const navigationTheme = {
   colors: { ...DefaultTheme.colors, background: 'transparent' },
 };
 
+function RootStack() {
+  const route = useContext(AuthRouteContext);
+  return (
+    <Stack
+      screenListeners={({ navigation }) => ({
+        transitionEnd: (event) => {
+          const state = navigation.getState();
+          const exit = useCharacterStore.getState().pendingViewportExit;
+          const snapshot = useCharacterStore.getState().exitSnapshot;
+          if (!event.data.closing && event.target === state.routes[state.index]?.key) {
+            if (exit) useCharacterStore.getState().completeViewportExit(exit.routeKey);
+            if (snapshot && snapshot.sourceRootRouteKey !== event.target) {
+              snapshot.onDestinationReady();
+            }
+          }
+        },
+      })}
+    >
+      <Stack.Protected guard={route === 'loading'}>
+        <Stack.Screen
+          name="index"
+          options={{
+            headerShown: false,
+          }}
+        />
+      </Stack.Protected>
+      <Stack.Protected guard={route === 'login'}>
+        <Stack.Screen
+          name="auth/login"
+          options={{
+            headerShown: false,
+            animation: 'none',
+          }}
+        />
+      </Stack.Protected>
+      <Stack.Protected guard={route === 'terms'}>
+        <Stack.Screen name="auth/terms-agreement" options={{ headerShown: false }} />
+      </Stack.Protected>
+      <Stack.Protected guard={route === 'app'}>
+        <Stack.Screen
+          name="(tabs)"
+          options={{
+            headerShown: false,
+            // Android replace uses the incoming screen's animation.
+            animation: Platform.OS === 'android' ? 'none' : undefined,
+            contentStyle: { backgroundColor: 'transparent' },
+          }}
+        />
+        <Stack.Screen
+          name="shoes/add-shoe"
+          options={{
+            headerShown: false,
+            presentation: 'modal',
+          }}
+        />
+        <Stack.Screen
+          name="user"
+          listeners={({ route }) => ({
+            beforeRemove: () => useCharacterStore.getState().beginViewportExit('avatar', route.key),
+          })}
+          options={{
+            headerShown: false,
+            animation: 'none',
+            contentStyle: { backgroundColor: 'transparent' },
+          }}
+        />
+        <Stack.Screen
+          name="league"
+          options={{
+            headerShown: false,
+            // The parent stack can also dismiss the league navigator.
+            gestureEnabled: false,
+            contentStyle: { backgroundColor: 'transparent' },
+          }}
+        />
+        <Stack.Screen
+          name="share"
+          listeners={({ route }) => ({
+            beforeRemove: () => useCharacterStore.getState().beginViewportExit('share', route.key),
+          })}
+          options={{
+            headerShown: false,
+            animation: 'none',
+            contentStyle: { backgroundColor: 'transparent' },
+          }}
+        />
+        <Stack.Screen
+          name="running-record-detail"
+          options={{
+            headerShown: false,
+            animation: 'none',
+          }}
+        />
+      </Stack.Protected>
+      {/* QA replaces the session immediately. An in-flight iOS push can hide the new tab. */}
+      <Stack.Screen name="qa" options={{ animation: 'none' }} />
+    </Stack>
+  );
+}
+
 function RootLayout() {
   const navigationRef = useNavigationContainerRef();
   const exitSnapshot = useCharacterStore((state) => state.exitSnapshot);
@@ -51,7 +152,6 @@ function RootLayout() {
     registerSentryNavigationContainer(navigationRef);
   }, [navigationRef]);
 
-  // 권한 요청은 AuthProvider에서 로그인 후 한 번만 실행 (중복 제거)
   const isShareEntryTransitionActive = useShareEntryTransitionStore(
     (state) => state.isEntryTransitionActive,
   );
@@ -63,6 +163,7 @@ function RootLayout() {
           <ForceUpdateProvider checkOnLaunch={true} checkOnForeground={true}>
             <AuthProvider>
               <NotificationProvider />
+              <McpLinkHandler />
               <AdsProvider>
                 <AppStateProvider>
                   <UpdateProvider
@@ -74,95 +175,7 @@ function RootLayout() {
                     <ThemeProvider value={navigationTheme}>
                       <View style={{ flex: 1, backgroundColor: GREY.WHITE }}>
                         <GlobalCharacterHost />
-                        <Stack
-                          screenListeners={({ navigation }) => ({
-                            transitionEnd: (event) => {
-                              const state = navigation.getState();
-                              const exit = useCharacterStore.getState().pendingViewportExit;
-                              const snapshot = useCharacterStore.getState().exitSnapshot;
-                              if (
-                                !event.data.closing &&
-                                event.target === state.routes[state.index]?.key
-                              ) {
-                                if (exit)
-                                  useCharacterStore.getState().completeViewportExit(exit.routeKey);
-                                if (snapshot && snapshot.sourceRootRouteKey !== event.target) {
-                                  snapshot.onDestinationReady();
-                                }
-                              }
-                            },
-                          })}
-                        >
-                          <Stack.Screen
-                            name="index"
-                            options={{
-                              headerShown: false,
-                            }}
-                          />
-                          <Stack.Screen
-                            name="(tabs)"
-                            options={{
-                              headerShown: false,
-                              // Android replace uses the incoming screen's animation.
-                              animation: Platform.OS === 'android' ? 'none' : undefined,
-                              contentStyle: { backgroundColor: 'transparent' },
-                            }}
-                          />
-                          <Stack.Screen
-                            name="auth/login"
-                            options={{
-                              headerShown: false,
-                              animation: 'none',
-                            }}
-                          />
-                          <Stack.Screen
-                            name="shoes/add-shoe"
-                            options={{
-                              headerShown: false,
-                              presentation: 'modal',
-                            }}
-                          />
-                          <Stack.Screen
-                            name="user"
-                            listeners={({ route }) => ({
-                              beforeRemove: () =>
-                                useCharacterStore.getState().beginViewportExit('avatar', route.key),
-                            })}
-                            options={{
-                              headerShown: false,
-                              animation: 'none',
-                              contentStyle: { backgroundColor: 'transparent' },
-                            }}
-                          />
-                          <Stack.Screen
-                            name="league"
-                            options={{
-                              headerShown: false,
-                              // The parent stack can also dismiss the league navigator.
-                              gestureEnabled: false,
-                              contentStyle: { backgroundColor: 'transparent' },
-                            }}
-                          />
-                          <Stack.Screen
-                            name="share"
-                            listeners={({ route }) => ({
-                              beforeRemove: () =>
-                                useCharacterStore.getState().beginViewportExit('share', route.key),
-                            })}
-                            options={{
-                              headerShown: false,
-                              animation: 'none',
-                              contentStyle: { backgroundColor: 'transparent' },
-                            }}
-                          />
-                          <Stack.Screen
-                            name="running-record-detail"
-                            options={{
-                              headerShown: false,
-                              animation: 'none',
-                            }}
-                          />
-                        </Stack>
+                        <RootStack />
                         {isShareEntryTransitionActive && (
                           <View
                             pointerEvents="none"

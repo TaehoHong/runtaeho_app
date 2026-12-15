@@ -5,7 +5,12 @@
  */
 
 import type { AxiosRequestConfig } from 'axios';
-import { userDataDtoToUser, type UserDataDto } from '../models/UserDataDto';
+import { getSessionSnapshot, type SessionSnapshot } from '~/features/auth/stores/authStore';
+import {
+  userDataDtoToUser,
+  type UserDataDto,
+  type UserAccountDataDto,
+} from '../models/UserDataDto';
 import type { User } from '../models/User';
 import { apiClient } from '../../../services/api/client';
 import { API_ENDPOINTS } from '../../../services/api/config';
@@ -16,7 +21,7 @@ import { API_ENDPOINTS } from '../../../services/api/config';
 export interface ProfileResponse {
   id: number;
   nickname: string;
-  profileImageUrl?: string;
+  profileImageUrl?: string | null;
 }
 
 /**
@@ -58,19 +63,32 @@ export const userService = {
    * 사용자 계정 연결
    * POST /api/v1/users/accounts
    */
-  connectAccount: async (userId: number, provider: string, code: string): Promise<void> => {
-    await apiClient.post(API_ENDPOINTS.USER.ACCOUNTS(userId), {
-      provider,
-      code,
-    });
+  connectAccount: async (
+    userId: number,
+    provider: string,
+    code: string,
+    sessionSnapshot: SessionSnapshot = getSessionSnapshot(),
+  ): Promise<UserAccountDataDto> => {
+    const { data } = await apiClient.post<UserAccountDataDto>(
+      API_ENDPOINTS.USER.ACCOUNTS(userId),
+      {
+        provider,
+        code,
+      },
+      { sessionSnapshot },
+    );
+    return data;
   },
 
   /**
    * 사용자 계정 연결 해제
    * DELETE /api/v1/users/accounts/{accountId}
    */
-  disconnectAccount: async (accountId: number): Promise<void> => {
-    await apiClient.delete(API_ENDPOINTS.USER.ACCOUNT_DISCONNECT(accountId));
+  disconnectAccount: async (
+    accountId: number,
+    sessionSnapshot: SessionSnapshot = getSessionSnapshot(),
+  ): Promise<void> => {
+    await apiClient.delete(API_ENDPOINTS.USER.ACCOUNT_DISCONNECT(accountId), { sessionSnapshot });
   },
 
   /**
@@ -85,14 +103,17 @@ export const userService = {
    * 프로필 업데이트 (닉네임 및/또는 프로필 이미지)
    * PATCH /api/v1/users/me (multipart/form-data)
    */
-  updateProfile: async (params: {
-    nickname?: string;
-    profileImage?: {
-      uri: string;
-      type: string;
-      name: string;
-    };
-  }): Promise<ProfileResponse> => {
+  updateProfile: async (
+    params: {
+      nickname?: string;
+      profileImage?: {
+        uri: string;
+        type: string;
+        name: string;
+      };
+    },
+    sessionSnapshot: SessionSnapshot = getSessionSnapshot(),
+  ): Promise<ProfileResponse> => {
     const formData = new FormData();
 
     if (params.nickname) {
@@ -108,6 +129,7 @@ export const userService = {
     }
 
     const { data } = await apiClient.patch<ProfileResponse>(API_ENDPOINTS.USER.ME, formData, {
+      sessionSnapshot,
       headers: {
         'Content-Type': 'multipart/form-data',
       },
@@ -119,7 +141,7 @@ export const userService = {
    * 회원 탈퇴 (익명화 처리)
    * DELETE /api/v1/users/me
    */
-  withdraw: async (): Promise<void> => {
-    await apiClient.delete(API_ENDPOINTS.USER.ME);
+  withdraw: async (sessionSnapshot: SessionSnapshot = getSessionSnapshot()): Promise<void> => {
+    await apiClient.delete(API_ENDPOINTS.USER.ME, { sessionSnapshot });
   },
 };

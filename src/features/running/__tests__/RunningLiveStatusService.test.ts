@@ -27,6 +27,12 @@ describe('runningLiveStatusService', () => {
     await AsyncStorage.clear();
   });
 
+  it('retains the originating run ID when reading a native command', async () => {
+    const command = { id: 'stop-1', recordId: 42, action: 'stop', createdAtMs: 1000 };
+    const { runningLiveStatusService } = loadService({ getPendingCommand: async () => command });
+    await expect(runningLiveStatusService.getPendingCommand()).resolves.toEqual(command);
+  });
+
   it('builds a snapshot with distance, elapsed time, pace, and state only', () => {
     const { runningLiveStatusService } = loadService();
     const snapshot = runningLiveStatusService.createSnapshot({

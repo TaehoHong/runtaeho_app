@@ -60,6 +60,20 @@ const validationFailure = (code = 'RUNNING_INVALID_GPS') => ({
 });
 
 describe('Health change cursor synchronization', () => {
+  it('keeps legacy Android route samples exactly once when measured items arrive empty', async () => {
+    const points = [149999, 150000, 200999].map((timestampMs) => ({
+      latitude: 37, longitude: 127, speed: 3, altitude: 5, timestampMs,
+    }));
+    const items = [100, 150].map((startTimestamp, orderIndex) => ({
+      distance: 400, durationSec: 50, heartRate: 130, cadence: 160, minHeartRate: 0, maxHeartRate: 0,
+      orderIndex, startTimestamp, endTimestamp: startTimestamp + 50, gpsPoints: [],
+    }));
+    readChanges.mockResolvedValue(page({ workouts: [{ ...workout('route'), items, gpsPoints: [...points].reverse() }] }));
+    await healthImportService.sync();
+    const request = api.post.mock.calls[0]![1] as HealthImportBatchRequest;
+    expect(request.records[0]!.items.map((item) => item.gpsPoints)).toEqual([points.slice(0, 1), points.slice(1)]);
+  });
+
   it('uploads interval sensor values instead of copying workout averages into every split', async () => {
     const intervals = [
       { distance: 400, durationSec: 50, heartRate: 130, cadence: 160, minHeartRate: 0, maxHeartRate: 0,
@@ -197,6 +211,45 @@ describe('Health change cursor synchronization', () => {
     expect(result).toMatchObject({ importedCount: 1, rejectedCount: 1, rejectionCodes: ['RUNNING_INVALID_METRICS'] });
     expect((api.post.mock.calls[0]![1] as HealthImportBatchRequest).records.map((record) => record.externalId)).toEqual(['valid']);
     expect(disk.get(cursorKey)).toBe('next');
+  });
+
+  it('re-reads only the future workout for its owner without a new change or repeated sibling upload', async () => {
+    const future = workout('future');
+    readChanges.mockResolvedValueOnce(page({ workouts: [future, workout('valid')] }));
+    api.post.mockRejectedValueOnce(validationFailure('RUNNING_FUTURE_END_TIME'))
+      .mockRejectedValueOnce(validationFailure('RUNNING_FUTURE_END_TIME'));
+    await expect(healthImportService.sync()).resolves.toMatchObject({ importedCount: 1, rejectedCount: 1 });
+    expect(disk.get(cursorKey)).toBe('next');
+    api.post.mockClear();
+    native.readRunningWorkouts.mockResolvedValue([{ ...future, distance: 850 }, workout('valid')]);
+    api.get.mockResolvedValueOnce({ data: { ...configuration, userId: 17 } });
+    await healthImportService.sync({ generation: 2, userId: 17 });
+    expect(api.post).not.toHaveBeenCalled();
+    await expect(healthImportService.sync()).resolves.toMatchObject({ importedCount: 1 });
+    expect(api.post.mock.calls[0]![1]).toEqual({ records: [expect.objectContaining({ externalId: 'future', distance: 850 })] });
+    await healthImportService.sync();
+    expect(api.post).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the source cursor when a future workout cannot be durably deferred', async () => {
+    readChanges.mockResolvedValueOnce(page({ workouts: [workout('future')] }));
+    api.post.mockRejectedValueOnce(validationFailure('RUNNING_FUTURE_END_TIME'));
+    jest.mocked(AsyncStorage.setItem).mockRejectedValueOnce(new Error('disk full'));
+    await expect(healthImportService.sync()).rejects.toMatchObject({ originalError: new Error('disk full') });
+    expect(disk.get(cursorKey)).toBe('previous');
+  });
+
+  it('does not retry a deferred workout twice when the source reports an updated version', async () => {
+    const future = workout('future');
+    readChanges.mockResolvedValueOnce(page({ workouts: [future] }))
+      .mockResolvedValueOnce(page({ workouts: [{ ...future, distance: 825 }] }));
+    api.post.mockRejectedValueOnce(validationFailure('RUNNING_FUTURE_END_TIME'));
+    native.readRunningWorkouts.mockResolvedValue([future]);
+    await healthImportService.sync();
+    await healthImportService.sync();
+    await healthImportService.sync();
+    expect(api.post).toHaveBeenCalledTimes(2);
+    expect((api.post.mock.calls[1]![1] as HealthImportBatchRequest).records[0]!.distance).toBe(825);
   });
 
   it('keeps a rejection summary and the original error if a later split fails transiently', async () => {

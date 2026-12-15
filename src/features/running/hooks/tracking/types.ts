@@ -10,6 +10,7 @@ import type { RunningRecord } from '../../models/RunningRecord';
 import type { EndRunningRecord } from '../../models/EndRunningRecord';
 import type { Location } from '../../models/Location';
 import type { RunningRecordItem } from '../../models/RunningRecordItem';
+import type { RunningRejectionCode } from '../../services/runningRejection';
 import type { LocationTrackingData } from '../../services/LocationService';
 import type { GpsPaceSignal } from '../../services/gps/GpsFilter';
 import type { PaceAccumulatorState } from '../../services/gps/PaceFusion';
@@ -42,11 +43,11 @@ export interface UseRunningSegmentsReturn {
   // Actions
   createSegment: (distance: number, locations: Location[], startTime: number) => void;
   finalizeCurrentSegment: (endedAt?: number) => void;
-  initializeSegmentTracking: () => void;
+  initializeSegmentTracking: (startedAt?: number) => void;
   processDistanceUpdate: (
     distanceDelta: number,
     newLocations: Location[],
-    threshold: number,
+    stopping?: boolean,
   ) => boolean; // returns true if segment was created
   resetSegments: () => void;
   setSegmentDistance: React.Dispatch<React.SetStateAction<number>>;
@@ -89,11 +90,8 @@ export interface UseRunningStatsReturn {
  */
 export interface UseGpsTrackingProps {
   runningState: RunningState;
-  segmentStartTimeRef: MutableRefObject<number | null>;
-  statsRef: MutableRefObject<RunningStats>;
-  onSegmentCreate: (distance: number, locations: Location[], startTime: number) => void;
-  onDistanceUpdate: (distanceDelta: number, newLocations: Location[]) => void;
-  onAutoPause?: () => void;
+  onDistanceUpdate: (distanceDelta: number, newLocations: Location[], stopping: boolean) => void;
+  onAutoPause?: (at?: number) => void;
 }
 
 /**
@@ -112,7 +110,9 @@ export interface UseGpsTrackingReturn {
 
   // Actions
   startGpsTracking: (recordId: number) => Promise<void>;
-  stopGpsTracking: () => Promise<{ distance: number; locations: Location[] }>;
+  stopGpsTracking: (
+    restoredRecordId?: number,
+  ) => Promise<{ distance: number; locations: Location[] }>;
   pauseGpsTracking: () => void;
   resumeGpsTracking: () => void;
   resetGpsTracking: () => void;
@@ -144,7 +144,9 @@ export interface UseRunningLifecycleProps {
 
   // GPS actions
   startGpsTracking: (recordId: number) => Promise<void>;
-  stopGpsTracking: () => Promise<{ distance: number; locations: Location[] }>;
+  stopGpsTracking: (
+    restoredRecordId?: number,
+  ) => Promise<{ distance: number; locations: Location[] }>;
   pauseGpsTracking: () => void;
   resumeGpsTracking: () => void;
   resetGpsTracking: () => void;
@@ -154,7 +156,7 @@ export interface UseRunningLifecycleProps {
   setStats: React.Dispatch<React.SetStateAction<RunningStats>>; // Pedometer cadence 업데이트용
 
   // Segment actions
-  initializeSegmentTracking: () => void;
+  initializeSegmentTracking: (startedAt?: number) => void;
   finalizeCurrentSegment: (endedAt?: number) => void;
   resetSegments: () => void;
 
@@ -190,7 +192,7 @@ export interface UseRunningLifecycleReturn {
   wasRunTooShort: boolean;
   startTime: number | null;
   pausedDuration: number;
-  getActiveElapsedMs: () => number;
+  getActiveElapsedMs: (at?: number) => number;
 
   // Sensor state (타이머 업데이트에서 사용)
   sensorHeartRate: number | undefined;
@@ -200,11 +202,12 @@ export interface UseRunningLifecycleReturn {
   // Loading states
   isStarting: boolean;
   isEnding: boolean;
+  endRejection: RunningRejectionCode | null;
 
   // Actions
   startRunning: (isRequested?: () => boolean) => Promise<RunningRecord>;
   pauseRunning: () => void;
-  applyAutoPause: () => void;
+  applyAutoPause: (at?: number) => void;
   resumeRunning: () => boolean;
   endRunning: (restored?: RestoredRunningEnd) => Promise<EndRunningRecord | null>;
   updateCurrentRecord: () => Promise<void>;
@@ -230,6 +233,7 @@ export interface UseRunningViewModelReturn {
   // Loading states
   isStarting: boolean;
   isEnding: boolean;
+  endRejection: RunningRejectionCode | null;
 
   // Actions
   startRunning: (isRequested?: () => boolean) => Promise<RunningRecord>;

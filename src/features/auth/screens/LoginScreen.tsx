@@ -9,7 +9,7 @@ import { Text } from '~/shared/components/typography';
 import { Icon } from '~/shared/components/ui';
 import { GREY, PRIMARY } from '~/shared/styles';
 import { useAuthSignIn } from '../hooks/useAuthSignIn';
-import { AuthProviderType } from '../models/AuthType';
+import { AuthProviderType, supportsSignIn } from '../models/AuthType';
 import { useAutoUpdate, UpdateOverlay } from '~/features/updates';
 
 const MINT_SKY = '#82E8C1';
@@ -106,7 +106,7 @@ export const LoginScreen: React.FC = () => {
             </TouchableOpacity>
 
             {/* Apple 로그인 버튼 - iOS 전용 */}
-            {Platform.OS === 'ios' && (
+            {supportsSignIn(AuthProviderType.APPLE, Platform.OS) && (
               <TouchableOpacity
                 style={styles.appleButton}
                 onPress={signInWithApple}

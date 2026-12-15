@@ -7,6 +7,7 @@ import {
   isSessionCurrent,
   type SessionSnapshot,
 } from '~/features/auth/stores/authStore';
+import { useCharacterStore } from '~/stores/character/characterStore';
 import { useUserStore } from '~/stores/user/userStore';
 import { pointService } from '~/features/point/api/pointApi';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -181,7 +182,8 @@ export const AppStateProvider: React.FC<AppStateProviderProps> = ({ children }) 
         await characterService.runWhenReady(
           async () => {
             try {
-              if (!isCurrent()) return;
+              if (!isCurrent() || useCharacterStore.getState().activeViewport?.owner === 'avatar')
+                return;
               const currentState = useUserStore.getState();
               const items = Object.values(currentState.equippedItems).filter(
                 (item): item is Item => !!item,

@@ -12,6 +12,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   __esModule: true,
   default: {
     multiSet: jest.fn(),
+    multiGet: jest.fn(),
     getItem: jest.fn(),
     setItem: jest.fn(),
     removeItem: jest.fn(),
@@ -153,6 +154,44 @@ describe('BackgroundTaskService permissions', () => {
     expect(locationMock.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
     expect(locationMock.requestBackgroundPermissionsAsync).not.toHaveBeenCalled();
     expect(locationMock.startLocationUpdatesAsync).not.toHaveBeenCalled();
+  });
+
+  it('leaves a different record active when a stale stop command tries to consume it', async () => {
+    asyncStorageMock.multiGet.mockResolvedValueOnce([
+      ['@running_session', JSON.stringify({ runningRecordId: 201, startTime: 1000, shouldProcessLocations: true,
+        totalDistance: 100, locationCount: 1 })],
+      ['@total_distance', '100'],
+    ]);
+    await expect(backgroundTaskService.takeBackgroundTrackingState(202)).rejects.toThrow();
+    expect(asyncStorageMock.setItem).not.toHaveBeenCalled();
+  });
+
+  it('keeps the complete route without rewriting it when the native task repeats a delivery', async () => {
+    const stored = new Map([
+      ['@running_session', JSON.stringify({ runningRecordId: 201, startTime: 1000, shouldProcessLocations: true,
+        totalDistance: 0, locationCount: 0 })],
+    ]);
+    asyncStorageMock.getItem.mockImplementation(async (key) => stored.get(key) ?? null);
+    asyncStorageMock.multiGet.mockImplementationOnce(async (keys) => keys.map(key => [key, stored.get(key) ?? null] as const));
+    let routeBytes = 0;
+    asyncStorageMock.multiSet.mockImplementation(async (rows) => {
+      for (const [key, value] of rows) {
+        if (key === '@background_locations') routeBytes += value.length;
+        stored.set(key, value);
+      }
+    });
+    const data = { locations: [0, 1, 2, 3].map(second => ({
+      timestamp: 1000 + second * 1000,
+      coords: { latitude: 37 + metersToLatitude(second * 4), longitude: 127, accuracy: 5, speed: 4, altitude: 0 },
+    })) };
+    await processBackgroundLocationTask({ data: { locations: data.locations.slice(0, 2) } });
+    await processBackgroundLocationTask({ data: { locations: data.locations.slice(2) } });
+    const firstWrite = routeBytes;
+    await processBackgroundLocationTask({ data });
+    const restored = await backgroundTaskService.takeBackgroundTrackingState(201);
+    expect(restored.locations.map(point => point.timestamp)).toEqual([1000, 2000, 3000, 4000]);
+    expect(restored.totalDistance).toBeCloseTo(12, 1);
+    expect(routeBytes).toBe(firstWrite);
   });
 
   it('sorts batched measurements, ignores duplicates and keeps sensor pace separate from distance', async () => {
