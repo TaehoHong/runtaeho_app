@@ -39,6 +39,11 @@ jest.mock('~/features/running/hooks/useOfflineSync', () => {
   return hookModule.exports;
 });
 
+jest.mock('~/features/forceUpdate/api/forceUpdateApi', () => ({
+  getAppVersion: () => '1.17.0',
+  checkVersionFromServer: async () => ({ forceUpdate: false, minimumVersion: null, message: null }),
+}));
+
 jest.mock('~/services/AppResetService', () => ({
   resetAllAppData: jest.fn(), waitForLogout: jest.fn().mockResolvedValue(undefined),
 }));

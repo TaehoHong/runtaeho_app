@@ -13,6 +13,7 @@
  * - GET  /api/v1/avatars/main          → getMainAvatar()
  */
 
+import { withAvatarVersion } from './avatarVersion';
 import { apiClient } from '~/services/api/client';
 import { API_ENDPOINTS } from '~/services/api/config';
 import { getSessionSnapshot, type SessionSnapshot } from '~/features/auth/stores/authStore';
@@ -87,12 +88,12 @@ export const avatarService = {
     request: PurchaseItemsRequest,
     sessionSnapshot: SessionSnapshot = getSessionSnapshot(),
   ): Promise<void> => {
-    await apiClient.post(
-      API_ENDPOINTS.USER_ITEMS.PURCHASE_ITEMS,
-      {
-        itemIds: request.itemIds,
-      },
-      { sessionSnapshot },
+    await withAvatarVersion((headers) =>
+      apiClient.post(
+        API_ENDPOINTS.USER_ITEMS.PURCHASE_ITEMS,
+        { itemIds: request.itemIds },
+        { sessionSnapshot, headers },
+      ),
     );
   },
 
@@ -106,13 +107,12 @@ export const avatarService = {
     request: UpdateEquippedItemsRequest,
     sessionSnapshot: SessionSnapshot = getSessionSnapshot(),
   ): Promise<Avatar> => {
-    const { data } = await apiClient.put<AvatarResponse>(
-      API_ENDPOINTS.AVATAR.UPDATE_EQUIPPED_ITEMS(request.avatarId),
-      {
-        itemIds: request.itemIds,
-        hairColor: request.hairColor,
-      },
-      { sessionSnapshot },
+    const { data } = await withAvatarVersion((headers) =>
+      apiClient.put<AvatarResponse>(
+        API_ENDPOINTS.AVATAR.UPDATE_EQUIPPED_ITEMS(request.avatarId),
+        { itemIds: request.itemIds, hairColor: request.hairColor },
+        { sessionSnapshot, headers },
+      ),
     );
     return toAvatar(data);
   },

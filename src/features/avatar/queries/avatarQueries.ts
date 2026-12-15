@@ -38,6 +38,7 @@ import type {
   UpdateEquippedItemsRequest,
 } from '../models/Avatar';
 import type { PurchaseItemsRequest } from '../models/Item';
+import { AvatarVersionBlockedError } from '../api/avatarVersion';
 import { avatarService } from '../api/avatarApi';
 import { pointService } from '~/features/point/api/pointApi';
 import {
@@ -211,6 +212,7 @@ async function purchaseOrVerifyOwnership(
   try {
     await avatarService.purchaseItems(request, session);
   } catch (error) {
+    if (error instanceof AvatarVersionBlockedError) throw error;
     if (!session || !isSessionCurrent(session)) throw error;
     if (isAxiosError(error) && error.response && error.response.status < 500) throw error;
 
@@ -318,7 +320,8 @@ export function usePurchaseItems(): UseMutationResult<void, Error, PurchaseOpera
     mutationFn: ({ sessionSnapshot, ...request }) =>
       purchaseOrVerifyOwnership(request, sessionSnapshot, language),
     onSuccess: (_, request) => reconcilePurchase(queryClient, request),
-    onError: (_, { sessionSnapshot }) => {
+    onError: (error, { sessionSnapshot }) => {
+      if (error instanceof AvatarVersionBlockedError) return;
       if (!sessionSnapshot || !isSessionCurrent(sessionSnapshot)) return;
       // A lost response may have committed. Refresh ownership and the wallet without retrying payment.
       void queryClient.invalidateQueries({
@@ -390,7 +393,8 @@ export function useUpdateEquippedItems(): UseMutationResult<
         queryKey: avatarQueryKeys.mainAvatar(),
       });
     },
-    retry: QUERY_OPTIONS.RETRY_COUNT,
+    retry: (failureCount, error) =>
+      !(error instanceof AvatarVersionBlockedError) && failureCount < QUERY_OPTIONS.RETRY_COUNT,
   });
   return {
     ...mutation,

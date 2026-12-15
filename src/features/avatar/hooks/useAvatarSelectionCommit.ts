@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isSessionCurrent, type SessionSnapshot } from '~/features/auth/stores/authStore';
 import { useUserStore } from '~/stores/user/userStore';
+import { AvatarVersionBlockedError } from '../api/avatarVersion';
 import { avatarService } from '../api/avatarApi';
 import type { Avatar, EquippedItemsMap } from '../models/Avatar';
 import { usePurchaseItems, useUpdateEquippedItems } from '../queries/avatarQueries';
@@ -12,7 +13,7 @@ interface SelectionCommit {
   onPurchased?: (items: EquippedItemsMap) => void;
 }
 
-type CommitFailure = 'purchase' | 'equip' | 'equip-after-purchase';
+type CommitFailure = 'version-blocked' | 'purchase' | 'equip' | 'equip-after-purchase';
 
 export function useAvatarSelectionCommit(avatarId: number, session: SessionSnapshot) {
   const purchase = usePurchaseItems();
@@ -82,8 +83,12 @@ export function useAvatarSelectionCommit(avatarId: number, session: SessionSnaps
         if (Object.keys(equippedItems).length !== saved.items.length) return stage;
         useUserStore.setState({ equippedItems, hairColor: saved.hairColor });
         if (!matchesSelection(saved)) return stage;
-      } catch {
-        if (isSessionCurrent(session)) return stage;
+      } catch (error) {
+        if (!isSessionCurrent(session)) return;
+        if (error instanceof AvatarVersionBlockedError && stage !== 'equip-after-purchase') {
+          return 'version-blocked';
+        }
+        return stage;
       } finally {
         if (inFlight.current === session) {
           inFlight.current = null;

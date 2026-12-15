@@ -9,6 +9,10 @@ import {
 import { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { apiClient } from '~/services/api/client';
 import { getSessionSnapshot, useAuthStore } from '~/features/auth/stores/authStore';
+import { checkVersionFromServer, getAppVersion } from '~/features/forceUpdate/api/forceUpdateApi';
+import { getCurrentPlatform } from '~/features/forceUpdate/constants';
+import { useForceUpdateStore } from '~/features/forceUpdate/stores/forceUpdateStore';
+import { ForceUpdateStatus } from '~/features/forceUpdate/models/ForceUpdateState';
 import { i18n } from '~/i18n';
 import { useUserStore } from '~/stores/user/userStore';
 import { createUser } from '~/features/user/models/User';
@@ -20,6 +24,7 @@ import {
   avatarQueryKeys,
   useAvatarCatalogProgress,
   useAvatarItems,
+  useUpdateEquippedItems,
   usePurchaseAndEquipItems,
   usePurchaseItems,
 } from '../queries/avatarQueries';
@@ -36,6 +41,14 @@ jest.mock('~/services/TokenRefreshInterceptor', () => ({
     handleResponseError: (error: unknown) => Promise.reject(error),
   },
 }));
+
+jest.mock('~/features/forceUpdate/api/forceUpdateApi', () => ({
+  checkVersionFromServer: jest.fn(),
+  getAppVersion: () => '1.17.0',
+}));
+const checkVersion = jest.mocked(checkVersionFromServer);
+const allowed = { forceUpdate: false, minimumVersion: null, message: null };
+const outdated = { forceUpdate: true, minimumVersion: '2.0.0', message: '업데이트 필요' };
 
 const hair: Item = {
   id: 1,
@@ -102,6 +115,8 @@ function switchSession(client: QueryClient, userId: number) {
 }
 
 beforeEach(() => {
+  useForceUpdateStore.getState().reset();
+  checkVersion.mockReset().mockResolvedValue(allowed);
   requests.length = 0;
   gate = undefined;
   login(1);
@@ -656,4 +671,72 @@ it('restores the equipped items from the server after saving and fetching the av
   });
   expect(saved.items).toEqual([hair]);
   expect((await avatarService.getMainAvatar()).items).toEqual([hair]);
+});
+
+it('stops before charging or reconciling when a version check fails', async () => {
+  const { result } = setup(usePurchaseItems);
+  checkVersion.mockRejectedValueOnce(new Error('timeout'));
+  await act(async () => {
+    await expect(result.current.mutateAsync({ itemIds: [2] })).rejects.toThrow();
+  });
+  expect(requests).toHaveLength(0);
+  expect(useForceUpdateStore.getState().status).toBe(ForceUpdateStatus.ERROR);
+});
+
+it('checks purchase and equip independently and never repeats an acknowledged charge', async () => {
+  const { result } = setup(usePurchaseAndEquipItems);
+  const request = { itemIds: [2], avatarId: 1 };
+  checkVersion.mockResolvedValueOnce(allowed).mockResolvedValueOnce(outdated);
+  await act(async () => {
+    await expect(result.current.mutateAsync(request)).rejects.toThrow();
+  });
+  expect(useForceUpdateStore.getState().status).toBe(ForceUpdateStatus.UPDATE_REQUIRED);
+  expect(requests.map((r) => r.method)).not.toContain('put');
+  useForceUpdateStore.getState().reset();
+  await act(async () => {
+    await result.current.mutateAsync(request);
+  });
+  expect(checkVersion).toHaveBeenCalledTimes(3);
+  const writes = requests.filter((r) => r.method !== 'get');
+  expect(writes.map((r) => r.method)).toEqual(['post', 'put']);
+  for (const write of writes) {
+    expect(write.headers.get('X-App-Version')).toBe(getAppVersion());
+    expect(write.headers.get('X-App-Platform')).toBe(getCurrentPlatform());
+  }
+});
+
+it.each([
+  [426, 'APP_UPDATE_REQUIRED', ForceUpdateStatus.UPDATE_REQUIRED],
+  [503, 'APP_VERSION_CHECK_FAILED', ForceUpdateStatus.ERROR],
+] as const)(
+  'handles a server %i without retrying a dye or unequip',
+  async (status, code, expected) => {
+    const { result } = setup(useUpdateEquippedItems);
+    apiClient.defaults.adapter = async (config) => {
+      requests.push(config);
+      throw new AxiosError(code, 'ERR_BAD_REQUEST', config, undefined, {
+        config,
+        data: { message: '업데이트 필요', code },
+        headers: {},
+        status,
+        statusText: code,
+      });
+    };
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({ avatarId: 1, itemIds: [], hairColor: '#112233' }),
+      ).rejects.toThrow();
+    });
+    expect(requests).toHaveLength(1);
+    expect(useForceUpdateStore.getState().status).toBe(expected);
+  },
+);
+
+it('reads the catalog without preflight and blocks a malformed version response before saving', async () => {
+  await avatarService.getCatalogItems({ language: 'ko', cursor: null });
+  expect(checkVersion).not.toHaveBeenCalled();
+  checkVersion.mockResolvedValueOnce({} as typeof allowed);
+  await expect(avatarService.updateEquippedItems({ avatarId: 1, itemIds: [] })).rejects.toThrow();
+  expect(requests.map((r) => r.method)).toEqual(['get']);
+  expect(useForceUpdateStore.getState().status).toBe(ForceUpdateStatus.ERROR);
 });

@@ -75,6 +75,8 @@ export function useForceUpdateCheck(options: UseForceUpdateCheckOptions = {}) {
       recheckAfterRunningRef.current = false;
       const isCurrent = () => requestIdRef.current === requestId;
       const deferForegroundResult = () => {
+        // 아이템 요청에서 이미 업데이트 안내나 재시도를 표시했다면 이전 응답을 버린다.
+        if (useForceUpdateStore.getState().status !== ForceUpdateStatus.CHECKING) return true;
         if (
           source === 'foreground' &&
           useAppStore.getState().runningState !== RunningState.Stopped

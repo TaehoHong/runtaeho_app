@@ -334,6 +334,7 @@ export function useAvatarViewModel(): AvatarViewModel {
     if (!isSessionCurrent(viewSession)) return;
     if (!failure) return clearDraft();
     setShowPurchaseModal(false);
+    if (failure === 'version-blocked') return;
     setActionError(
       failure === 'equip-after-purchase'
         ? t('구매는 완료됐지만 적용하지 못했어요. 다시 적용해주세요.')
@@ -364,6 +365,7 @@ export function useAvatarViewModel(): AvatarViewModel {
     });
     if (!isSessionCurrent(viewSession)) return;
     if (!failure) return clearDraft();
+    if (failure === 'version-blocked') return;
     setActionError(t('착용 상태 업데이트에 실패했습니다.'));
   }, [
     attemptPurchase,

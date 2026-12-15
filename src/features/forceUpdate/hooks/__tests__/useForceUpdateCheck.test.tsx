@@ -50,4 +50,17 @@ describe('foreground version check race', () => {
     expect(check).toHaveBeenCalledTimes(2);
     unmount();
   });
+  it('keeps a newer item update prompt when the foreground response arrives late', async () => {
+    let resolve!: (value: { forceUpdate: boolean; minimumVersion: null; message: null }) => void;
+    check.mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+    const { unmount } = renderHook(() => useForceUpdateCheck({ checkOnLaunch: false }));
+    act(() => { listener('background'); listener('active'); });
+    act(() => {
+      useForceUpdateStore.getState().setChecking('manual');
+      useForceUpdateStore.getState().setUpdateRequired(null, '업데이트 필요');
+    });
+    await act(async () => resolve({ forceUpdate: false, minimumVersion: null, message: null }));
+    expect(useForceUpdateStore.getState().status).toBe(ForceUpdateStatus.UPDATE_REQUIRED);
+    unmount();
+  });
 });

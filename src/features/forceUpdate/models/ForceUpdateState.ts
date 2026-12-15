@@ -47,7 +47,7 @@ export interface ForceUpdateState {
  */
 export interface ForceUpdateActions {
   setChecking: (source?: ForceUpdateCheckSource) => void;
-  setUpdateRequired: (minimumVersion: string, message: string | null) => void;
+  setUpdateRequired: (minimumVersion: string | null, message: string | null) => void;
   setUpToDate: () => void;
   setError: (error: Error) => void;
   reset: () => void;
