@@ -193,7 +193,7 @@
 				DEVELOPMENT_TEAM = 3F893P33SC;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = RunTaehoWatch/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = RunTaeho;
+				INFOPLIST_KEY_CFBundleDisplayName = "달려라 태호군";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "러닝 중 심박과 운동 정보를 표시합니다.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "러닝 운동과 경로를 건강 앱에 저장합니다.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "야외 러닝 거리와 경로를 기록합니다.";
@@ -273,7 +273,7 @@
 				DEVELOPMENT_TEAM = 3F893P33SC;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = RunTaehoWatch/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "RunTaeho (local)";
+				INFOPLIST_KEY_CFBundleDisplayName = "[L]달려라 태호군";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "러닝 중 심박과 운동 정보를 표시합니다.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "러닝 운동과 경로를 건강 앱에 저장합니다.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "야외 러닝 거리와 경로를 기록합니다.";
@@ -352,7 +352,7 @@
 				DEVELOPMENT_TEAM = 3F893P33SC;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = RunTaehoWatch/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "RunTaeho (dev)";
+				INFOPLIST_KEY_CFBundleDisplayName = "[D]달려라 태호군";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "러닝 중 심박과 운동 정보를 표시합니다.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "러닝 운동과 경로를 건강 앱에 저장합니다.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "야외 러닝 거리와 경로를 기록합니다.";

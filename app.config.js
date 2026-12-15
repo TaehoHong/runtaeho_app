@@ -44,7 +44,7 @@ export default {
       appleTeamId: "3F893P33SC",
       infoPlist: {
         CFBundleLocalizations: ["ko", "ja"],
-        NSLocationWhenInUseUsageDescription: "RunTaeho는 러닝 중 실시간으로 GPS 경로를 추적하고, 이동 거리와 페이스를 계산합니다.",
+        NSLocationWhenInUseUsageDescription: "달려라 태호군은 러닝 중 실시간으로 GPS 경로를 추적하고, 이동 거리와 페이스를 계산합니다.",
         NSMotionUsageDescription: "걸음 수 측정 및 러닝 페이스 분석을 위해 동작 및 피트니스 데이터를 사용합니다.",
         NSSupportsLiveActivities: true,
         UIBackgroundModes: ["location"],
@@ -55,7 +55,10 @@ export default {
       version: appVersions.android.version,
       runtimeVersion: appVersions.android.runtimeVersion,
       adaptiveIcon: {
-        foregroundImage: "./assets/images/icon.png"
+        foregroundImage: "./assets/images/android-icon-foreground.png",
+        backgroundImage: "./assets/images/android-icon-background.png",
+        monochromeImage: "./assets/images/android-icon-monochrome.png",
+        backgroundColor: "#59EC3A"
       },
       predictiveBackGestureEnabled: false,
       package: profile.applicationId,
@@ -98,7 +101,7 @@ export default {
         {
           locationAlwaysAndWhenInUsePermission: false,
           locationAlwaysPermission: false,
-          locationWhenInUsePermission: "RunTaeho는 러닝 중 실시간으로 GPS 경로를 추적하고, 이동 거리와 페이스를 계산합니다. 예를 들어, 5km 러닝 시 정확한 경로와 거리, 평균 페이스가 기록됩니다.",
+          locationWhenInUsePermission: "달려라 태호군은 러닝 중 실시간으로 GPS 경로를 추적하고, 이동 거리와 페이스를 계산합니다. 예를 들어, 5km 러닝 시 정확한 경로와 거리, 평균 페이스가 기록됩니다.",
           isIosBackgroundLocationEnabled: true,
           isAndroidBackgroundLocationEnabled: false,
           isAndroidForegroundServiceEnabled: true
@@ -115,13 +118,13 @@ export default {
         {
           image: "./assets/images/splash.png",
           resizeMode: "cover",
-          backgroundColor: "#F5F5F5",
+          backgroundColor: "#59EC3A",
           android: {
             image: "./assets/images/splash-android.png",
             imageWidth: 160,
             resizeMode: "contain",
-            backgroundColor: "#00AF1F",
-            dark: { backgroundColor: "#00AF1F" }
+            backgroundColor: "#59EC3A",
+            dark: { backgroundColor: "#59EC3A" }
           }
         }
       ],

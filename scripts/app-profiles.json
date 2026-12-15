@@ -1,7 +1,7 @@
 {
   "local": {
     "applicationId": "com.runtaeho.runtaeho.dev",
-    "name": "RunTaeho (local)",
+    "name": "[L]달려라 태호군",
     "channel": "development",
     "scheme": "runtaeho-dev",
     "iosClientId": "322350985432-8ncbik7vqu55b9k0elq2rnrf7utl42ka.apps.googleusercontent.com",
@@ -11,7 +11,7 @@
   },
   "development": {
     "applicationId": "com.runtaeho.runtaeho.dev",
-    "name": "RunTaeho (dev)",
+    "name": "[D]달려라 태호군",
     "channel": "staging",
     "scheme": "runtaeho-dev",
     "iosClientId": "322350985432-8ncbik7vqu55b9k0elq2rnrf7utl42ka.apps.googleusercontent.com",
@@ -21,7 +21,7 @@
   },
   "production": {
     "applicationId": "com.runtaeho.runtaeho",
-    "name": "RunTaeho",
+    "name": "달려라 태호군",
     "channel": "production",
     "scheme": "app",
     "iosClientId": "322350985432-ilfhl51v50rtvgn0hho7tiui5e8km5en.apps.googleusercontent.com",

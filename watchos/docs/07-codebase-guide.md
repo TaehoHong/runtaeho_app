@@ -12,7 +12,7 @@
 | 운동 측정·파일 저장·전송 | [RunRecorder](../RunTaehoWatch/RunRecorder.swift) | [RunRecorder](../RunTaehoWatch/RunRecorder.swift) | [기록·전송 계약](../../src/features/watchSync/README.md) | HealthKit/CoreLocation/CoreMotion·현재 세션·체크포인트 파일 저장/복구·전송 |
 | 체크포인트 모델·완료 페이로드 | [RunCheckpoint](../RunTaehoWatch/RunCheckpoint.swift) | [RunCheckpoint](../RunTaehoWatch/RunCheckpoint.swift) | [체크포인트 테스트](../Tests/RunCheckpointTests.swift) | 소유자·UUID·측정 원본·활동 시간과 완료 페이로드 검증 |
 | 구간 센서 | [RunCheckpoint](../RunTaehoWatch/RunCheckpoint.swift) / [RunRecorder](../RunTaehoWatch/RunRecorder.swift) | addSensor / captureSegment | [체크포인트 테스트](../Tests/RunCheckpointTests.swift) | 구간 샘플·거리/활동 시간 기준점을 체크포인트에 보존하고 완료 JSON의 optional items로 전달한다. 내부 누적 필드는 업로드하지 않는다. 합계·타임라인을 완료 전에 검증하며 상세 없는 이전 체크포인트도 읽는다. |
-| 아바타 | [WatchAvatar](../RunTaehoWatch/WatchAvatar.swift) / [RunView](../RunTaehoWatch/RunTaehoWatchApp.swift) | [RunRecorder](../RunTaehoWatch/RunRecorder.swift) / [폰 브리지](../../ios/WatchSync/RNWatchSyncBridge.swift) | [프레임 테스트](../Tests/WatchAvatarTests.swift) | 계정과 PNG를 하나의 WatchConnectivity application context로 수신하고 캐시한다. 현재 계정과 운동 소유자가 다르면 운동 화면에서 숨긴다. |
+| 아바타 | [WatchAvatar](../RunTaehoWatch/WatchAvatar.swift) / [RunView](../RunTaehoWatch/RunTaehoWatchApp.swift) | [RunRecorder](../RunTaehoWatch/RunRecorder.swift) / [폰 브리지](../../ios/WatchSync/RNWatchSyncBridge.swift) | [프레임 테스트](../Tests/WatchAvatarTests.swift) | 계정과 PNG를 하나의 WatchConnectivity application context로 수신하고 캐시한다. 현재 계정과 운동 소유자가 다르면 운동 화면에서 숨긴다. [폰 시트 규약](../../src/features/watchSync/README.md#avatar-delivery)에 따라 달리기는 12칸에서 8단계를 80ms 간격으로 재생한다. |
 | 표시·설정 | [WatchDisplaySettings](../RunTaehoWatch/WatchDisplaySettings.swift) | [WatchDisplaySettings](../RunTaehoWatch/WatchDisplaySettings.swift) | [표시 설정 테스트](../Tests/WatchDisplaySettingsTests.swift) | 단위·표시 설정과 측정/전송 값의 분리 |
 | 백그라운드 진입 | [WatchAppDelegate](../RunTaehoWatch/WatchAppDelegate.swift) | [WatchAppDelegate](../RunTaehoWatch/WatchAppDelegate.swift) | [실행 경로 원본](../../src/features/watchSync/README.md) | 플랫폼 백그라운드와 전송 수명주기 |
 | 앱 아이콘 | [공유 AppIcon](../../ios/app/Images.xcassets/AppIcon.appiconset/Contents.json) | [워치 Resources](../RunTaehoWatch.xcodeproj/project.pbxproj) | 빌드된 앱의 Assets.car와 CFBundleIcons 확인 | 폰과 공유하는 카탈로그의 watch 및 watch-marketing 항목 |
@@ -48,5 +48,7 @@
 | 폰 참조·버전 연계 | [README — Companion integration](../README.md#companion-integration) | 폰 프로젝트 참조·버전 설정 |
 
 ## 생성물과 환경 경로
+
+[공유 AppIcon](../../ios/app/Images.xcassets/AppIcon.appiconset/Contents.json)은 앱 루트의 `node tools/sprout/brand.cjs --verify`로 확인한다. 운동 중 캐릭터는 폰에서 [36프레임 시트](../../src/features/character/skia/avatarImages.ts)를 받는다.
 
 Xcode DerivedData와 빌드 산출물은 해당 도구가 소유한다. 앱·프로젝트·권한 소스는 위 Module Map, 서명·배포와 폰 참조 조건은 원본 README와 폰 배포 가이드를 따른다.

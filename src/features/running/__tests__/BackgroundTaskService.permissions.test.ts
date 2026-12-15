@@ -114,7 +114,7 @@ describe('BackgroundTaskService permissions', () => {
         deferredUpdatesDistance: 0,
         mayShowUserSettingsDialog: true,
         foregroundService: expect.objectContaining({
-          notificationTitle: 'RunTaeho 러닝 추적 중',
+          notificationTitle: '달려라 태호군 러닝 추적 중',
         }),
       })
     );
@@ -131,7 +131,7 @@ describe('BackgroundTaskService permissions', () => {
     expect(locationMock.startLocationUpdatesAsync).toHaveBeenCalledWith(
       BACKGROUND_LOCATION_TASK,
       expect.objectContaining(platform === 'android'
-        ? { foregroundService: expect.objectContaining({ notificationTitle: 'RunTaeho 러닝 추적 중' }) }
+        ? { foregroundService: expect.objectContaining({ notificationTitle: '달려라 태호군 러닝 추적 중' }) }
         : { activityType: Location.ActivityType.Fitness, pausesUpdatesAutomatically: false, showsBackgroundLocationIndicator: true })
     );
     expect(locationMock.getBackgroundPermissionsAsync).not.toHaveBeenCalled();

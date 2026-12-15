@@ -2,7 +2,6 @@ import { t as translateNow, useAppTranslation } from '~/i18n';
 import { Ionicons } from '@expo/vector-icons';
 import * as Application from 'expo-application';
 import * as Clipboard from 'expo-clipboard';
-import Constants from 'expo-constants';
 import { Image } from 'expo-image';
 import * as Linking from 'expo-linking';
 import { useRouter } from 'expo-router';
@@ -41,7 +40,8 @@ export const AppInfoScreen: React.FC = () => {
   // 앱 버전 정보
   const appVersion = systemInfoManager.getAppVersion();
   const buildNumber = Application.nativeBuildVersion || '1';
-  const appName = Constants.expoConfig?.name || 'RunTaeho';
+  const profileName = systemInfoManager.getAppName();
+  const appName = profileName === '달려라 태호군' ? translate('달려라 태호군') : profileName;
 
   /**
    * 이메일로 문의하기

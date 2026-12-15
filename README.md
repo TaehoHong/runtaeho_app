@@ -45,30 +45,36 @@ npm run android:local
 npm run test:all
 ```
 
-## 헤어 색상 에셋 생성
+## 새싹 캐릭터와 아이템 이미지 생성
 
-헤어 아이템 썸네일은 색상별 PNG를 사전 생성해서 사용합니다.
+`tools/sprout/`의 `draw.cjs`, `hair.json`, `items.json`을 수정하면 앱 루트에서 다음 순서로 실행합니다. 캐릭터와 아이템은 부위별로 저장하고 착용 시 합성합니다. 도감과 로딩 이미지는 대기 동작의 첫 프레임에서 생성합니다.
 
 ```bash
-# 헤어 색상 PNG + generated 매핑 파일 생성
+node tools/sprout/pack.cjs
 npm run assets:generate-hair-colors
-
-# 생성 결과 검증
+node tools/sprout/pack.cjs --verify
 npm run assets:verify-hair-colors
 ```
 
-- 원본 경로: `assets/items/Hair/*.png`
-- 생성 경로: `assets/items/Hair/<colorId>/<fileName>.png`
-- 생성 매핑 파일: `src/shared/constants/generated/hairColorImages.generated.ts`
-- 새 헤어 PNG를 추가/교체한 경우 `npm run assets:generate-hair-colors` 실행 후 생성 파일을 함께 커밋합니다.
+- 색상별 헤어는 `assets/items/Hair/<colorId>/`에, 상의와 하의·신발은 `assets/items/Sprout/`에 생성합니다.
+- 로딩 이미지는 `assets/images/icons/pixel-avatar.png`에 생성합니다.
+- 기본 이미지 연결은 `src/shared/constants/images.ts`에서 관리합니다. 색상별 헤어 매핑은 `src/shared/constants/generated/hairColorImages.generated.ts`에 자동으로 생성합니다.
 
 ## Android 스플래시 에셋 생성
 
-`node tools/generate-android-splash.cjs`는 iOS 원본 `assets/images/splash@3x.png`의 제목·캐릭터를 잘라
-`assets/images/splash-android.png`와 Android의 다섯 density별 `splashscreen_logo.png`를 생성합니다.
-픽셀 아트를 유지하며, 288dp 캔버스 안의 로고 너비는 160dp로 Android의 원형 안전 영역(지름192dp)에 들어갑니다.
-밝은 모드·어두운 모드 모두 원본 초록색(`#00AF1F`)을 사용합니다.
-네이티브 자산이므로 변경 후 새 Android 바이너리로 배포해야 하며 OTA만으로 반영되지 않습니다.
+앱 루트에서 아래 순서로 실행합니다.
+
+```sh
+node tools/sprout/pack.cjs
+npm run assets:generate-hair-colors
+node tools/sprout/brand.cjs
+node tools/sprout/brand.cjs --verify
+```
+
+마지막 생성기는 대기와 달리기 도트에서 폰과 워치 아이콘, iOS 시작 화면과 Android 5개 밀도별 로고를 만듭니다.
+기존 `node tools/generate-android-splash.cjs` 명령도 같은 생성기를 실행합니다.
+Android에서는 288dp 캔버스에 러너를 160dp로 가운데 정렬하고 두 모드 모두 초록색(`#59EC3A`)을 씁니다.
+런처와 시작 화면은 새 네이티브 빌드에 반영됩니다.
 
 ## 배포
 

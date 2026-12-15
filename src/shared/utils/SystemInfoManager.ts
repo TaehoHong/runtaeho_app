@@ -118,7 +118,7 @@ export class SystemInfoManager {
    * 앱 이름
    */
   getAppName(): string {
-    return Constants.expoConfig?.name || 'RunTaeho';
+    return Constants.expoConfig?.name || '달려라 태호군';
   }
 
   /**
