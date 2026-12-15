@@ -6,6 +6,8 @@ import React, { useState } from 'react';
 import { Modal, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '~/features/auth/hooks/useAuth';
+import { FOLLOW_LISTS } from '~/features/follow/models/Follow';
+import { useFollowProfile, useFollowSession } from '~/features/follow/queries/followQueries';
 import { PointHistoryScreen } from '~/features/point/screens/PointHistoryScreen';
 import { ShoesListScreen } from '~/features/shoes/screens/shoesList/ShoesListScreen';
 import { Text } from '~/shared/components/typography';
@@ -23,6 +25,9 @@ export const MyInfoScreen: React.FC = () => {
   // useAuth Hook 사용 (현업 표준 패턴)
   const { user: currentUser, totalPoint } = useAuth();
   const router = useRouter();
+  const followSession = useFollowSession();
+  const profile = useFollowProfile(followSession);
+  const followProfile = profile.isError || profile.isPaused ? undefined : profile.data;
   const [showPointModal, setShowPointModal] = useState(false);
   const [showShoesModal, setShowShoesModal] = useState(false);
 
@@ -35,6 +40,8 @@ export const MyInfoScreen: React.FC = () => {
         <ProfileCard
           user={currentUser}
           totalPoint={totalPoint}
+          followingCount={followProfile?.followingCount}
+          followerCount={followProfile?.followerCount}
           onPointPress={() => setShowPointModal(true)}
         />
 
@@ -69,10 +76,18 @@ export const MyInfoScreen: React.FC = () => {
 interface ProfileCardProps {
   user: User | null;
   totalPoint: number;
+  followingCount: number | undefined;
+  followerCount: number | undefined;
   onPointPress: () => void;
 }
 
-const ProfileCard: React.FC<ProfileCardProps> = ({ user, totalPoint, onPointPress }) => {
+const ProfileCard: React.FC<ProfileCardProps> = ({
+  user,
+  totalPoint,
+  followingCount,
+  followerCount,
+  onPointPress,
+}) => {
   const t = useAppTranslation();
   const router = useRouter();
 
@@ -87,16 +102,44 @@ const ProfileCard: React.FC<ProfileCardProps> = ({ user, totalPoint, onPointPres
 
   return (
     <View style={[styles.profileCard]}>
-      <TouchableOpacity
-        style={[styles.profileHeader, styles.rowCentered]}
-        onPress={handleEditProfile}
-      >
-        <Image style={styles.profileImage} source={imageSource} contentFit="cover" />
-        <View style={styles.usernameContainer}>
-          <Text style={styles.username}>{user?.nickname || t('사용자')}</Text>
-          <Icon name="pencil" size={18} />
+      <View style={[styles.profileHeader, styles.rowCentered]}>
+        <TouchableOpacity onPress={handleEditProfile} accessible={false}>
+          <Image style={styles.profileImage} source={imageSource} contentFit="cover" />
+        </TouchableOpacity>
+        <View style={styles.profileIdentity}>
+          <TouchableOpacity
+            style={styles.usernameContainer}
+            onPress={handleEditProfile}
+            accessibilityRole="button"
+            accessibilityLabel={`${user?.nickname || t('사용자')}, ${t('프로필 편집')}`}
+          >
+            <Text style={styles.username}>{user?.nickname || t('사용자')}</Text>
+            <Icon name="pencil" size={18} />
+          </TouchableOpacity>
+          {user && (
+            <View style={styles.relations}>
+              {FOLLOW_LISTS.map((tab) => {
+                const label = t(tab === 'following' ? '팔로잉' : '팔로워');
+                const count = tab === 'following' ? followingCount : followerCount;
+                return (
+                  <TouchableOpacity
+                    key={tab}
+                    accessibilityRole="button"
+                    accessibilityLabel={count === undefined ? label : `${label} ${count}`}
+                    style={styles.relation}
+                    onPress={() => router.push({ pathname: '/user/friends', params: { tab } })}
+                  >
+                    <Text style={styles.relationLabel}>
+                      {label}
+                      {count !== undefined && <Text style={styles.relationCount}> {count}</Text>}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          )}
         </View>
-      </TouchableOpacity>
+      </View>
       <View style={styles.horizontalDivider} />
       <TouchableOpacity
         style={[styles.pointRow, styles.rowCentered]}
@@ -342,7 +385,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
   },
   profileHeader: {
-    width: 173,
     marginBottom: 12,
     gap: 12,
   },
@@ -352,12 +394,19 @@ const styles = StyleSheet.create({
     height: 60,
     backgroundColor: GREY[300],
   },
+  profileIdentity: { flex: 1 },
   usernameContainer: {
-    alignItems: 'flex-end',
+    minHeight: 44,
+    alignItems: 'center',
     gap: 2,
     flexDirection: 'row',
   },
+  relations: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  relation: { minHeight: 44, minWidth: 44, justifyContent: 'center' },
+  relationLabel: { color: GREY[700], fontSize: 14 },
+  relationCount: { color: GREY[900], fontWeight: '700' },
   username: {
+    flexShrink: 1,
     fontSize: 16,
     letterSpacing: 0.5,
     lineHeight: 24,

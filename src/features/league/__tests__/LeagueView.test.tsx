@@ -1,7 +1,7 @@
 import { routerMock } from '~/test-utils/mocks/native';
 import { LeagueResultStatus, LeagueTierType } from '~/features/league/models';
 import React from 'react';
-import { act, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import LeagueScreen from '@/(tabs)/league';
 import { renderWithProviders } from '~/test-utils/renderWithProviders';
 import { resetAllStores } from '~/test-utils/resetState';
@@ -80,6 +80,17 @@ describe('league tab', () => {
       error: null,
       handleRefresh: mockHandleRefresh,
     });
+  });
+
+  it('keeps league as the default and restores it after visiting friend rankings', () => {
+    renderWithProviders(<LeagueScreen />);
+    expect(screen.getByRole('tab', { name: '리그', selected: true })).toBeTruthy();
+    expect(screen.getByText('league-not-joined')).toBeVisible();
+    fireEvent.press(screen.getByRole('tab', { name: '친구 순위' }));
+    expect(screen.getByRole('tab', { name: '친구 순위', selected: true })).toBeTruthy();
+    expect(screen.queryByText('league-not-joined')).toBeNull();
+    fireEvent.press(screen.getByRole('tab', { name: '리그' }));
+    expect(screen.getByText('league-not-joined')).toBeVisible();
   });
 
   it('routes an unchecked result arriving after the initial empty render only once', () => {

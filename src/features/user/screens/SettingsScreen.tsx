@@ -1,21 +1,41 @@
 import { t as translateNow, useAppTranslation } from '~/i18n';
 import { Ionicons } from '@expo/vector-icons';
 import { isAxiosError } from 'axios';
+import { useQueryClient } from '@tanstack/react-query';
 import { removeWithdrawnUserData } from '~/services/AppResetService';
 import { useRouter } from 'expo-router';
 import React, { useRef, useState } from 'react';
-import { Alert, Modal, StyleSheet, TouchableOpacity, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  Modal,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { TopScreenSafeAreaView } from '~/shared/components';
 import { useScreenLifetime } from '~/shared/hooks/useScreenLifetime';
-import { getSessionSnapshot, isSessionCurrent } from '~/features/auth/stores/authStore';
+import {
+  getSessionSnapshot,
+  isSessionCurrent,
+  type SessionSnapshot,
+} from '~/features/auth/stores/authStore';
 import { useAuth } from '~/features/auth/hooks/useAuth';
 import { Text } from '~/shared/components/typography';
-import { GREY, RED } from '~/shared/styles';
+import { GREY, PRIMARY, RED } from '~/shared/styles';
 import { userService } from '../api/userApi';
 import { useLanguageSettings } from '../hooks/useLanguageSettings';
 import { useUserStore } from '~/stores/user/userStore';
 import type { LanguagePreference } from '~/i18n/language';
 import { useAds } from '~/features/ads/AdsProvider';
+import { FollowAction, FollowConfirmation } from '~/features/follow/components/FollowControls';
+import {
+  saveDistanceSharing,
+  useFollowProfile,
+  useFollowSession,
+} from '~/features/follow/queries/followQueries';
 import { getMcpPairingScheme } from '~/features/mcp/mcpAppProfile';
 
 /**
@@ -39,6 +59,7 @@ export const SettingsScreen: React.FC = () => {
   const [showLanguagePicker, setShowLanguagePicker] = useState(false);
   const language = useUserStore((state) => state.userPreferences.language);
   const saveLanguage = useLanguageSettings();
+  const followSession = useFollowSession();
   const languageOptions: { value: LanguagePreference; label: string }[] = [
     { value: 'system', label: t('기기 설정 따르기') },
     { value: 'ko', label: '한국어' },
@@ -195,7 +216,7 @@ export const SettingsScreen: React.FC = () => {
       </View>
 
       {/* 설정 메뉴 */}
-      <View style={styles.content}>
+      <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.section}>
           <TouchableOpacity
             style={[styles.menuItem, styles.menuItemBorder]}
@@ -231,6 +252,11 @@ export const SettingsScreen: React.FC = () => {
             <Text style={styles.menuItemText}>{t('권한 설정')}</Text>
             <Ionicons name="chevron-forward" size={20} color={GREY[300]} />
           </TouchableOpacity>
+
+          <FriendSharingSetting
+            key={`${followSession.userId}:${followSession.generation}`}
+            session={followSession}
+          />
 
           {getMcpPairingScheme() === 'runtaeho-dev' && (
             <TouchableOpacity
@@ -285,7 +311,7 @@ export const SettingsScreen: React.FC = () => {
             <Ionicons name="chevron-forward" size={20} color={GREY[300]} />
           </TouchableOpacity>
         </View>
-      </View>
+      </ScrollView>
 
       <Modal
         visible={showLanguagePicker}
@@ -402,6 +428,93 @@ export const SettingsScreen: React.FC = () => {
   );
 };
 
+function FriendSharingSetting({ session }: { session: SessionSnapshot }) {
+  const t = useAppTranslation();
+  const captureLifetime = useScreenLifetime();
+  const client = useQueryClient();
+  const profile = useFollowProfile(session);
+  const [confirm, setConfirm] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(false);
+  const saveInFlight = useRef(false);
+  const label = t('팔로워에게 주간 거리 공유');
+  const current = profile.data?.sharing;
+  const loadFailed = profile.isError || profile.isPaused;
+  const disabled = saving || profile.isFetching;
+  const saveError = t('공유 설정을 저장하지 못했어요. 다시 시도해 주세요.');
+
+  const save = async (sharing: boolean) => {
+    if (saveInFlight.current || !profile.data || loadFailed) return;
+    const isFocused = captureLifetime();
+    const isCurrent = () => isFocused() && isSessionCurrent(session);
+    if (!isCurrent()) return;
+    saveInFlight.current = true;
+    setSaving(true);
+    setError(false);
+    try {
+      const actual = await saveDistanceSharing(client, session, sharing);
+      if (!isCurrent()) return;
+      if (actual === undefined || actual === sharing) setConfirm(false);
+      else setError(true);
+    } finally {
+      saveInFlight.current = false;
+      if (isSessionCurrent(session)) setSaving(false);
+    }
+  };
+
+  return (
+    <View style={styles.menuItemBorder}>
+      <View style={[styles.menuItem, styles.sharingRow]}>
+        <Text style={[styles.menuItemText, styles.sharingLabel]}>{label}</Text>
+        {loadFailed ? (
+          <FollowAction label={t('다시 시도')} onPress={() => void profile.refetch()} />
+        ) : current === undefined || profile.isFetching ? (
+          <ActivityIndicator color={PRIMARY[600]} />
+        ) : (
+          <Switch
+            accessibilityRole="switch"
+            accessibilityLabel={label}
+            accessibilityState={{ checked: current, busy: saving, disabled }}
+            value={current}
+            onValueChange={(value) => {
+              if (saveInFlight.current || !profile.data || loadFailed || value === current) return;
+              if (value) {
+                setError(false);
+                setConfirm(true);
+              } else {
+                void save(false);
+              }
+            }}
+            disabled={disabled}
+            trackColor={{ false: GREY[200], true: PRIMARY[600] }}
+            thumbColor={GREY.WHITE}
+          />
+        )}
+      </View>
+      {error && !confirm && (
+        <Text style={styles.sharingError} accessibilityRole="alert">
+          {saveError}
+        </Text>
+      )}
+      {confirm && (
+        <FollowConfirmation
+          title={t('내 주간 거리를 공유할까요?')}
+          message={t('팔로워에게 이번 주 전체 거리만 공개돼요.')}
+          action={t('공유 켜기')}
+          busy={saving}
+          error={error ? saveError : undefined}
+          onCancel={() => {
+            if (saveInFlight.current) return;
+            setError(false);
+            setConfirm(false);
+          }}
+          onConfirm={() => void save(true)}
+        />
+      )}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -430,8 +543,9 @@ const styles = StyleSheet.create({
     width: 44,
   },
   content: {
-    flex: 1,
+    flexGrow: 1,
     paddingTop: 16,
+    paddingBottom: 16,
     paddingHorizontal: 20,
     gap: 12,
   },
@@ -455,6 +569,16 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     fontFamily: 'Pretendard',
     color: GREY[900],
+  },
+  sharingRow: {
+    gap: 12,
+  },
+  sharingLabel: {
+    flex: 1,
+  },
+  sharingError: {
+    color: GREY[700],
+    paddingBottom: 12,
   },
   dangerText: {
     color: RED[400],

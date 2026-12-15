@@ -1,10 +1,19 @@
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { transformSync } from '@babel/core';
 import { i18n, t } from '~/i18n';
 import { MyInfoScreen } from '../screens/MyInfoScreen';
+import { renderWithProviders } from '~/test-utils/renderWithProviders';
+import { useAuthStore } from '~/features/auth/stores/authStore';
+import { createUser } from '~/features/user/models/User';
+import { apiClient } from '~/services/api/client';
+import { useUserStore } from '~/stores/user/userStore';
+
+const mockPush = jest.fn();
+let mockFocused = true;
+jest.mock('expo-router/react-navigation', () => ({ useIsFocused: () => mockFocused }));
 
 jest.mock('~/features/auth/hooks/useAuth', () => ({
   useAuth: () => ({ user: { nickname: 'QA', profileImageURL: 'https://example.invalid/avatar' }, totalPoint: 1 }),
@@ -18,11 +27,11 @@ jest.mock('~/features/point/screens/PointHistoryScreen', () => ({
 }));
 jest.mock('~/features/shoes/screens/shoesList/ShoesListScreen', () => ({ ShoesListScreen: () => null }));
 jest.mock('expo-image', () => ({ Image: () => null }));
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('~/shared/components/ui', () => ({ Icon: () => null }));
 
 it('opens point history when the label on the left of the balance is pressed', () => {
-  render(<MyInfoScreen />);
+  renderWithProviders(<MyInfoScreen />);
   expect(screen.queryByText('Point history')).toBeNull();
   fireEvent.press(screen.getByText(t('포인트')));
   expect(screen.getByText('Point history')).toBeVisible();
@@ -43,7 +52,7 @@ it('updates the compiler-transformed MyInfo screen when the language changes', a
   const module = { exports: {} as { MyInfoScreen: React.ComponentType } };
   new Function('require', 'module', 'exports', executable)(require, module, module.exports);
   await act(async () => { await i18n.changeLanguage('ko'); });
-  const view = render(React.createElement(module.exports.MyInfoScreen));
+  const view = renderWithProviders(React.createElement(module.exports.MyInfoScreen));
   try {
     expect(screen.getByText('알림함')).toBeTruthy();
     await act(async () => { await i18n.changeLanguage('ja'); });
@@ -55,5 +64,31 @@ it('updates the compiler-transformed MyInfo screen when the language changes', a
   } finally {
     view.unmount();
     await act(async () => { await i18n.changeLanguage('ko'); });
+  }
+});
+
+
+it('opens each authenticated relation count at its matching list', async () => {
+  useAuthStore.setState({ sessionGeneration: 2 });
+  useUserStore.setState({ currentUser: createUser({ id: 44, nickname: 'QA' }) });
+  const read = jest.spyOn(apiClient, 'get').mockResolvedValue({ data: { code: 'a123456789', sharing: false, followingCount: 3, followerCount: 5 } });
+  mockPush.mockClear();
+  try {
+    const view = renderWithProviders(<MyInfoScreen />);
+    fireEvent.press(await screen.findByRole('button', { name: '팔로잉 3' }));
+    fireEvent.press(screen.getByRole('button', { name: '팔로워 5' }));
+    expect(mockPush).toHaveBeenNthCalledWith(1, { pathname: '/user/friends', params: { tab: 'following' } });
+    expect(mockPush).toHaveBeenNthCalledWith(2, { pathname: '/user/friends', params: { tab: 'followers' } });
+    expect(screen.getAllByRole('button', { name: /프로필 편집/ })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: /QA.*프로필 편집/ })).toBeVisible();
+    mockFocused = false;
+    view.rerender(<MyInfoScreen />);
+    read.mockResolvedValue({ data: { code: 'a123456789', sharing: false, followingCount: 3, followerCount: 6 } });
+    mockFocused = true;
+    view.rerender(<MyInfoScreen />);
+    expect(await screen.findByRole('button', { name: '팔로워 6' })).toBeVisible();
+  } finally {
+    mockFocused = true;
+    read.mockRestore();
   }
 });

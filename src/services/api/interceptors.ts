@@ -31,7 +31,7 @@ export const httpResponseLogging = (client: AxiosInstance) => {
 
       return response;
     },
-    (error: AxiosError) => {
+    (error: AxiosError<{ code?: string }>) => {
       // 에러 로깅 (개발 환경에서만)
       if (API_CONFIG.LOGGING.ENABLED && API_CONFIG.LOGGING.LOG_ERROR) {
         const timestamp = new Date().toISOString();
@@ -46,6 +46,7 @@ export const httpResponseLogging = (client: AxiosInstance) => {
         ['SessionSupersededError', 'RefreshTokenExpiredError'].includes(error.name) ||
         error.code === 'ERR_NETWORK' ||
         error.message === 'Network Error' ||
+        (status === 404 && error.response?.data?.code === 'FRIEND_CODE_NOT_FOUND') ||
         status === 400 ||
         status === 422;
 

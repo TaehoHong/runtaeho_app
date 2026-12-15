@@ -14,6 +14,31 @@ const request = (url: string, method = 'get', data?: unknown, params?: object) =
 
 beforeEach(() => { configureQaScenario('populated'); });
 
+it('keeps followers separate from the ranking when following and unfollowing in local QA', async () => {
+  const code = 'run1234567';
+  const { data: runner } = await request('/friends/lookup', 'post', { code });
+  expect(runner.following).toBe(false);
+  const followers = (await request('/friends/followers')).data;
+  expect(followers).toContainEqual(expect.objectContaining({ id: runner.id }));
+  const ranked = async () => (await request('/friends/ranking')).data.entries;
+  const entry = expect.objectContaining({ id: runner.id });
+  expect(await ranked()).not.toContainEqual(entry);
+  await request('/friends/following', 'put', { code });
+  expect(await ranked()).toContainEqual(entry);
+  await request(`/friends/following/${runner.id}`, 'delete');
+  expect(await ranked()).not.toContainEqual(entry);
+  expect((await request('/friends/followers')).data).toEqual(followers);
+});
+
+it('resets local distance sharing when the QA scenario changes', async () => {
+  await request('/friends/sharing', 'put', { sharing: true });
+  expect((await request('/friends/me')).data.sharing).toBe(true);
+  configureQaScenario('empty');
+  expect((await request('/friends/me')).data).toMatchObject({
+    sharing: false, followingCount: 0, followerCount: 0,
+  });
+});
+
 it('only lists and counts a run after its end request', async () => {
   configureQaScenario('empty');
   const startTimestamp = Date.parse('2026-12-12T03:00:00Z') / 1000;

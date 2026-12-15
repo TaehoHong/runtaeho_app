@@ -4,11 +4,10 @@ import { useAppTranslation } from '~/i18n';
  * 순위표의 개별 항목
  */
 
-import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { NativeText as Text } from '~/shared/components/typography';
 import { Image } from 'expo-image';
-import type { AvatarAppearance } from '~/features/character/skia/avatarImages';
+import { useAvatarThumbnail } from '~/features/character/skia/useAvatarThumbnail';
 import { PRIMARY, GREY } from '~/shared/styles';
 import { formatDistance, type LeagueParticipant } from '../../models/League';
 import { buildFullImageUrl } from '~/features/user/models/UserDataDto';
@@ -18,61 +17,38 @@ interface RankItemProps {
   expanded?: boolean;
   rowHeight?: number;
   resultRow?: boolean;
+  friendRow?: boolean;
+  hideRank?: boolean;
 }
 
 export const RANK_ITEM_HEIGHT = 56;
 export const LARGE_RANK_LINE_HEIGHT = 20;
-
-function useParticipantThumbnail(avatar: LeagueParticipant['avatar']) {
-  const [thumbnail, setThumbnail] = useState<{ avatar: AvatarAppearance; uri: string } | null>(
-    null,
-  );
-
-  useEffect(() => {
-    if (!avatar) return;
-    let active = true;
-    const load = async () => {
-      try {
-        // Load Skia only when the server supplies an outfit.
-        const images =
-          // eslint-disable-next-line @typescript-eslint/no-require-imports
-          require('~/features/character/skia/avatarImages') as typeof import('~/features/character/skia/avatarImages');
-        const uri = await images.renderAvatarThumbnail(avatar);
-        if (active) setThumbnail({ avatar, uri });
-      } catch {
-        if (active) setThumbnail(null);
-      }
-    };
-    void load();
-    return () => {
-      active = false;
-    };
-  }, [avatar]);
-
-  return thumbnail && thumbnail.avatar === avatar ? thumbnail.uri : null;
-}
 
 export const RankItem = ({
   participant,
   expanded = false,
   rowHeight = RANK_ITEM_HEIGHT,
   resultRow = false,
+  friendRow = false,
+  hideRank = false,
 }: RankItemProps) => {
   const t = useAppTranslation();
   const isMe = participant.isMe;
-  const meText = resultRow ? styles.resultTextMe : styles.textMe;
+  const meText = resultRow || friendRow ? styles.resultTextMe : styles.textMe;
   const displayName = isMe ? t('나') : (participant.nickname ?? t('익명'));
   const distanceFormatted = formatDistance(participant.distance);
-  const thumbnail = useParticipantThumbnail(participant.isBot ? null : participant.avatar);
+  const thumbnail = useAvatarThumbnail(participant.isBot ? null : participant.avatar);
   const uri = thumbnail ?? buildFullImageUrl(participant.profileImageUrl);
   const imageSource = uri ? { uri } : require('assets/images/default-profile-image.png');
 
   const identity = (
     <>
       {/* 순위 */}
-      <Text style={[styles.rank, resultRow && styles.resultRank, isMe && meText]}>
-        {participant.rank}
-      </Text>
+      {!hideRank && (
+        <Text style={[styles.rank, resultRow && styles.resultRank, isMe && meText]}>
+          {participant.rank}
+        </Text>
+      )}
 
       {/* 프로필 이미지 */}
       <View style={[styles.avatarContainer, isMe && styles.avatarContainerMe]}>
@@ -102,15 +78,15 @@ export const RankItem = ({
         expanded && styles.containerExpanded,
         resultRow && styles.resultRow,
         isMe && styles.containerMe,
-        { height: rowHeight },
+        friendRow ? styles.friendRow : { height: rowHeight },
       ]}
     >
       {expanded ? <View style={styles.identityRow}>{identity}</View> : identity}
       {/* 거리 */}
       <Text
         style={[styles.distance, isMe && meText, expanded && styles.expandedText]}
-        numberOfLines={expanded ? 1 : undefined}
-        adjustsFontSizeToFit={expanded}
+        numberOfLines={expanded && !friendRow ? 1 : undefined}
+        adjustsFontSizeToFit={expanded && !friendRow}
       >
         {distanceFormatted}
       </Text>
@@ -205,6 +181,12 @@ const styles = StyleSheet.create({
     marginHorizontal: 0,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: GREY[100],
+  },
+  friendRow: {
+    paddingHorizontal: 12,
+    minHeight: RANK_ITEM_HEIGHT,
+    height: 'auto',
+    marginHorizontal: 0,
   },
   resultRank: {
     color: GREY[900],

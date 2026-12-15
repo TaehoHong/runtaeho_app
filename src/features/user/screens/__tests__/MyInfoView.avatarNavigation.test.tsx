@@ -4,6 +4,7 @@ import { MyInfoScreen } from '~/features/user/screens/MyInfoScreen';
 import { routerMock } from '~/test-utils/mocks/native';
 import { renderWithProviders } from '~/test-utils/renderWithProviders';
 
+jest.mock('expo-router/react-navigation', () => ({ useIsFocused: () => true }));
 jest.mock('~/features/auth/hooks/useAuth', () => ({
   useAuth: () => ({
     user: {

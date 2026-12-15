@@ -54,6 +54,21 @@ describe('API diagnostics privacy', () => {
     expect(reportError).not.toHaveBeenCalled();
   });
 
+  it('ignores an unknown friend code but reports other lookup failures', async () => {
+    let code: string | undefined = 'FRIEND_CODE_NOT_FOUND';
+    const client = axios.create({ adapter: async config => {
+      throw new AxiosError('HTTP failure', 'ERR_BAD_REQUEST', config, undefined, {
+        config, status: 404, statusText: '', headers: new AxiosHeaders(), data: { code },
+      });
+    } });
+    httpResponseLogging(client);
+    await expect(client.post('/friends/lookup')).rejects.toMatchObject({ response: { status: 404 } });
+    expect(reportError).not.toHaveBeenCalled();
+    code = undefined;
+    await expect(client.post('/friends/lookup')).rejects.toMatchObject({ response: { status: 404 } });
+    expect(reportError).toHaveBeenCalledTimes(1);
+  });
+
   it('does not report input validation but still reports unexpected permission failures', async () => {
     const client = axios.create({ adapter: async config => {
       throw new AxiosError('HTTP failure', 'ERR_BAD_REQUEST', config, undefined, {

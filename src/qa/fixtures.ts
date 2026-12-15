@@ -52,6 +52,8 @@ let notifications: Record<string, unknown>[];
 let notificationConfiguration: Record<string, unknown>;
 let leagueJoined = true;
 let resultPending = false;
+let following: number[];
+let sharing = false;
 
 export function configureQaScenario(value: string): QaScenario {
   if (!QA_SCENARIOS.includes(value as QaScenario)) throw new Error(`Unknown QA scenario: ${value}`);
@@ -161,6 +163,8 @@ export function configureQaScenario(value: string): QaScenario {
     timezone: 'Asia/Seoul',
   };
   leagueJoined = scenario !== 'empty';
+  following = scenario === 'empty' ? [] : [1, 2, 3, 4, 5, 6];
+  sharing = false;
   resultPending = scenario === 'league-result';
   console.info(
     `[UI_QA] scenario=${scenario}; synthetic data; HTTP adapter has no network fallback`,
@@ -260,6 +264,25 @@ function league() {
   };
 }
 
+const myFriendCode = 'th7r2k9m4q';
+const friends = [
+  { code: 'run1234567', name: '가을러너', distance: 23100 },
+  { code: 'qa00000001', name: '새벽다섯시', distance: 42150 },
+  { code: 'qa00000002', name: '한강러너', distance: 30020 },
+  { code: 'qa00000003', name: '봄바람', distance: 27540 },
+  { code: 'qa00000004', name: '토요일엔런', distance: 14300 },
+  { code: 'qa00000005', name: '준호', distance: 8060 },
+  { code: 'qa00000006', name: '달리미', distance: 0 },
+];
+
+function friend(index: number) {
+  return {
+    id: 910000 + index,
+    nickname: scenario === 'long' ? `긴닉네임러닝테스트사용자${index}` : friends[index]!.name,
+    avatar: leagueAvatar(index + 3),
+  };
+}
+
 function result() {
   return {
     previousTier: 'BRONZE',
@@ -282,6 +305,62 @@ function resolve(
   if (path === '/app/version-check')
     return { forceUpdate: false, minimumVersion: null, message: null };
   if (path === '/auth/refresh' || path.startsWith('/oauth/')) return qaTokens();
+  if (path.startsWith('/friends/')) {
+    const followers = scenario === 'empty' ? [] : [0, 1, 3, 5];
+    if (method === 'get' && path === '/friends/me') {
+      return {
+        code: myFriendCode,
+        sharing,
+        followingCount: following.length,
+        followerCount: followers.length,
+      };
+    }
+    if (method === 'get' && path === '/friends/followers') return followers.map(friend);
+    if (method === 'get' && path === '/friends/following') return following.map(friend);
+    if (method === 'put' && path === '/friends/sharing') {
+      sharing = body.sharing === true;
+      return null;
+    }
+    if (
+      (method === 'post' && path === '/friends/lookup') ||
+      (method === 'put' && path === '/friends/following')
+    ) {
+      const code = String(body.code).replace(/\s/g, '').toLowerCase();
+      if (code === myFriendCode) throw new Error('CANNOT_FOLLOW_SELF');
+      const index = friends.findIndex((runner) => runner.code === code);
+      if (index < 0) throw new Error('FRIEND_CODE_NOT_FOUND');
+      const exists = following.includes(index);
+      if (method === 'post') return { ...friend(index), following: exists };
+      if (!exists) following.unshift(index);
+      return null;
+    }
+    if (method === 'delete' && /^\/friends\/following\/\d+$/.test(path)) {
+      following = following.filter((index) => friend(index).id !== Number(path.split('/')[3]));
+      return null;
+    }
+    if (method === 'get' && path === '/friends/ranking') {
+      const entries = following
+        .filter((index) => friends[index]!.distance > 0)
+        .map((index) => ({ ...friend(index), distance: friends[index]!.distance, me: false }));
+      if (scenario !== 'empty') {
+        entries.push({
+          id: user.id,
+          nickname: user.name,
+          avatar: leagueAvatar(2),
+          distance: 35800,
+          me: true,
+        });
+      }
+      return {
+        startDate: '2026-12-14',
+        endDate: '2026-12-20',
+        followingCount: following.length,
+        entries: entries
+          .sort((a, b) => b.distance - a.distance)
+          .map((entry, i) => ({ ...entry, rank: i + 1 })),
+      };
+    }
+  }
   if (path === '/users/me') {
     if (method === 'patch' && body.nickname) user.name = body.nickname;
     return method === 'patch' ? { id: user.id, nickname: user.name } : user;
@@ -612,9 +691,13 @@ export const qaAdapter: AxiosAdapter = async (config: InternalAxiosRequestConfig
       JSON.stringify(resolve(method, path, config.params ?? {}, bodyOf(config.data))),
     );
   } catch (error) {
+    const code = error instanceof Error ? error.message : '';
+    const status =
+      code === 'CANNOT_FOLLOW_SELF' ? 400 : code === 'FRIEND_CODE_NOT_FOUND' ? 404 : 501;
     throw new AxiosError(String(error), 'ERR_BAD_RESPONSE', config, undefined, {
       ...response,
-      status: 501,
+      status,
+      data: { code },
     });
   }
   return response;

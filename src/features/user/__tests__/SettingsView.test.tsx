@@ -7,6 +7,10 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { SettingsScreen } from '~/features/user/screens/SettingsScreen';
 import { renderWithProviders } from '~/test-utils/renderWithProviders';
 import { i18n } from '~/i18n';
+import { useAuthStore } from '~/features/auth/stores/authStore';
+import { createUser } from '~/features/user/models/User';
+import { apiClient } from '~/services/api/client';
+import { useUserStore } from '~/stores/user/userStore';
 import { routerMock } from '~/test-utils/mocks/native';
 
 const mockLogout = jest.fn();
@@ -15,6 +19,7 @@ const mockPrivacyOptions = jest.fn();
 const mockSaveLanguage = jest.fn();
 let mockFocused = true;
 const mockSnapshot = { generation: 1, userId: 7 };
+jest.mock('expo-router/react-navigation', () => ({ useIsFocused: () => mockFocused }));
 jest.mock('expo-router', () => ({
   useRouter: () => require('~/test-utils/mocks/native').routerMock,
   useFocusEffect: (effect: () => void) =>
@@ -56,13 +61,20 @@ describe('SettingsView', () => {
     mockFocused = true;
     mockSnapshot.generation = 1;
     mockSnapshot.userId = 7;
+    useAuthStore.setState({ sessionGeneration: mockSnapshot.generation });
+    useUserStore.setState({
+      currentUser: createUser({ id: mockSnapshot.userId, nickname: '설정 QA' }),
+    });
+    jest.spyOn(apiClient, 'get').mockResolvedValue({
+      data: { code: '0123456789', sharing: false, followingCount: 2, followerCount: 1 },
+    });
     alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     mockLogout.mockResolvedValue(undefined);
     mockWithdraw.mockResolvedValue(undefined);
   });
 
   afterEach(() => {
-    alertSpy.mockRestore();
+    jest.restoreAllMocks();
   });
 
   it.each([
@@ -88,6 +100,100 @@ describe('SettingsView', () => {
     } finally {
       manifest.restore();
     }
+  });
+
+  it('keeps sharing off until confirmation, then allows immediate opt-out without another confirmation', async () => {
+    const update = jest.spyOn(apiClient, 'put').mockResolvedValue({ status: 200 });
+    renderWithProviders(<SettingsScreen />);
+    const sharing = () => screen.getByRole('switch', { name: '팔로워에게 주간 거리 공유' });
+    await waitFor(() => expect(sharing()).toBeEnabled());
+    expect(sharing()).toHaveProp('value', false);
+    fireEvent(sharing(), 'change', { nativeEvent: { value: true } });
+    expect(screen.getByText('팔로워에게 이번 주 전체 거리만 공개돼요.')).toBeVisible();
+    fireEvent.press(screen.getByRole('button', { name: '취소' }));
+    expect(update).not.toHaveBeenCalled();
+    fireEvent(sharing(), 'change', { nativeEvent: { value: true } });
+    const confirm = screen.getByRole('button', { name: '공유 켜기' });
+    act(() => {
+      fireEvent.press(confirm);
+      fireEvent.press(confirm);
+    });
+    await waitFor(() => expect(sharing()).toHaveProp('value', true));
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(update).toHaveBeenCalledWith(
+      '/friends/sharing',
+      { sharing: true },
+      { sessionSnapshot: mockSnapshot },
+    );
+    fireEvent(sharing(), 'change', { nativeEvent: { value: false } });
+    await waitFor(() => expect(sharing()).toHaveProp('value', false));
+    expect(screen.queryByText('내 주간 거리를 공유할까요?')).toBeNull();
+    expect(update).toHaveBeenLastCalledWith(
+      '/friends/sharing',
+      { sharing: false },
+      { sessionSnapshot: mockSnapshot },
+    );
+  });
+
+  it.each([true, false])(
+    'reconciles a lost sharing response after the server saved %s',
+    async (next) => {
+      let sharing = !next;
+      jest.mocked(apiClient.get).mockImplementation(async () => ({
+        data: { code: '0123456789', sharing, followingCount: 2, followerCount: 1 },
+      }));
+      const update = jest.spyOn(apiClient, 'put').mockImplementation(async () => {
+        sharing = next;
+        throw new Error('response lost');
+      });
+      renderWithProviders(<SettingsScreen />);
+      const toggle = () => screen.getByRole('switch', { name: '팔로워에게 주간 거리 공유' });
+      await waitFor(() => expect(toggle()).toBeEnabled());
+      fireEvent(toggle(), 'change', { nativeEvent: { value: next } });
+      if (next) fireEvent.press(screen.getByRole('button', { name: '공유 켜기' }));
+      await waitFor(() => expect(toggle()).toHaveProp('value', next));
+      expect(screen.queryByText('내 주간 거리를 공유할까요?')).toBeNull();
+      expect(update).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('does not show OFF when both the write response and status check are lost', async () => {
+    const update = jest.spyOn(apiClient, 'put').mockRejectedValue(new Error('timeout'));
+    renderWithProviders(<SettingsScreen />);
+    const toggle = () => screen.getByRole('switch', { name: '팔로워에게 주간 거리 공유' });
+    await waitFor(() => expect(toggle()).toBeEnabled());
+    jest
+      .mocked(apiClient.get)
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue({
+        data: { code: '0123456789', sharing: true, followingCount: 2, followerCount: 1 },
+      });
+    fireEvent(toggle(), 'change', { nativeEvent: { value: true } });
+    fireEvent.press(screen.getByRole('button', { name: '공유 켜기' }));
+    const retry = await screen.findByRole('button', { name: '다시 시도' });
+    expect(screen.queryByRole('switch')).toBeNull();
+    fireEvent.press(retry);
+    await waitFor(() => expect(toggle()).toHaveProp('value', true));
+    expect(update).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves failed opt-in private and allows retry in the same confirmation', async () => {
+    const update = jest
+      .spyOn(apiClient, 'put')
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce({ status: 200 });
+    renderWithProviders(<SettingsScreen />);
+    const sharing = () => screen.getByRole('switch', { name: '팔로워에게 주간 거리 공유' });
+    await waitFor(() => expect(sharing()).toBeEnabled());
+    fireEvent(sharing(), 'change', { nativeEvent: { value: true } });
+    fireEvent.press(screen.getByRole('button', { name: '공유 켜기' }));
+    expect(
+      await screen.findByText('공유 설정을 저장하지 못했어요. 다시 시도해 주세요.'),
+    ).toBeVisible();
+    expect(sharing()).toHaveProp('value', false);
+    fireEvent.press(screen.getByRole('button', { name: '공유 켜기' }));
+    await waitFor(() => expect(sharing()).toHaveProp('value', true));
+    expect(update).toHaveBeenCalledTimes(2);
   });
 
   it('opens the privacy options once on a repeated press and reports a current failure', async () => {

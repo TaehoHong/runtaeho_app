@@ -15,6 +15,7 @@ import { LanguageProvider } from '../LanguageProvider';
 import { i18n, t, useAppLanguage } from '..';
 
 let mockLocales = [{ languageCode: 'ja' }];
+jest.mock('expo-router/react-navigation', () => ({ useIsFocused: () => true }));
 jest.mock('expo-localization', () => ({ useLocales: () => mockLocales }));
 jest.mock('~/features/user/api/userConfigurationApi', () => ({
   userConfigurationService: { get: jest.fn(), update: jest.fn() },

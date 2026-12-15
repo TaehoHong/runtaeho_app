@@ -1,5 +1,6 @@
 import { useAppTranslation } from '~/i18n';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { FollowTabs } from '~/features/follow/components/FollowControls';
 import { ActivityIndicator, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { NativeText as Text } from '~/shared/components/typography';
 import { TopScreenSafeAreaView } from '~/shared/components';
@@ -7,6 +8,7 @@ import { GREY, PRIMARY } from '~/shared/styles';
 import { useAppStore } from '~/stores/app/appStore';
 import { useLeagueResultNavigation } from '../../hooks/useLeagueResultNavigation';
 import { useLeagueViewModel } from '../../hooks/useLeagueViewModel';
+import { FriendRanking } from './FriendRanking';
 import { LeagueHeader } from './LeagueHeader';
 import { LeagueNotJoinedView } from './LeagueNotJoinedView';
 import { MyRankCard } from './MyRankCard';
@@ -18,6 +20,7 @@ export function LeagueScreen() {
   const t = useAppTranslation();
   const { fontScale } = useWindowDimensions();
   const expanded = fontScale > 1.3;
+  const [selected, setSelected] = useState<'league' | 'friends'>('league');
   useLeagueResultNavigation();
 
   // RunningFinishedScreen records the previous rank for the next ranking animation.
@@ -39,7 +42,7 @@ export function LeagueScreen() {
 
   // 순위가 변경되면 애니메이션 후 previousLeagueRank 초기화
   useEffect(() => {
-    if (formattedData?.myRank && previousLeagueRank !== null) {
+    if (selected === 'league' && formattedData?.myRank && previousLeagueRank !== null) {
       // 애니메이션 시간(1초) 후 초기화
       const timer = setTimeout(() => {
         setPreviousLeagueRank(null);
@@ -47,7 +50,7 @@ export function LeagueScreen() {
 
       return () => clearTimeout(timer);
     }
-  }, [formattedData?.myRank, previousLeagueRank, setPreviousLeagueRank]);
+  }, [formattedData?.myRank, previousLeagueRank, selected, setPreviousLeagueRank]);
 
   // 컨텐츠 렌더링 함수
   const renderContent = () => {
@@ -118,7 +121,19 @@ export function LeagueScreen() {
   return (
     <View style={styles.screen} testID="league-screen">
       <TopScreenSafeAreaView style={styles.safeArea}>
-        <View style={styles.container}>{renderContent()}</View>
+        <FollowTabs
+          tabs={[
+            { value: 'league', label: t('리그') },
+            { value: 'friends', label: t('친구 순위') },
+          ]}
+          selected={selected}
+          onSelect={setSelected}
+        />
+        {selected === 'league' ? (
+          <View style={styles.container}>{renderContent()}</View>
+        ) : (
+          <FriendRanking />
+        )}
       </TopScreenSafeAreaView>
     </View>
   );
