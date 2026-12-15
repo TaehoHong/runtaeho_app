@@ -8,6 +8,7 @@ import {
 import type { UserDataDto } from '~/features/user/models/UserDataDto';
 import { AuthProviderType } from '~/features/auth/models/AuthType';
 import type { Shoe } from '~/features/shoes/models/Shoe';
+import { avatarCatalog } from './avatarCatalog';
 import type { Item } from '~/features/avatar/models/Item';
 import type { AvatarAppearance } from '~/features/character/skia/avatarImages';
 import type { RunningRecord } from '~/features/running/models/RunningRecord';
@@ -30,15 +31,16 @@ let failed = new Set<string>();
 const now = () => Math.floor(Date.now() / 1000);
 const iso = () => new Date().toISOString();
 
-const itemNames = [
-  ['Normal_Hair9', 'New_Hair_01', 'New_Hair_02', 'New_Hair_03'],
-  ['New_Cloth_10', 'New_Cloth_01', 'New_Cloth_02', 'New_Cloth_03'],
-  ['New_Pant_02', 'New_Pant_01', 'New_Pant_03', 'New_Pant_04'],
-];
-const itemPartLabels = { ko: ['머리', '상의', '하의'], ja: ['ヘア', 'トップス', 'ボトムス'] };
-const itemPartCodes = ['HR', 'CL', 'PT'];
+const itemId = (type: number, num: number) => type * 100 + num;
+const defaults = new Set(
+  avatarCatalog.filter((row) => row[5]).map(([type, num]) => itemId(type, num)),
+);
+const itemNames = new Map(
+  avatarCatalog.map(([type, num, , , , , ko, ja]) => [itemId(type, num), { ko, ja }]),
+);
+const itemPartCodes = ['HR', 'CL', 'PT', 'SH'];
 const itemTiers = ['COMMON', 'RARE', 'EPIC', 'LEGENDARY'] as const;
-const parts = ['Hair', 'Cloth', 'Pant'];
+const parts = ['Hair', 'Cloth', 'Pant', 'Shoe'];
 let items: Item[];
 let shoes: Shoe[];
 let records: RunningRecord[];
@@ -53,22 +55,20 @@ export function configureQaScenario(value: string): QaScenario {
   if (!QA_SCENARIOS.includes(value as QaScenario)) throw new Error(`Unknown QA scenario: ${value}`);
   scenario = value as QaScenario;
   failed = new Set();
-  items = itemNames.flatMap((names, type) =>
-    names.map((name, index) => ({
-      id: (type + 1) * 100 + index,
-      name,
-      itemType: { id: type + 1, name: itemPartLabels.ko[type]! },
-      catalogNumber: `${itemPartCodes[type]}${index + 1}`,
-      tier: itemTiers[index % itemTiers.length]!,
-      description: null,
-      isFree: index === 0,
-      unityFilePath: `Assets/05.Resource/${parts[type]}/`,
-      filePath: `/assets/items/${parts[type]}/`,
-      point: index === 3 ? 99999 : index * 1000,
-      createdAt: iso(),
-      isOwned: index < 2,
-    })),
-  );
+  items = avatarCatalog.map(([type, num, name, tier, point, starter]) => ({
+    id: itemId(type, num),
+    name,
+    itemType: { id: type, name: parts[type - 1]! },
+    catalogNumber: `${itemPartCodes[type - 1]}${num}`,
+    tier,
+    point,
+    description: null,
+    isFree: point === 0,
+    unityFilePath: `Assets/05.Resource/${parts[type - 1]}/`,
+    filePath: `/assets/items/${parts[type - 1]}/`,
+    createdAt: iso(),
+    isOwned: !!starter || num === 1,
+  }));
   shoes =
     scenario === 'empty'
       ? []
@@ -118,7 +118,7 @@ export function configureQaScenario(value: string): QaScenario {
     haveRunningRecord: records.length > 0,
     hairColor: '#8B4513',
     equippedItems: items
-      .filter((item) => item.id % 100 === 0)
+      .filter((item) => defaults.has(item.id))
       .map((item) => ({
         id: item.id,
         name: item.name,
@@ -217,7 +217,7 @@ function leagueAvatar(index: number): AvatarAppearance {
   return {
     hairColor: colors[index % colors.length]!,
     equippedItems: items
-      .filter((item) => item.id % 100 === variant)
+      .filter((item) => (variant === 0 ? defaults.has(item.id) : item.id % 100 === variant))
       .map((item) => ({
         id: item.id,
         name: item.name,
@@ -414,7 +414,7 @@ function resolve(
     return {
       ...count(items),
       byItemType: items
-        .filter((item) => item.id % 100 === 0)
+        .filter((item) => defaults.has(item.id))
         .map(({ itemType }) => ({
           itemType,
           ...count(items.filter((item) => item.itemType.id === itemType.id)),
@@ -424,7 +424,7 @@ function resolve(
   if (path === '/items' || path === '/item-catalog/items') {
     const type = params.itemTypeId ?? params.itemType;
     const direction = params.direction === 'DESC' ? -1 : 1;
-    const labels = params.language === 'ja' ? itemPartLabels.ja : itemPartLabels.ko;
+    const language = params.language === 'ja' ? 'ja' : 'ko';
     const tierRank = (item: Item) => (item.tier ? itemTiers.indexOf(item.tier) : -1);
     const rows = items
       .filter(
@@ -446,7 +446,7 @@ function resolve(
       })
       .map((item) => ({
         ...item,
-        displayName: `${labels[item.itemType.id - 1]} ${(item.id % 100) + 1}`,
+        displayName: itemNames.get(item.id)?.[language],
       }));
     return page(rows, params);
   }

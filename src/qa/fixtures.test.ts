@@ -116,25 +116,27 @@ it('serves item filters and cursors and tracks local catalog progress after purc
   const filters = { itemTypeId: 1, language: 'ja', ownership: 'UNOWNED', sort: 'PRICE', direction: 'DESC', size: 1 };
   const first = (await request('/items', 'get', undefined, filters)).data;
   expect(first).toMatchObject({
-    content: [{ id: 103, displayName: 'ヘア 4', tier: 'LEGENDARY', catalogNumber: 'HR4' }],
-    cursor: 103,
+    content: [{ id: 133, displayName: '太陽の翼ショート', tier: 'LEGENDARY', catalogNumber: 'HR33', point: 8000 }],
+    cursor: 133,
     hasNext: true,
   });
   const next = (await request('/item-catalog/items', 'get', undefined, { ...filters, cursor: first.cursor })).data;
-  expect(next).toMatchObject({ content: [{ id: 102 }], cursor: 102, hasNext: false });
+  expect(next).toMatchObject({ content: [{ id: 130, point: 4000 }], cursor: 130, hasNext: true });
   const before = (await request('/item-catalog/progress')).data;
   expect(before).toMatchObject({
-    ownedCount: 6,
-    totalCount: 12,
-    byItemType: [{ ownedCount: 2, totalCount: 4 }, { ownedCount: 2 }, { ownedCount: 2 }],
+    ownedCount: 8,
+    totalCount: 86,
+    byItemType: [{ ownedCount: 2, totalCount: 37 }, { ownedCount: 2, totalCount: 17 }, { ownedCount: 2, totalCount: 16 }, { ownedCount: 2, totalCount: 16 }],
   });
   await request('/user-items', 'post', { itemIds: [102] });
   const after = (await request('/item-catalog/progress')).data;
   expect(after).toMatchObject({
-    ownedCount: 7,
-    totalCount: 12,
-    byItemType: [{ ownedCount: 3, totalCount: 4 }, { ownedCount: 2 }, { ownedCount: 2 }],
+    ownedCount: 9,
+    totalCount: 86,
+    byItemType: [{ ownedCount: 3, totalCount: 37 }, { ownedCount: 2, totalCount: 17 }, { ownedCount: 2, totalCount: 16 }, { ownedCount: 2, totalCount: 16 }],
   });
-  const empty = (await request('/item-catalog/items', 'get', undefined, { ...filters, tier: 'EPIC' })).data;
+  const shoes = (await request('/item-catalog/items', 'get', undefined, { itemTypeId: 4, size: 30 })).data;
+  expect(shoes.content.map((item: {point:number}) => item.point)).toEqual([1000,0,500,500,500,500,500,500,1000,500,1000,500,4000,2000,1000,500]);
+  const empty = (await request('/item-catalog/items', 'get', undefined, { ...filters, tier: 'EPIC', ownership: 'OWNED' })).data;
   expect(empty).toEqual({ content: [], cursor: null, hasNext: false });
 });
