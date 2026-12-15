@@ -1,4 +1,4 @@
-import { t } from '~/i18n';
+import { getCategoryByType, getCategoryDisplayName } from './avatarConstants';
 /**
  * Item 모델
  * 백엔드 API 구조와 동일하게 유지
@@ -11,6 +11,7 @@ export const ItemTypeId = {
   HAIR: 1,
   CLOTH: 2,
   PANTS: 3,
+  SHOE: 4,
 } as const;
 
 export type ItemTypeIdValue = (typeof ItemTypeId)[keyof typeof ItemTypeId];
@@ -19,8 +20,8 @@ export type ItemTypeIdValue = (typeof ItemTypeId)[keyof typeof ItemTypeId];
  * 아이템 카테고리 모델 (백엔드 ItemType 엔티티)
  */
 export interface ItemType {
-  id: number; // 1, 2, 3
-  name: string; // "머리", "의상", "바지"
+  id: number; // 1, 2, 3, 4
+  name: string; // "머리", "상의", "하의", "신발"
 }
 
 /**
@@ -180,16 +181,11 @@ export const filterItemsByType = (items: Item[], itemTypeId: number): Item[] => 
 
 /**
  * itemTypeId를 ItemType 객체로 변환
- * @param itemTypeId - 아이템 타입 ID (1: 머리, 2: 의상, 3: 바지)
+ * @param itemTypeId - 아이템 타입 ID (1: 헤어, 2: 상의, 3: 하의, 4: 신발)
  * @returns ItemType 객체
  */
 export const getItemTypeById = (itemTypeId: number): ItemType => {
-  const typeMap: Record<number, ItemType> = {
-    1: { id: 1, name: t('머리') },
-    2: { id: 2, name: t('의상') },
-    3: { id: 3, name: t('바지') },
-  };
-  return typeMap[itemTypeId] || { id: itemTypeId, name: t('알 수 없음') };
+  return { id: itemTypeId, name: getCategoryDisplayName(itemTypeId) };
 };
 
 export function isItemType(value: unknown): value is ItemType {
@@ -197,7 +193,7 @@ export function isItemType(value: unknown): value is ItemType {
   const obj = value as any;
   return (
     typeof obj.id === 'number' &&
-    (obj.id === 1 || obj.id === 2 || obj.id === 3) &&
+    getCategoryByType(obj.id) !== undefined &&
     typeof obj.name === 'string'
   );
 }

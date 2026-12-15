@@ -29,7 +29,7 @@ export interface UpdateEquippedItemsRequest {
 
 /**
  * 장착된 아이템 맵
- * key: itemType.id (1, 2, 3), value: Item
+ * key: itemType.id (1, 2, 3, 4), value: Item
  */
 export type EquippedItemsMap = Record<number, Item>;
 

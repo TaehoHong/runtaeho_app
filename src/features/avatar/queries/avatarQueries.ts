@@ -282,6 +282,17 @@ export function usePurchaseItems(): UseMutationResult<void, Error, PurchaseOpera
     mutationFn: ({ sessionSnapshot, ...request }) =>
       avatarService.purchaseItems(request, sessionSnapshot),
     onSuccess: (_, request) => reconcilePurchase(queryClient, request),
+    onError: (_, { sessionSnapshot }) => {
+      if (!sessionSnapshot || !isSessionCurrent(sessionSnapshot)) return;
+      // A lost response may have committed. Refresh ownership and the wallet without retrying payment.
+      void queryClient.invalidateQueries({
+        queryKey: avatarQueryKeys.sessionItems(sessionSnapshot),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: avatarQueryKeys.catalogProgress(sessionSnapshot),
+      });
+      void pointService.refreshUserPoint(sessionSnapshot).catch(() => undefined);
+    },
     retry: 0, // 포인트 차감 요청은 응답 유실 시 자동으로 재전송하지 않는다.
   });
   return {

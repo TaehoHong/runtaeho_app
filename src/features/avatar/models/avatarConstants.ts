@@ -106,23 +106,30 @@ export const ITEM_CATEGORIES = [
   {
     type: 1,
     get displayName() {
-      return t('머리');
+      return t('헤어');
     },
     partName: 'Hair',
   },
   {
     type: 2,
     get displayName() {
-      return t('의상');
+      return t('상의');
     },
     partName: 'Cloth',
   },
   {
     type: 3,
     get displayName() {
-      return t('바지');
+      return t('하의');
     },
     partName: 'Pant',
+  },
+  {
+    type: 4,
+    get displayName() {
+      return t('신발');
+    },
+    partName: 'Shoe',
   },
 ] as const;
 
@@ -160,13 +167,14 @@ export function getCategoryPartName(typeId: number): string {
 export const ITEM_TYPE_TO_CHARACTER_PART: Record<number, string> = {
   1: 'Hair', // HAIR
   2: 'Cloth', // CLOTH
-  3: 'Pant', // PANTS (주의: Pant!)
+  3: 'Pant',
+  4: 'Shoe',
 } as const;
 
 /**
  * ItemType ID를 장비 파트명으로 변환
  *
- * @param itemTypeId - 아이템 타입 ID (1: Hair, 2: Cloth, 3: Pant)
+ * @param itemTypeId - 아이템 타입 ID (1: Hair, 2: Cloth, 3: Pant, 4: Shoe)
  * @returns 장비 파트명
  * @throws Error - 알 수 없는 아이템 타입 ID인 경우
  */
@@ -174,7 +182,7 @@ export function getSpumPartName(itemTypeId: number): string {
   const partName = ITEM_TYPE_TO_CHARACTER_PART[itemTypeId];
   if (!partName) {
     throw new Error(
-      `Unknown item type ID: ${itemTypeId}. Valid IDs: 1 (Hair), 2 (Cloth), 3 (Pant)`,
+      `Unknown item type ID: ${itemTypeId}. Valid IDs: 1 (Hair), 2 (Cloth), 3 (Pant), 4 (Shoe)`,
     );
   }
   return partName;

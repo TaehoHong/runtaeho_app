@@ -6,6 +6,7 @@ import React, { useCallback, useState } from 'react';
 import { Modal, Alert, BackHandler, View, StyleSheet, Text } from 'react-native';
 import { useFocusEffect } from 'expo-router/react-navigation';
 import { CHARACTER_PREVIEW } from '../../models/avatarConstants';
+import { useAvatarCatalogProgress } from '../../queries/avatarQueries';
 import { useAvatarViewModel } from '../../hooks/useAvatarViewModel';
 import { AvatarHeader } from './AvatarHeader';
 import { AvatarPreview } from './AvatarPreview';
@@ -40,6 +41,7 @@ export const AvatarScreen: React.FC<AvatarViewProps> = ({ onClose }) => {
 const AvatarViewContent: React.FC<AvatarViewProps> = ({ onClose }) => {
   const translate = useAppTranslation();
   const viewModel = useAvatarViewModel();
+  const progress = useAvatarCatalogProgress();
   const insets = useSafeAreaInsets();
   const [book, setBook] = useState(false);
   const [bookTab, setBookTab] = useState(0);
@@ -118,6 +120,7 @@ const AvatarViewContent: React.FC<AvatarViewProps> = ({ onClose }) => {
         </View>
         <CatalogPanel
           vm={viewModel}
+          progress={progress}
           book={false}
           tab={viewModel.selectedCategoryIndex}
           onTab={viewModel.selectCategory}
@@ -129,6 +132,7 @@ const AvatarViewContent: React.FC<AvatarViewProps> = ({ onClose }) => {
             <AvatarHeader book onClose={() => setBook(false)} points={viewModel.totalPoint} />
             <CatalogPanel
               vm={viewModel}
+              progress={progress}
               book
               tab={bookTab}
               onTab={setBookTab}

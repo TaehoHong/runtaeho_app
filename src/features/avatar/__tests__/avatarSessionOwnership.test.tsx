@@ -618,3 +618,22 @@ it('restarts only the affected list after a paging cursor is rejected', async ()
   ).toEqual([null, 2, null]);
   expect(requests.filter((item) => item.url === '/items')).toHaveLength(1);
 });
+
+it('restores the equipped items from the server after saving and fetching the avatar', async () => {
+  const data = { id: 42, userId: 1, isMain: true, hairColor: '#000000', avatarItems: [hair] };
+  apiClient.defaults.adapter = async (config) => ({
+    config,
+    data,
+    status: 200,
+    statusText: 'OK',
+    headers: {},
+  });
+
+  const saved = await avatarService.updateEquippedItems({
+    avatarId: 42,
+    itemIds: [hair.id],
+    hairColor: '#000000',
+  });
+  expect(saved.items).toEqual([hair]);
+  expect((await avatarService.getMainAvatar()).items).toEqual([hair]);
+});

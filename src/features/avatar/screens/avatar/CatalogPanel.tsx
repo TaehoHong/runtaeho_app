@@ -14,7 +14,7 @@ import {
   sortNames,
 } from '../../models/catalog';
 import { getHairColorByHex, GRID_LAYOUT } from '../../models/avatarConstants';
-import { useAvatarCatalogProgress, useAvatarItems } from '../../queries/avatarQueries';
+import { type useAvatarCatalogProgress, useAvatarItems } from '../../queries/avatarQueries';
 import type { Item } from '../../models/Item';
 
 import { CategoryTabs } from './CategoryTabs';
@@ -29,12 +29,14 @@ export function useCatalogPreferences() {
 
 export function CatalogPanel({
   vm,
+  progress,
   book,
   tab,
   onTab,
   preferences,
 }: {
   vm: AvatarViewModel;
+  progress: ReturnType<typeof useAvatarCatalogProgress>;
   book: boolean;
   tab: number;
   onTab: (index: number) => void;
@@ -46,14 +48,16 @@ export function CatalogPanel({
   const localPreferences = useCatalogPreferences();
   const { filters, setFilters, order, setOrder } = preferences ?? localPreferences;
   const [sheet, setSheet] = useState<Sheet | null>(null);
-  const category = vm.categories[tab];
+  const categories = progress.data?.byItemType.some(({ itemType }) => itemType.id === 4)
+    ? vm.categories
+    : vm.categories.slice(0, 3);
+  const category = categories[tab];
   const itemTypeId = category?.type;
   const list = useAvatarItems(
     book ? 'catalog' : 'dressing',
     { ...filters, ...order, ...(itemTypeId == null ? {} : { itemTypeId }) },
     itemTypeId !== undefined,
   );
-  const progress = useAvatarCatalogProgress(book);
   const { resolveListItem } = vm;
   const visible = useMemo(() => {
     const items = new Map<number, Item>();
@@ -163,7 +167,7 @@ export function CatalogPanel({
             <ActivityIndicator color={PRIMARY[600]} />
           </View>
         ))}
-      <CategoryTabs categories={vm.categories} selectedIndex={tab} onSelectCategory={onTab} />
+      <CategoryTabs categories={categories} selectedIndex={tab} onSelectCategory={onTab} />
       <View style={s.toolbar}>
         <Pressable
           accessibilityRole="button"

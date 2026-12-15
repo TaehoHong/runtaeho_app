@@ -25,6 +25,14 @@ import type {
 } from '../models/Avatar';
 import type { PurchaseItemsRequest } from '../models/Item';
 
+type AvatarResponse = Avatar | (Omit<Avatar, 'items'> & { avatarItems: Avatar['items'] });
+
+function toAvatar(data: AvatarResponse): Avatar {
+  if ('items' in data) return data;
+  const { avatarItems, ...avatar } = data;
+  return { ...avatar, items: avatarItems };
+}
+
 async function getItemPage(
   url: string,
   request: GetItemsRequest,
@@ -98,7 +106,7 @@ export const avatarService = {
     request: UpdateEquippedItemsRequest,
     sessionSnapshot: SessionSnapshot = getSessionSnapshot(),
   ): Promise<Avatar> => {
-    const { data } = await apiClient.put<Avatar>(
+    const { data } = await apiClient.put<AvatarResponse>(
       API_ENDPOINTS.AVATAR.UPDATE_EQUIPPED_ITEMS(request.avatarId),
       {
         itemIds: request.itemIds,
@@ -106,7 +114,7 @@ export const avatarService = {
       },
       { sessionSnapshot },
     );
-    return data;
+    return toAvatar(data);
   },
 
   /**
@@ -115,8 +123,8 @@ export const avatarService = {
    * 백엔드 API: GET /api/v1/avatars/main
    */
   getMainAvatar: async (): Promise<Avatar> => {
-    const { data } = await apiClient.get<Avatar>(API_ENDPOINTS.AVATAR.MAIN);
+    const { data } = await apiClient.get<AvatarResponse>(API_ENDPOINTS.AVATAR.MAIN);
 
-    return data;
+    return toAvatar(data);
   },
 };
