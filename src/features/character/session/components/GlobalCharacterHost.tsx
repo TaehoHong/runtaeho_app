@@ -149,6 +149,7 @@ export const GlobalCharacterHost: React.FC = () => {
         style={[styles.host, hostStyle]}
       >
         <CharacterView
+          fixedTrack={!!resolvedViewport && resolvedViewport.owner !== 'share'}
           style={styles.characterView}
           reattachToken={reattachToken}
           renderingEnabled={

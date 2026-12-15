@@ -23,6 +23,7 @@ export const getGeneratedJsSkiaCharacterRuntime = (): JsCharacterRuntime => {
 
 export const createGeneratedJsSkiaCharacterRuntime = (): JsCharacterRuntime =>
   new JsCharacterRuntime({
+    sprout: true,
     spumManifest: SPUM_RUNTIME_MANIFEST,
     spumAtlasManifest: SPUM_RUNTIME_ATLAS_MANIFEST,
     captureAvatar: async () => {

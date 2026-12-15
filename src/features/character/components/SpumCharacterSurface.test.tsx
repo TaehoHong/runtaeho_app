@@ -51,6 +51,23 @@ describe('SpumCharacterSurface', () => {
     jest.clearAllMocks();
   });
 
+  it('preserves the custom background when returning from the running tab', async () => {
+    const runtime = makeRuntime();
+    await runtime.setBackgroundColor('#a02c73');
+    const props = {
+      width: 390,
+      height: 420,
+      runtime,
+      autoAdvanceAnimation: false,
+      registerCaptureProvider: false,
+    };
+    const view = render(<SpumCharacterSurface {...props} track="running" />);
+    await waitFor(() => expect(mockImageLoads).toHaveBeenCalled());
+    expect(screen.queryByTestId('#a02c73')).toBeNull();
+    view.rerender(<SpumCharacterSurface {...props} />);
+    expect(screen.getByTestId('#a02c73')).toBeTruthy();
+  });
+
   it('renders the runtime scene selected when capture starts, even if it changes before drawing', async () => {
     const runtime = getGeneratedJsSkiaCharacterRuntime();
     const picture = { dispose: jest.fn() };

@@ -17,11 +17,18 @@ import {
 } from '@shopify/react-native-skia';
 import { SPUM_RUNTIME_MANIFEST } from '../generated/spumRuntimeManifests';
 import {
-  SPUM_RUNTIME_ATLAS_ASSETS,
-  type SpumRuntimeAtlasAssetPath,
-} from '../generated/spum-runtime-atlas-assets.generated';
-import { loadSpumAtlases, loadSpumImage, toSkiaColor } from '../skia/spumImages';
-import { buildSpumSprites, getSpumSceneFrame, type SpumSprite } from '../skia/spumSprites';
+  CHARACTER_ATLASES,
+  type CharacterAtlasPath,
+  loadSpumAtlases,
+  loadSpumImage,
+  toSkiaColor,
+} from '../skia/spumImages';
+import {
+  buildSpumSprites,
+  getSpumSceneFrame,
+  type BuildSpumSpritesOptions,
+  type SpumSprite,
+} from '../skia/spumSprites';
 import {
   getGeneratedJsSkiaCharacterRuntime,
   setGeneratedJsSkiaCaptureProvider,
@@ -35,6 +42,7 @@ const NEAREST_SAMPLING = {
 } as const;
 
 export interface SpumCharacterSurfaceProps {
+  track?: BuildSpumSpritesOptions['track'];
   autoAdvanceAnimation?: boolean;
   width: number;
   height: number;
@@ -49,18 +57,19 @@ export interface SpumCharacterSurfaceProps {
 }
 
 const RIVER_ASSET = require('#/assets/character/scene/river.png');
+const TRACK_ASSET = require('#/assets/character/scene/apricot-track.png');
 type SceneImages = {
   river: SkImage | null;
-  atlases: Record<SpumRuntimeAtlasAssetPath, SkImage>;
+  atlases: Record<CharacterAtlasPath, SkImage>;
 };
 
-async function loadSceneImages(): Promise<SceneImages> {
-  const [river, atlases] = await Promise.all([loadSpumImage(RIVER_ASSET), loadSpumAtlases()]);
-  return { river, atlases };
+async function loadSceneImages(source: number) {
+  const [river, atlases] = await Promise.all([loadSpumImage(source), loadSpumAtlases()]);
+  return { source, river, atlases };
 }
 
-const isAtlasAssetPath = (bundledPath: string): bundledPath is SpumRuntimeAtlasAssetPath =>
-  Object.prototype.hasOwnProperty.call(SPUM_RUNTIME_ATLAS_ASSETS, bundledPath);
+const isAtlasAssetPath = (bundledPath: string): bundledPath is CharacterAtlasPath =>
+  Object.prototype.hasOwnProperty.call(CHARACTER_ATLASES, bundledPath);
 
 const SpumSpriteView: React.FC<{ sprite: SpumSprite; image: SkImage }> = ({ sprite, image }) => {
   const matrix = useMemo(() => {
@@ -95,17 +104,23 @@ const SpumSpriteView: React.FC<{ sprite: SpumSprite; image: SkImage }> = ({ spri
   );
 };
 
+function sceneAsset(background: ReturnType<typeof buildScene>['background']) {
+  return background?.type === 'scene' && background.value === 'river' ? RIVER_ASSET : TRACK_ASSET;
+}
+
 function buildScene(
   runtime: NonNullable<SpumCharacterSurfaceProps['runtime']>,
   width: number,
   height: number,
+  track?: BuildSpumSpritesOptions['track'],
 ) {
   const { background, transform } = runtime.getState();
   return {
-    background,
-    transform,
+    background: track ? null : background,
+    transform: track ? { ...transform, rotation: 0 } : transform,
     scene: getSpumSceneFrame(width, height),
     sprites: buildSpumSprites({
+      track,
       runtime,
       manifest: SPUM_RUNTIME_MANIFEST,
       canvasSize: { width, height },
@@ -129,7 +144,8 @@ function SpumScene({
       {backgroundColor ? (
         <Fill color={backgroundColor} />
       ) : (
-        backgroundImage && (
+        backgroundImage &&
+        sprites[0]?.key !== 'track' && (
           <SkiaImage
             image={backgroundImage}
             x={scene.x}
@@ -195,7 +211,7 @@ export async function captureSpumScenePicture({
   const river =
     background?.type === 'photo' || background?.type === 'color'
       ? null
-      : await loadSpumImage(RIVER_ASSET);
+      : await loadSpumImage(sceneAsset(background));
   try {
     return await drawAsPicture(
       <SpumScene {...scene} images={{ river, atlases }} photoImage={photo} />,
@@ -208,6 +224,7 @@ export async function captureSpumScenePicture({
 }
 
 export const SpumCharacterSurface: React.FC<SpumCharacterSurfaceProps> = ({
+  track,
   autoAdvanceAnimation = true,
   width,
   height,
@@ -222,14 +239,17 @@ export const SpumCharacterSurface: React.FC<SpumCharacterSurfaceProps> = ({
   // getState() at the initial rotation/visibility despite state-change events.
   const canvasRef = useCanvasRef();
   const jsRuntime = useMemo(() => runtime ?? getGeneratedJsSkiaCharacterRuntime(), [runtime]);
-  const [images, setImages] = useState<SceneImages | null>(null);
+  const scene = buildScene(jsRuntime, width, height, track);
+  const source = sceneAsset(scene.background);
+  const [loadedImages, setImages] = useState<(SceneImages & { source: number }) | null>(null);
+  const images = loadedImages?.source === source ? loadedImages : null;
   useEffect(() => {
     if (images) return;
     let cancelled = false;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     const load = async (allowRetry: boolean) => {
       try {
-        const loaded = await loadSceneImages();
+        const loaded = await loadSceneImages(source);
         if (!cancelled) setImages(loaded);
       } catch (error) {
         if (cancelled) return;
@@ -247,7 +267,7 @@ export const SpumCharacterSurface: React.FC<SpumCharacterSurfaceProps> = ({
       cancelled = true;
       clearTimeout(retryTimer);
     };
-  }, [images, onSurfaceError, renderRevision]);
+  }, [images, source, onSurfaceError, renderRevision]);
 
   const lastFrameAtRef = useRef<number | null>(null);
   const [renderTick, setRenderTick] = useState(0);
@@ -314,11 +334,9 @@ export const SpumCharacterSurface: React.FC<SpumCharacterSurfaceProps> = ({
     };
   }, [canvasRef, registerCaptureProvider]);
 
-  const runtimeState = jsRuntime.getState();
   const avatarRevision = jsRuntime.getAvatarRevision?.() ?? 0;
-  const photo = runtimeState.background?.type === 'photo' ? runtimeState.background.value : null;
+  const photo = scene.background?.type === 'photo' ? scene.background.value : null;
   const photoImage = useMemo(() => (photo ? decodePhoto(photo) : null), [photo]);
-  const scene = buildScene(jsRuntime, width, height);
   const frameRevision = `${renderRevision}:${renderTick}`;
 
   useEffect(() => {

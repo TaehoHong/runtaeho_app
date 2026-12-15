@@ -1,0 +1,208 @@
+{
+  "New_Shoe_01": {
+    "name": "라임 트레일",
+    "colors": "434760 262941 bde94d",
+    "runner": [
+      "...####.",
+      "..#RRRJ#",
+      ".#WQQJJ#",
+      "#QQJJJR#",
+      "#WWWJJW#",
+      "###..###"
+    ],
+    "sole": "W"
+  },
+  "New_Shoe_02": {
+    "name": "새싹 러너",
+    "colors": "393958 232342 bbe932",
+    "runner": [
+      "..#####.",
+      ".#JJJJW#",
+      "#WJJJJJ#",
+      "#WWWWWW#",
+      "########"
+    ],
+    "sole": "W"
+  },
+  "New_Shoe_03": {
+    "name": "웨이브 블루",
+    "colors": "2361ac 223768 50cbfa",
+    "runner": [
+      "..#####.",
+      "..#QJJQ#",
+      ".#QWWJJ#",
+      "#WWJJQQ#",
+      "#WWWWWR#",
+      "####.###"
+    ],
+    "sole": "W"
+  },
+  "New_Shoe_04": {
+    "name": "미드나잇",
+    "colors": "293353 191d3e 8f9ec5",
+    "runner": [
+      "....###.",
+      "..##JJQ#",
+      ".#JQQRQ#",
+      "#QQRRJJ#",
+      "#JWWWWJ#",
+      "########"
+    ],
+    "sole": "W"
+  },
+  "New_Shoe_05": {
+    "name": "코발트 플랫",
+    "colors": "80d7f4 3460a1 3251b3",
+    "runner": [
+      "...####.",
+      ".##JJJW#",
+      "#JJJWQQ#",
+      "#WQQWWJ#",
+      "########"
+    ],
+    "sole": "W"
+  },
+  "New_Shoe_06": {
+    "name": "오렌지 스피드",
+    "colors": "ff8840 a63732 ffc339",
+    "runner": [
+      "....###.",
+      "..##WQW#",
+      ".#JWWQR#",
+      "#WWJQQR#",
+      "#JJWWWW#",
+      "########"
+    ],
+    "sole": "J"
+  },
+  "New_Shoe_07": {
+    "name": "레드 스프린트",
+    "colors": "d94145 892343 ff9761",
+    "runner": [
+      "...####.",
+      "..#QRWW#",
+      ".#WWQQQ#",
+      "#QQQRRQ#",
+      "#WWWWWQ#",
+      "####.###"
+    ],
+    "sole": "W"
+  },
+  "New_Shoe_08": {
+    "name": "블루 리프",
+    "colors": "fff9e9 98aacd 2781d7",
+    "runner": [
+      "...####.",
+      "..#QJJJ#",
+      ".#QJJQJ#",
+      "#JWWJJQ#",
+      "#JJJWWJ#",
+      "########"
+    ],
+    "sole": "J"
+  },
+  "New_Shoe_09": {
+    "name": "그린 하이탑",
+    "colors": "29855d 17485a a0e652",
+    "runner": [
+      "...###..",
+      "..#RRQ#.",
+      "..#JRRQ#",
+      ".#QJJJR#",
+      "#JJJQQR#",
+      "#WJJWWJ#",
+      "###.####"
+    ],
+    "sole": "J"
+  },
+  "New_Shoe_10": {
+    "name": "체리 플랫",
+    "colors": "ef424d 932343 ffa042",
+    "runner": [
+      "..####..",
+      ".#WWQR#.",
+      "#QQQQJR#",
+      "#RRWWWW#",
+      "########"
+    ],
+    "sole": "W"
+  },
+  "New_Shoe_11": {
+    "name": "모카 트레일",
+    "colors": "9c5b47 60323c edb568",
+    "runner": [
+      "..#####.",
+      "..#RRJJ#",
+      ".#JRQQR#",
+      "#QQQRRR#",
+      "#JJJJJJ#",
+      "###.####"
+    ],
+    "sole": "J"
+  },
+  "New_Shoe_12": {
+    "name": "라일락 러너",
+    "colors": "8851ca 4a3179 e4b4ff",
+    "runner": [
+      "..####..",
+      ".#WQQR#.",
+      ".#QJWWR#",
+      "#JJWQQQ#",
+      "#WWWWJJ#",
+      "########"
+    ],
+    "sole": "W"
+  },
+  "solar-shoes": {
+    "name": "태양 불꽃",
+    "colors": "3c3050 211d3e f94b34",
+    "runner": [
+      "....##..",
+      "..##XJ#.",
+      ".#JXXJQ#",
+      "#JXXWWJ#",
+      "#XWWJJJ#",
+      "#WWXXQQ#",
+      "####.###"
+    ],
+    "sole": "X"
+  },
+  "aurora-shoes": {
+    "name": "극광 트레일",
+    "colors": "302c68 1c1a40 4bf0c6",
+    "runner": [
+      "...####.",
+      "..#JJUR#",
+      ".#UQJJR#",
+      "#QUJJQJ#",
+      "#JJWWUU#",
+      "###.####"
+    ],
+    "sole": "J"
+  },
+  "rally-shoes": {
+    "name": "랠리 코트",
+    "colors": "fff6d9 cca779 ffa629",
+    "runner": [
+      "..#####.",
+      "..#WJJQ#",
+      ".#WWJQW#",
+      "#QQJWWJ#",
+      "#WWWWWW#",
+      "########"
+    ],
+    "sole": "W"
+  },
+  "morning-shoes": {
+    "name": "크림 조거",
+    "colors": "465579 252a4e f3e8ca",
+    "runner": [
+      "..#####.",
+      ".#JJJJQ#",
+      "#JJQQJJ#",
+      "#WWWWWJ#",
+      "###.####"
+    ],
+    "sole": "W"
+  }
+}

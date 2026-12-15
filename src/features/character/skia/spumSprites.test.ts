@@ -20,6 +20,147 @@ const makeRuntime = async (): Promise<JsCharacterRuntime> => {
 };
 
 describe('buildSpumSprites', () => {
+  it('uses identical equipment and face artwork on the track, editor and watch', async () => {
+    const runtime = new JsCharacterRuntime({ sprout: true });
+    const options = { runtime, manifest: SPUM_RUNTIME_MANIFEST, canvasSize: CANVAS };
+    const tiles = (track?: 'running') =>
+      buildSpumSprites({ ...options, track })
+        .filter((s) => s.key !== 'track')
+        .map((sprite) => sprite.clipRect);
+    for (const motion of [
+      'IDLE',
+      'MOVE',
+      'DAMAGED',
+      'DEATH',
+      'BREATHE',
+      'ATTACK',
+      'DOWN',
+    ] as const) {
+      await runtime.setCharacterMotion(motion);
+      expect(tiles()).toEqual(tiles('running'));
+    }
+    const fringe = () =>
+      buildSpumSprites(options).find((sprite) => sprite.key === 'hair')!.clipRect;
+    await runtime.setCharacterMotion('IDLE');
+    const front = fringe();
+    await runtime.setCharacterMotion('BREATHE');
+    expect(fringe()).toEqual(front);
+    await runtime.setCharacterMotion('ATTACK');
+    expect(fringe()).toEqual(front);
+  });
+
+  it('keeps the runner on the track without changing the shared editor camera or clothing', async () => {
+    const runtime = new JsCharacterRuntime({ sprout: true });
+    await runtime.setCharacterPosition(0.25, 0.6);
+    await runtime.setCharacterScale(0.8);
+    const options = {
+      runtime,
+      manifest: SPUM_RUNTIME_MANIFEST,
+      canvasSize: { width: 400, height: 430 },
+    };
+    const before = buildSpumSprites(options);
+    const track = () => buildSpumSprites({ ...options, track: 'running' });
+    const feet = () => {
+      const shoes = track().find((sprite) => sprite.path === 'sprout/shoe')!;
+      return shoes.matrix[4] * (shoes.clipRect.y + shoes.clipRect.height) + shoes.matrix[5];
+    };
+    expect(feet()).toBeCloseTo(370, 0);
+    expect(buildSpumSprites(options)).toEqual(before);
+    await runtime.setCharacterMotion('MOVE');
+    expect(feet()).toBeGreaterThan(330);
+    expect(feet()).toBeLessThan(391);
+    const layer = (key: string) => track().find((sprite) => sprite.key === key)!.clipRect;
+    const face = layer('face');
+    const hair = layer('hair');
+    await runtime.syncAvatar([], '#8B4513');
+    expect(layer('hair')).not.toEqual(hair);
+    expect(layer('face')).toEqual(face);
+    const cloth = layer('cloth');
+    const pants = layer('pant');
+    await runtime.syncAvatar(
+      [
+        {
+          id: 2,
+          name: 'New_Cloth_01',
+          itemType: { id: 2, name: 'Cloth' },
+          point: 0,
+          unityFilePath: 'Assets/05.Resource/Cloth/',
+          filePath: 'New_Cloth_01',
+        },
+      ],
+      '#8B4513',
+    );
+    expect(layer('cloth')).not.toEqual(cloth);
+    expect(layer('pant')).toEqual(pants);
+    const shoe = layer('shoe');
+    await runtime.syncAvatar([
+      {
+        id: 91,
+        name: 'solar-shoes',
+        itemType: { id: 4, name: 'SHOE' },
+        point: 4000,
+        filePath: '',
+        unityFilePath: '',
+      },
+    ]);
+    expect(layer('shoe')).not.toEqual(shoe);
+    expect(layer('pant')).toEqual(pants);
+    const solar = layer('shoe');
+    await runtime.syncAvatar([
+      {
+        id: 91,
+        name: 'solar-shoes',
+        itemType: { id: 4, name: 'SHOE' },
+        point: 4000,
+        filePath: '',
+        unityFilePath: '',
+      },
+      {
+        id: 92,
+        name: 'aurora-bottom',
+        itemType: { id: 3, name: 'PANT' },
+        point: 4000,
+        filePath: '',
+        unityFilePath: '',
+      },
+    ]);
+    expect(layer('shoe')).toEqual(solar);
+    expect(layer('pant')).not.toEqual(pants);
+    expect(layer('face')).toEqual(face);
+  });
+
+  it('기본 지급 헤어의 검정은 새싹 명암을 유지하고 다른 염색과 헤어는 선택값을 따른다', async () => {
+    const runtime = await makeRuntime();
+    const hair = () =>
+      buildSpumSprites({ runtime, manifest: SPUM_RUNTIME_MANIFEST, canvasSize: CANVAS }).find(
+        (sprite) => sprite.path.endsWith('/7_Hair'),
+      )!;
+    const initial = hair();
+    const equip = (name: string, color: string) =>
+      runtime.syncAvatar(
+        [
+          {
+            id: 1,
+            name,
+            itemType: { id: 1, name: 'Hair' },
+            point: 0,
+            unityFilePath: 'Assets/05.Resource/Hair/',
+            filePath: name,
+          },
+        ],
+        color,
+      );
+    await equip('Normal_Hair9', '#000000');
+    expect(hair().clipRect).toEqual(initial.clipRect);
+    expect(hair().color).toEqual(initial.color);
+    expect(hair().color!.b).toBeGreaterThan(hair().color!.r);
+    await equip('Normal_Hair9', '#FF0000');
+    expect(hair().color).toMatchObject({ r: 1, g: 0, b: 0 });
+    await equip('New_Hair_01', '#000000');
+    expect(hair().clipRect).not.toEqual(initial.clipRect);
+    expect(hair().color).toMatchObject({ r: 0, g: 0, b: 0 });
+  });
+
   it('기본 아바타는 그림자+바디+눈 스프라이트를 산출한다 (§2.5 완전체)', async () => {
     const runtime = await makeRuntime();
     const sprites = buildSpumSprites({
@@ -113,13 +254,16 @@ it('keeps both pant legs aligned with the feet across all share poses', async ()
         manifest: SPUM_RUNTIME_MANIFEST,
         canvasSize: CANVAS,
       });
-      const origin = (suffix: string) => {
+      // 운동화가 발보다 넓으므로 두 스프라이트의 관절 중심을 비교한다.
+      const center = (suffix: string) => {
         const { matrix: m, clipRect: r } = sprites.find((s) => s.path.endsWith(suffix))!;
-        return [m[0]! * r.x + m[1]! * r.y + m[2]!, m[3]! * r.x + m[4]! * r.y + m[5]!] as const;
+        const x = r.x + r.width / 2;
+        const y = r.y + r.height / 2;
+        return [m[0]! * x + m[1]! * y + m[2]!, m[3]! * x + m[4]! * y + m[5]!] as const;
       };
       for (const side of ['L', 'R']) {
-        const foot = origin(side + '_Foot');
-        const leg = origin(side + '_Cloth');
+        const foot = center(side + '_Foot');
+        const leg = center(side + '_Cloth');
         expect(leg[0]).toBeCloseTo(foot[0], 5);
         expect(leg[1]).toBeCloseTo(foot[1], 5);
       }

@@ -7,14 +7,26 @@ import { useAuthStore } from '~/features/auth/stores/authStore';
 const mockMount = jest.fn();
 const mockUnmount = jest.fn();
 jest.mock('../CharacterView', () => ({
-  CharacterView: ({ renderingEnabled = true }: { renderingEnabled?: boolean }) => {
+  CharacterView: ({
+    renderingEnabled = true,
+    fixedTrack,
+  }: {
+    renderingEnabled?: boolean;
+    fixedTrack?: boolean;
+  }) => {
     const React = require('react');
     const { View } = require('react-native');
     React.useEffect(() => {
       mockMount();
       return mockUnmount;
     }, []);
-    return <View testID="engine" accessibilityLabel={renderingEnabled ? 'rendering' : 'paused'} />;
+    return (
+      <View
+        testID="engine"
+        accessibilityState={{ selected: fixedTrack }}
+        accessibilityLabel={renderingEnabled ? 'rendering' : 'paused'}
+      />
+    );
   },
 }));
 jest.mock('../../hooks/useCharacterSessionController', () => ({
@@ -41,6 +53,17 @@ describe('global Character rendering lifetime', () => {
     // Drain deferred host measurements after the viewport refs are released.
     act(() => jest.runOnlyPendingTimers());
     jest.useRealTimers();
+  });
+
+  it('isolates running, avatar and league from editor backgrounds', () => {
+    const view = render(<GlobalCharacterHost />);
+    const active = () => view.getByTestId('engine').props.accessibilityState.selected;
+    expect(active()).toBe(true);
+    for (const owner of ['share', 'avatar', 'league', 'running'] as const) {
+      act(() => useCharacterStore.getState().setActiveViewport({ ...viewport, owner }));
+      expect(active()).toBe(owner !== 'share');
+    }
+    expect(mockMount).toHaveBeenCalledTimes(1);
   });
 
   it('pauses a hidden ready engine and resumes the same mounted instance on reentry', () => {

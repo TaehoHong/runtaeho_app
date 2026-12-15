@@ -1,4 +1,5 @@
 /** 아틀라스 좌표를 캔버스에 투영하는 행렬과 색상을 계산한다. */
+import { buildSproutSprites } from './sproutSprites';
 import { evaluateSpumAnimationClip } from '../animation/spumAnimationEvaluator';
 import { composeNodeMatrices, multiplyMat, type Mat2x3 } from '../rendering/spumMatrices';
 import type { SpumFrameRenderLayer } from '../rendering/spumFrameDrawCommands';
@@ -25,7 +26,9 @@ export interface SpumSprite {
 }
 
 export interface BuildSpumSpritesOptions {
-  runtime: Pick<JsCharacterRuntime, 'getCurrentFrame' | 'getCurrentRenderLayers' | 'getState'>;
+  track?: 'login' | 'running' | undefined;
+  runtime: Pick<JsCharacterRuntime, 'getCurrentFrame' | 'getCurrentRenderLayers' | 'getState'> &
+    Partial<Pick<JsCharacterRuntime, 'sproutMotion'>>;
   /** 런타임에 주입한 것과 동일한 매니페스트 (프리팹·애니메이션 접근용) */
   manifest: JsCharacterRuntimeManifest;
   canvasSize: { width: number; height: number };
@@ -84,6 +87,10 @@ const resolveColor = (
 ): SpumSpriteColor | null => {
   // 착색 우선순위: 기능 틴트(hairColor/eyeColor — 캐릭터에서 렌더러 컬러를 바꾸는
   // 조작에 해당) > 프리팹 renderer color. 알파는 항상 renderer color를 따른다.
+  // 기본 머리의 검정 염색은 프리팹의 남색을 써서 도트 명암을 살린다.
+  if (layer.avatarSprite?.itemName === 'Normal_Hair9' && /^#?000000$/.test(layer.tintColor ?? '')) {
+    return rendererColor ?? null;
+  }
   const featureRgb = layer.tintColor ? parseHexRgb(layer.tintColor) : null;
   if (featureRgb) {
     return { ...featureRgb, a: rendererColor?.a ?? 1 };
@@ -100,6 +107,18 @@ export const buildSpumSprites = (options: BuildSpumSpritesOptions): SpumSprite[]
   const state = runtime.getState();
   if (!state.transform.visible) {
     return [];
+  }
+  if (runtime.sproutMotion) {
+    const sprites = buildSproutSprites(
+      runtime.sproutMotion,
+      state,
+      {
+        ...getSpumSceneFrame(canvasSize.width, canvasSize.height),
+        edge: Math.min(canvasSize.width, canvasSize.height),
+      },
+      options.track,
+    );
+    if (sprites) return sprites;
   }
   const frame = runtime.getCurrentFrame();
   const renderLayers = runtime.getCurrentRenderLayers(frame);

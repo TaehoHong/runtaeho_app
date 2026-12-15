@@ -1,6 +1,7 @@
 import type { Item } from '~/features/avatar';
+import { resolveSproutSlots } from '../avatar/sproutSlots';
 import { resolveSpumAvatarSprites } from '../avatar/spumAvatarSpriteResolver';
-import type { CharacterMotion } from './CharacterMotion';
+import { isCharacterMotion, MOTIONS, type CharacterMotion } from './CharacterMotion';
 import {
   bindSpumFrameDrawCommandAtlases,
   bindSpumFrameDrawCommandAssets,
@@ -56,6 +57,7 @@ export interface JsCharacterRuntimeManifest extends SpumCharacterFrameManifest {
 }
 
 export interface JsCharacterRuntimeOptions {
+  sprout?: boolean;
   spumManifest?: JsCharacterRuntimeManifest;
   spumAssetManifest?: SpumFrameAssetManifest;
   spumAtlasManifest?: SpumFrameAtlasManifest;
@@ -67,7 +69,6 @@ export interface JsCharacterRuntimeOptions {
 
 const MIN_CHARACTER_SPEED = 3;
 const MAX_CHARACTER_SPEED = 7;
-const VALID_MOTIONS: readonly CharacterMotion[] = ['IDLE', 'MOVE', 'ATTACK', 'DAMAGED', 'DEATH'];
 
 const createInitialState = (): JsCharacterRuntimeState => ({
   ready: true,
@@ -126,7 +127,14 @@ export class JsCharacterRuntime implements CharacterRuntime {
     this.state.motion = motion;
   }
 
+  private readonly sprout: boolean;
+
+  get sproutMotion(): CharacterMotion | undefined {
+    return this.sprout ? this.frameMotion : undefined;
+  }
+
   constructor(options: JsCharacterRuntimeOptions = {}) {
+    this.sprout = options.sprout ?? false;
     this.spumManifest = options.spumManifest;
     this.spumAssetManifest = options.spumAssetManifest;
     this.spumAtlasManifest = options.spumAtlasManifest;
@@ -167,7 +175,7 @@ export class JsCharacterRuntime implements CharacterRuntime {
   }
 
   getCurrentFrame(): SpumCharacterFrame | null {
-    if (!this.spumManifest) {
+    if (!this.spumManifest?.animations[this.frameMotion]) {
       return null;
     }
 
@@ -255,6 +263,7 @@ export class JsCharacterRuntime implements CharacterRuntime {
 
   supportsAvatar(items: readonly Item[]): boolean {
     if (!items.length || !this.spumManifest) return true;
+    if (this.sprout && resolveSproutSlots(items)) return true;
     const { unresolved } = resolveSpumAvatarSprites({
       items,
       itemSprites: this.spumManifest.itemSprites,
@@ -299,7 +308,7 @@ export class JsCharacterRuntime implements CharacterRuntime {
   }
 
   async setCharacterSpeed(speed: number): Promise<void> {
-    this.state.speed = clamp(speed, MIN_CHARACTER_SPEED, MAX_CHARACTER_SPEED);
+    this.state.speed = clamp(speed, MIN_CHARACTER_SPEED, this.sprout ? 24 : MAX_CHARACTER_SPEED);
     this.play('MOVE');
     this.emitStateChange();
   }
@@ -311,17 +320,18 @@ export class JsCharacterRuntime implements CharacterRuntime {
   }
 
   async setCharacterMotion(motion: CharacterMotion): Promise<void> {
-    if (!VALID_MOTIONS.includes(motion)) {
+    if (!isCharacterMotion(motion)) {
       throw new Error(`Invalid motion: ${motion}`);
     }
 
+    if (motion !== 'MOVE') this.state.speed = 0;
     this.play(motion);
     this.state.normalizedTime = 0;
     this.emitStateChange();
   }
 
   async setPoseForSlider(poseName: CharacterMotion): Promise<void> {
-    if (!VALID_MOTIONS.includes(poseName)) {
+    if (!isCharacterMotion(poseName)) {
       throw new Error(`Invalid pose: ${poseName}`);
     }
 
@@ -342,17 +352,28 @@ export class JsCharacterRuntime implements CharacterRuntime {
       return;
     }
 
-    const durationSeconds = this.spumManifest?.animations[this.frameMotion]?.durationSeconds;
+    const durationSeconds = this.sprout
+      ? MOTIONS[this.frameMotion].seconds
+      : this.spumManifest?.animations[this.frameMotion]?.durationSeconds;
     if (!durationSeconds || durationSeconds <= 0) {
       return;
     }
 
-    // CharactorManager.SetSpeed divides running speed by ten. Non-running
-    // motions play at the animator's normal rate, including idle breathing.
+    // Sprout's reference stride is 0.64 s at 10 km/h. Limit cadence, not recorded speed.
     const playbackRate =
-      this.frameMotion === 'MOVE' && this.state.speed > 0 ? this.state.speed / 10 : 1;
+      this.frameMotion !== 'MOVE' || this.state.speed <= 0
+        ? 1
+        : this.sprout
+          ? 0.6 + this.state.speed * 0.04
+          : this.state.speed / 10;
     const nextTime = this.state.normalizedTime + (deltaSeconds * playbackRate) / durationSeconds;
-    if (nextTime >= 1 && this.frameMotion !== 'IDLE' && this.frameMotion !== 'MOVE') {
+    if (
+      nextTime >= 1 &&
+      this.frameMotion !== 'IDLE' &&
+      this.frameMotion !== 'MOVE' &&
+      this.frameMotion !== 'BREATHE' &&
+      !(this.sprout && this.frameMotion === 'DEATH')
+    ) {
       this.play('IDLE');
     } else {
       this.state.normalizedTime = nextTime % 1;

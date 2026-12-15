@@ -1,9 +1,12 @@
 import { loadData, Skia, type SkImage } from '@shopify/react-native-skia';
-import {
-  SPUM_RUNTIME_ATLAS_ASSETS,
-  type SpumRuntimeAtlasAssetPath,
-} from '../generated/spum-runtime-atlas-assets.generated';
+import { SPUM_RUNTIME_ATLAS_ASSETS } from '../generated/spum-runtime-atlas-assets.generated';
 import type { SpumSpriteColor } from './spumSprites';
+
+export const CHARACTER_ATLASES = {
+  ...SPUM_RUNTIME_ATLAS_ASSETS,
+  'sprout.png': require('#/assets/character/generated/spum/sprout.png'),
+};
+export type CharacterAtlasPath = keyof typeof CHARACTER_ATLASES;
 
 export async function loadSpumImage(source: number) {
   const image = await loadData(source, (data) => Skia.Image.MakeImageFromEncoded(data));
@@ -11,12 +14,12 @@ export async function loadSpumImage(source: number) {
   return image;
 }
 
-type Atlases = Record<SpumRuntimeAtlasAssetPath, SkImage>;
+type Atlases = Record<CharacterAtlasPath, SkImage>;
 let pending: Promise<Atlases> | undefined;
 
 export function loadSpumAtlases(): Promise<Atlases> {
   pending ??= Promise.all(
-    Object.entries(SPUM_RUNTIME_ATLAS_ASSETS).map(
+    Object.entries(CHARACTER_ATLASES).map(
       async ([path, source]) => [path, await loadSpumImage(source)] as const,
     ),
   )

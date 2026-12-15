@@ -9,9 +9,9 @@ import {
 import type { Item } from '~/features/avatar/models/Item';
 import type { EquippedItemDataDto } from '~/features/user/models/UserDataDto';
 import { SPUM_RUNTIME_MANIFEST } from '../generated/spumRuntimeManifests';
-import type { SpumRuntimeAtlasAssetPath } from '../generated/spum-runtime-atlas-assets.generated';
+import { MOTIONS } from '../runtime/CharacterMotion';
 import { createGeneratedJsSkiaCharacterRuntime } from '../runtime/generatedJsSkiaCharacterRuntime';
-import { loadSpumAtlases, toSkiaColor } from './spumImages';
+import { type CharacterAtlasPath, loadSpumAtlases, toSkiaColor } from './spumImages';
 import { buildSpumSprites } from './spumSprites';
 
 export interface AvatarAppearance {
@@ -29,8 +29,9 @@ async function render(items: Item[], hairColor: string | undefined, watch: boole
   const runtime = createGeneratedJsSkiaCharacterRuntime();
   if ((await runtime.syncAvatar(items, hairColor)) === 'failed')
     throw new Error('Unsupported SPUM outfit');
-  // Anchor the feet across frames. The tilted SPUM rig extends slightly to the right.
-  await runtime.setCharacterPosition(0.46, watch ? 0.895 : 0.865);
+  // Two display pixels per source pixel, including headroom for the jump.
+  await runtime.setCharacterPosition(0.5, 118 / SIZE);
+  await runtime.setCharacterScale(2.625);
   const atlases = await loadSpumAtlases();
   const columns = watch ? 4 : 1;
   const count = watch ? WATCH_MOTIONS.length * FRAMES : 1;
@@ -44,10 +45,15 @@ async function render(items: Item[], hairColor: string | undefined, watch: boole
       if (frame % FRAMES === 0) {
         const motion = WATCH_MOTIONS[Math.floor(frame / FRAMES)]!;
         await runtime.setCharacterMotion(motion);
-        // Leave headroom for the jump in the finish animation.
-        await runtime.setCharacterScale(motion === 'ATTACK' ? 2 : 3.05);
       }
-      await runtime.setAnimationNormalizedTime((frame % FRAMES) / FRAMES);
+      const slot = frame % FRAMES;
+      // Keep the existing 36-cell PNG. Preserve the peak jump and both endpoints.
+      const finish = MOTIONS.ATTACK.frames;
+      const time =
+        frame >= 2 * FRAMES
+          ? Math.round((slot * (finish - 1)) / (FRAMES - 1)) / finish
+          : slot / FRAMES;
+      await runtime.setAnimationNormalizedTime(time);
       const sprites = buildSpumSprites({
         runtime,
         manifest: SPUM_RUNTIME_MANIFEST,
@@ -58,7 +64,7 @@ async function render(items: Item[], hairColor: string | undefined, watch: boole
       canvas.translate((frame % columns) * SIZE, Math.floor(frame / columns) * SIZE);
       canvas.clipRect(Skia.XYWHRect(0, 0, SIZE, SIZE), ClipOp.Intersect, false);
       for (const sprite of sprites) {
-        const image = atlases[sprite.bundledPath as SpumRuntimeAtlasAssetPath];
+        const image = atlases[sprite.bundledPath as CharacterAtlasPath];
         if (!image) throw new Error('Missing SPUM atlas');
         const { x, y, width, height } = sprite.clipRect;
         const rect = Skia.XYWHRect(x, y, width, height);

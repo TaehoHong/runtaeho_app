@@ -47,7 +47,7 @@
                 "value": {
                   "x": 0.057,
                   "y": -0.001,
-                  "z": -1.646
+                  "z": 0
                 },
                 "inSlope": {
                   "x": 0,
@@ -77,7 +77,7 @@
                 "value": {
                   "x": -0.015,
                   "y": 0,
-                  "z": -1.696
+                  "z": 0
                 },
                 "inSlope": {
                   "x": 0,
@@ -107,7 +107,7 @@
                 "value": {
                   "x": 0.057,
                   "y": -0.001,
-                  "z": -1.646
+                  "z": 0
                 },
                 "inSlope": {
                   "x": 0,
@@ -172,7 +172,7 @@
                 "value": {
                   "x": 0,
                   "y": 0,
-                  "z": 3.0490003
+                  "z": 0
                 },
                 "inSlope": {
                   "x": 0,
@@ -237,7 +237,7 @@
                 "value": {
                   "x": 0,
                   "y": 0,
-                  "z": 0
+                  "z": -5
                 },
                 "inSlope": {
                   "x": 0,
@@ -267,7 +267,7 @@
                 "value": {
                   "x": 0,
                   "y": 0,
-                  "z": 0
+                  "z": -5
                 },
                 "inSlope": {
                   "x": 0,
@@ -297,7 +297,7 @@
                 "value": {
                   "x": 0,
                   "y": 0,
-                  "z": 0
+                  "z": -5
                 },
                 "inSlope": {
                   "x": 0,
@@ -2408,7 +2408,7 @@
       "durationSeconds": 0.33333334,
       "curveCounts": {
         "euler": 11,
-        "position": 13,
+        "position": 15,
         "scale": 3,
         "float": 2,
         "objectReference": 0
@@ -2430,7 +2430,9 @@
         "Root/BodySet/P_Body/ArmSet/ArmL/P_LArm/P_Weapon",
         "Shadow",
         "Root/BodySet/P_Body/HeadSet/P_Head/P_Eye/P_LEye",
-        "Root/BodySet/P_Body/HeadSet/P_Head/P_Eye/P_REye"
+        "Root/BodySet/P_Body/HeadSet/P_Head/P_Eye/P_REye",
+        "Root/BodySet/P_Body/ArmSet/ArmR/P_RArm/P_Arm",
+        "Root/BodySet/P_Body/HeadSet/P_Head/P_Eye"
       ],
       "curves": {
         "euler": [
@@ -2637,7 +2639,7 @@
                 "value": {
                   "x": 0,
                   "y": 0,
-                  "z": 45.781002
+                  "z": 48
                 },
                 "inSlope": {
                   "x": 0,
@@ -2667,7 +2669,7 @@
                 "value": {
                   "x": 0,
                   "y": 0,
-                  "z": -73.731
+                  "z": -82
                 },
                 "inSlope": {
                   "x": 0,
@@ -2697,7 +2699,7 @@
                 "value": {
                   "x": 0,
                   "y": 0,
-                  "z": 45.781002
+                  "z": 48
                 },
                 "inSlope": {
                   "x": 0,
@@ -2732,7 +2734,7 @@
                 "value": {
                   "x": 0,
                   "y": 0,
-                  "z": -36.976
+                  "z": -85
                 },
                 "inSlope": {
                   "x": 0,
@@ -2762,7 +2764,7 @@
                 "value": {
                   "x": 0,
                   "y": 0,
-                  "z": 17.664001
+                  "z": 48
                 },
                 "inSlope": {
                   "x": 0,
@@ -2792,7 +2794,7 @@
                 "value": {
                   "x": 0,
                   "y": 0,
-                  "z": -36.976
+                  "z": -85
                 },
                 "inSlope": {
                   "x": 0,
@@ -3342,8 +3344,8 @@
               {
                 "time": 0,
                 "value": {
-                  "x": -0.004,
-                  "y": -0.041,
+                  "x": 0,
+                  "y": -0.03125,
                   "z": 0
                 },
                 "inSlope": {
@@ -3372,8 +3374,8 @@
               {
                 "time": 0.16666667,
                 "value": {
-                  "x": -0.165,
-                  "y": 0.009,
+                  "x": -0.15625,
+                  "y": -0.03125,
                   "z": 0
                 },
                 "inSlope": {
@@ -3402,8 +3404,8 @@
               {
                 "time": 0.33333334,
                 "value": {
-                  "x": -0.004,
-                  "y": -0.041,
+                  "x": 0,
+                  "y": -0.03125,
                   "z": 0
                 },
                 "inSlope": {
@@ -3437,8 +3439,8 @@
               {
                 "time": 0,
                 "value": {
-                  "x": 0.018,
-                  "y": -0.06,
+                  "x": 0.03125,
+                  "y": -0.03125,
                   "z": 0
                 },
                 "inSlope": {
@@ -3467,8 +3469,8 @@
               {
                 "time": 0.16666667,
                 "value": {
-                  "x": 0.324,
-                  "y": -0.003,
+                  "x": 0.1875,
+                  "y": -0.03125,
                   "z": 0
                 },
                 "inSlope": {
@@ -3497,8 +3499,8 @@
               {
                 "time": 0.33333334,
                 "value": {
-                  "x": 0.018,
-                  "y": -0.06,
+                  "x": 0.03125,
+                  "y": -0.03125,
                   "z": 0
                 },
                 "inSlope": {
@@ -4277,7 +4279,7 @@
               {
                 "time": 0,
                 "value": {
-                  "x": 0.125,
+                  "x": 0,
                   "y": -0.09375,
                   "z": 0
                 },
@@ -4419,6 +4421,76 @@
                 "value": {
                   "x": 0,
                   "y": 0,
+                  "z": 0
+                },
+                "inSlope": {
+                  "x": 0,
+                  "y": 0,
+                  "z": 0
+                },
+                "outSlope": {
+                  "x": 0,
+                  "y": 0,
+                  "z": 0
+                },
+                "tangentMode": 0,
+                "weightedMode": 0,
+                "inWeight": {
+                  "x": 0.33333334,
+                  "y": 0.33333334,
+                  "z": 0.33333334
+                },
+                "outWeight": {
+                  "x": 0.33333334,
+                  "y": 0.33333334,
+                  "z": 0.33333334
+                }
+              }
+            ]
+          },
+          {
+            "path": "Root/BodySet/P_Body/ArmSet/ArmR/P_RArm/P_Arm",
+            "keyframes": [
+              {
+                "time": 0,
+                "value": {
+                  "x": 0,
+                  "y": -0.09375,
+                  "z": 0
+                },
+                "inSlope": {
+                  "x": 0,
+                  "y": 0,
+                  "z": 0
+                },
+                "outSlope": {
+                  "x": 0,
+                  "y": 0,
+                  "z": 0
+                },
+                "tangentMode": 0,
+                "weightedMode": 0,
+                "inWeight": {
+                  "x": 0.33333334,
+                  "y": 0.33333334,
+                  "z": 0.33333334
+                },
+                "outWeight": {
+                  "x": 0.33333334,
+                  "y": 0.33333334,
+                  "z": 0.33333334
+                }
+              }
+            ]
+          },
+          {
+            "path": "Root/BodySet/P_Body/HeadSet/P_Head/P_Eye",
+            "keyframes": [
+              {
+                "time": 0,
+                "value": {
+                  "x": 0,
+                  "y": 0.046875,
                   "z": 0
                 },
                 "inSlope": {
@@ -14940,7 +15012,9 @@
             "fileID": "264550640313992606",
             "sortingOrder": 1,
             "sprite": {
-              "fileID": "0"
+              "fileID": "4207501386822081471",
+              "guid": "ad98517497e964b00add5977d2257a7a",
+              "type": 3
             },
             "matching": {
               "unitType": "Unit",
@@ -14949,7 +15023,7 @@
               "index": 4,
               "dir": "",
               "structure": "Body",
-              "itemPath": "",
+              "itemPath": "05.Resource/Cloth/New_Cloth_10",
               "maskIndex": 0
             }
           },
@@ -15105,12 +15179,14 @@
             "fileID": "7911787454209865421",
             "sortingOrder": 6,
             "sprite": {
-              "fileID": "0"
+              "fileID": "21300000",
+              "guid": "224141f741d494348afcb758c4be4f38",
+              "type": 3
             },
             "color": {
-              "r": 0.4431373,
-              "g": 0.14901961,
-              "b": 0.14901961,
+              "r": 0.5019607843137255,
+              "g": 0.5098039215686274,
+              "b": 0.7098039215686275,
               "a": 1
             },
             "matching": {
@@ -15120,7 +15196,7 @@
               "index": 2,
               "dir": "",
               "structure": "Hair",
-              "itemPath": "",
+              "itemPath": "05.Resource/Hair/Normal_Hair9",
               "maskIndex": 0
             }
           },
@@ -15261,8 +15337,8 @@
             "976384444962450918"
           ],
           "localPosition": {
-            "x": 0,
-            "y": 0.078125,
+            "x": 0.046875,
+            "y": 0.046875,
             "z": 0
           },
           "localScale": {
@@ -15328,7 +15404,7 @@
             "z": 0
           },
           "localScale": {
-            "x": 1,
+            "x": 1.65,
             "y": 1,
             "z": 1
           },
@@ -15364,7 +15440,7 @@
           ],
           "localPosition": {
             "x": 0.015625,
-            "y": 0.03125,
+            "y": 0.046875,
             "z": 0
           },
           "localScale": {
@@ -15387,7 +15463,7 @@
             "z": 0
           },
           "localScale": {
-            "x": 1,
+            "x": 1.65,
             "y": 1,
             "z": 1
           },
@@ -15474,7 +15550,7 @@
             "z": 0
           },
           "localScale": {
-            "x": 1,
+            "x": 1.65,
             "y": 1,
             "z": 1
           },
@@ -15510,7 +15586,7 @@
           ],
           "localPosition": {
             "x": 0.015625,
-            "y": 0.03125,
+            "y": 0.046875,
             "z": 0
           },
           "localScale": {
@@ -15533,7 +15609,7 @@
             "z": 0
           },
           "localScale": {
-            "x": 1,
+            "x": 1.65,
             "y": 1,
             "z": 1
           },
@@ -15980,7 +16056,9 @@
             "fileID": "8541570061805536021",
             "sortingOrder": 21,
             "sprite": {
-              "fileID": "0"
+              "fileID": "-5800836446433278925",
+              "guid": "ad98517497e964b00add5977d2257a7a",
+              "type": 3
             },
             "matching": {
               "unitType": "Unit",
@@ -15989,7 +16067,7 @@
               "index": 4,
               "dir": "",
               "structure": "Left",
-              "itemPath": "",
+              "itemPath": "05.Resource/Cloth/New_Cloth_10",
               "maskIndex": 0
             }
           },
@@ -16334,7 +16412,9 @@
             "fileID": "5242301960612432707",
             "sortingOrder": -19,
             "sprite": {
-              "fileID": "0"
+              "fileID": "3763680570071632466",
+              "guid": "ad98517497e964b00add5977d2257a7a",
+              "type": 3
             },
             "matching": {
               "unitType": "Unit",
@@ -16343,7 +16423,7 @@
               "index": 4,
               "dir": "",
               "structure": "Right",
-              "itemPath": "",
+              "itemPath": "05.Resource/Cloth/New_Cloth_10",
               "maskIndex": 0
             }
           },
@@ -16637,7 +16717,9 @@
             "fileID": "4544334660377304504",
             "sortingOrder": -11,
             "sprite": {
-              "fileID": "0"
+              "fileID": "-4521406155954140245",
+              "guid": "75c6efef2560d4417bd40473e15859cb",
+              "type": 3
             },
             "matching": {
               "unitType": "Unit",
@@ -16646,7 +16728,7 @@
               "index": 5,
               "dir": "",
               "structure": "Right",
-              "itemPath": "",
+              "itemPath": "05.Resource/Pant/New_Pant_02",
               "maskIndex": 0
             }
           },
@@ -16754,7 +16836,9 @@
             "fileID": "6071847157825788614",
             "sortingOrder": -2,
             "sprite": {
-              "fileID": "0"
+              "fileID": "-997006319698520551",
+              "guid": "75c6efef2560d4417bd40473e15859cb",
+              "type": 3
             },
             "matching": {
               "unitType": "Unit",
@@ -16763,7 +16847,7 @@
               "index": 5,
               "dir": "",
               "structure": "Left",
-              "itemPath": "",
+              "itemPath": "05.Resource/Pant/New_Pant_02",
               "maskIndex": 0
             }
           },
@@ -17082,7 +17166,7 @@
               "index": 4,
               "dir": "",
               "structure": "Body",
-              "itemPath": "Addons/Ver300/0_Unit/0_Sprite/4_Cloth/New_Cloth_10",
+              "itemPath": "05.Resource/Cloth/New_Cloth_10",
               "maskIndex": 0
             }
           },
@@ -17238,12 +17322,14 @@
             "fileID": "2269072107921854924",
             "sortingOrder": 6,
             "sprite": {
-              "fileID": "0"
+              "fileID": "21300000",
+              "guid": "224141f741d494348afcb758c4be4f38",
+              "type": 3
             },
             "color": {
-              "r": 0.4431373,
-              "g": 0.14901961,
-              "b": 0.14901961,
+              "r": 0.5019607843137255,
+              "g": 0.5098039215686274,
+              "b": 0.7098039215686275,
               "a": 1
             },
             "matching": {
@@ -17253,7 +17339,7 @@
               "index": 2,
               "dir": "",
               "structure": "Hair",
-              "itemPath": "",
+              "itemPath": "05.Resource/Hair/Normal_Hair9",
               "maskIndex": 0
             }
           },
@@ -17394,8 +17480,8 @@
             "8076194390691168205"
           ],
           "localPosition": {
-            "x": 0,
-            "y": 0.078125,
+            "x": 0.046875,
+            "y": 0.046875,
             "z": 0
           },
           "localScale": {
@@ -17461,7 +17547,7 @@
             "z": 0
           },
           "localScale": {
-            "x": 1,
+            "x": 1.65,
             "y": 1,
             "z": 1
           },
@@ -17497,7 +17583,7 @@
           ],
           "localPosition": {
             "x": 0.015625,
-            "y": 0.03125,
+            "y": 0.046875,
             "z": 0
           },
           "localScale": {
@@ -17520,7 +17606,7 @@
             "z": 0
           },
           "localScale": {
-            "x": 1,
+            "x": 1.65,
             "y": 1,
             "z": 1
           },
@@ -17607,7 +17693,7 @@
             "z": 0
           },
           "localScale": {
-            "x": 1,
+            "x": 1.65,
             "y": 1,
             "z": 1
           },
@@ -17643,7 +17729,7 @@
           ],
           "localPosition": {
             "x": 0.015625,
-            "y": 0.03125,
+            "y": 0.046875,
             "z": 0
           },
           "localScale": {
@@ -17666,7 +17752,7 @@
             "z": 0
           },
           "localScale": {
-            "x": 1,
+            "x": 1.65,
             "y": 1,
             "z": 1
           },
@@ -18124,7 +18210,7 @@
               "index": 4,
               "dir": "",
               "structure": "Left",
-              "itemPath": "Addons/Ver300/0_Unit/0_Sprite/4_Cloth/New_Cloth_10",
+              "itemPath": "05.Resource/Cloth/New_Cloth_10",
               "maskIndex": 0
             }
           },
@@ -18480,7 +18566,7 @@
               "index": 4,
               "dir": "",
               "structure": "Right",
-              "itemPath": "Addons/Ver300/0_Unit/0_Sprite/4_Cloth/New_Cloth_10",
+              "itemPath": "05.Resource/Cloth/New_Cloth_10",
               "maskIndex": 0
             }
           },
@@ -18774,8 +18860,8 @@
             "fileID": "177267500465047776",
             "sortingOrder": -11,
             "sprite": {
-              "fileID": "-8972433390842509929",
-              "guid": "37e94653dd0034cee98125a6d5d6a2bf",
+              "fileID": "-4521406155954140245",
+              "guid": "75c6efef2560d4417bd40473e15859cb",
               "type": 3
             },
             "matching": {
@@ -18785,7 +18871,7 @@
               "index": 5,
               "dir": "",
               "structure": "Right",
-              "itemPath": "Addons/Ver300/0_Unit/0_Sprite/5_Pant/New_Pant_11",
+              "itemPath": "05.Resource/Pant/New_Pant_02",
               "maskIndex": 0
             }
           },
@@ -18893,8 +18979,8 @@
             "fileID": "8102299405204011833",
             "sortingOrder": -2,
             "sprite": {
-              "fileID": "-4207956258031686970",
-              "guid": "37e94653dd0034cee98125a6d5d6a2bf",
+              "fileID": "-997006319698520551",
+              "guid": "75c6efef2560d4417bd40473e15859cb",
               "type": 3
             },
             "matching": {
@@ -18904,7 +18990,7 @@
               "index": 5,
               "dir": "",
               "structure": "Left",
-              "itemPath": "Addons/Ver300/0_Unit/0_Sprite/5_Pant/New_Pant_11",
+              "itemPath": "05.Resource/Pant/New_Pant_02",
               "maskIndex": 0
             }
           },
@@ -20862,14 +20948,14 @@
       "guid": "224141f741d494348afcb758c4be4f38",
       "pivot": {
         "x": 0.5,
-        "y": 0.5833333
+        "y": 0.35294117647058826
       },
       "pixelsToUnits": 32,
       "image": "Assets/05.Resource/Hair/Normal_Hair9.png",
       "name": "Normal_Hair9",
       "imageSize": {
         "width": 17,
-        "height": 12
+        "height": 17
       }
     },
     {
@@ -21080,10 +21166,10 @@
           "name": "Left",
           "fileID": "-62334307996113135",
           "rect": {
-            "x": 18,
-            "y": 12,
-            "width": 4,
-            "height": 7
+            "x": 17,
+            "y": 11,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -21094,10 +21180,10 @@
           "name": "Right",
           "fileID": "-5346438201911016785",
           "rect": {
-            "x": 10,
-            "y": 12,
-            "width": 4,
-            "height": 7
+            "x": 9,
+            "y": 11,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -21125,10 +21211,10 @@
           "name": "Right",
           "fileID": "-4521406155954140245",
           "rect": {
-            "x": 10,
-            "y": 12,
-            "width": 4,
-            "height": 7
+            "x": 9,
+            "y": 11,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -21139,10 +21225,10 @@
           "name": "Left",
           "fileID": "-997006319698520551",
           "rect": {
-            "x": 18,
-            "y": 12,
-            "width": 4,
-            "height": 7
+            "x": 17,
+            "y": 11,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -21170,10 +21256,10 @@
           "name": "Right",
           "fileID": "1300228907016722774",
           "rect": {
-            "x": 10,
-            "y": 13,
-            "width": 4,
-            "height": 7
+            "x": 9,
+            "y": 12,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -21184,10 +21270,10 @@
           "name": "Left",
           "fileID": "7509469182213787861",
           "rect": {
-            "x": 18,
-            "y": 13,
-            "width": 4,
-            "height": 7
+            "x": 17,
+            "y": 12,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -21215,10 +21301,10 @@
           "name": "Right",
           "fileID": "-6802735470812833022",
           "rect": {
-            "x": 10,
-            "y": 12,
-            "width": 4,
-            "height": 7
+            "x": 9,
+            "y": 11,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -21229,10 +21315,10 @@
           "name": "Left",
           "fileID": "7194678473495877024",
           "rect": {
-            "x": 18,
-            "y": 12,
-            "width": 4,
-            "height": 7
+            "x": 17,
+            "y": 11,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -21260,10 +21346,10 @@
           "name": "Right",
           "fileID": "1018423890234701556",
           "rect": {
-            "x": 10,
-            "y": 12,
-            "width": 4,
-            "height": 7
+            "x": 9,
+            "y": 11,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -21274,10 +21360,10 @@
           "name": "Left",
           "fileID": "1163637350275628661",
           "rect": {
-            "x": 18,
-            "y": 12,
-            "width": 4,
-            "height": 7
+            "x": 17,
+            "y": 11,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -21305,10 +21391,10 @@
           "name": "Right",
           "fileID": "4718681636040477543",
           "rect": {
-            "x": 10,
-            "y": 12,
-            "width": 4,
-            "height": 7
+            "x": 9,
+            "y": 11,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -21319,10 +21405,10 @@
           "name": "Left",
           "fileID": "-3490681349583411707",
           "rect": {
-            "x": 18,
-            "y": 12,
-            "width": 4,
-            "height": 7
+            "x": 17,
+            "y": 11,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -21350,10 +21436,10 @@
           "name": "Right",
           "fileID": "-3579204128877024699",
           "rect": {
-            "x": 10,
-            "y": 12,
-            "width": 4,
-            "height": 7
+            "x": 9,
+            "y": 11,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -21364,10 +21450,10 @@
           "name": "Left",
           "fileID": "-1315093970748110446",
           "rect": {
-            "x": 18,
-            "y": 12,
-            "width": 4,
-            "height": 7
+            "x": 17,
+            "y": 11,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -21395,10 +21481,10 @@
           "name": "Right",
           "fileID": "4139686232721902399",
           "rect": {
-            "x": 10,
-            "y": 12,
-            "width": 4,
-            "height": 7
+            "x": 9,
+            "y": 11,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -21409,10 +21495,10 @@
           "name": "Left",
           "fileID": "7352201148904788605",
           "rect": {
-            "x": 18,
-            "y": 12,
-            "width": 4,
-            "height": 7
+            "x": 17,
+            "y": 11,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -21440,10 +21526,10 @@
           "name": "Right",
           "fileID": "-2629876435329591000",
           "rect": {
-            "x": 10,
-            "y": 12,
-            "width": 4,
-            "height": 7
+            "x": 9,
+            "y": 11,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -21454,10 +21540,10 @@
           "name": "Left",
           "fileID": "358118918717250961",
           "rect": {
-            "x": 18,
-            "y": 12,
-            "width": 4,
-            "height": 7
+            "x": 17,
+            "y": 11,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -21485,10 +21571,10 @@
           "name": "Right",
           "fileID": "3805336920832468827",
           "rect": {
-            "x": 9,
-            "y": 14,
-            "width": 4,
-            "height": 7
+            "x": 8,
+            "y": 13,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -21499,10 +21585,10 @@
           "name": "Left",
           "fileID": "6733594908915214068",
           "rect": {
-            "x": 17,
-            "y": 14,
-            "width": 4,
-            "height": 7
+            "x": 16,
+            "y": 13,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -21530,10 +21616,10 @@
           "name": "Right",
           "fileID": "-8972433390842509929",
           "rect": {
-            "x": 10,
-            "y": 12,
-            "width": 4,
-            "height": 7
+            "x": 9,
+            "y": 11,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -21544,10 +21630,10 @@
           "name": "Left",
           "fileID": "-4207956258031686970",
           "rect": {
-            "x": 18,
-            "y": 12,
-            "width": 4,
-            "height": 7
+            "x": 17,
+            "y": 11,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -21575,10 +21661,10 @@
           "name": "Right",
           "fileID": "7313079964742260036",
           "rect": {
-            "x": 10,
-            "y": 12,
-            "width": 4,
-            "height": 7
+            "x": 9,
+            "y": 11,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -21589,10 +21675,10 @@
           "name": "Left",
           "fileID": "-3140455820982803383",
           "rect": {
-            "x": 18,
-            "y": 12,
-            "width": 4,
-            "height": 7
+            "x": 17,
+            "y": 11,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -22180,8 +22266,8 @@
             "height": 2
           },
           "pivot": {
-            "x": 0.5,
-            "y": 0.5
+            "x": 0,
+            "y": 0
           }
         }
       ],
@@ -24274,14 +24360,14 @@
       "guid": "224141f741d494348afcb758c4be4f38",
       "pivot": {
         "x": 0.5,
-        "y": 0.5833333
+        "y": 0.35294117647058826
       },
       "pixelsToUnits": 32,
       "image": "Assets/05.Resource/Hair/Normal_Hair9.png",
       "name": "Normal_Hair9",
       "imageSize": {
         "width": 17,
-        "height": 12
+        "height": 17
       },
       "category": "Hair"
     },
@@ -24506,10 +24592,10 @@
           "name": "Left",
           "fileID": "-62334307996113135",
           "rect": {
-            "x": 18,
-            "y": 12,
-            "width": 4,
-            "height": 7
+            "x": 17,
+            "y": 11,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -24520,10 +24606,10 @@
           "name": "Right",
           "fileID": "-5346438201911016785",
           "rect": {
-            "x": 10,
-            "y": 12,
-            "width": 4,
-            "height": 7
+            "x": 9,
+            "y": 11,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -24552,10 +24638,10 @@
           "name": "Right",
           "fileID": "-4521406155954140245",
           "rect": {
-            "x": 10,
-            "y": 12,
-            "width": 4,
-            "height": 7
+            "x": 9,
+            "y": 11,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -24566,10 +24652,10 @@
           "name": "Left",
           "fileID": "-997006319698520551",
           "rect": {
-            "x": 18,
-            "y": 12,
-            "width": 4,
-            "height": 7
+            "x": 17,
+            "y": 11,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -24598,10 +24684,10 @@
           "name": "Right",
           "fileID": "1300228907016722774",
           "rect": {
-            "x": 10,
-            "y": 13,
-            "width": 4,
-            "height": 7
+            "x": 9,
+            "y": 12,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -24612,10 +24698,10 @@
           "name": "Left",
           "fileID": "7509469182213787861",
           "rect": {
-            "x": 18,
-            "y": 13,
-            "width": 4,
-            "height": 7
+            "x": 17,
+            "y": 12,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -24644,10 +24730,10 @@
           "name": "Right",
           "fileID": "-6802735470812833022",
           "rect": {
-            "x": 10,
-            "y": 12,
-            "width": 4,
-            "height": 7
+            "x": 9,
+            "y": 11,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -24658,10 +24744,10 @@
           "name": "Left",
           "fileID": "7194678473495877024",
           "rect": {
-            "x": 18,
-            "y": 12,
-            "width": 4,
-            "height": 7
+            "x": 17,
+            "y": 11,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -24690,10 +24776,10 @@
           "name": "Right",
           "fileID": "1018423890234701556",
           "rect": {
-            "x": 10,
-            "y": 12,
-            "width": 4,
-            "height": 7
+            "x": 9,
+            "y": 11,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -24704,10 +24790,10 @@
           "name": "Left",
           "fileID": "1163637350275628661",
           "rect": {
-            "x": 18,
-            "y": 12,
-            "width": 4,
-            "height": 7
+            "x": 17,
+            "y": 11,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -24736,10 +24822,10 @@
           "name": "Right",
           "fileID": "4718681636040477543",
           "rect": {
-            "x": 10,
-            "y": 12,
-            "width": 4,
-            "height": 7
+            "x": 9,
+            "y": 11,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -24750,10 +24836,10 @@
           "name": "Left",
           "fileID": "-3490681349583411707",
           "rect": {
-            "x": 18,
-            "y": 12,
-            "width": 4,
-            "height": 7
+            "x": 17,
+            "y": 11,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -24782,10 +24868,10 @@
           "name": "Right",
           "fileID": "-3579204128877024699",
           "rect": {
-            "x": 10,
-            "y": 12,
-            "width": 4,
-            "height": 7
+            "x": 9,
+            "y": 11,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -24796,10 +24882,10 @@
           "name": "Left",
           "fileID": "-1315093970748110446",
           "rect": {
-            "x": 18,
-            "y": 12,
-            "width": 4,
-            "height": 7
+            "x": 17,
+            "y": 11,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -24828,10 +24914,10 @@
           "name": "Right",
           "fileID": "4139686232721902399",
           "rect": {
-            "x": 10,
-            "y": 12,
-            "width": 4,
-            "height": 7
+            "x": 9,
+            "y": 11,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -24842,10 +24928,10 @@
           "name": "Left",
           "fileID": "7352201148904788605",
           "rect": {
-            "x": 18,
-            "y": 12,
-            "width": 4,
-            "height": 7
+            "x": 17,
+            "y": 11,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -24874,10 +24960,10 @@
           "name": "Right",
           "fileID": "-2629876435329591000",
           "rect": {
-            "x": 10,
-            "y": 12,
-            "width": 4,
-            "height": 7
+            "x": 9,
+            "y": 11,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -24888,10 +24974,10 @@
           "name": "Left",
           "fileID": "358118918717250961",
           "rect": {
-            "x": 18,
-            "y": 12,
-            "width": 4,
-            "height": 7
+            "x": 17,
+            "y": 11,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -24920,10 +25006,10 @@
           "name": "Right",
           "fileID": "3805336920832468827",
           "rect": {
-            "x": 9,
-            "y": 14,
-            "width": 4,
-            "height": 7
+            "x": 8,
+            "y": 13,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -24934,10 +25020,10 @@
           "name": "Left",
           "fileID": "6733594908915214068",
           "rect": {
-            "x": 17,
-            "y": 14,
-            "width": 4,
-            "height": 7
+            "x": 16,
+            "y": 13,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -24966,10 +25052,10 @@
           "name": "Right",
           "fileID": "-8972433390842509929",
           "rect": {
-            "x": 10,
-            "y": 12,
-            "width": 4,
-            "height": 7
+            "x": 9,
+            "y": 11,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -24980,10 +25066,10 @@
           "name": "Left",
           "fileID": "-4207956258031686970",
           "rect": {
-            "x": 18,
-            "y": 12,
-            "width": 4,
-            "height": 7
+            "x": 17,
+            "y": 11,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -25012,10 +25098,10 @@
           "name": "Right",
           "fileID": "7313079964742260036",
           "rect": {
-            "x": 10,
-            "y": 12,
-            "width": 4,
-            "height": 7
+            "x": 9,
+            "y": 11,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,
@@ -25026,10 +25112,10 @@
           "name": "Left",
           "fileID": "-3140455820982803383",
           "rect": {
-            "x": 18,
-            "y": 12,
-            "width": 4,
-            "height": 7
+            "x": 17,
+            "y": 11,
+            "width": 6,
+            "height": 8
           },
           "pivot": {
             "x": 0.5,

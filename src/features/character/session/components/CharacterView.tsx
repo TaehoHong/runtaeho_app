@@ -6,6 +6,7 @@ import { useCharacterStore, type CharacterReadyEvent } from '~/stores/character/
 import { CharacterBridge } from '../bridge/CharacterBridge';
 
 interface CharacterViewProps extends ViewProps {
+  fixedTrack?: boolean;
   renderingEnabled?: boolean;
   onCharacterReady?: (event: CharacterReadyEvent) => void;
   onCharacterError?: (error: Error) => void;
@@ -13,6 +14,7 @@ interface CharacterViewProps extends ViewProps {
 }
 
 export function CharacterView({
+  fixedTrack = false,
   renderingEnabled = true,
   reattachToken = 0,
   onCharacterReady,
@@ -56,6 +58,7 @@ export function CharacterView({
     <View {...viewProps} onLayout={handleLayout} collapsable={false}>
       {size.width > 0 && size.height > 0 && (
         <SpumCharacterSurface
+          track={fixedTrack ? 'running' : undefined}
           width={size.width}
           height={size.height}
           autoAdvanceAnimation={renderingEnabled}
