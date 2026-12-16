@@ -10,6 +10,7 @@ import { useUserStore } from '~/stores/user/userStore';
 import { createTestQueryClient } from '~/test-utils/queryClient';
 import { ItemStatus, type Item } from '../models/Item';
 import type { Avatar } from '../models/Avatar';
+import { HAIR_COLORS } from '../models/avatarConstants';
 import { AvatarScreen } from '../screens/avatar/AvatarScreen';
 import { renderWithProviders } from '~/test-utils/renderWithProviders';
 import { createUser } from '~/features/user/models/User';
@@ -273,6 +274,50 @@ it.each([{ userId: 2 }, { id: 2 }, { isMain: false }])(
     expect(result.current.shouldShowPurchaseButton).toBe(false);
   },
 );
+
+it('saves a dye change without repurchasing an expired shirt', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  try {
+    const color = HAIR_COLORS[1];
+    const saved = { ...avatar, hairColor: color.hex, items: [hair], expiredItemIds: [cloth.id] };
+    jest.mocked(avatarService.updateEquippedItems).mockResolvedValueOnce(saved);
+    const { result } = setup();
+    act(() => result.current.selectHairColor(color));
+    await act(async () => result.current.confirmChanges());
+    expect(useUserStore.getState().hairColor).toBe(color.hex);
+    expect(result.current.previewItems).toEqual({ 1: hair });
+    expect(result.current.hasChanges).toBe(false);
+    expect(avatarService.purchaseItems).not.toHaveBeenCalled();
+    expect(alert).toHaveBeenCalledTimes(1);
+  } finally {
+    alert.mockRestore();
+  }
+});
+
+it('notifies about the expired slot and keeps the rest after purchasing', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  try {
+    const saved = {
+      ...avatar,
+      items: [{ ...paidHair, isOwned: true }],
+      expiredItemIds: [cloth.id],
+    };
+    jest.mocked(avatarService.updateEquippedItems).mockResolvedValueOnce(saved);
+    const { result } = setup();
+    act(() => result.current.selectItem(paidHair));
+    await act(async () => result.current.confirmPurchase());
+    expect(useUserStore.getState().equippedItems).toEqual({ 1: saved.items[0] });
+    expect(result.current.hasChanges).toBe(false);
+    expect(result.current.actionError).toBeNull();
+    expect(alert).toHaveBeenCalledWith(
+      expect.stringContaining('만료'),
+      expect.stringContaining('상의'),
+    );
+    expect(avatarService.getMainAvatar).not.toHaveBeenCalled();
+  } finally {
+    alert.mockRestore();
+  }
+});
 
 it('rechecks a stale outfit without repurchasing or showing unsaved equipment', async () => {
   jest.mocked(avatarService.updateEquippedItems).mockResolvedValueOnce(avatar);

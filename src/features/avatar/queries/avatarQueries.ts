@@ -386,8 +386,16 @@ export function useUpdateEquippedItems(): UseMutationResult<
   const mutation = useMutation<Avatar, Error, EquipOperation>({
     mutationFn: ({ sessionSnapshot, ...request }) =>
       avatarService.updateEquippedItems(request, sessionSnapshot),
-    onSuccess: (_, { sessionSnapshot }) => {
+    onSuccess: (avatar, { sessionSnapshot }) => {
       if (!sessionSnapshot || !isSessionCurrent(sessionSnapshot)) return;
+      if (avatar.expiredItemIds?.length) {
+        void queryClient.invalidateQueries({
+          queryKey: avatarQueryKeys.sessionItems(sessionSnapshot),
+        });
+        void queryClient.invalidateQueries({
+          queryKey: avatarQueryKeys.catalogProgress(sessionSnapshot),
+        });
+      }
       // 메인 아바타 캐시 무효화
       queryClient.invalidateQueries({
         queryKey: avatarQueryKeys.mainAvatar(),

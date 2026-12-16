@@ -16,6 +16,7 @@ export interface Avatar {
   readonly isMain: boolean;
   readonly hairColor: string; // 헤어 색상 (HEX 형식: "#FFFFFF")
   readonly items: readonly Item[];
+  readonly expiredItemIds?: readonly number[];
 }
 
 /**
