@@ -215,11 +215,7 @@ const EmptyState: React.FC = () => {
   const t = useAppTranslation();
   return (
     <View style={styles.emptyState}>
-      <Text style={styles.emptyStateText}>
-        {t('보관된 신발이 없어요.')}
-        {'\n'}
-        {t('신발을 보관하면 여기에 표시됩니다!')}
-      </Text>
+      <Text style={styles.emptyStateText}>{t('보관된 신발이 없어요.')}</Text>
     </View>
   );
 };

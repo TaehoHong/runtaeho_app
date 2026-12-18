@@ -29,15 +29,17 @@ export function KilometerSplitsList({
         variant === 'route' ? styles.splitSectionRoute : styles.splitSectionNoMap,
       ]}
     >
-      <View style={styles.splitSectionHeader}>
-        <Text style={styles.splitSectionTitle}>{t('구간 기록')}</Text>
-        {splits.length > 0 ? (
-          <Text style={styles.splitSectionCount}>
-            {splits.length}
-            {t('개')}
-          </Text>
-        ) : null}
-      </View>
+      {(isLoading || isError || splits.length > 0) && (
+        <View style={styles.splitSectionHeader}>
+          <Text style={styles.splitSectionTitle}>{t('구간 기록')}</Text>
+          {splits.length > 0 ? (
+            <Text style={styles.splitSectionCount}>
+              {splits.length}
+              {t('개')}
+            </Text>
+          ) : null}
+        </View>
+      )}
 
       {isLoading ? (
         <View style={styles.splitStateCard}>

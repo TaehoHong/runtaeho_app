@@ -122,7 +122,6 @@ function PermissionSettingsContent() {
         <View style={styles.section}>
           <PermissionRow
             title={t('위치 권한')}
-            description={t('거리와 경로 측정에 정확한 위치가 필요해요.')}
             {...runningStatus('location')}
             onPress={() => void permissionManager.openAppSettings()}
           />
@@ -131,7 +130,6 @@ function PermissionSettingsContent() {
             <>
               <PermissionRow
                 title={motionPermissionLabel()}
-                description={t('걸음 수 측정 및 활동량 분석에 사용됩니다.')}
                 {...runningStatus('motion')}
                 onPress={() => void permissionManager.openAppSettings()}
               />
@@ -148,11 +146,6 @@ function PermissionSettingsContent() {
           {step === 'confirm' && (
             <View style={styles.confirmation}>
               <Text style={styles.permissionTitle}>{t('러닝 기록을 가져올까요?')}</Text>
-              <Text style={styles.permissionDescription}>
-                {t(
-                  'Apple 건강에서 허용한 기록만 가져와요. 처음 켠 시점 이후에 끝난 러닝부터 보상 대상이 될 수 있어요.',
-                )}
-              </Text>
               <View style={styles.healthAppRow}>
                 <TouchableOpacity
                   accessibilityRole="button"
@@ -193,7 +186,6 @@ function PermissionSettingsContent() {
 
 type PermissionRowProps = {
   title: string;
-  description: string;
   statusLabel: string;
   statusVariant: StatusVariant;
   onPress: () => void;
@@ -201,7 +193,6 @@ type PermissionRowProps = {
 
 const PermissionRow: React.FC<PermissionRowProps> = ({
   title,
-  description,
   statusLabel,
   statusVariant,
   onPress,
@@ -216,11 +207,9 @@ const PermissionRow: React.FC<PermissionRowProps> = ({
       accessibilityRole="button"
       accessibilityLabel={title}
       accessibilityValue={{ text: statusLabel }}
-      accessibilityHint={description}
     >
       <View style={[styles.permissionText, stacked && styles.permissionTextStacked]}>
         <Text style={styles.permissionTitle}>{title}</Text>
-        <Text style={styles.permissionDescription}>{description}</Text>
       </View>
       <View style={styles.permissionAction}>
         <StatusBadge label={statusLabel} variant={statusVariant} />
@@ -254,25 +243,6 @@ const HealthPermissionSection: React.FC<HealthPermissionSectionProps> = ({
     <View style={styles.healthSection}>
       <Text style={styles.permissionTitle}>
         {Platform.OS === 'ios' ? t('Apple 건강 연동') : t('Health Connect 연동')}
-      </Text>
-      {Platform.OS === 'ios' ? (
-        <View>
-          <Text style={styles.permissionDescription}>
-            {t('Apple 건강에 저장된 러닝 기록을 가져와 기록과 통계에 표시합니다.')}
-          </Text>
-          <Text style={styles.permissionDescription}>
-            {t('거리, 운동 시간, 심박수, 걸음 수, 칼로리, 경로를 읽습니다.')}
-          </Text>
-        </View>
-      ) : (
-        <Text style={styles.permissionDescription}>
-          {t(
-            'Health Connect에서 러닝 기록을 가져와 기록과 통계에 표시합니다. 운동, 거리, 심박수, 걸음 수, 활동 칼로리를 읽으며 과거 기록과 경로는 선택 사항입니다.',
-          )}
-        </Text>
-      )}
-      <Text style={styles.permissionDescription}>
-        {t('연동하지 않아도 직접 러닝을 기록할 수 있어요.')}
       </Text>
 
       <View style={styles.healthAppRow}>
@@ -422,12 +392,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     fontFamily: 'Pretendard',
     color: GREY[900],
-  },
-  permissionDescription: {
-    fontSize: 12,
-    fontWeight: '500',
-    fontFamily: 'Pretendard',
-    color: GREY[700],
   },
   permissionAction: {
     flexDirection: 'row',

@@ -251,13 +251,6 @@ export const LicensesScreen: React.FC = () => {
         <View style={styles.headerButton} />
       </View>
 
-      {/* 설명 */}
-      <View style={styles.descriptionContainer}>
-        <Text style={styles.description}>
-          {t('이 앱은 아래의 오픈소스 소프트웨어를 사용하고 있습니다.')}
-        </Text>
-      </View>
-
       {/* 라이선스 목록 */}
       <ScrollView style={styles.content}>
         <View style={styles.licenseList}>
@@ -337,19 +330,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     fontFamily: 'Pretendard',
     color: GREY[900],
-  },
-  descriptionContainer: {
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    backgroundColor: GREY.WHITE,
-    borderBottomWidth: 1,
-    borderBottomColor: GREY[100],
-  },
-  description: {
-    fontSize: 13,
-    fontFamily: 'Pretendard',
-    color: GREY[600],
-    lineHeight: 18,
   },
   content: {
     flex: 1,

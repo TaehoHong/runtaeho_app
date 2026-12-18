@@ -15,7 +15,6 @@ export interface ActivityConnectionProvider {
     disconnectTitle: string;
     disconnectDescription: string;
     loginHint: string;
-    unavailable: string;
   };
   connection(signal?: AbortSignal): Promise<ActivityConnection>;
   connect(): Promise<'connected' | 'cancelled'>;

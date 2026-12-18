@@ -1,17 +1,23 @@
 import React from 'react';
-import { Modal } from 'react-native';
+import { Modal, Platform } from 'react-native';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { HealthPermissionModal } from '../HealthPermissionModal';
 import { renderWithProviders } from '~/test-utils/renderWithProviders';
 
 describe('HealthPermissionModal', () => {
-  it('explains Apple Health imports and continues to the system permission request', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('shows a single import explanation before requesting Health Connect permission', () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
     const requestPermission = jest.fn();
     const props = { visible: true, onClose: jest.fn(), onRequestPermission: requestPermission };
     renderWithProviders(<HealthPermissionModal {...props} />);
 
-    expect(screen.getByText('Apple 건강 연동')).toBeTruthy();
-    expect(screen.getByText(/Apple 건강에 저장된 러닝 기록을 가져와 기록과 통계에 표시합니다\./)).toBeTruthy();
+    expect(screen.getByText('Health Connect 연동')).toBeTruthy();
+    expect(screen.getByText('러닝 기록을 가져와 기록과 통계에 표시합니다.')).toBeTruthy();
+    expect(screen.queryByText(/과거 기록과 경로는 선택 사항입니다/)).toBeNull();
     expect(screen.queryByText('나중에')).toBeNull();
     fireEvent.press(screen.getByText('계속'));
     expect(requestPermission).toHaveBeenCalledTimes(1);

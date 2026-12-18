@@ -8,14 +8,16 @@ jest.mock('../contexts/RunningContext', () => ({
   useRunning: () => ({ distance: mockDistance }),
 }));
 
-it('shows the save threshold before stopping until the raw distance reaches 10 m', () => {
+it('keeps the distance label when the live distance is under 10 m', () => {
   mockDistance = 9.6;
-  const view = renderWithProviders(<MainDistanceCard />);
-  expect(screen.getByText('기록을 저장하려면 10m 이상 측정해야 해요.')).toBeOnTheScreen();
-  mockDistance = 10;
-  view.rerender(<MainDistanceCard />);
-  expect(screen.getByText('현재 누적 거리')).toBeOnTheScreen();
-  mockDistance = 0;
-  view.rerender(<MainDistanceCard distanceMeters={0} />);
-  expect(screen.getByText('현재 누적 거리')).toBeOnTheScreen();
+  renderWithProviders(<MainDistanceCard />);
+  expect(screen.getByText('거리')).toBeOnTheScreen();
+  expect(screen.queryByText('기록을 저장하려면 10m 이상 측정해야 해요.')).toBeNull();
+});
+
+it('displays the provided completion distance of zero', () => {
+  mockDistance = 1000;
+  renderWithProviders(<MainDistanceCard distanceMeters={0} />);
+  expect(screen.getByText('거리')).toBeOnTheScreen();
+  expect(screen.getByText('0.00')).toBeOnTheScreen();
 });

@@ -161,17 +161,6 @@ export function usePermissionSettings() {
     if (isCurrent()) showHealthImportRejections(result);
   };
 
-  const handleHealthImportEnabledChange = (enabled: boolean) => {
-    if (
-      typeof healthImportEnabled !== 'boolean' ||
-      enabled === healthImportEnabled ||
-      step !== 'idle'
-    )
-      return;
-    if (enabled) setStep('notice');
-    else return runHealthAction((action) => saveImportSetting(false, action));
-  };
-
   const requestHealthPermission = () =>
     runHealthAction(async (action) => {
       setStep('idle');
@@ -203,6 +192,18 @@ export function usePermissionSettings() {
         );
       }
     });
+
+  const handleHealthImportEnabledChange = (enabled: boolean) => {
+    if (
+      typeof healthImportEnabled !== 'boolean' ||
+      enabled === healthImportEnabled ||
+      step !== 'idle'
+    )
+      return;
+    if (!enabled) return runHealthAction((action) => saveImportSetting(false, action));
+    if (Platform.OS === 'ios') return requestHealthPermission();
+    setStep('notice');
+  };
 
   const confirmHealthImport = () => {
     if (step !== 'confirm' || healthImportEnabled !== false) return;

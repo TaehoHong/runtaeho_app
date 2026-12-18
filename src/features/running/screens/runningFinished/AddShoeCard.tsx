@@ -29,11 +29,6 @@ export const AddShoeCard: React.FC = () => {
           <Text style={styles.title}>{t('신발 추가하기')}</Text>
         </View>
       </View>
-
-      {/* 하단 안내 문구 */}
-      <View style={styles.descriptionContainer}>
-        <Text style={styles.description}>{t('신발을 추가하여 마일리지를 관리해보세요.')}</Text>
-      </View>
     </TouchableOpacity>
   );
 };
@@ -45,7 +40,6 @@ const styles = StyleSheet.create({
     backgroundColor: GREY.WHITE,
     borderRadius: 8,
     padding: 12,
-    gap: 12,
     alignSelf: 'center',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
@@ -84,21 +78,5 @@ const styles = StyleSheet.create({
     color: '#606060',
     textAlign: 'center',
     lineHeight: 18,
-  },
-  // 하단 안내 문구 컨테이너
-  descriptionContainer: {
-    paddingHorizontal: 2,
-    paddingVertical: 0,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  // 안내 문구 텍스트
-  description: {
-    fontSize: 14,
-    fontWeight: '500',
-    fontFamily: 'Pretendard',
-    color: GREY[400], // #BCBCBC
-    textAlign: 'center',
-    lineHeight: 16,
   },
 });

@@ -223,9 +223,6 @@ function ActivityConnectionRow({
           </Pressable>
         </View>
       )}
-      {value && !value.available && !query.isError && (
-        <Text style={styles.status}>{t(provider.messages.unavailable)}</Text>
-      )}
       {reconnect && (
         <Pressable
           accessibilityRole="button"

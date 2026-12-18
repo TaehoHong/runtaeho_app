@@ -27,7 +27,6 @@ export const ErrorPopup: React.FC<ErrorPopupProps> = ({ visible, onClose, onInqu
             <Ionicons name="alert-outline" size={22} color={PRIMARY[600]} />
           </View>
           <Text style={styles.title}>{t('앱에 문제가 발생했어요')}</Text>
-          <Text style={styles.message}>{t('문제가 계속되면 오류 문의를 남겨주세요.')}</Text>
           <TouchableOpacity style={styles.primaryButton} onPress={onInquiry} activeOpacity={0.8}>
             <Text style={styles.primaryText}>{t('오류 문의하기')}</Text>
           </TouchableOpacity>
@@ -70,14 +69,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: GREY[900],
     marginBottom: 8,
-  },
-  message: {
-    fontSize: 13,
-    fontWeight: '400',
-    color: GREY[600],
-    lineHeight: 19,
-    textAlign: 'center',
-    marginBottom: 20,
   },
   primaryButton: {
     width: '100%',

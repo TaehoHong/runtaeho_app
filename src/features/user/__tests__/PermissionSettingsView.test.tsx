@@ -116,17 +116,21 @@ it('shows location as enabled with only while-in-use permission', async () => {
   expect(await screen.findAllByText('활성화')).toHaveLength(2);
   expect(screen.queryByText('비활성화')).toBeNull();
   expect(screen.getByText('Apple 건강 연동')).toBeOnTheScreen();
-  expect(
-    screen.getByText('Apple 건강에 저장된 러닝 기록을 가져와 기록과 통계에 표시합니다.'),
-  ).toBeOnTheScreen();
+  expect(screen.queryByText(/러닝 기록을 가져와 기록과 통계에 표시합니다/)).toBeNull();
 });
 
 async function openHealthPrompt() {
-  fireEvent(await readySwitch(), 'valueChange', true);
-  const next = await screen.findByText('계속');
+  const setting = await readySwitch();
   expect(requestPermissions).not.toHaveBeenCalled();
+  fireEvent(setting, 'valueChange', true);
   expect(setHealthImportEnabled).not.toHaveBeenCalled();
-  fireEvent.press(next);
+  if (Platform.OS === 'android') {
+    const next = await screen.findByText('계속');
+    expect(requestPermissions).not.toHaveBeenCalled();
+    fireEvent.press(next);
+  } else {
+    expect(screen.queryByText('계속')).toBeNull();
+  }
   await waitFor(() => expect(requestPermissions).toHaveBeenCalledTimes(1));
 }
 

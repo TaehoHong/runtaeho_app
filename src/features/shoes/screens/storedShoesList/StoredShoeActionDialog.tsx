@@ -45,8 +45,6 @@ export function StoredShoeActionDialog({
                   {confirmation?.shoe.displayName}
                   {'\n'}
                   {t('신발을 삭제하면 복구할 수 없어요!')}
-                  {'\n'}
-                  {t('해당 신발을 영구 삭제 하시겠어요?')}
                 </>
               ) : (
                 <>

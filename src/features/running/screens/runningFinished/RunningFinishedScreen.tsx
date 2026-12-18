@@ -151,11 +151,7 @@ export function RunningFinishedScreen() {
           totalPoints={totalPoints}
         />
 
-        {wasRunTooShort ? (
-          <Text style={styles.unsaved} accessibilityRole="alert">
-            {translate('측정 거리가 10m 미만이라 기록이 저장되지 않았어요.')}
-          </Text>
-        ) : !canSelectShoe ? null : isLoadingShoes ? (
+        {!canSelectShoe ? null : isLoadingShoes ? (
           <View style={styles.loadingContainer}>
             <ActivityIndicator size="small" color={GREY[800]} />
           </View>
@@ -199,7 +195,6 @@ export function RunningFinishedScreen() {
 }
 
 const styles = StyleSheet.create({
-  unsaved: { color: GREY[800], fontSize: 15, lineHeight: 22, textAlign: 'center', padding: 16 },
   container: {
     width: width,
     flex: 1,

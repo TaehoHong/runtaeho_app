@@ -39,11 +39,7 @@ export const HealthPermissionModal: React.FC<HealthPermissionModalProps> = ({
               {Platform.OS === 'ios' ? t('Apple 건강 연동') : t('Health Connect 연동')}
             </Text>
             <Text style={styles.message} lineBreakStrategyIOS="hangul-word">
-              {Platform.OS === 'ios'
-                ? `${t('Apple 건강에 저장된 러닝 기록을 가져와 기록과 통계에 표시합니다.')}\n${t('거리, 운동 시간, 심박수, 걸음 수, 칼로리, 경로를 읽습니다.')}`
-                : t(
-                    'Health Connect에서 러닝 기록을 가져와 기록과 통계에 표시합니다. 운동, 거리, 심박수, 걸음 수, 활동 칼로리를 읽으며 과거 기록과 경로는 선택 사항입니다.',
-                  )}
+              {t('러닝 기록을 가져와 기록과 통계에 표시합니다.')}
             </Text>
           </ScrollView>
           <TouchableOpacity

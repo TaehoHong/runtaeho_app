@@ -219,10 +219,10 @@ describe('RunningFinishedScreen', () => {
     mockGetCurrentLeague.mockRejectedValue(new Error('skip league'));
   });
 
-  it('makes an unsaved short run explicit and hides actions that imply a saved record', () => {
+  it('shows a short run summary without the minimum-distance notice or saved-record actions', () => {
     mockUseRunning.mockReturnValue({ ...mockUseRunning(), wasRunTooShort: true });
     renderWithProviders(<RunningFinishedScreen />);
-    expect(screen.getByText(/10m 미만.*저장되지 않았어요/)).toBeOnTheScreen();
+    expect(screen.queryByText(/10m 미만.*저장되지 않았어요/)).toBeNull();
     expect(screen.queryByTestId('running-finished-share-button')).toBeNull();
     expect(screen.queryByText('Pegasus')).toBeNull();
     expect(screen.getByRole('button', { name: '확인' })).not.toBeDisabled();

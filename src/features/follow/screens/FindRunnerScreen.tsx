@@ -296,7 +296,6 @@ export function FindRunnerScreen({
             )}
             {lookup.type === 'result' && (
               <View style={styles.result}>
-                <Text style={styles.caption}>{t('검색 결과')}</Text>
                 <View style={styles.runner}>
                   <RunnerAvatar runner={lookup.runner} />
                   <Text style={styles.nickname}>{lookup.runner.nickname}</Text>

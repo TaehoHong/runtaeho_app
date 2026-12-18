@@ -15,7 +15,6 @@ export const activityConnectionProviders: readonly ActivityConnectionProvider[] 
       disconnectDescription:
         '기존 기록은 유지하고 Garmin 연결을 해제해요. Garmin Connect에 연결이 남아 있다면 연결된 앱 설정에서도 해제해 주세요.',
       loginHint: 'Garmin 공식 로그인 화면 열기',
-      unavailable: 'Garmin 연동을 준비하고 있어요. 잠시 후 다시 확인해 주세요.',
     },
     ...garminService,
   },
