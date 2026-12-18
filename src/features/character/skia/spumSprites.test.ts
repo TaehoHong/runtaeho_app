@@ -1,5 +1,7 @@
 /** 실제 번들로 미러링, 비균일 배율, 색상과 장비 정렬을 검증한다. */
 import { SPUM_RUNTIME_ATLAS_MANIFEST, SPUM_RUNTIME_MANIFEST } from '../generated';
+import sheet from '../generated/sprout.generated.json';
+import { MOTIONS } from '../runtime/CharacterMotion';
 import { JsCharacterRuntime } from '../runtime';
 import { buildSpumSprites, getSpumSceneFrame } from './spumSprites';
 
@@ -20,6 +22,18 @@ const makeRuntime = async (): Promise<JsCharacterRuntime> => {
 };
 
 describe('buildSpumSprites', () => {
+  it('uses a dedicated running silhouette for each hairstyle and dye', () => {
+    const { IDLE, MOVE } = MOTIONS;
+    for (const colors of sheet.hair) {
+      for (const frames of colors) {
+        const front = frames.slice(IDLE.start, IDLE.start + IDLE.frames).map(([tile]) => tile);
+        for (const [tile] of frames.slice(MOVE.start, MOVE.start + MOVE.frames)) {
+          expect(front).not.toContain(tile);
+        }
+      }
+    }
+  });
+
   it('uses identical equipment and face artwork on the track, editor and watch', async () => {
     const runtime = new JsCharacterRuntime({ sprout: true });
     const options = { runtime, manifest: SPUM_RUNTIME_MANIFEST, canvasSize: CANVAS };

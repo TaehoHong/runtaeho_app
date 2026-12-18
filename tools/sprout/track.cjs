@@ -1,4 +1,4 @@
-// The starter fringe and face share the 56px grid in all seven poses.
+// All poses share a 56px grid. The static launcher retains the original side pose.
 const hairTop = [
   '..............nnnn....',
   '.............nbbn.....',
@@ -28,7 +28,7 @@ const headFront = hairTop.concat([
   '...owwwwwwwwwwwwwwo...',
   '....oooooooooooooo....',
 ]);
-const headRun = hairTop.concat([
+const headSide = hairTop.concat([
   'nbbbbbbbbbbbmbbbbbbbbn',
   'nbbbbbbbbbbmmbbbbnmbbn',
   'nbbbbbbbbbmnmbbbnwnbmn',
@@ -42,6 +42,24 @@ const headRun = hairTop.concat([
   '....owwwwwwwwwwwwwwo..',
   '.....oooooooooooooo...',
 ]);
+
+// Aligned with the running hair masks. Leave the forehead behind each fringe.
+const runningFace = [
+  '......oooooooooooo.....',
+  '....oowwwwwwwwwwwwoo...',
+  '...owwwwwwwwwwwwwwwwo..',
+  '...owwwwwwwwwwwwwwwwo..',
+  '...owwwwwwwwwwwwwwwwwo.',
+  '...owwwwwwwwwwwwwwwwwo.',
+  '...owwwwwwwwwwwwwwwwwo.',
+  '...oooowwwwwEEwwwwEEwo.',
+  '...owwwwwwwwEEwwwwEEwo.',
+  '...owwrwwwwwEEwwwwEEwo.',
+  '...owwwwwwwwEEwwwwEEwo.',
+  '....ooowwwwwwwwwwwwwwo.',
+  '.......owwwwwwwwwwwwo..',
+  '........oooooooooooo...',
+];
 
 const outline = {
   face: '352051',
@@ -77,7 +95,7 @@ function palette(layer, dye, hair, shade) {
 }
 
 for (const [rows, side] of [
-  [headRun, true],
+  [headSide, true],
   [headFront, false],
 ]) {
   for (const [y, x, n] of [
@@ -107,7 +125,8 @@ const fringe = (head) => head.slice(0, 19).map((row) => row.replace(/[^nmb]/g, '
 module.exports = {
   palette,
   headFront,
-  headRun,
+  headSide,
+  runningFace,
   frontHair: fringe(headFront),
-  sideHair: fringe(headRun),
+  sideHair: fringe(headSide),
 };

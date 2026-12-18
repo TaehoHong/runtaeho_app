@@ -56,7 +56,7 @@ const outfit = {
   hair: require('./hair.json').Normal_Hair9,
 };
 for (const [part, item] of Object.entries(outfit)) {
-  draw(part, item, 0, 'run', 4).forEach((rgba, i) => {
+  draw(part, item, 0, 'icon', 4).forEach((rgba, i) => {
     if (rgba) athlete.data.writeUInt32BE(rgba, i * 4);
   });
 }

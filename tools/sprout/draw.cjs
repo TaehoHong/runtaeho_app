@@ -104,7 +104,7 @@ function draw(layer, item, dye, pose, frame) {
   const box = (x, y, X, Y, v) => {
     for (let j = y; j <= Y; j++) for (let k = x; k <= X; k++) px(k, j, v);
   };
-  const run = pose === 'run',
+  const run = pose === 'run' || pose === 'icon',
     stride = run || pose === 'tired' || pose === 'rest',
     step = frame % 16,
     f = step % 8;
@@ -128,6 +128,18 @@ function draw(layer, item, dye, pose, frame) {
       : pose === 'idle'
         ? at([0, 0, 0, 0, 0, 0, -1, -1, -1, 0, 0, 0, 1, 1, 0, 0])
         : 0;
+    if (pose === 'run') {
+      part = layer;
+      if (hair) {
+        // Running masks include the outline. Only the starter sprout sways above the crown.
+        const split = hair.sprout ? 4 : 0;
+        if (split) stamp(hx - 5 + sway, hy, hair.runMask.slice(0, split));
+        stamp(hx - 5, hy + split, hair.runMask.slice(split));
+      } else {
+        stamp(hx, hy + 11, track.runningFace);
+      }
+      return;
+    }
     if (!bow && (layer === 'face' || hair?.sprout)) {
       // Draw the entire forehead underneath the fringe so any hair can be swapped.
       part = 'face';
@@ -141,7 +153,7 @@ function draw(layer, item, dye, pose, frame) {
         px(hx + 2, hy + y, 'K');
         px(hx + 19, hy + y, 'K');
       }
-      const rows = stride ? track.headRun : track.headFront;
+      const rows = stride ? track.headSide : track.headFront;
       rows.forEach((row, y) => {
         for (let x = 0; x < row.length; x++) {
           const ink = row[x];
@@ -730,6 +742,7 @@ function draw(layer, item, dye, pose, frame) {
       front();
       head();
       break;
+    case 'icon':
     case 'run':
       motion();
       head();
