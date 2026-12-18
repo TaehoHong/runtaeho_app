@@ -188,7 +188,7 @@ const MainMenuCard: React.FC<MainMenuCardProps> = ({ onShoesPress, onAvatarPress
       </TouchableOpacity>
 
       <TouchableOpacity style={[styles.menuItemButton, styles.rowCentered]} onPress={onAvatarPress}>
-        <Icon name="avatar" size={24} />
+        <Icon name="avatar_menu" size={24} />
         <Text style={styles.menuItemLabel} lineBreakStrategyIOS="standard">
           {t('아바타')}
         </Text>

@@ -8,6 +8,7 @@ export const ICONS = {
   pencil: require('../../../assets/images/icons/pencil-line.png'),
   chevron: require('../../../assets/images/icons/chevron-right.png'),
   pixel_shoes: require('../../../assets/images/icons/pixel-shoes.png'),
+  avatar_menu: require('../../../assets/images/icons/pixel-avatar-menu.png'),
   avatar: require('../../../assets/images/icons/pixel-avatar.png'),
   store: require('../../../assets/images/icons/store.png'),
   confirm: require('../../../assets/images/icons/confirm.png'),
