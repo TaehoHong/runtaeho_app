@@ -546,8 +546,8 @@ Wear OS는 `wearos/`에서 별도로 빌드하며, `wearos/app/build.gradle`의
 - `EXPO_PUBLIC_GOOGLE_SERVER_CLIENT_ID`
 
 앱 모드는 스토어/production OTA가 `production`, staging OTA가 `development`로 지정된다.
-API/S3는 배포 가능한 HTTPS 주소여야 한다. 현재 비어 있는 EAS preview 환경은 값을
-등록하기 전까지 staging OTA가 중단된다.
+API/S3는 배포 가능한 HTTPS 주소여야 한다. 개발 앱의 `staging` 채널은 `staging` 브랜치를 가리키며,
+EAS `preview`의 공개 설정으로 개발 API에 접속한다. 기본 OTA 명령으로 소스맵 전송까지 하려면 같은 환경에 `SENTRY_AUTH_TOKEN`이 필요하다.
 Release 앱의 API 요청/응답 콘솔 로깅은 환경변수와 무관하게 비활성화한다. 개발 중에도
 요청 헤더·본문·쿼리·URL 식별자·응답 본문은 기록하지 않는다. API 오류는 상태와 메서드만
 Sentry에 전달하고, 원본 오류는 호출자에게 유지한다.
