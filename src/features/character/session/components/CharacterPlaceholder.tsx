@@ -13,6 +13,10 @@ import { useAppTranslation } from '~/i18n';
 import { NativeText as Text } from '~/shared/components/typography';
 import { ICONS } from '~/shared/constants/images';
 import { GREY, PRIMARY } from '~/shared/styles';
+import { MOTIONS } from '../../runtime/CharacterMotion';
+
+const FRAME_SIZE = 72;
+const RUN = MOTIONS.MOVE;
 
 export type CharacterPlaceholderVariant = 'running' | 'avatar' | 'league';
 
@@ -29,39 +33,26 @@ export const CharacterPlaceholder: React.FC<CharacterPlaceholderProps> = ({ vari
     0,
     Math.min(164, bounds.width - 32, bounds.height - 55 - (showText ? 32 + labelHeight : 0)),
   );
-  const float = useSharedValue(0);
-  const sweep = useSharedValue(0);
+  const stride = useSharedValue(0);
 
   useEffect(() => {
     // Reanimated의 기본 System 설정으로 동작 줄이기에서는 반복하지 않는다.
-    float.value = withRepeat(
-      withTiming(-5, {
-        duration: 800,
-        easing: Easing.inOut(Easing.ease),
+    stride.value = withRepeat(
+      withTiming(RUN.frames, {
+        duration: RUN.seconds * 1000,
+        easing: Easing.linear,
       }),
       -1,
-      true,
-    );
-    sweep.value = withRepeat(
-      withTiming(44, {
-        duration: 1300,
-        easing: Easing.inOut(Easing.ease),
-      }),
-      -1,
-      true,
+      false,
     );
 
     return () => {
-      cancelAnimation(float);
-      cancelAnimation(sweep);
+      cancelAnimation(stride);
     };
-  }, [float, sweep]);
+  }, [stride]);
 
   const characterStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: float.value }],
-  }));
-  const progressStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: sweep.value }],
+    transform: [{ translateX: -(Math.floor(stride.value) % RUN.frames) * FRAME_SIZE }],
   }));
 
   return (
@@ -85,14 +76,16 @@ export const CharacterPlaceholder: React.FC<CharacterPlaceholderProps> = ({ vari
           <View style={styles.halo} />
           <View style={styles.inset} />
           <View style={styles.shadow} />
-          <Animated.View style={characterStyle}>
-            <Image
-              source={ICONS.avatar}
-              style={styles.character}
-              resizeMode="contain"
-              accessible={false}
-            />
-          </Animated.View>
+          <View style={styles.character}>
+            <Animated.View style={characterStyle}>
+              <Image
+                source={ICONS.avatar}
+                style={styles.strip}
+                resizeMode="stretch"
+                accessible={false}
+              />
+            </Animated.View>
+          </View>
         </View>
       </View>
       {showText && (
@@ -103,13 +96,6 @@ export const CharacterPlaceholder: React.FC<CharacterPlaceholderProps> = ({ vari
           {t('캐릭터 로딩 중')}
         </Text>
       )}
-      <View
-        style={styles.progressTrack}
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-      >
-        <Animated.View style={[styles.progressFill, progressStyle]} />
-      </View>
     </View>
   );
 };
@@ -120,6 +106,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     padding: 16,
+    paddingBottom: 39,
     backgroundColor: GREY.WHITE,
   },
   artworkFrame: {
@@ -157,8 +144,13 @@ const styles = StyleSheet.create({
     backgroundColor: PRIMARY[200],
   },
   character: {
-    width: 73,
-    height: 72,
+    width: FRAME_SIZE,
+    height: FRAME_SIZE,
+    overflow: 'hidden',
+  },
+  strip: {
+    width: FRAME_SIZE * RUN.frames,
+    height: FRAME_SIZE,
   },
   loadingText: {
     marginTop: 32,
@@ -168,20 +160,6 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     textAlign: 'center',
     color: GREY[700],
-  },
-  progressTrack: {
-    width: 72,
-    height: 3,
-    marginTop: 20,
-    borderRadius: 4,
-    overflow: 'hidden',
-    backgroundColor: GREY[100],
-  },
-  progressFill: {
-    width: 28,
-    height: 3,
-    borderRadius: 4,
-    backgroundColor: PRIMARY[700],
   },
 });
 

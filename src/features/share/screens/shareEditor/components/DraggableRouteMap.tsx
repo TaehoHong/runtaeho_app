@@ -25,6 +25,7 @@ interface DraggableRouteMapProps {
   /** 표시 여부 */
   visible: boolean;
   /** 제스처 활성화 여부 */
+  displayScale?: number;
   onTrack?: boolean;
   interactive?: boolean;
 }
@@ -42,12 +43,14 @@ export const DraggableRouteMap: React.FC<DraggableRouteMapProps> = ({
   transform,
   onTransformChange,
   visible,
+  displayScale = 1,
   onTrack = false,
   interactive = true,
 }) => {
   const routeColor = onTrack ? PRIMARY[950] : PRIMARY[500];
   const { combinedGesture, animatedStyle } = useDraggableTransformGesture({
     transform,
+    displayScale,
     scaleRange: SCALE_RANGES.map,
     onTransformChange,
   });

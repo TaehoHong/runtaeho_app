@@ -106,6 +106,7 @@ export class JsCharacterRuntime implements CharacterRuntime {
   private frameMotion: CharacterMotion = 'IDLE';
   private state = createInitialState();
   private sliderMode = false;
+  private finishLoop: (() => void) | null = null;
   private avatarRevision = 0;
 
   getAvatarRevision(): number {
@@ -116,6 +117,7 @@ export class JsCharacterRuntime implements CharacterRuntime {
     this.state = createInitialState();
     this.frameMotion = 'IDLE';
     this.sliderMode = false;
+    this.finishLoop = null;
     this.avatarRevision++;
     this.emitStateChange();
   }
@@ -123,6 +125,7 @@ export class JsCharacterRuntime implements CharacterRuntime {
   private play(motion: CharacterMotion): void {
     if (this.frameMotion !== motion || this.sliderMode) this.state.normalizedTime = 0;
     this.sliderMode = false;
+    this.finishLoop = null;
     this.frameMotion = motion;
     this.state.motion = motion;
   }
@@ -319,6 +322,19 @@ export class JsCharacterRuntime implements CharacterRuntime {
     this.emitStateChange();
   }
 
+  startFinishCelebration(): () => void {
+    const end = () => {
+      // Another screen may already own the same ATTACK animation.
+      if (this.finishLoop === end) void this.stopCharacter();
+    };
+    this.play('ATTACK');
+    this.finishLoop = end;
+    this.state.speed = 0;
+    this.state.normalizedTime = 0;
+    this.emitStateChange();
+    return end;
+  }
+
   async setCharacterMotion(motion: CharacterMotion): Promise<void> {
     if (!isCharacterMotion(motion)) {
       throw new Error(`Invalid motion: ${motion}`);
@@ -336,6 +352,7 @@ export class JsCharacterRuntime implements CharacterRuntime {
     }
 
     this.sliderMode = true;
+    this.finishLoop = null;
     this.state.normalizedTime = 0;
     this.state.pose = poseName;
     this.frameMotion = poseName;
@@ -369,6 +386,7 @@ export class JsCharacterRuntime implements CharacterRuntime {
     const nextTime = this.state.normalizedTime + (deltaSeconds * playbackRate) / durationSeconds;
     if (
       nextTime >= 1 &&
+      !this.finishLoop &&
       this.frameMotion !== 'IDLE' &&
       this.frameMotion !== 'MOVE' &&
       this.frameMotion !== 'BREATHE' &&

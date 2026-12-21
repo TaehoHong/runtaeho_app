@@ -25,6 +25,7 @@ export interface UseShareEditorStateValue {
   selectBackground: (background: BackgroundOption) => void;
   selectPose: (pose: PoseOption) => number;
   updateStatTransform: (type: StatType, transform: ElementTransform) => void;
+  updateStatColor: (type: StatType, color: string) => void;
   toggleStatVisibility: (type: StatType) => void;
   toggleAvatarVisibility: () => boolean;
   updateCharacterPosition: (x: number, y: number) => void;
@@ -84,6 +85,12 @@ export const useShareEditorState = ({
       previousElements.map((element) =>
         element.type === type ? { ...element, transform } : element,
       ),
+    );
+  }, []);
+
+  const updateStatColor = useCallback((type: StatType, color: string) => {
+    setStatElements((elements) =>
+      elements.map((element) => (element.type === type ? { ...element, color } : element)),
     );
   }, []);
 
@@ -161,6 +168,7 @@ export const useShareEditorState = ({
     selectBackground,
     selectPose,
     updateStatTransform,
+    updateStatColor,
     toggleStatVisibility,
     toggleAvatarVisibility,
     updateCharacterPosition,

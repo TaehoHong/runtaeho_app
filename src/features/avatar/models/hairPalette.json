@@ -1,9 +1,9 @@
 {
-  "1": { "hex": "#000000", "tint": "#1A1A1A" },
-  "2": { "hex": "#8B4513" },
-  "3": { "hex": "#FFD700" },
-  "4": { "hex": "#DC143C" },
-  "5": { "hex": "#4169E1" },
-  "6": { "hex": "#9370DB" },
-  "7": { "hex": "#FFFFFF" }
+  "1": { "hex": "#000000", "displayHex": "#323344", "shade": "#242439", "tint": "#1A1A1A" },
+  "2": { "hex": "#8B4513", "displayHex": "#895439", "shade": "#60352C" },
+  "3": { "hex": "#FFD700", "displayHex": "#F1BD64", "shade": "#C8803C" },
+  "4": { "hex": "#DC143C", "displayHex": "#C34461", "shade": "#8C2847" },
+  "5": { "hex": "#4169E1", "displayHex": "#4B74B2", "shade": "#334B84" },
+  "6": { "hex": "#9370DB", "displayHex": "#A385D6", "shade": "#72569E" },
+  "7": { "hex": "#FFFFFF", "displayHex": "#DEE3EC", "shade": "#9EAAC0" }
 }

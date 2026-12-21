@@ -237,7 +237,21 @@ describe('ShareEditorScreen loading behavior', () => {
     expect(screen.queryByTestId('share-editor-top-mask')).toBeNull();
   });
 
-  it('disables iOS automatic scroll inset adjustment for the preview scroll view', () => {
+  it('reserves control space without squeezing the preview out on short screens', () => {
+    renderWithProviders(<ShareEditorScreen runningData={runningData} />);
+    const body = screen.getByTestId('share-editor-body');
+    for (const [height, maxHeight] of [
+      [602, 346],
+      [400, 208],
+    ]) {
+      fireEvent(body, 'layout', { nativeEvent: { layout: { height } } });
+      expect(mockSharePreviewCanvas).toHaveBeenLastCalledWith(
+        expect.objectContaining({ maxHeight }),
+      );
+    }
+  });
+
+  it('disables iOS automatic scroll inset adjustment for the controls', () => {
     renderWithProviders(<ShareEditorScreen runningData={runningData} />);
 
     const scrollView = screen.getByTestId('share-editor-scroll');

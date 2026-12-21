@@ -90,6 +90,8 @@ SPUM 아틀라스와 애니메이션 데이터는 폰 저장소에 포함되어 
 
 iOS에서는 `ios/`에서 `pod install`을 실행한다. 시뮬레이터를 부팅하고 별도 터미널에서 `npm start`를 실행한 다음 `npm run ios`로 `ios/app.xcworkspace`의 Local 스킴을 실행한다. 개발·운영 빌드도 같은 workspace를 사용한다.
 
+iOS 27 SDK는 앱의 `UIScene` 구성을 요구한다. 출시 전에 운영 Release 구성의 첫 실행을 iOS 27에서 검증하고, 종료 상태와 실행 중인 상태에서 각각 앱 링크를 연다. 제출용 IPA의 `Info.plist`에서 `UIApplicationSceneManifest`가 앱의 `SceneDelegate`를 가리키는지 확인한다.
+
 ### 이 Mac에서 명령 하나로 빌드·배포
 
 GitHub Actions 없이 이 Mac에서 린트·배포 회귀 테스트 → 사전 검사 → 빌드번호 증가 →
@@ -215,6 +217,8 @@ Firebase 인증·설정과 Apple 앱·그룹 접근 실패는 빌드번호 증�
 [EAS Submit](https://docs.expo.dev/deploy/submit-to-app-stores/).
 
 운영 휴대폰 앱은 일본어 기기에서 홈 화면 이름을 **走れ！テホくん**으로 표시한다. iOS는 `ja.lproj/InfoPlist.strings`의 `CFBundleDisplayName`, Android는 `production/res/values-ja/strings.xml`의 `app_name`을 사용한다. 이 이름을 변경하면 양쪽 모두 새 네이티브 빌드가 필요하다.
+
+iPhone·iPad와 App Store는 글자 없는 공통 아이콘을 사용한다. Google Play의 일본 전용 맞춤 스토어 등록정보는 일본을 타겟으로 지정하고 `fastlane/metadata/android/ja-JP/images/icon.png`를 사용한다. Play Console 게시 개요에서 등록정보와 앱 버전의 상태를 함께 확인한 뒤 관리형 게시를 진행한다.
 
 ### 워치 앱 프로파일
 

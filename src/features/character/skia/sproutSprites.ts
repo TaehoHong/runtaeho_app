@@ -20,6 +20,7 @@ export function buildSproutSprites(
   const clip = MOTIONS[motion];
   const frame = clip.start + Math.min(clip.frames - 1, Math.floor(normalizedTime * clip.frames));
   const sprout = sheet.items.Hair[slots.Hair] === 'Normal_Hair9';
+  const undyedStarter = sprout && !avatar.hairColor;
   // Shallow wardrobe and league panels retain their static backdrop and smaller camera.
   const river = track && scene.edge >= scene.side * 0.78;
   const layers = {
@@ -29,8 +30,8 @@ export function buildSproutSprites(
     shoe: sheet.shoe[slots.Shoe]![frame],
     cloth: sheet.cloth[slots.Cloth]![frame],
     face: (sprout && sheet.tuckedFace[frame]) || sheet.face[frame],
-    hair: sheet.hair[slots.Hair]![color]![frame],
-    effects: sheet.fx[color]![frame],
+    hair: undyedStarter ? sheet.starterHair[frame] : sheet.hair[slots.Hair]![color]![frame],
+    effects: undyedStarter ? sheet.starterFx[frame] : sheet.fx[color]![frame],
   };
   // Use one pixel grid for the 96×104 river and the runner on the track.
   const scale = river

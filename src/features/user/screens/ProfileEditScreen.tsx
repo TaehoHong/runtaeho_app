@@ -24,6 +24,7 @@ import { getAndroidFontStyle } from '~/shared/components/typography/fontUtils';
 import { useMediaPicker } from '~/shared/hooks';
 import { GREY, PRIMARY } from '~/shared/styles';
 import { useUserStore } from '~/stores/user/userStore';
+import { useProfileImageSource } from '../hooks/useProfileImageSource';
 import { buildFullImageUrl } from '../models/UserDataDto';
 import { userService } from '../api/userApi';
 
@@ -44,14 +45,7 @@ export const ProfileEditScreen: React.FC = () => {
   const [isLoading, setIsLoading] = useState(false);
   const savingRef = useRef(false);
 
-  const currentProfileImage = currentUser?.profileImageURL;
-
-  // 이미지 source 결정
-  const imageSource = selectedImage
-    ? { uri: selectedImage.uri }
-    : currentProfileImage
-      ? { uri: currentProfileImage }
-      : require('assets/images/default-profile-image.png');
+  const imageSource = useProfileImageSource(selectedImage?.uri ?? currentUser?.profileImageURL);
 
   /**
    * useMediaPicker 훅 사용 (SPOT 원칙)

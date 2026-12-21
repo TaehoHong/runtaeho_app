@@ -88,6 +88,7 @@ export const API_ENDPOINTS = {
   AVATAR: {
     BASE: '/avatars',
     MAIN: '/avatars/main',
+    REPLACE_EXPIRED: (avatarId: number) => `/avatars/${avatarId}/replace-expired`,
     UPDATE_EQUIPPED_ITEMS: (avatarId: number) => `/avatars/${avatarId}`,
     PURCHASE_AND_EQUIPE_ITEMS: (avatarId: number) => `/avatars/${avatarId}/items`,
   },

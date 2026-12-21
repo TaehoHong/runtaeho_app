@@ -248,7 +248,7 @@ export const PoseSelector: React.FC<PoseSelectorProps> = ({
 }) => {
   const t = useAppTranslation();
   return (
-    <View style={styles.sectionCard}>
+    <View style={styles.section}>
       <Text style={styles.title}>{t('포즈')}</Text>
 
       {/* 포즈 버튼들 */}
@@ -280,27 +280,18 @@ export const PoseSelector: React.FC<PoseSelectorProps> = ({
 };
 
 const styles = StyleSheet.create({
-  sectionCard: {
-    backgroundColor: GREY.WHITE,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: GREY[100],
+  section: {
     marginHorizontal: 16,
-    marginBottom: 14,
-    paddingVertical: 16,
+    paddingTop: 10,
+    paddingBottom: 8,
+    marginBottom: 12,
     overflow: 'hidden',
-    // 카드 그림자
-    shadowColor: GREY[900],
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 2,
   },
   title: {
     fontSize: 14,
     fontWeight: '600',
     color: GREY[700],
-    marginBottom: 12,
+    marginBottom: 8,
     paddingHorizontal: 16,
     fontFamily: 'Pretendard-SemiBold',
   },
@@ -349,7 +340,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     height: 44,
-    marginTop: 16,
+    marginTop: 6,
     paddingHorizontal: 16,
     gap: 12,
   },

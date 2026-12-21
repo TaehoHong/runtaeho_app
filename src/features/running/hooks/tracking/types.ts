@@ -122,7 +122,6 @@ export interface UseGpsTrackingReturn {
  * useRunningCharacterControl hook props
  */
 export interface UseRunningCharacterControlProps {
-  wasRunTooShort?: boolean;
   isCharacterReady: boolean;
   runningState: RunningState;
   speed: number;

@@ -37,7 +37,7 @@ export default {
     ios: {
       version: appVersions.ios.version,
       runtimeVersion: appVersions.ios.runtimeVersion,
-      icon: "./assets/images/icon.png",
+      icon: "./ios/app/Images.xcassets/AppIcon.appiconset/1024-ios.png",
       supportsTablet: true,
       bundleIdentifier: profile.applicationId,
       usesAppleSignIn: true,
@@ -123,8 +123,8 @@ export default {
             image: "./assets/images/splash-android.png",
             imageWidth: 160,
             resizeMode: "contain",
-            backgroundColor: "#59EC3A",
-            dark: { backgroundColor: "#59EC3A" }
+            backgroundColor: "#FFFFFF",
+            dark: { backgroundColor: "#FFFFFF" }
           }
         }
       ],

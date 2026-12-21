@@ -6,7 +6,11 @@ import { useAppTranslation } from '~/i18n';
 
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { HAIR_COLORS, type HairColor } from '~/features/avatar/models/avatarConstants';
+import {
+  getHairColorByHex,
+  HAIR_COLORS,
+  type HairColor,
+} from '~/features/avatar/models/avatarConstants';
 import { GREY, PRIMARY } from '~/shared/styles';
 import { SelectionCheck } from './SelectionCheck';
 
@@ -18,9 +22,7 @@ interface Props {
 
 export const HairColorPicker: React.FC<Props> = ({ selectedColor, onSelectColor, hideLabel }) => {
   const t = useAppTranslation();
-  const currentColor = HAIR_COLORS.find(
-    (color) => color.hex.toLowerCase() === selectedColor.toLowerCase(),
-  );
+  const currentColor = getHairColorByHex(selectedColor);
   return (
     <View style={styles.container}>
       {!hideLabel && (
@@ -31,7 +33,7 @@ export const HairColorPicker: React.FC<Props> = ({ selectedColor, onSelectColor,
       )}
       <View style={styles.colorsContainer}>
         {HAIR_COLORS.map((color) => {
-          const isSelected = color.hex.toLowerCase() === selectedColor.toLowerCase();
+          const isSelected = color.id === currentColor?.id;
           return (
             <TouchableOpacity
               key={color.id}
@@ -46,8 +48,8 @@ export const HairColorPicker: React.FC<Props> = ({ selectedColor, onSelectColor,
               <View
                 style={[
                   styles.colorCircle,
-                  { backgroundColor: color.hex },
-                  color.hex === '#FFFFFF' && styles.whiteColorBorder,
+                  { backgroundColor: color.displayHex },
+                  color.hex === '#FFFFFF' && styles.silverColorBorder,
                 ]}
               />
               {isSelected && <SelectionCheck />}
@@ -105,7 +107,7 @@ const styles = StyleSheet.create({
     height: 32,
     borderRadius: 16,
   },
-  whiteColorBorder: {
+  silverColorBorder: {
     borderWidth: 1,
     borderColor: GREY[300],
   },

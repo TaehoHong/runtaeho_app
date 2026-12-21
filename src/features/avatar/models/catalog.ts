@@ -23,7 +23,7 @@ export const sortOptions = ['DEFAULT', 'TIER', 'PRICE'] as const;
 export const directionNames = { ASC: '오름차순', DESC: '내림차순' } as const;
 export const directionOptions = ['ASC', 'DESC'] as const;
 
-export type ItemListFilter = Pick<AvatarItemListFilters, 'tier'> &
+export type ItemListFilter = Pick<AvatarItemListFilters, 'tier' | 'itemTypeId'> &
   Required<Pick<AvatarItemListFilters, 'ownership'>>;
 export type ItemListOrder = Required<Pick<AvatarItemListFilters, 'sort' | 'direction'>>;
 export const defaultItemListFilter: ItemListFilter = { ownership: 'ALL' };

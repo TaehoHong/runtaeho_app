@@ -35,7 +35,6 @@ interface UseShareExportSurfaceValue {
   exportStageRef: RefObject<View | null>;
   isExportSurfaceVisible: boolean;
   syncPreviewViewport: () => void;
-  syncPreviewViewportForScroll: (scrollY: number) => void;
   handleExportStageLayout: () => void;
   prepareExportSurface: () => Promise<ViewBounds>;
   restorePreviewSurface: () => Promise<void>;
@@ -68,11 +67,7 @@ export const useShareExportSurface = ({
   } | null>(null);
   const isFocusedRef = useRef(false);
   const isExportSurfaceActiveRef = useRef(false);
-  const currentPreviewScrollYRef = useRef(0);
-  const previewMeasuredScrollYRef = useRef(0);
-  const previewMeasuredFrameRef = useRef<ViewBounds | null>(null);
   const lastPublishedViewportRef = useRef<CharacterViewport | null>(null);
-  const pendingPreviewScrollFrameRef = useRef<number | null>(null);
   const previewViewportSyncTokenRef = useRef(0);
   const [isExportSurfaceVisible, setIsExportSurfaceVisible] = useState(false);
 
@@ -163,8 +158,6 @@ export const useShareExportSurface = ({
         }
 
         if (previousFrame && doViewportFramesMatch(previousFrame, frame)) {
-          previewMeasuredFrameRef.current = frame;
-          previewMeasuredScrollYRef.current = currentPreviewScrollYRef.current;
           publishViewport(frame, PREVIEW_CORNER_RADIUS);
           return;
         }
@@ -174,46 +167,10 @@ export const useShareExportSurface = ({
       }
 
       if (previousFrame && isCurrent()) {
-        previewMeasuredFrameRef.current = previousFrame;
-        previewMeasuredScrollYRef.current = currentPreviewScrollYRef.current;
         publishViewport(previousFrame, PREVIEW_CORNER_RADIUS);
       }
     })();
   }, [measureViewAsync, previewRef, publishViewport]);
-
-  const syncPreviewViewportForScroll = useCallback(
-    (scrollY: number) => {
-      if (!isFocusedRef.current) return;
-      currentPreviewScrollYRef.current = scrollY;
-
-      if (isExportSurfaceActiveRef.current || !previewMeasuredFrameRef.current) {
-        return;
-      }
-
-      if (pendingPreviewScrollFrameRef.current !== null) {
-        return;
-      }
-
-      pendingPreviewScrollFrameRef.current = requestAnimationFrame(() => {
-        pendingPreviewScrollFrameRef.current = null;
-
-        const measuredFrame = previewMeasuredFrameRef.current;
-        if (!measuredFrame || isExportSurfaceActiveRef.current) {
-          return;
-        }
-
-        const deltaY = currentPreviewScrollYRef.current - previewMeasuredScrollYRef.current;
-        publishViewport(
-          {
-            ...measuredFrame,
-            y: measuredFrame.y - deltaY,
-          },
-          PREVIEW_CORNER_RADIUS,
-        );
-      });
-    },
-    [publishViewport],
-  );
 
   const cancelExportLayout = useCallback(() => {
     const pending = exportLayoutRef.current;
@@ -243,10 +200,6 @@ export const useShareExportSurface = ({
     cancelExportLayout();
     isExportSurfaceActiveRef.current = true;
     previewViewportSyncTokenRef.current += 1;
-    if (pendingPreviewScrollFrameRef.current !== null) {
-      cancelAnimationFrame(pendingPreviewScrollFrameRef.current);
-      pendingPreviewScrollFrameRef.current = null;
-    }
 
     const layoutReady = new Promise<ViewBounds>((resolve, reject) => {
       const timeout = setTimeout(() => {
@@ -275,11 +228,6 @@ export const useShareExportSurface = ({
       return () => {
         isFocusedRef.current = false;
         previewViewportSyncTokenRef.current += 1;
-        previewMeasuredFrameRef.current = null;
-        if (pendingPreviewScrollFrameRef.current !== null) {
-          cancelAnimationFrame(pendingPreviewScrollFrameRef.current);
-          pendingPreviewScrollFrameRef.current = null;
-        }
         cancelExportLayout();
         isExportSurfaceActiveRef.current = false;
         setIsExportSurfaceVisible(false);
@@ -298,9 +246,6 @@ export const useShareExportSurface = ({
       cancelExportLayout();
       isExportSurfaceActiveRef.current = false;
       previewViewportSyncTokenRef.current += 1;
-      if (pendingPreviewScrollFrameRef.current !== null) {
-        cancelAnimationFrame(pendingPreviewScrollFrameRef.current);
-      }
     },
     [cancelExportLayout],
   );
@@ -309,7 +254,6 @@ export const useShareExportSurface = ({
     exportStageRef,
     isExportSurfaceVisible,
     syncPreviewViewport,
-    syncPreviewViewportForScroll,
     handleExportStageLayout,
     prepareExportSurface,
     restorePreviewSurface,

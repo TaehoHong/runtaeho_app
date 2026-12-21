@@ -48,6 +48,6 @@
 
 ## 생성물과 환경 경로
 
-[런처 아이콘](../app/src/main/AndroidManifest.xml)은 [공통 생성기](../../tools/sprout/brand.cjs)의 원형 5개 밀도 출력이다. 운동 중 캐릭터는 폰에서 [36프레임 시트](../../src/features/character/skia/avatarImages.ts)를 받는다. 앱 루트에서 `node tools/sprout/brand.cjs --verify`로 아이콘을 확인한다.
+[런처 아이콘](../app/src/main/AndroidManifest.xml)은 [공통 생성기](../../tools/sprout/brand.cjs)의 원형 PNG다. 기기 언어에 따라 한국어는 로그인 로고, 일본어는 [일본 스토어의 기존 로고](../../tools/sprout/wear-title-ja.png), 기본은 글자 없는 전신을 사용한다. 같은 `@mipmap/ic_launcher`에 기본·ko·ja별로 mdpi부터 xxxhdpi까지 96·144·192·288·384px를 제공한다. 시스템 앱 이름은 별도로 관리한다. 운동 중 캐릭터는 폰에서 [36프레임 시트](../../src/features/character/skia/avatarImages.ts)를 받는다. 앱 루트에서 `node tools/sprout/brand.cjs --verify`로 아이콘을 확인한다.
 
 `app/build/`, `build/`, `.gradle/`, `.kotlin/`은 빌드·도구 산출물이다. 실제 프로젝트·소스 연결은 `settings.gradle`과 `sourceSets`를 기준으로 찾는다. 프로필·서명 파일의 위치와 상대 경로는 원본 Gradle과 README를 따른다.

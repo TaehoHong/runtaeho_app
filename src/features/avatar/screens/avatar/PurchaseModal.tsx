@@ -1,3 +1,4 @@
+import { useForceUpdateModalDismissal } from '~/features/forceUpdate/contexts/ForceUpdateProvider';
 import { useAppTranslation } from '~/i18n';
 /**
  * 구매 확인 모달
@@ -23,6 +24,7 @@ import { BLUE, GREY, PRIMARY, RED } from '~/shared/styles';
 import { getNumberFontStyle } from '~/shared/components/typography/fontUtils';
 
 interface Props {
+  visible: boolean;
   items: readonly Item[];
   hairColor: string;
   totalPrice: number;
@@ -34,6 +36,7 @@ interface Props {
 }
 
 export const PurchaseModal: React.FC<Props> = ({
+  visible,
   items,
   hairColor,
   totalPrice,
@@ -44,13 +47,15 @@ export const PurchaseModal: React.FC<Props> = ({
   isLoading,
 }) => {
   const t = useAppTranslation();
+  const onDismiss = useForceUpdateModalDismissal(visible, onCancel);
   function getItemImage(item: Item): ImageSourcePropType | undefined {
     return resolveAvatarItemImage(item, hairColor);
   }
 
   return (
     <Modal
-      visible
+      visible={visible}
+      onDismiss={onDismiss}
       transparent
       animationType="fade"
       onRequestClose={() => {

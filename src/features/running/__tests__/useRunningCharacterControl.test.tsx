@@ -5,12 +5,15 @@ import { RunningState } from '~/stores/app/appStore';
 const mockSetCharacterSpeed = jest.fn();
 const mockSetCharacterMotion = jest.fn();
 const mockStopCharacter = jest.fn();
+const mockEndCelebration = jest.fn();
+const mockStartCelebration = jest.fn(() => mockEndCelebration);
 
 jest.mock('~/features/character/session/services/CharacterService', () => ({
   characterService: {
     setCharacterSpeed: (...args: unknown[]) => mockSetCharacterSpeed(...args),
     setCharacterMotion: (...args: unknown[]) => mockSetCharacterMotion(...args),
     stopCharacter: (...args: unknown[]) => mockStopCharacter(...args),
+    startFinishCelebration: () => mockStartCelebration(),
   },
 }));
 
@@ -59,38 +62,26 @@ describe('useRunningCharacterControl', () => {
     expect(mockSetCharacterSpeed).toHaveBeenLastCalledWith(5.2);
   });
 
-  it('finishes once, even if the speed changes, and skips short runs', () => {
-    const { rerender } = renderHook(
+  it('loops only while the finished run has a ready, focused character', () => {
+    const finished = { isCharacterReady: true, runningState: RunningState.Finished, speed: 9 };
+    const { rerender, unmount } = renderHook(
       (props: Parameters<typeof useRunningCharacterControl>[0]) =>
         useRunningCharacterControl(props),
-      {
-        initialProps: {
-          isCharacterReady: true,
-          runningState: RunningState.Finished,
-          speed: 9,
-          wasRunTooShort: false,
-        },
-      },
+      { initialProps: finished },
     );
-    rerender({
-      isCharacterReady: true,
-      runningState: RunningState.Finished,
-      speed: 0,
-      wasRunTooShort: false,
-    });
-    rerender({
-      isCharacterReady: true,
-      runningState: RunningState.Stopped,
-      speed: 0,
-      wasRunTooShort: false,
-    });
-    rerender({
-      isCharacterReady: true,
-      runningState: RunningState.Finished,
-      speed: 0,
-      wasRunTooShort: true,
-    });
-    expect(mockSetCharacterMotion.mock.calls).toEqual([['ATTACK']]);
+
+    rerender({ ...finished, speed: 0 });
+    expect(mockStartCelebration).toHaveBeenCalledTimes(1);
+    expect(mockEndCelebration).not.toHaveBeenCalled();
+    rerender({ ...finished, isCharacterReady: false });
+    expect(mockEndCelebration).toHaveBeenCalledTimes(1);
+    rerender(finished);
+    expect(mockStartCelebration).toHaveBeenCalledTimes(2);
+    rerender({ ...finished, runningState: RunningState.Stopped });
+    expect(mockEndCelebration).toHaveBeenCalledTimes(2);
+    rerender(finished);
+    unmount();
+    expect(mockEndCelebration).toHaveBeenCalledTimes(3);
   });
 
   it('rests after breathing and a tired pose, cancelling pending steps on resume', () => {

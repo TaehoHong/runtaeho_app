@@ -384,6 +384,26 @@ describe('useShareEditor recovery', () => {
     expect(mockStopCharacter).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps independent text colors through edits until reset', async () => {
+    const { result } = renderHook(() => useShareEditor({ runningData: createRunningData() }));
+    act(() => {
+      result.current.updateStatColor('distance', '#182C5A');
+      result.current.updateStatColor('pace', '#FFED86');
+      result.current.toggleStatVisibility('pace');
+      result.current.updateStatTransform('distance', { x: 14, y: 32, scale: 2 });
+    });
+    const color = (type: string) =>
+      result.current.statElements.find((stat) => stat.type === type)?.color;
+    expect(color('distance')).toBe('#182C5A');
+    expect(color('pace')).toBe('#FFED86');
+    expect(color('time')).toBeUndefined();
+    await act(async () => {
+      await result.current.resetAll({ syncCharacter: false });
+    });
+    expect(color('pace')).toBeUndefined();
+    expect(color('distance')).toBeUndefined();
+  });
+
   it('replays the running result defaults after resetAll', async () => {
     readinessState.isReady = true;
     readinessState.canSendMessage = true;

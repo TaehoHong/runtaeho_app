@@ -48,6 +48,7 @@ const DEFAULT_CHARACTER_ROTATION = 0;
 
 interface SharePreviewCanvasProps {
   statElements: StatElementConfig[];
+  onStatColorChange?: (type: StatType, color: string) => void;
   onStatTransformChange: (type: StatType, transform: ElementTransform) => void;
   runningData: ShareRunningData;
   onCharacterPositionChange?: (x: number, y: number) => void;
@@ -57,6 +58,7 @@ interface SharePreviewCanvasProps {
   avatarVisible?: boolean;
   onTrack?: boolean;
   interactive?: boolean;
+  maxHeight?: number | undefined;
   containerPadding?: boolean;
   cornerRadius?: number;
 }
@@ -66,6 +68,7 @@ export const SharePreviewCanvas = forwardRef<View, SharePreviewCanvasProps>(
     {
       statElements,
       onStatTransformChange,
+      onStatColorChange,
       runningData,
       onCharacterPositionChange,
       onCharacterScaleChange,
@@ -74,12 +77,17 @@ export const SharePreviewCanvas = forwardRef<View, SharePreviewCanvasProps>(
       avatarVisible = true,
       onTrack = false,
       interactive = true,
+      maxHeight = PREVIEW_HEIGHT,
       containerPadding = true,
       cornerRadius = DEFAULT_CANVAS_CORNER_RADIUS,
     },
     ref,
   ) => {
     const t = useAppTranslation();
+    // 기록·지도는 원본 캔버스 좌표를 유지하고 표시할 때만 축소한다.
+    const displayScale = Math.min(1, maxHeight / PREVIEW_HEIGHT);
+    const width = PREVIEW_WIDTH * displayScale;
+    const height = PREVIEW_HEIGHT * displayScale;
     const characterWidth = useSharedValue(CHARACTER_WIDTH);
     const characterHeight = useSharedValue(CHARACTER_HEIGHT);
     const initialTransform = {
@@ -263,8 +271,8 @@ export const SharePreviewCanvas = forwardRef<View, SharePreviewCanvasProps>(
       const gesturePaddingHorizontal =
         DEFAULT_GESTURE_HIT_SLOP.left + DEFAULT_GESTURE_HIT_SLOP.right;
       const gesturePaddingVertical = DEFAULT_GESTURE_HIT_SLOP.top + DEFAULT_GESTURE_HIT_SLOP.bottom;
-      const visibleWidth = PREVIEW_WIDTH * characterWidth.value * scale.value;
-      const visibleHeight = PREVIEW_HEIGHT * characterHeight.value * scale.value;
+      const visibleWidth = width * characterWidth.value * scale.value;
+      const visibleHeight = height * characterHeight.value * scale.value;
       const gestureWidth = visibleWidth + gesturePaddingHorizontal;
       const gestureHeight = visibleHeight + gesturePaddingVertical;
 
@@ -272,8 +280,8 @@ export const SharePreviewCanvas = forwardRef<View, SharePreviewCanvasProps>(
         width: gestureWidth,
         height: gestureHeight,
         transform: [{ rotate: `${rotation.value}deg` }],
-        left: positionX.value * PREVIEW_WIDTH - visibleWidth / 2 - DEFAULT_GESTURE_HIT_SLOP.left,
-        top: positionY.value * PREVIEW_HEIGHT - visibleHeight - DEFAULT_GESTURE_HIT_SLOP.top,
+        left: positionX.value * width - visibleWidth / 2 - DEFAULT_GESTURE_HIT_SLOP.left,
+        top: positionY.value * height - visibleHeight - DEFAULT_GESTURE_HIT_SLOP.top,
       };
     });
 
@@ -286,8 +294,8 @@ export const SharePreviewCanvas = forwardRef<View, SharePreviewCanvasProps>(
       })
       .onUpdate((event) => {
         'worklet';
-        const deltaX = event.translationX / PREVIEW_WIDTH;
-        const deltaY = event.translationY / PREVIEW_HEIGHT;
+        const deltaX = event.translationX / width;
+        const deltaY = event.translationY / height;
         const newX = Math.max(0, Math.min(1, startPositionX.value + deltaX));
         const newY = Math.max(0, Math.min(1, startPositionY.value + deltaY));
 
@@ -371,7 +379,11 @@ export const SharePreviewCanvas = forwardRef<View, SharePreviewCanvasProps>(
 
     return (
       <View style={[styles.container, containerPadding && styles.containerPadded]}>
-        <View ref={ref} style={[styles.canvas, { borderRadius: cornerRadius }]} collapsable={false}>
+        <View
+          ref={ref}
+          style={[styles.canvas, { width, height, borderRadius: cornerRadius }]}
+          collapsable={false}
+        >
           <View pointerEvents="none" style={styles.characterViewport} />
 
           {interactive &&
@@ -386,11 +398,15 @@ export const SharePreviewCanvas = forwardRef<View, SharePreviewCanvasProps>(
               </GestureDetector>
             )}
 
-          <View style={styles.overlay} pointerEvents={interactive ? 'box-none' : 'none'}>
+          <View
+            style={[styles.overlay, { transform: [{ scale: displayScale }] }]}
+            pointerEvents={interactive ? 'box-none' : 'none'}
+          >
             {statElements.map((element) => {
               if (element.type === 'map') {
                 return (
                   <DraggableRouteMap
+                    displayScale={displayScale}
                     onTrack={onTrack}
                     key="map"
                     locations={runningData.locations ?? []}
@@ -405,9 +421,12 @@ export const SharePreviewCanvas = forwardRef<View, SharePreviewCanvasProps>(
               const statData = formattedStats[element.type];
               return (
                 <DraggableStat
+                  displayScale={displayScale}
                   onTrack={onTrack}
                   key={element.type}
                   type={element.type}
+                  color={element.color}
+                  onColorChange={onStatColorChange}
                   value={statData.value}
                   label={statData.label}
                   transform={element.transform}
@@ -438,11 +457,10 @@ const styles = StyleSheet.create({
   },
   containerPadded: {
     paddingHorizontal: 16,
-    paddingVertical: 24,
   },
   canvas: {
-    width: PREVIEW_WIDTH,
-    height: PREVIEW_HEIGHT,
+    alignItems: 'center',
+    justifyContent: 'center',
     overflow: 'hidden',
     backgroundColor: 'transparent',
   },
@@ -451,7 +469,8 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   overlay: {
-    ...StyleSheet.absoluteFill,
+    width: PREVIEW_WIDTH,
+    height: PREVIEW_HEIGHT,
     alignItems: 'center',
     justifyContent: 'center',
   },

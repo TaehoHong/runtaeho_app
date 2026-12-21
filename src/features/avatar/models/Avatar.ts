@@ -17,6 +17,14 @@ export interface Avatar {
   readonly hairColor: string; // 헤어 색상 (HEX 형식: "#FFFFFF")
   readonly items: readonly Item[];
   readonly expiredItemIds?: readonly number[];
+  readonly nextExpiryInMs?: number | null;
+  readonly replacements?: readonly {
+    expiredItemId: number;
+    itemTypeId: number;
+    replacementItemId: number | null;
+    expiredNames: Partial<Record<AppLanguage, string>>;
+    replacementNames: Partial<Record<AppLanguage, string>>;
+  }[];
 }
 
 /**

@@ -3,9 +3,7 @@ import { t, useAppTranslation } from '~/i18n';
  * ShareEditorScreen
  * 러닝 기록 공유 편집 화면
  *
- * Figma 프로토타입 351:6944 정확 반영
- * - 섹션 배경: #f9fafb
- * - 각 섹션은 흰색 카드로 래핑 (컴포넌트 내부에서 처리)
+ * 미리보기와 하단 액션은 고정하고 편집 도구만 스크롤한다.
  */
 
 import { router } from 'expo-router';
@@ -14,8 +12,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
@@ -45,6 +41,8 @@ interface ShareEditorScreenProps {
 
 const PREVIEW_CORNER_RADIUS = 16;
 const EXPORT_CORNER_RADIUS = 0;
+// 기본 포즈·표시 버튼과 미리보기 상하 여백. 낮은 화면에서는 조작부가 절반을 넘지 않게 한다.
+const CONTROLS_AND_PADDING = 256;
 
 export const ShareEditorScreen: React.FC<ShareEditorScreenProps> = ({ runningData }) => {
   return (
@@ -56,6 +54,10 @@ export const ShareEditorScreen: React.FC<ShareEditorScreenProps> = ({ runningDat
 
 const ShareEditorContent: React.FC<ShareEditorScreenProps> = ({ runningData }) => {
   const translate = useAppTranslation();
+  const [bodyHeight, setBodyHeight] = useState(0);
+  const previewMaxHeight = bodyHeight
+    ? Math.max(bodyHeight - CONTROLS_AND_PADDING, bodyHeight * 0.52)
+    : undefined;
   const captureLifetime = useScreenLifetime();
   const operationRef = useRef<(() => boolean) | null>(null);
   const [operation, setOperation] = useState<'share' | 'close' | 'reset' | null>(null);
@@ -73,6 +75,7 @@ const ShareEditorContent: React.FC<ShareEditorScreenProps> = ({ runningData }) =
     setSelectedPose,
     setAnimationTime,
     updateStatTransform,
+    updateStatColor,
     toggleStatVisibility,
     toggleAvatarVisibility,
     shareResult,
@@ -88,7 +91,6 @@ const ShareEditorContent: React.FC<ShareEditorScreenProps> = ({ runningData }) =
     exportStageRef,
     isExportSurfaceVisible,
     syncPreviewViewport,
-    syncPreviewViewportForScroll,
     handleExportStageLayout,
     prepareExportSurface,
     restorePreviewSurface,
@@ -192,13 +194,6 @@ const ShareEditorContent: React.FC<ShareEditorScreenProps> = ({ runningData }) =
     }
   }
 
-  const handlePreviewScroll = useCallback(
-    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      syncPreviewViewportForScroll(event.nativeEvent.contentOffset.y);
-    },
-    [syncPreviewViewportForScroll],
-  );
-
   const handleRootLayout = useCallback(() => {
     if (hasCompletedEntryTransitionRef.current) {
       return;
@@ -260,47 +255,50 @@ const ShareEditorContent: React.FC<ShareEditorScreenProps> = ({ runningData }) =
             </View>
           </SafeAreaView>
 
-          <View style={styles.scrollViewport}>
+          <View
+            testID="share-editor-body"
+            style={styles.container}
+            onLayout={({ nativeEvent }) => setBodyHeight(nativeEvent.layout.height)}
+            pointerEvents={operation === null ? 'auto' : 'none'}
+            accessibilityElementsHidden={operation !== null}
+            importantForAccessibility={operation === null ? 'auto' : 'no-hide-descendants'}
+          >
+            {/* 미리보기 캔버스 (전역 Character host + RN 오버레이) */}
+            <View style={styles.previewContainer} onLayout={syncPreviewViewport}>
+              <SharePreviewCanvas
+                onTrack={selectedBackground.sceneId === 'apricot'}
+                ref={canvasRef}
+                maxHeight={previewMaxHeight}
+                onStatColorChange={updateStatColor}
+                statElements={statElements}
+                onStatTransformChange={updateStatTransform}
+                runningData={runningData}
+                onCharacterPositionChange={updateCharacterPosition}
+                onCharacterScaleChange={updateCharacterScale}
+                onCharacterRotationChange={updateCharacterRotation}
+                characterTransform={characterTransform}
+                avatarVisible={avatarVisible}
+                cornerRadius={PREVIEW_CORNER_RADIUS}
+              />
+              {isLoading && (
+                <View style={styles.previewLoadingOverlay}>
+                  <ActivityIndicator size="large" color={GREY[600]} />
+                  <Text style={styles.loadingText}>{translate('캐릭터 준비 중...')}</Text>
+                </View>
+              )}
+            </View>
             <ScrollView
               testID="share-editor-scroll"
-              pointerEvents={operation === null ? 'auto' : 'none'}
-              accessibilityElementsHidden={operation !== null}
-              importantForAccessibility={operation === null ? 'auto' : 'no-hide-descendants'}
               style={styles.scrollView}
               contentContainerStyle={styles.scrollContent}
-              showsVerticalScrollIndicator={false}
+              showsVerticalScrollIndicator
               automaticallyAdjustContentInsets={false}
               automaticallyAdjustsScrollIndicatorInsets={false}
               contentInsetAdjustmentBehavior="never"
-              onScroll={handlePreviewScroll}
-              scrollEventThrottle={16}
             >
-              {/* 미리보기 캔버스 (전역 Character host + RN 오버레이) */}
-              <View style={styles.previewContainer} onLayout={syncPreviewViewport}>
-                <SharePreviewCanvas
-                  onTrack={selectedBackground.sceneId === 'apricot'}
-                  ref={canvasRef}
-                  statElements={statElements}
-                  onStatTransformChange={updateStatTransform}
-                  runningData={runningData}
-                  onCharacterPositionChange={updateCharacterPosition}
-                  onCharacterScaleChange={updateCharacterScale}
-                  onCharacterRotationChange={updateCharacterRotation}
-                  characterTransform={characterTransform}
-                  avatarVisible={avatarVisible}
-                  cornerRadius={PREVIEW_CORNER_RADIUS}
-                />
-                {isLoading && (
-                  <View style={styles.previewLoadingOverlay}>
-                    <ActivityIndicator size="large" color={GREY[600]} />
-                    <Text style={styles.loadingText}>{translate('캐릭터 준비 중...')}</Text>
-                  </View>
-                )}
-              </View>
-
               {!isLoading && (
                 <>
-                  {/* 포즈 선택 - 카드 래핑 포함 + 타임라인 슬라이더 */}
+                  {/* 포즈 선택 + 타임라인 슬라이더 */}
                   <PoseSelector
                     selectedPose={selectedPose}
                     onSelect={setSelectedPose}
@@ -309,7 +307,7 @@ const ShareEditorContent: React.FC<ShareEditorScreenProps> = ({ runningData }) =
                     onSliderChange={setAnimationTime}
                   />
 
-                  {/* 기록 항목 표시/숨김 토글 - 카드 래핑 포함 */}
+                  {/* 기록 항목 표시/숨김 토글 */}
                   <StatVisibilityToggle
                     statElements={statElements}
                     onToggle={toggleStatVisibility}
@@ -317,7 +315,7 @@ const ShareEditorContent: React.FC<ShareEditorScreenProps> = ({ runningData }) =
                     onAvatarToggle={toggleAvatarVisibility}
                   />
 
-                  {/* 배경 선택 - 카드 래핑 포함 */}
+                  {/* 배경 선택 */}
                   <BackgroundSelector
                     selectedBackground={selectedBackground}
                     onSelect={setSelectedBackground}
@@ -449,17 +447,13 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   scrollContent: {
-    paddingTop: 0,
     paddingBottom: 16,
-  },
-  scrollViewport: {
-    flex: 1,
   },
   actionsSafeArea: {
     backgroundColor: GREY.WHITE,
   },
   previewContainer: {
-    marginBottom: 14,
+    marginVertical: 12,
   },
   previewLoadingOverlay: {
     ...StyleSheet.absoluteFill,

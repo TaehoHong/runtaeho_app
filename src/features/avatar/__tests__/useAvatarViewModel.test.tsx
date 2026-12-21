@@ -1,6 +1,6 @@
 import { queryKeys } from '~/services/queryClient';
 import React, { type PropsWithChildren } from 'react';
-import { act, fireEvent, renderHook, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, renderHook, screen, waitFor, within } from '@testing-library/react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useAvatarViewModel } from '../hooks/useAvatarViewModel';
 import { avatarService } from '../api/avatarApi';
@@ -15,7 +15,11 @@ import { AvatarScreen } from '../screens/avatar/AvatarScreen';
 import { renderWithProviders } from '~/test-utils/renderWithProviders';
 import { createUser } from '~/features/user/models/User';
 import { getSessionSnapshot, useAuthStore } from '~/features/auth/stores/authStore';
-import { Alert, FlatList } from 'react-native';
+import { Alert, FlatList, Modal } from 'react-native';
+import * as forceUpdateApi from '~/features/forceUpdate/api/forceUpdateApi';
+import { ForceUpdateProvider } from '~/features/forceUpdate/contexts/ForceUpdateProvider';
+import { useForceUpdateStore } from '~/features/forceUpdate/stores/forceUpdateStore';
+import { AvatarVersionBlockedError } from '../api/avatarVersion';
 
 jest.mock('expo-router/react-navigation', () => ({
   useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]),
@@ -164,7 +168,7 @@ it('keeps a separate owned pant when buying a 500 point shoe', async () => {
   expect(useUserStore.getState().equippedItems[4]?.id).toBe(21);
 });
 
-it('shows the shoe tab only for a catalog with shoe progress', async () => {
+it('selects the shoe tab with shoe progress', async () => {
   jest.mocked(avatarService.getCatalogProgress).mockResolvedValue({
     totalCount: 86,
     ownedCount: 4,
@@ -179,6 +183,21 @@ it('shows the shoe tab only for a catalog with shoe progress', async () => {
   } finally {
     view.unmount();
   }
+});
+
+it('keeps shoes selectable in dressing and the book when progress fails', async () => {
+  jest.mocked(avatarService.getCatalogProgress).mockRejectedValue(new Error('offline'));
+  renderWithProviders(<AvatarScreen onClose={jest.fn()} />);
+  fireEvent.press(screen.getByRole('tab', { name: '신발' }));
+  expect(screen.getByRole('tab', { name: '신발', selected: true })).toBeTruthy();
+  fireEvent.press(screen.getByLabelText('도감'));
+  await screen.findByText('수집 현황을 불러오지 못했어요.');
+  fireEvent.press(screen.getByLabelText('필터'));
+  fireEvent.press(screen.getByRole('button', { name: '신발' }));
+  fireEvent.press(screen.getByRole('button', { name: '적용' }));
+  await waitFor(() =>
+    expect(jest.mocked(avatarService.getCatalogItems).mock.lastCall?.[0].itemTypeId).toBe(4),
+  );
 });
 
 it('purchases selections from both categories', async () => {
@@ -214,7 +233,7 @@ it('loads the next dressing page on scroll and retains server order', async () =
   const view = renderWithProviders(<AvatarScreen onClose={jest.fn()} />);
   try {
     await screen.findByLabelText('New_Hair_02, 1,000 P');
-    expect(screen.queryByRole('tab', { name: '신발' })).toBeNull();
+    expect(screen.getByRole('tab', { name: '신발' })).toBeTruthy();
     expect(avatarService.getItems).toHaveBeenCalledTimes(1);
     expect(avatarService.getCatalogItems).not.toHaveBeenCalled();
     const grid = () => screen.UNSAFE_getByType(FlatList);
@@ -270,10 +289,59 @@ it.each([{ userId: 2 }, { id: 2 }, { isMain: false }])(
     await act(async () => result.current.confirmPurchase());
     expect(avatarService.getMainAvatar).toHaveBeenCalledWith(getSessionSnapshot());
     expect(useUserStore.getState().equippedItems[1]?.id).toBe(1);
-    expect(result.current.actionError).toContain('구매는 완료');
+    expect(result.current.actionError).toBe('오류가 발생했습니다 다시 시도해주세요');
     expect(result.current.shouldShowPurchaseButton).toBe(false);
   },
 );
+
+it('keeps a failed dye change available for retry with the shared error message', async () => {
+  jest.mocked(avatarService.updateEquippedItems).mockRejectedValue(new Error('equip unavailable'));
+  const { result } = setup();
+  act(() => result.current.selectHairColor(HAIR_COLORS[1]));
+  await act(async () => result.current.confirmChanges());
+  expect(result.current.actionError).toBe('오류가 발생했습니다 다시 시도해주세요');
+  expect(result.current.pendingHairColor).toBe(HAIR_COLORS[1].hex);
+  expect(result.current.shouldShowPurchaseButton).toBe(false);
+  expect(avatarService.purchaseItems).not.toHaveBeenCalled();
+});
+
+it('accepts only the server replacement for an expired slot and reports it once', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  try {
+    const color = HAIR_COLORS[1];
+    const replacement = { ...paidCloth, isOwned: true };
+    jest.mocked(avatarService.updateEquippedItems).mockResolvedValueOnce({
+      ...avatar,
+      hairColor: color.hex,
+      items: [hair, replacement],
+      expiredItemIds: [cloth.id],
+      replacements: [
+        {
+          expiredItemId: cloth.id,
+          itemTypeId: 2,
+          replacementItemId: replacement.id,
+          expiredNames: { ko: '화이트 티셔츠' },
+          replacementNames: { ko: '체리 티셔츠' },
+        },
+      ],
+    });
+    const { result } = setup();
+    act(() => result.current.selectHairColor(color));
+    await act(async () => result.current.confirmChanges());
+    expect(result.current.actionError).toBeNull();
+    expect(result.current.previewItems).toEqual({ 1: hair, 2: replacement });
+    expect(result.current.hasChanges).toBe(false);
+    expect(avatarService.purchaseItems).not.toHaveBeenCalled();
+    expect(avatarService.getMainAvatar).not.toHaveBeenCalled();
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(alert).toHaveBeenCalledWith(
+      expect.stringContaining('만료'),
+      '화이트 티셔츠의 사용 기간이 만료되어 체리 티셔츠를 자동으로 장착했어요.',
+    );
+  } finally {
+    alert.mockRestore();
+  }
+});
 
 it('saves a dye change without repurchasing an expired shirt', async () => {
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
@@ -330,7 +398,7 @@ it('rechecks a stale outfit without repurchasing or showing unsaved equipment', 
   expect(useUserStore.getState().equippedItems[1]?.id).toBe(1);
   expect(useUserStore.getState().hairColor).toBe('#FFFFFF');
   expect(result.current.shouldShowPurchaseButton).toBe(false);
-  expect(result.current.actionError).toContain('구매는 완료');
+  expect(result.current.actionError).toBe('오류가 발생했습니다 다시 시도해주세요');
   await act(async () => result.current.confirmChanges());
   expect(avatarService.purchaseItems).toHaveBeenCalledTimes(1);
   expect(useUserStore.getState().equippedItems[1]?.id).toBe(2);
@@ -343,9 +411,7 @@ it('retries only equipping after a successful purchase and an equip failure', as
   await act(async () => result.current.confirmPurchase());
   expect(result.current.shouldShowPurchaseButton).toBe(false);
   expect(result.current.showPurchaseModal).toBe(false);
-  expect(result.current.actionError).toBe(
-    '구매는 완료됐지만 적용하지 못했어요. 다시 적용해주세요.',
-  );
+  expect(result.current.actionError).toBe('오류가 발생했습니다 다시 시도해주세요');
   expect(useUserStore.getState().equippedItems[1]?.id).toBe(1);
   jest
     .mocked(avatarService.updateEquippedItems)
@@ -392,7 +458,7 @@ it('does not reconcile a declined purchase as a lost response', async () => {
     expect.anything(),
   );
   expect(avatarService.updateEquippedItems).not.toHaveBeenCalled();
-  expect(result.current.actionError).toBe('아이템 구매에 실패했습니다.');
+  expect(result.current.actionError).toBe('오류가 발생했습니다 다시 시도해주세요');
 });
 
 it('confirms ownership beyond the first page after a lost response without a second purchase', async () => {
@@ -433,7 +499,7 @@ it('does not automatically repeat a failed purchase or equip unpurchased items',
   expect(avatarService.purchaseItems).toHaveBeenCalledTimes(1);
   expect(avatarService.updateEquippedItems).not.toHaveBeenCalled();
   expect(pointService.getUserPoint).toHaveBeenCalledTimes(1);
-  expect(result.current.actionError).toBe('아이템 구매에 실패했습니다.');
+  expect(result.current.actionError).toBe('오류가 발생했습니다 다시 시도해주세요');
   expect(result.current.previewItems[1]?.id).toBe(2);
   expect(useUserStore.getState().totalPoint).toBe(2500);
 });
@@ -451,6 +517,82 @@ it('allows spending the exact balance and excludes an item replaced by an owned 
   expect(result.current.remainingPoints).toBe(0);
   expect(result.current.showPurchaseModal).toBe(true);
   expect(result.current.showInsufficientPointsAlert).toBe(false);
+});
+
+function getVisibleModal() {
+  const visible = screen.UNSAFE_getAllByType(Modal).filter((modal) => modal.props.visible);
+  expect(visible).toHaveLength(1);
+  return visible[0]!;
+}
+
+it.each([
+  ['업데이트하기', () => useForceUpdateStore.getState().setUpdateRequired('2.0.1', null)],
+  ['다시 시도', () => useForceUpdateStore.getState().setError(new Error('offline'))],
+] as const)(
+  'waits for the iOS purchase dialog to dismiss before showing %s',
+  async (label, block) => {
+    useForceUpdateStore.getState().reset();
+    jest.mocked(avatarService.purchaseItems).mockImplementationOnce(async () => {
+      block();
+      throw new AvatarVersionBlockedError();
+    });
+    const view = renderWithProviders(
+      <ForceUpdateProvider checkOnLaunch={false} checkOnForeground={false}>
+        <AvatarScreen onClose={jest.fn()} />
+      </ForceUpdateProvider>,
+    );
+    try {
+      fireEvent.press(await screen.findByRole('button', { name: 'New_Hair_02, 1,000 P' }));
+      fireEvent.press(screen.getByText('구매 후 적용'));
+      const purchaseDialog = getVisibleModal();
+      fireEvent.press(within(purchaseDialog).getByText('구매 후 적용'));
+      await waitFor(() => expect(screen.queryByText('구매 확인')).toBeNull());
+      expect(screen.queryByText(label)).toBeNull();
+      act(() => purchaseDialog.props.onDismiss());
+      expect(screen.getByText(label)).toBeTruthy();
+      expect(avatarService.purchaseItems).toHaveBeenCalledTimes(1);
+      expect(avatarService.updateEquippedItems).not.toHaveBeenCalled();
+    } finally {
+      view.unmount();
+      useForceUpdateStore.getState().reset();
+    }
+  },
+);
+
+it('retries only the version check after a foreground error closes the purchase dialog', async () => {
+  const store = useForceUpdateStore.getState();
+  store.reset();
+  const check = jest.spyOn(forceUpdateApi, 'checkVersionFromServer').mockResolvedValue({
+    forceUpdate: false,
+    minimumVersion: null,
+    message: null,
+  });
+  const view = renderWithProviders(
+    <ForceUpdateProvider checkOnLaunch={false} checkOnForeground={false}>
+      <AvatarScreen onClose={jest.fn()} />
+    </ForceUpdateProvider>,
+  );
+  try {
+    fireEvent.press(await screen.findByRole('button', { name: 'New_Hair_02, 1,000 P' }));
+    fireEvent.press(screen.getByText('구매 후 적용'));
+    const purchaseDialog = getVisibleModal();
+    act(() => {
+      store.setChecking('foreground');
+      store.setError(new Error('offline'));
+    });
+    expect(screen.queryByText('구매 확인')).toBeNull();
+    expect(screen.queryByText('다시 시도')).toBeNull();
+    act(() => purchaseDialog.props.onDismiss());
+    fireEvent.press(screen.getByText('다시 시도'));
+    await waitFor(() => expect(screen.queryByText('버전을 확인하고 있습니다...')).toBeNull());
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(avatarService.purchaseItems).not.toHaveBeenCalled();
+    expect(screen.getByText('구매 후 적용')).toBeTruthy();
+  } finally {
+    view.unmount();
+    check.mockRestore();
+    store.reset();
+  }
 });
 
 it('keeps multi-part selections visible and opens their categories from the fixed summary before purchase', async () => {
@@ -495,9 +637,55 @@ it('keeps multi-part selections visible and opens their categories from the fixe
   }
 });
 
+it('closes immediately when the avatar has no pending changes', async () => {
+  const onClose = jest.fn();
+  renderWithProviders(<AvatarScreen onClose={onClose} />);
+  fireEvent.press(await screen.findByRole('button', { name: '이전 화면으로' }));
+  expect(onClose).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText('변경사항을 버릴까요?')).toBeNull();
+});
+
+it('waits for the iOS discard prompt to close before showing a required update', async () => {
+  const store = useForceUpdateStore.getState();
+  store.reset();
+  const onClose = jest.fn();
+  const view = renderWithProviders(
+    <ForceUpdateProvider checkOnLaunch={false} checkOnForeground={false}>
+      <AvatarScreen onClose={onClose} />
+    </ForceUpdateProvider>,
+  );
+  try {
+    fireEvent.press(await screen.findByRole('button', { name: 'New_Hair_02, 1,000 P' }));
+    fireEvent.press(screen.getByRole('button', { name: '이전 화면으로' }));
+    const dialog = getVisibleModal();
+    act(() => {
+      store.setChecking('foreground');
+      store.setUpdateRequired('2.0.1', null);
+    });
+    expect(screen.queryByText('버리기')).toBeNull();
+    expect(screen.queryByText('업데이트하기')).toBeNull();
+    act(() => dialog.props.onDismiss());
+    expect(screen.getByText('업데이트하기')).toBeTruthy();
+    expect(onClose).not.toHaveBeenCalled();
+  } finally {
+    view.unmount();
+    store.reset();
+  }
+});
+
+it('keeps the draft when the system closes the discard prompt', async () => {
+  const onClose = jest.fn();
+  renderWithProviders(<AvatarScreen onClose={onClose} />);
+  fireEvent.press(await screen.findByRole('button', { name: 'New_Hair_02, 1,000 P' }));
+  fireEvent.press(screen.getByRole('button', { name: '이전 화면으로' }));
+  fireEvent(getVisibleModal(), 'requestClose');
+  expect(screen.queryByText('변경사항을 버릴까요?')).toBeNull();
+  expect(screen.getByRole('button', { name: 'New_Hair_02, 1,000 P', selected: true })).toBeTruthy();
+  expect(onClose).not.toHaveBeenCalled();
+});
+
 it('keeps an unapplied selection until the user confirms discarding it', async () => {
   const onClose = jest.fn();
-  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   const view = renderWithProviders(<AvatarScreen onClose={onClose} />);
   try {
     await waitFor(() =>
@@ -505,20 +693,23 @@ it('keeps an unapplied selection until the user confirms discarding it', async (
     );
     fireEvent.press(screen.getByRole('button', { name: 'New_Hair_02, 1,000 P' }));
     fireEvent.press(screen.getByRole('button', { name: '이전 화면으로' }));
-    expect(alert.mock.calls[0]?.[0]).toBe('변경사항을 버릴까요?');
+    expect(screen.getByText('변경사항을 버릴까요?')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: '계속 꾸미기' }));
+    expect(screen.queryByText('변경사항을 버릴까요?')).toBeNull();
     expect(onClose).not.toHaveBeenCalled();
     expect(
       screen.getByRole('button', { name: 'New_Hair_02, 1,000 P', selected: true }),
     ).toBeTruthy();
-    act(() => alert.mock.calls[0]?.[2]?.find((button) => button.text === '버리기')?.onPress?.());
+    fireEvent.press(screen.getByRole('button', { name: '이전 화면으로' }));
+    fireEvent.press(screen.getByRole('button', { name: '버리기' }));
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(avatarService.purchaseItems).not.toHaveBeenCalled();
+    expect(avatarService.updateEquippedItems).not.toHaveBeenCalled();
     expect(characterService.syncAvatar).toHaveBeenCalledWith([hair, cloth], '#000000', {
       waitForReady: true,
     });
   } finally {
     view.unmount();
-    alert.mockRestore();
   }
 });
 
@@ -539,7 +730,11 @@ it('pages the book independently and keeps progress and pending changes', async 
     fireEvent.press(await screen.findByLabelText('New_Hair_02, 1,000 P'));
     fireEvent.press(screen.getByLabelText('도감'));
     expect(await screen.findByText('18 / 56개 수집')).toBeTruthy();
-    expect(screen.getByText('헤어 10 / 32개 수집')).toBeTruthy();
+    expect(screen.queryByRole('tab')).toBeNull();
+    expect(screen.queryByText('헤어 10 / 32개 수집')).toBeNull();
+    expect(
+      jest.mocked(avatarService.getCatalogItems).mock.lastCall?.[0].itemTypeId,
+    ).toBeUndefined();
     expect(screen.queryByLabelText('양갈래 만두머리, 미획득')).toBeNull();
     expect(avatarService.getCatalogItems).toHaveBeenCalledTimes(1);
     await screen.findByLabelText('Normal_Hair9, 보유');
@@ -555,7 +750,10 @@ it('pages the book independently and keeps progress and pending changes', async 
     expect(screen.queryByText('HR2')).toBeNull();
     fireEvent.press(screen.getByLabelText('4열로 보기'));
     expect(screen.getByLabelText('5열로 보기')).toBeTruthy();
-    fireEvent.press(screen.getByRole('tab', { name: '상의' }));
+    fireEvent.press(screen.getByLabelText('필터'));
+    expect(screen.getByRole('button', { name: '모든 종류', selected: true })).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: '상의' }));
+    fireEvent.press(screen.getByRole('button', { name: '적용' }));
     expect(screen.getByText('상의 5 / 12개 수집')).toBeTruthy();
     await waitFor(() =>
       expect(jest.mocked(avatarService.getCatalogItems).mock.lastCall?.[0]).toEqual(
@@ -584,6 +782,7 @@ it('applies only the last selected grade and preserves a selection outside the f
     fireEvent.press(await screen.findByLabelText('New_Hair_02, 1,000 P'));
     expect(screen.queryByRole('tab', { name: '세트' })).toBeNull();
     fireEvent.press(screen.getByLabelText('필터'));
+    expect(screen.queryByText('종류')).toBeNull();
     expect(screen.queryByText('컬렉션')).toBeNull();
     expect(screen.queryByText('세트')).toBeNull();
     for (const label of ['미보유', '영웅', '희귀', '적용'])
@@ -639,8 +838,8 @@ it('keeps the two sort states independent and restores book controls when reopen
     expect(screen.getByLabelText('정렬')).toHaveAccessibilityValue({ text: '가격순 내림차순' });
 
     fireEvent.press(screen.getByLabelText('도감'));
-    fireEvent.press(screen.getByRole('tab', { name: '상의' }));
     fireEvent.press(screen.getByLabelText('필터'));
+    fireEvent.press(screen.getByRole('button', { name: '상의' }));
     fireEvent.press(screen.getByRole('button', { name: '미보유' }));
     fireEvent.press(screen.getByRole('button', { name: '희귀' }));
     fireEvent.press(screen.getByRole('button', { name: '적용' }));
@@ -657,11 +856,24 @@ it('keeps the two sort states independent and restores book controls when reopen
     );
     fireEvent.press(screen.getByLabelText('이전 화면으로'));
     fireEvent.press(screen.getByLabelText('도감'));
-    expect(screen.getByRole('tab', { name: '상의', selected: true })).toBeTruthy();
+    expect(screen.getByText('필터 3')).toBeTruthy();
     expect(screen.getByLabelText('정렬')).toHaveAccessibilityValue({ text: '가격순 오름차순' });
     fireEvent.press(screen.getByLabelText('필터'));
+    expect(screen.getByRole('button', { name: '상의', selected: true })).toBeTruthy();
     expect(screen.getByRole('button', { name: '미보유', selected: true })).toBeTruthy();
     expect(screen.getByRole('button', { name: '희귀', selected: true })).toBeTruthy();
+    fireEvent.press(screen.getByText('초기화'));
+    fireEvent.press(screen.getAllByLabelText('닫기')[0]!);
+    expect(screen.getByText('필터 3')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('필터'));
+    fireEvent.press(screen.getByText('초기화'));
+    fireEvent.press(screen.getByRole('button', { name: '적용' }));
+    await waitFor(() => {
+      const request = jest.mocked(avatarService.getCatalogItems).mock.lastCall?.[0];
+      expect(request).toMatchObject({ ownership: 'ALL', sort: 'PRICE', cursor: null });
+      expect(request?.itemTypeId).toBeUndefined();
+      expect(request?.tier).toBeUndefined();
+    });
   } finally {
     view.unmount();
   }

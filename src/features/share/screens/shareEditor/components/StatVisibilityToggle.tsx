@@ -62,7 +62,7 @@ export const StatVisibilityToggle: React.FC<StatVisibilityToggleProps> = ({
 }) => {
   useAppLanguage();
   return (
-    <View style={styles.sectionCard}>
+    <View style={styles.section}>
       {/* <Text style={styles.title}>표시할 정보</Text> */}
       <ScrollView
         horizontal
@@ -150,21 +150,10 @@ export const StatVisibilityToggle: React.FC<StatVisibilityToggleProps> = ({
 };
 
 const styles = StyleSheet.create({
-  sectionCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#f3f4f6',
+  section: {
     marginHorizontal: 16,
-    marginBottom: 14,
-    paddingVertical: 20,
     paddingHorizontal: 20,
-    // 카드 그림자
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 2,
+    marginBottom: 12,
   },
   title: {
     fontSize: 14,

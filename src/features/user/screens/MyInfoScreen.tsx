@@ -13,6 +13,7 @@ import { ShoesListScreen } from '~/features/shoes/screens/shoesList/ShoesListScr
 import { Text } from '~/shared/components/typography';
 import { Icon } from '~/shared/components/ui';
 import { GREY } from '~/shared/styles';
+import { useProfileImageSource } from '../hooks/useProfileImageSource';
 import type { User } from '../models/User';
 
 /**
@@ -91,10 +92,7 @@ const ProfileCard: React.FC<ProfileCardProps> = ({
   const t = useAppTranslation();
   const router = useRouter();
 
-  // 프로필 이미지 source 결정
-  const imageSource = user?.profileImageURL
-    ? { uri: user.profileImageURL } // URL인 경우 객체로 감싸기
-    : require('assets/images/default-profile-image.png'); // 로컬 파일
+  const imageSource = useProfileImageSource(user?.profileImageURL);
 
   const handleEditProfile = () => {
     router.push('/user/profile-edit');

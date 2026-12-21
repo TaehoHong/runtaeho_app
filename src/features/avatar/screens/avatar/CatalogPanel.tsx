@@ -31,15 +31,11 @@ export function CatalogPanel({
   vm,
   progress,
   book,
-  tab,
-  onTab,
   preferences,
 }: {
   vm: AvatarViewModel;
   progress: ReturnType<typeof useAvatarCatalogProgress>;
   book: boolean;
-  tab: number;
-  onTab: (index: number) => void;
   preferences?: ReturnType<typeof useCatalogPreferences>;
 }) {
   const t = useAppTranslation();
@@ -48,15 +44,15 @@ export function CatalogPanel({
   const localPreferences = useCatalogPreferences();
   const { filters, setFilters, order, setOrder } = preferences ?? localPreferences;
   const [sheet, setSheet] = useState<Sheet | null>(null);
-  const categories = progress.data?.byItemType.some(({ itemType }) => itemType.id === 4)
-    ? vm.categories
-    : vm.categories.slice(0, 3);
-  const category = categories[tab];
+  const categories = vm.categories;
+  const category = book
+    ? categories.find((entry) => entry.type === filters.itemTypeId)
+    : categories[vm.selectedCategoryIndex];
   const itemTypeId = category?.type;
   const list = useAvatarItems(
     book ? 'catalog' : 'dressing',
     { ...filters, ...order, ...(itemTypeId == null ? {} : { itemTypeId }) },
-    itemTypeId !== undefined,
+    book || itemTypeId !== undefined,
   );
   const { resolveListItem } = vm;
   const visible = useMemo(() => {
@@ -71,11 +67,15 @@ export function CatalogPanel({
     }
     return Array.from(items.values());
   }, [book, filters.ownership, list.data, resolveListItem]);
-  const count = Number(filters.ownership !== 'ALL') + Number(filters.tier != null);
+  const count =
+    Number(filters.itemTypeId != null) +
+    Number(filters.ownership !== 'ALL') +
+    Number(filters.tier != null);
   const { ownedCount = 0, totalCount = 0 } = progress.data ?? {};
   const part = progress.data?.byItemType.find((entry) => entry.itemType.id === itemTypeId);
   const percent = totalCount ? Math.round((100 * ownedCount) / totalCount) : 0;
   const hair = vm.pendingHairColor;
+  const hairColor = getHairColorByHex(hair);
   const next = columns === 5 ? 4 : 5;
   const listKey = JSON.stringify([
     language,
@@ -167,7 +167,13 @@ export function CatalogPanel({
             <ActivityIndicator color={PRIMARY[600]} />
           </View>
         ))}
-      <CategoryTabs categories={categories} selectedIndex={tab} onSelectCategory={onTab} />
+      {!book && (
+        <CategoryTabs
+          categories={categories}
+          selectedIndex={vm.selectedCategoryIndex}
+          onSelectCategory={vm.selectCategory}
+        />
+      )}
       <View style={s.toolbar}>
         <Pressable
           accessibilityRole="button"
@@ -185,13 +191,13 @@ export function CatalogPanel({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('헤어 색상')}
-            accessibilityValue={{ text: getHairColorByHex(hair)?.name }}
+            accessibilityValue={{ text: hairColor?.name }}
             style={[s.control, s.pill]}
             onPress={() => setSheet('hair')}
           >
-            <View style={[s.dot, { backgroundColor: hair }]} />
+            <View style={[s.dot, { backgroundColor: hairColor?.displayHex ?? hair }]} />
             <Text numberOfLines={1} style={s.text}>
-              {getHairColorByHex(hair)?.name}
+              {hairColor?.name}
             </Text>
             <Ionicons name="chevron-down" size={14} />
           </Pressable>
@@ -263,6 +269,7 @@ export function CatalogPanel({
       />
       {sheet && (
         <CatalogSheet
+          book={book}
           sheet={sheet}
           close={() => setSheet(null)}
           hair={hair}

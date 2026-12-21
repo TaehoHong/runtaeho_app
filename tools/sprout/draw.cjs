@@ -5,15 +5,7 @@ const base = {
   Y: 'ffe668',
   T: 'ffe7bc',
 };
-const dyes = [
-  '3c4162 72799e 2b2e4a',
-  '754733 b17451 52302b',
-  'e8ad3d ffda6b be742c',
-  'b63846 ef6969 862139',
-  '334fa9 6593df 28377b',
-  '714994 ac75c9 522f72',
-  'c7c9d2 f4f4f6 9495b1',
-];
+const dyes = require('../../src/features/avatar/models/hairPalette.json');
 const faces = [
   '....##############....',
   '...#SSSSSSSSSSSSSS#...',
@@ -63,8 +55,7 @@ function draw(layer, item, dye, pose, frame) {
   const pant = layer === 'pant' ? item : { short: true };
   const shoes = layer === 'shoe' ? item : null;
   let part = 'body';
-  const [H, h, D] = dyes[dye].split(' '),
-    [A, B, C] = shirt.colors?.split(' ') ?? [],
+  const [A, B, C] = shirt.colors?.split(' ') ?? [],
     [Q, R, J] = (shoes ?? pant).colors?.split(' ') ?? [];
   const pal = {
     ...base,
@@ -73,14 +64,13 @@ function draw(layer, item, dye, pose, frame) {
     V: '46dded',
     Z: J,
     X: 'ebb247',
-    i: h,
     A,
     B,
     C,
     Q,
     R,
     J,
-    ...track.palette(shoes ? 'pant' : layer, dye, H, D),
+    ...track.palette(shoes ? 'pant' : layer, dyes[dye]),
   };
   const a = new Uint32Array(56 * 56),
     index = (x, y) => (y + 8) * 56 + x + 4;

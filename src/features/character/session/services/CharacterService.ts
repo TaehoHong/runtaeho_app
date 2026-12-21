@@ -193,6 +193,9 @@ export class CharacterService {
   stopCharacter() {
     return runtime().stopCharacter();
   }
+  startFinishCelebration() {
+    return runtime().startFinishCelebration();
+  }
   setCharacterMotion(motion: CharacterMotion) {
     return runtime().setCharacterMotion(motion);
   }

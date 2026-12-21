@@ -179,6 +179,33 @@ describe('generated JS Skia character runtime registration', () => {
     expect(runtime.getState().motion).toBe('IDLE');
   });
 
+  it('wraps the finish celebration without an idle frame until released', () => {
+    const runtime = getGeneratedJsSkiaCharacterRuntime();
+    const end = runtime.startFinishCelebration();
+    runtime.advanceAnimationTime(MOTIONS.ATTACK.seconds * 3.25);
+    expect(runtime.getState().motion).toBe('ATTACK');
+    expect(runtime.getState().normalizedTime).toBeCloseTo(0.25);
+    end();
+    expect(runtime.getState().motion).toBe('IDLE');
+  });
+
+  it('keeps a later share pose or one-shot promotion independent of finish cleanup', async () => {
+    const runtime = getGeneratedJsSkiaCharacterRuntime();
+    const leaveForShare = runtime.startFinishCelebration();
+    await runtime.setPoseForSlider('ATTACK');
+    await runtime.setAnimationNormalizedTime(0.45);
+    leaveForShare();
+    runtime.advanceAnimationTime(3);
+    expect(runtime.getState().normalizedTime).toBe(0.45);
+
+    const leaveForLeague = runtime.startFinishCelebration();
+    await runtime.setCharacterMotion('ATTACK');
+    leaveForLeague();
+    expect(runtime.getState().motion).toBe('ATTACK');
+    runtime.advanceAnimationTime(MOTIONS.ATTACK.seconds);
+    expect(runtime.getState().motion).toBe('IDLE');
+  });
+
   it('keeps paused breathing live, freezes the selected share pose and ends a demotion once', async () => {
     const runtime = getGeneratedJsSkiaCharacterRuntime();
     await runtime.setCharacterSpeed(5);

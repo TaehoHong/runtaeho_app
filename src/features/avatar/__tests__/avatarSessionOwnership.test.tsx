@@ -1,4 +1,5 @@
 import React, { type PropsWithChildren } from 'react';
+import { Alert, AppState } from 'react-native';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import {
   MutationCache,
@@ -19,6 +20,7 @@ import { createUser } from '~/features/user/models/User';
 import { SessionSupersededError } from '~/utils/storage/errors';
 import { API_ENDPOINTS } from '~/services/api/config';
 import type { CursorResult } from '~/shared/utils/dto/CursorResult';
+import { useAvatarExpiry } from '../hooks/useAvatarExpiry';
 import { useAvatarViewModel } from '../hooks/useAvatarViewModel';
 import {
   avatarQueryKeys,
@@ -671,6 +673,121 @@ it('restores the equipped items from the server after saving and fetching the av
   });
   expect(saved.items).toEqual([hair]);
   expect((await avatarService.getMainAvatar()).items).toEqual([hair]);
+});
+
+describe('automatic replacement of expired items', () => {
+  const state = AppState.currentState;
+  const expired = {
+    id: 1,
+    userId: 1,
+    isMain: true,
+    hairColor: '#112233',
+    avatarItems: [],
+    nextExpiryInMs: 0,
+  };
+  const replaced = {
+    ...expired,
+    nextExpiryInMs: null,
+    avatarItems: [nextHair],
+    expiredItemIds: [hair.id],
+    replacements: [
+      {
+        itemTypeId: 1,
+        expiredItemId: hair.id,
+        replacementItemId: nextHair.id,
+        expiredNames: { ko: '테스트 헤어', ja: 'テストヘア' },
+        replacementNames: { ko: '새싹 숏컷', ja: '芽吹きショート' },
+      },
+    ],
+  };
+  beforeEach(() => {
+    Object.defineProperty(AppState, 'currentState', { configurable: true, value: 'active' });
+    jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  });
+  afterEach(async () => {
+    Object.defineProperty(AppState, 'currentState', { configurable: true, value: state });
+    jest.mocked(Alert.alert).mockRestore();
+    await i18n.changeLanguage('ko');
+  });
+
+  it('checks again at the expiry time and only then sends a versioned request and one notice', async () => {
+    await i18n.changeLanguage('ja');
+    apiClient.defaults.adapter = async (config) => {
+      requests.push(config);
+      const data =
+        requests.length === 1
+          ? { ...expired, nextExpiryInMs: 20 }
+          : config.method === 'post'
+            ? replaced
+            : expired;
+      return { config, data, status: 200, statusText: 'OK', headers: {} };
+    };
+    setup(() => useAvatarExpiry(true));
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalledTimes(1));
+    expect(requests.map(({ url }) => url)).toEqual([
+      '/avatars/main',
+      '/avatars/main',
+      '/avatars/1/replace-expired',
+    ]);
+    expect(checkVersion).toHaveBeenCalledTimes(1);
+    expect(requests[2]?.headers['X-App-Version']).toBe(getAppVersion());
+    expect(useUserStore.getState().equippedItems).toEqual({ 1: nextHair });
+    expect(useUserStore.getState().hairColor).toBe('#112233');
+    expect(Alert.alert).toHaveBeenCalledWith(
+      expect.any(String),
+      'テストヘアの使用期限が切れたため、芽吹きショートを自動で装備しました。',
+    );
+  });
+
+  it('leaves a slot empty when nothing is available and does not repeat the notice', async () => {
+    const change = { ...replaced.replacements[0], replacementItemId: null, replacementNames: {} };
+    apiClient.defaults.adapter = async (config) => {
+      requests.push(config);
+      const data =
+        config.method === 'post'
+          ? { ...replaced, avatarItems: [], replacements: [change] }
+          : { ...expired, nextExpiryInMs: requests.length === 1 ? 0 : null };
+      return { config, data, status: 200, statusText: 'OK', headers: {} };
+    };
+    const { unmount } = setup(() => useAvatarExpiry(true));
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalledTimes(1));
+    expect(useUserStore.getState().equippedItems).toEqual({});
+    expect(Alert.alert).toHaveBeenCalledWith(
+      expect.any(String),
+      '테스트 헤어의 사용 기간이 만료되어 착용을 해제했어요.',
+    );
+    unmount();
+    setup(() => useAvatarExpiry(true));
+    await waitFor(() => expect(requests).toHaveLength(3));
+    expect(checkVersion).toHaveBeenCalledTimes(1);
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not write when a version update is required', async () => {
+    checkVersion.mockResolvedValueOnce(outdated);
+    gate = { method: 'get', url: API_ENDPOINTS.AVATAR.MAIN, response: deferred() };
+    gate.response.resolve(expired);
+    setup(() => useAvatarExpiry(true));
+    await waitFor(() => expect(checkVersion).toHaveBeenCalledTimes(1));
+    expect(requests.map(({ method }) => method)).toEqual(['get']);
+    expect(Alert.alert).not.toHaveBeenCalled();
+  });
+
+  it('discards a replacement after switching accounts', async () => {
+    const response = deferred<unknown>();
+    apiClient.defaults.adapter = async (config) => {
+      requests.push(config);
+      const data = config.method === 'post' ? await response.promise : expired;
+      return { config, data, status: 200, statusText: 'OK', headers: {} };
+    };
+    const { unmount } = setup(() => useAvatarExpiry(true));
+    await waitFor(() => expect(requests[1]?.method).toBe('post'));
+    act(() => login(2, true));
+    await act(async () => response.resolve(replaced));
+    expect(useUserStore.getState().hairColor).toBe('#445566');
+    expect(Alert.alert).not.toHaveBeenCalled();
+    unmount();
+  });
 });
 
 it('stops before charging or reconciling when a version check fails', async () => {

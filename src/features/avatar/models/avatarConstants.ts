@@ -21,51 +21,58 @@ export const HAIR_COLORS = [
   {
     id: 1,
     get name() {
-      return t('검정');
+      return t('차콜 블랙');
     },
     hex: hairPalette[1].hex,
+    displayHex: hairPalette[1].displayHex,
   },
   {
     id: 2,
     get name() {
-      return t('갈색');
+      return t('밤갈색');
     },
     hex: hairPalette[2].hex,
+    displayHex: hairPalette[2].displayHex,
   },
   {
     id: 3,
     get name() {
-      return t('금발');
+      return t('허니 블론드');
     },
     hex: hairPalette[3].hex,
+    displayHex: hairPalette[3].displayHex,
   },
   {
     id: 4,
     get name() {
-      return t('빨강');
+      return t('체리 레드');
     },
     hex: hairPalette[4].hex,
+    displayHex: hairPalette[4].displayHex,
   },
   {
     id: 5,
     get name() {
-      return t('파랑');
+      return t('데님 블루');
     },
     hex: hairPalette[5].hex,
+    displayHex: hairPalette[5].displayHex,
   },
   {
     id: 6,
     get name() {
-      return t('보라');
+      return t('라벤더');
     },
     hex: hairPalette[6].hex,
+    displayHex: hairPalette[6].displayHex,
   },
   {
     id: 7,
     get name() {
-      return t('흰색');
+      return t('실버');
     },
     hex: hairPalette[7].hex,
+    displayHex: hairPalette[7].displayHex,
   },
 ] as const;
 
@@ -75,7 +82,7 @@ export const HAIR_COLORS = [
 export type HairColor = (typeof HAIR_COLORS)[number];
 
 /**
- * 기본 헤어 색상 (갈색)
+ * 기본 헤어 색상 (밤갈색)
  */
 export const DEFAULT_HAIR_COLOR: HairColor = HAIR_COLORS[1]; // #8B4513
 
@@ -259,11 +266,8 @@ export const ERROR_MESSAGES = {
   get INSUFFICIENT_POINTS_DETAIL() {
     return t('보유 포인트가 부족해요!\n포인트를 모으고 다시 방문해주세요.');
   },
-  get PURCHASE_FAILED() {
-    return t('아이템 구매에 실패했습니다.');
-  },
-  get UPDATE_FAILED() {
-    return t('착용 상태 업데이트에 실패했습니다.');
+  get ACTION_FAILED() {
+    return t('오류가 발생했습니다 다시 시도해주세요');
   },
   get NETWORK_ERROR() {
     return t('네트워크 오류가 발생했습니다.');

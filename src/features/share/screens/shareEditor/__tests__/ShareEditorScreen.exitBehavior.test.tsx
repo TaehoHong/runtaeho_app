@@ -1,6 +1,6 @@
 import React from 'react';
 import { Alert, StyleSheet } from 'react-native';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import type { ShareRunningData } from '~/features/share/models/types';
 import { ShareEditorScreen } from '~/features/share/screens/shareEditor/ShareEditorScreen';
 import { GREY } from '~/shared/styles';
@@ -238,7 +238,7 @@ describe('ShareEditorScreen exit behavior', () => {
     expect(backCallOrder).toBeGreaterThan(resetCallOrder);
   });
 
-  it('reuses the measured preview frame while scrolling instead of measuring on every scroll event', async () => {
+  it('keeps the canvas and actions fixed while only the controls scroll', async () => {
     renderWithProviders(<ShareEditorScreen runningData={runningData} />);
 
     await waitFor(() => {
@@ -252,6 +252,12 @@ describe('ShareEditorScreen exit behavior', () => {
     const measureCallsBeforeScroll = previewMeasureInWindowCalls;
     mockSetActiveViewport.mockClear();
 
+    const controls = within(screen.getByTestId('share-editor-scroll'));
+    expect(controls.getByTestId('pose-selector')).toBeTruthy();
+    expect(controls.getByTestId('stat-visibility-toggle')).toBeTruthy();
+    expect(controls.getByTestId('background-selector')).toBeTruthy();
+    expect(controls.queryByTestId('share-preview-canvas')).toBeNull();
+    expect(controls.queryByTestId('share-actions')).toBeNull();
     fireEvent.scroll(screen.getByTestId('share-editor-scroll'), {
       nativeEvent: {
         contentOffset: { x: 0, y: 40 },
@@ -260,14 +266,7 @@ describe('ShareEditorScreen exit behavior', () => {
       },
     });
 
-    await waitFor(() => {
-      expect(mockSetActiveViewport).toHaveBeenCalledWith(
-        expect.objectContaining({
-          frame: expect.objectContaining({ x: 16, y: 75, width: 280, height: 350 }),
-        }),
-      );
-    });
-
+    expect(mockSetActiveViewport).not.toHaveBeenCalled();
     expect(previewMeasureInWindowCalls).toBe(measureCallsBeforeScroll);
   });
 

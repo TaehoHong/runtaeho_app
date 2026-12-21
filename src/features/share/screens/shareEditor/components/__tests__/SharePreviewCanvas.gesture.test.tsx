@@ -1,7 +1,8 @@
 import React from 'react';
 import { Dimensions, StyleSheet } from 'react-native';
-import { act, render } from '@testing-library/react-native';
+import { act, render, renderHook } from '@testing-library/react-native';
 import type { CharacterTransform, ShareRunningData } from '~/features/share/models/types';
+import { useDraggableTransformGesture } from '../useDraggableTransformGesture';
 import { SharePreviewCanvas } from '../SharePreviewCanvas';
 import { DEFAULT_GESTURE_HIT_SLOP } from '~/features/share/constants/shareOptions';
 
@@ -59,20 +60,18 @@ jest.mock('react-native-reanimated', () => {
   const React = require('react');
   const { View } = require('react-native');
 
-  const AnimatedView = React.forwardRef(
-    function MockAnimatedView(
-      {
-        children,
-        ...props
-      }: {
-        children?: React.ReactNode;
-        [key: string]: unknown;
-      },
-      ref: React.Ref<typeof View>
-    ) {
-      return React.createElement(View, { ...props, ref }, children);
-    }
-  );
+  const AnimatedView = React.forwardRef(function MockAnimatedView(
+    {
+      children,
+      ...props
+    }: {
+      children?: React.ReactNode;
+      [key: string]: unknown;
+    },
+    ref: React.Ref<typeof View>,
+  ) {
+    return React.createElement(View, { ...props, ref }, children);
+  });
 
   return {
     __esModule: true,
@@ -80,6 +79,7 @@ jest.mock('react-native-reanimated', () => {
       View: AnimatedView,
       call: () => {},
     },
+    withSpring: (value: number) => value,
     useAnimatedStyle: (updater: () => object) => updater(),
     useSharedValue: <T,>(value: T) => React.useRef({ value }).current,
   };
@@ -158,17 +158,20 @@ const renderCanvas = (
   characterTransform: CharacterTransform,
   onCharacterPositionChange: jest.Mock,
   {
+    maxHeight,
     interactive = true,
     avatarVisible = true,
     onCharacterRotationChange = jest.fn(),
   }: {
+    maxHeight?: number;
     interactive?: boolean;
     avatarVisible?: boolean;
     onCharacterRotationChange?: jest.Mock;
-  } = {}
+  } = {},
 ) =>
   render(
     <SharePreviewCanvas
+      maxHeight={maxHeight}
       statElements={[]}
       onStatTransformChange={jest.fn()}
       runningData={runningData}
@@ -178,7 +181,7 @@ const renderCanvas = (
       characterTransform={characterTransform}
       avatarVisible={avatarVisible}
       interactive={interactive}
-    />
+    />,
   );
 
 const beginDrag = () => {
@@ -197,6 +200,35 @@ describe('SharePreviewCanvas gesture sync', () => {
     mockPinchGestures.length = 0;
     mockRotationGestures.length = 0;
     jest.clearAllMocks();
+  });
+
+  it('uses displayed dimensions for character drags on a half-size preview', () => {
+    const move = jest.fn();
+    renderCanvas({ x: 0.5, y: 0.5, scale: 1 }, move, { maxHeight: PREVIEW_HEIGHT / 2 });
+    const pan = beginDrag();
+    act(() => {
+      pan.onUpdate?.({ translationX: PREVIEW_WIDTH / 8, translationY: -PREVIEW_HEIGHT / 8 });
+      pan.onEnd?.();
+    });
+    expect(move).toHaveBeenLastCalledWith(0.75, 0.25);
+  });
+
+  it('keeps map and stat offsets in export coordinates on a half-size preview', () => {
+    const move = jest.fn();
+    renderHook(() =>
+      useDraggableTransformGesture({
+        transform: { x: 10, y: 5, scale: 1, rotation: 0 },
+        scaleRange: { min: 0.5, max: 3 },
+        displayScale: 0.5,
+        onTransformChange: move,
+      }),
+    );
+    const pan = beginDrag();
+    act(() => {
+      pan.onUpdate?.({ translationX: 15, translationY: -10 });
+      pan.onEnd?.();
+    });
+    expect(move).toHaveBeenCalledWith({ x: 40, y: -15, scale: 1, rotation: 0 });
   });
 
   it('does not double-apply cumulative pan translation after a mid-drag rerender', () => {
@@ -222,7 +254,7 @@ describe('SharePreviewCanvas gesture sync', () => {
         onCharacterScaleChange={jest.fn()}
         characterTransform={{ x: 0.6, y: 0.5, scale: 1 }}
         avatarVisible
-      />
+      />,
     );
 
     panHandlers = getLatestPanHandlers();
@@ -254,7 +286,7 @@ describe('SharePreviewCanvas gesture sync', () => {
         onCharacterScaleChange={jest.fn()}
         characterTransform={{ x: 0.65, y: 0.5, scale: 1 }}
         avatarVisible
-      />
+      />,
     );
 
     const panHandlers = beginDrag();
@@ -274,10 +306,7 @@ describe('SharePreviewCanvas gesture sync', () => {
   });
 
   it('does not apply canvas glow shadow styles', () => {
-    const { UNSAFE_getAllByProps } = renderCanvas(
-      { x: 0.5, y: 0.5, scale: 1 },
-      jest.fn()
-    );
+    const { UNSAFE_getAllByProps } = renderCanvas({ x: 0.5, y: 0.5, scale: 1 }, jest.fn());
 
     const canvas = UNSAFE_getAllByProps({ collapsable: false })[0];
     expect(canvas).toBeDefined();
@@ -291,41 +320,34 @@ describe('SharePreviewCanvas gesture sync', () => {
   });
 
   it('positions the character gesture surface to the character bounds instead of the full canvas', () => {
-    const { getByTestId } = renderCanvas(
-      { x: 0.5, y: 0.5, scale: 1 },
-      jest.fn()
-    );
+    const { getByTestId } = renderCanvas({ x: 0.5, y: 0.5, scale: 1 }, jest.fn());
 
     const gestureSurface = getByTestId('share-character-gesture-surface');
     const style = StyleSheet.flatten(gestureSurface.props.style);
 
     expect(style.width).toBeCloseTo(
-      PREVIEW_WIDTH * 0.25 + DEFAULT_GESTURE_HIT_SLOP.left + DEFAULT_GESTURE_HIT_SLOP.right
+      PREVIEW_WIDTH * 0.25 + DEFAULT_GESTURE_HIT_SLOP.left + DEFAULT_GESTURE_HIT_SLOP.right,
     );
     expect(style.height).toBeCloseTo(
-      PREVIEW_HEIGHT * 0.2 + DEFAULT_GESTURE_HIT_SLOP.top + DEFAULT_GESTURE_HIT_SLOP.bottom
+      PREVIEW_HEIGHT * 0.2 + DEFAULT_GESTURE_HIT_SLOP.top + DEFAULT_GESTURE_HIT_SLOP.bottom,
     );
     expect(style.left).toBeCloseTo(PREVIEW_WIDTH * 0.375 - DEFAULT_GESTURE_HIT_SLOP.left);
     expect(style.top).toBeCloseTo(PREVIEW_HEIGHT * 0.3 - DEFAULT_GESTURE_HIT_SLOP.top);
   });
 
   it('does not render the character gesture surface when interactivity is disabled', () => {
-    const { queryByTestId } = renderCanvas(
-      { x: 0.5, y: 0.5, scale: 1 },
-      jest.fn(),
-      { interactive: false }
-    );
+    const { queryByTestId } = renderCanvas({ x: 0.5, y: 0.5, scale: 1 }, jest.fn(), {
+      interactive: false,
+    });
 
     expect(queryByTestId('share-character-gesture-surface')).toBeNull();
   });
 
   it('commits character rotation from a rotation gesture', () => {
     const onCharacterRotationChange = jest.fn();
-    renderCanvas(
-      { x: 0.5, y: 0.5, scale: 1, rotation: 10 },
-      jest.fn(),
-      { onCharacterRotationChange }
-    );
+    renderCanvas({ x: 0.5, y: 0.5, scale: 1, rotation: 10 }, jest.fn(), {
+      onCharacterRotationChange,
+    });
 
     const rotationHandlers = getLatestRotationHandlers();
 

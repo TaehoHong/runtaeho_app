@@ -1,3 +1,4 @@
+import { useAvatarExpiry } from '~/features/avatar/hooks/useAvatarExpiry';
 import { useWatchSync } from '~/features/watchSync/useWatchSync';
 import { router } from 'expo-router';
 import { AppState } from 'react-native';
@@ -62,6 +63,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     : isAutoUpdateCompleted && didRestorePersistedState
       ? sessionRoute
       : 'login';
+
+  useAvatarExpiry(route === 'app');
 
   useEffect(
     () => () => {

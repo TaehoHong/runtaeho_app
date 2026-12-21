@@ -7,6 +7,7 @@ import { useAppTranslation } from '~/i18n';
 import { StyleSheet, View } from 'react-native';
 import { NativeText as Text } from '~/shared/components/typography';
 import { Image } from 'expo-image';
+import { listAvatarStyle } from '~/features/character/components/listAvatarStyle';
 import { useAvatarThumbnail } from '~/features/character/skia/useAvatarThumbnail';
 import { PRIMARY, GREY } from '~/shared/styles';
 import { formatDistance, type LeagueParticipant } from '../../models/League';
@@ -55,7 +56,7 @@ export const RankItem = ({
         <Image
           source={imageSource}
           recyclingKey={String(participant.id)}
-          style={styles.avatarImage}
+          style={[styles.avatarImage, thumbnail && listAvatarStyle]}
           contentFit="cover"
           cachePolicy="memory-disk"
         />

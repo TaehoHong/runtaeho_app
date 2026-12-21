@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert } from 'react-native';
-import { t } from '~/i18n';
+import { notifyExpiredItems } from '../utils/notifyExpiredItems';
 import { isSessionCurrent, type SessionSnapshot } from '~/features/auth/stores/authStore';
 import { useUserStore } from '~/stores/user/userStore';
 import { AvatarVersionBlockedError } from '../api/avatarVersion';
@@ -70,15 +69,29 @@ export function useAvatarSelectionCommit(avatarId: number, session: SessionSnaps
         });
         if (!isSessionCurrent(session)) return;
         const expired = new Set(isTarget(saved) ? saved.expiredItemIds : []);
-        const remaining = itemIds.filter((id) => !expired.has(id));
+        const replacements = isTarget(saved) ? saved.replacements : undefined;
+        const expected = new Map<number, number>();
+        const expiredSlots: string[] = [];
+        for (const item of Object.values(equipped)) {
+          const slot = item.itemType.id;
+          if (!expired.has(item.id)) {
+            expected.set(slot, item.id);
+            continue;
+          }
+          expiredSlots.push(getCategoryDisplayName(slot));
+          const change = replacements?.find(
+            (entry) => entry.expiredItemId === item.id && entry.itemTypeId === slot,
+          );
+          if (change?.replacementItemId != null) expected.set(slot, change.replacementItemId);
+        }
         const matchesSelection = (avatar: Avatar) =>
           isTarget(avatar) &&
           avatar.hairColor?.toLowerCase() === hairColor.toLowerCase() &&
-          avatar.items?.length === remaining.length &&
+          avatar.items?.length === expected.size &&
           avatar.items.every(
-            (item) => !expired.has(item.id) && equipped[item.itemType.id]?.id === item.id,
+            (item) => !expired.has(item.id) && expected.get(item.itemType.id) === item.id,
           ) &&
-          new Set(avatar.items.map((item) => item.id)).size === remaining.length;
+          new Set(avatar.items.map((item) => item.id)).size === expected.size;
         if (!matchesSelection(saved)) {
           saved = await avatarService.getMainAvatar(session);
           if (!isSessionCurrent(session)) return;
@@ -90,17 +103,9 @@ export function useAvatarSelectionCommit(avatarId: number, session: SessionSnaps
         if (Object.keys(equippedItems).length !== saved.items.length) return stage;
         useUserStore.setState({ equippedItems, hairColor: saved.hairColor });
         if (!matchesSelection(saved)) return stage;
-        if (remaining.length < itemIds.length) {
+        if (expiredSlots.length) {
           setPurchasedIds((previous) => new Set([...previous].filter((id) => !expired.has(id))));
-          const slots = Object.values(equipped)
-            .filter((item) => expired.has(item.id))
-            .map((item) => getCategoryDisplayName(item.itemType.id));
-          Alert.alert(
-            t('만료되었거나 사용할 수 없는 아이템이 있어요'),
-            t('{{slots}} 아이템을 제외하고 나머지 변경사항을 저장했어요.', {
-              slots: slots.join(' · '),
-            }),
-          );
+          notifyExpiredItems(replacements, expiredSlots);
         }
       } catch (error) {
         if (!isSessionCurrent(session)) return;

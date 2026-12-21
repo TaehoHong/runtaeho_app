@@ -38,44 +38,42 @@ export const BottomButtons: React.FC<Props> = ({
   const t = useAppTranslation();
   return (
     <View style={styles.footer}>
-      <View style={styles.summary}>
-        <View style={styles.selection}>
-          <Text style={styles.summaryLabel}>
-            {selectedItems.length
-              ? t('선택 {{count}}개', { count: selectedItems.length })
-              : hasChanges
-                ? t('색상 변경')
-                : t('현재 착용')}
-          </Text>
-          {selectedItems.map((item) => (
-            <TouchableOpacity
-              key={item.id}
-              accessibilityRole="button"
-              accessibilityLabel={t('선택한 {{category}} 수정', {
-                category: getCategoryDisplayName(item.itemType.id),
-              })}
-              style={styles.selectedItem}
-              disabled={isLoading}
-              onPress={() => onSelectItem(item)}
-            >
-              <Image
-                source={resolveAvatarItemImage(item, hairColor)}
-                style={styles.selectedImage}
-              />
-            </TouchableOpacity>
-          ))}
+      {selectedItems.length > 0 && (
+        <View style={styles.summary}>
+          <View style={styles.selection}>
+            <Text style={styles.summaryLabel}>
+              {t('선택 {{count}}개', { count: selectedItems.length })}
+            </Text>
+            {selectedItems.map((item) => (
+              <TouchableOpacity
+                key={item.id}
+                accessibilityRole="button"
+                accessibilityLabel={t('선택한 {{category}} 수정', {
+                  category: getCategoryDisplayName(item.itemType.id),
+                })}
+                style={styles.selectedItem}
+                disabled={isLoading}
+                onPress={() => onSelectItem(item)}
+              >
+                <Image
+                  source={resolveAvatarItemImage(item, hairColor)}
+                  style={styles.selectedImage}
+                />
+              </TouchableOpacity>
+            ))}
+          </View>
+          <View style={styles.total}>
+            {shouldShowPurchase && <Text style={styles.summaryLabel}>{t('총 구매 금액')}</Text>}
+            <Text style={styles.totalPrice}>
+              {shouldShowPurchase
+                ? `${totalPurchasePrice.toLocaleString()} P`
+                : hasChanges
+                  ? t('추가 비용 없음')
+                  : t('적용 완료')}
+            </Text>
+          </View>
         </View>
-        <View style={styles.total}>
-          {shouldShowPurchase && <Text style={styles.summaryLabel}>{t('총 구매 금액')}</Text>}
-          <Text style={styles.totalPrice}>
-            {shouldShowPurchase
-              ? `${totalPurchasePrice.toLocaleString()} P`
-              : hasChanges
-                ? t('추가 비용 없음')
-                : t('적용 완료')}
-          </Text>
-        </View>
-      </View>
+      )}
       <View style={styles.container}>
         {/* Cancel Button */}
         <TouchableOpacity

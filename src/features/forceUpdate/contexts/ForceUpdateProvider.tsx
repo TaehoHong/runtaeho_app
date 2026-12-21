@@ -1,4 +1,13 @@
-import React, { ReactNode, createContext, useContext, useMemo } from 'react';
+import React, {
+  ReactNode,
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from 'react';
+import { Platform } from 'react-native';
 import { useForceUpdateCheck } from '../hooks/useForceUpdateCheck';
 import { ForceUpdateModal } from '../components/ForceUpdateModal';
 import { ForceUpdateStatus } from '../models/ForceUpdateState';
@@ -17,6 +26,7 @@ interface ForceUpdateContextValue {
   message: string | null;
   /** 수동 버전 체크 */
   checkForUpdate: (force?: boolean) => Promise<void>;
+  setModalDeferred: (deferred: boolean) => void;
 }
 
 const ForceUpdateContext = createContext<ForceUpdateContextValue | null>(null);
@@ -55,6 +65,7 @@ export function ForceUpdateProvider({
     checkOnForeground,
   });
 
+  const [modalDeferred, setModalDeferred] = useState(false);
   const contextValue = useMemo<ForceUpdateContextValue>(
     () => ({
       isUpdateRequired,
@@ -63,6 +74,7 @@ export function ForceUpdateProvider({
       minimumVersion,
       message,
       checkForUpdate,
+      setModalDeferred,
     }),
     [isUpdateRequired, isChecking, isError, minimumVersion, message, checkForUpdate],
   );
@@ -84,7 +96,7 @@ export function ForceUpdateProvider({
     <ForceUpdateContext.Provider value={contextValue}>
       {children}
       <ForceUpdateModal
-        visible={showModal}
+        visible={showModal && !modalDeferred}
         status={status}
         minimumVersion={minimumVersion}
         message={message}
@@ -106,4 +118,26 @@ export function useForceUpdate(): ForceUpdateContextValue {
   }
 
   return context;
+}
+
+// iOS에서는 기존 창의 visible이 false가 된 뒤에도 onDismiss까지 새 창을 띄울 수 없다.
+export function useForceUpdateModalDismissal(visible: boolean, onClose: () => void) {
+  const context = useContext(ForceUpdateContext);
+  const defer = Platform.OS === 'ios' ? context?.setModalDeferred : undefined;
+  const blocked = context?.isUpdateRequired || context?.isError;
+
+  useLayoutEffect(() => {
+    if (visible) defer?.(true);
+  }, [defer, visible]);
+
+  useLayoutEffect(() => () => defer?.(false), [defer]);
+
+  // 구매 확인 중 앱 복귀 검사에서 차단된 경우에도 구매창을 먼저 닫는다.
+  useEffect(() => {
+    if (defer && visible && blocked) onClose();
+  }, [blocked, defer, onClose, visible]);
+
+  return () => {
+    if (!visible) defer?.(false);
+  };
 }

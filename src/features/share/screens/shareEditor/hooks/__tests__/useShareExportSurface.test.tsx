@@ -132,7 +132,6 @@ describe('useShareExportSurface', () => {
     );
     await flushAnimationFrames(6);
     expect(mockSetActiveViewport.mock.lastCall?.[0].frame.y).toBe(148);
-    await act(async () => result.current.syncPreviewViewportForScroll(20));
 
     focused = false;
     rerender({ isLoading: false });
@@ -143,7 +142,6 @@ describe('useShareExportSurface', () => {
     mockSafeAreaTop = 12;
     rerender({ isLoading: true });
     await act(async () => {
-      result.current.syncPreviewViewportForScroll(40);
       result.current.syncPreviewViewport();
     });
     await flushAnimationFrames(6);

@@ -182,10 +182,7 @@ export const createInitialShareEditorState = (options: { includeMap?: boolean } 
     (element) => options.includeMap !== false || element.type !== 'map',
   ).map((element) => ({
     ...element,
-    transform: {
-      ...element.transform,
-      y: element.transform.y - (options.includeMap === false ? 42 : 0),
-    },
+    transform: { ...element.transform },
   })),
   characterTransform: { ...INITIAL_CHARACTER_TRANSFORM },
   avatarVisible: true,

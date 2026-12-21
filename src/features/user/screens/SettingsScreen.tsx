@@ -36,7 +36,6 @@ import {
   useFollowProfile,
   useFollowSession,
 } from '~/features/follow/queries/followQueries';
-import { getMcpPairingScheme } from '~/features/mcp/mcpAppProfile';
 
 /**
  * 설정 화면
@@ -218,6 +217,9 @@ export const SettingsScreen: React.FC = () => {
       {/* 설정 메뉴 */}
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.section}>
+          <Text accessibilityRole="header" style={styles.sectionTitle}>
+            {t('일반 설정')}
+          </Text>
           <TouchableOpacity
             style={[styles.menuItem, styles.menuItemBorder]}
             accessibilityRole="button"
@@ -227,7 +229,7 @@ export const SettingsScreen: React.FC = () => {
             <Ionicons name="chevron-forward" size={20} color={GREY[300]} />
           </TouchableOpacity>
           <TouchableOpacity
-            style={[styles.menuItem, styles.menuItemBorder]}
+            style={styles.menuItem}
             onPress={() => setShowLanguagePicker(true)}
             accessibilityRole="button"
             testID="settings-language-menu"
@@ -235,15 +237,12 @@ export const SettingsScreen: React.FC = () => {
             <Text style={styles.menuItemText}>{t('언어')}</Text>
             <Text>{languageOptions.find((option) => option.value === language)?.label}</Text>
           </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.menuItem, styles.menuItemBorder]}
-            onPress={handleCustomerService}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.menuItemText}>{t('고객센터')}</Text>
-            <Ionicons name="chevron-forward" size={20} color={GREY[300]} />
-          </TouchableOpacity>
+        </View>
 
+        <View style={styles.section}>
+          <Text accessibilityRole="header" style={styles.sectionTitle}>
+            {t('권한 및 공유')}
+          </Text>
           <TouchableOpacity
             style={[styles.menuItem, styles.menuItemBorder]}
             onPress={handlePermissionSettings}
@@ -258,20 +257,9 @@ export const SettingsScreen: React.FC = () => {
             session={followSession}
           />
 
-          {getMcpPairingScheme() === 'runtaeho-dev' && (
-            <TouchableOpacity
-              style={[styles.menuItem, styles.menuItemBorder]}
-              accessibilityRole="button"
-              onPress={() => router.push('/user/mcp-connection')}
-            >
-              <Text style={styles.menuItemText}>{t('AI 서비스 연결')}</Text>
-              <Ionicons name="chevron-forward" size={20} color={GREY[300]} />
-            </TouchableOpacity>
-          )}
-
           {privacyRequired && (
             <TouchableOpacity
-              style={[styles.menuItem, styles.menuItemBorder]}
+              style={[styles.menuItem, styles.privacyBorder]}
               onPress={handleAdPrivacy}
               disabled={isOpeningPrivacy}
               accessibilityRole="button"
@@ -281,9 +269,22 @@ export const SettingsScreen: React.FC = () => {
               <Ionicons name="chevron-forward" size={20} color={GREY[300]} />
             </TouchableOpacity>
           )}
+        </View>
 
+        <View style={styles.section}>
+          <Text accessibilityRole="header" style={styles.sectionTitle}>
+            {t('지원 및 정보')}
+          </Text>
           <TouchableOpacity
             style={[styles.menuItem, styles.menuItemBorder]}
+            onPress={handleCustomerService}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.menuItemText}>{t('고객센터')}</Text>
+            <Ionicons name="chevron-forward" size={20} color={GREY[300]} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.menuItem}
             accessibilityRole="button"
             accessibilityLabel={t('앱 정보')}
             onPress={() => router.push('/user/app-info')}
@@ -291,7 +292,12 @@ export const SettingsScreen: React.FC = () => {
             <Text style={styles.menuItemText}>{t('앱 정보')}</Text>
             <Ionicons name="chevron-forward" size={20} color={GREY[300]} />
           </TouchableOpacity>
+        </View>
 
+        <View style={styles.section}>
+          <Text accessibilityRole="header" style={styles.sectionTitle}>
+            {t('계정')}
+          </Text>
           <TouchableOpacity
             style={[styles.menuItem, styles.menuItemBorder]}
             onPress={() => setShowLogoutAlert(true)}
@@ -463,7 +469,7 @@ function FriendSharingSetting({ session }: { session: SessionSnapshot }) {
   };
 
   return (
-    <View style={styles.menuItemBorder}>
+    <View>
       <View style={[styles.menuItem, styles.sharingRow]}>
         <Text style={[styles.menuItemText, styles.sharingLabel]}>{label}</Text>
         {loadFailed ? (
@@ -553,6 +559,16 @@ const styles = StyleSheet.create({
     backgroundColor: GREY.WHITE,
     borderRadius: 16,
     paddingHorizontal: 16,
+  },
+  sectionTitle: {
+    paddingTop: 14,
+    fontSize: 13,
+    fontWeight: '600',
+    color: GREY[600],
+  },
+  privacyBorder: {
+    borderTopWidth: 1,
+    borderTopColor: GREY[100],
   },
   menuItem: {
     flexDirection: 'row',

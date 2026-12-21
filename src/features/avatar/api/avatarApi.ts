@@ -117,6 +117,16 @@ export const avatarService = {
     return toAvatar(data);
   },
 
+  replaceExpired: async (avatarId: number, sessionSnapshot: SessionSnapshot): Promise<Avatar> => {
+    const { data } = await withAvatarVersion((headers) =>
+      apiClient.post<AvatarResponse>(API_ENDPOINTS.AVATAR.REPLACE_EXPIRED(avatarId), null, {
+        headers,
+        sessionSnapshot,
+      }),
+    );
+    return toAvatar(data);
+  },
+
   /**
    * 메인 아바타 조회
    *

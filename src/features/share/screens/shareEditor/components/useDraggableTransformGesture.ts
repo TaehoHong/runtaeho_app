@@ -13,6 +13,7 @@ interface ScaleRange {
 interface UseDraggableTransformGestureOptions {
   transform: ElementTransform;
   scaleRange: ScaleRange;
+  displayScale: number;
   onTransformChange: (transform: ElementTransform) => void;
 }
 
@@ -24,6 +25,7 @@ interface UseDraggableTransformGestureValue {
 export const useDraggableTransformGesture = ({
   transform,
   scaleRange,
+  displayScale,
   onTransformChange,
 }: UseDraggableTransformGestureOptions): UseDraggableTransformGestureValue => {
   const translateX = useSharedValue(transform.x);
@@ -69,8 +71,8 @@ export const useDraggableTransformGesture = ({
       dragScale.value = withSpring(1.05);
     })
     .onUpdate((event) => {
-      translateX.value = event.translationX + offsetX.value;
-      translateY.value = event.translationY + offsetY.value;
+      translateX.value = event.translationX / displayScale + offsetX.value;
+      translateY.value = event.translationY / displayScale + offsetY.value;
     })
     .onEnd(() => {
       offsetX.value = translateX.value;

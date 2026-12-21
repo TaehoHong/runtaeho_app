@@ -70,9 +70,10 @@ const outline = {
   pant: '2a2450',
   fx: '2a2450',
 };
-function palette(layer, dye, hair, shade) {
-  const fill = dye === 0 ? '43427a' : hair;
-  const dark = dye === 0 ? '373463' : shade;
+function palette(layer, dye) {
+  // Undyed starter artwork keeps its original navy palette.
+  const fill = dye ? dye.displayHex.slice(1) : '43427a';
+  const dark = dye ? dye.shade.slice(1) : '373463';
   return {
     K: outline[layer],
     '#': outline[layer],

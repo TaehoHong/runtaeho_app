@@ -3,10 +3,12 @@
  * 드래그 및 핀치 줌이 가능한 개별 기록 항목 컴포넌트
  */
 
-import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { useAppTranslation } from '~/i18n';
+import { StatColorPalette, isLightInk } from './StatColorPalette';
+import { StyleSheet, View, type LayoutRectangle } from 'react-native';
 import { NativeText as Text } from '~/shared/components/typography';
-import { GestureDetector } from 'react-native-gesture-handler';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated from 'react-native-reanimated';
 import type { StatType, ElementTransform } from '../../../models/types';
 import { DEFAULT_GESTURE_HIT_SLOP, SCALE_RANGES } from '../../../constants/shareOptions';
@@ -27,8 +29,11 @@ interface DraggableStatProps {
   /** 표시 여부 */
   visible: boolean;
   /** 제스처 활성화 여부 */
+  displayScale?: number;
   onTrack?: boolean;
   interactive?: boolean;
+  color?: string | undefined;
+  onColorChange?: ((type: StatType, color: string) => void) | undefined;
 }
 
 export const DraggableStat: React.FC<DraggableStatProps> = ({
@@ -38,14 +43,27 @@ export const DraggableStat: React.FC<DraggableStatProps> = ({
   transform,
   onTransformChange,
   visible,
+  displayScale = 1,
   onTrack = false,
   interactive = true,
+  color,
+  onColorChange,
 }) => {
   const { combinedGesture, animatedStyle } = useDraggableTransformGesture({
     transform,
+    displayScale,
     scaleRange: SCALE_RANGES.stat,
     onTransformChange,
   });
+
+  const t = useAppTranslation();
+  const contentRef = useRef<View>(null);
+  const [anchor, setAnchor] = useState<LayoutRectangle | null>(null);
+  const openPalette = () => {
+    contentRef.current?.measure((_left, _top, width, height, x, y) => {
+      if (width > 0 && height > 0) setAnchor({ x, y, width, height });
+    });
+  };
 
   // 숨김 처리
   if (!visible) {
@@ -82,18 +100,21 @@ export const DraggableStat: React.FC<DraggableStatProps> = ({
 
   const { valueStyle, labelStyle } = getStatStyle();
 
+  const darkInk = color ? !isLightInk(color) : onTrack;
+  const ink = [darkInk && styles.trackInk, color && { color }];
   const content = (
-    <View style={styles.contentContainer}>
+    <View ref={contentRef} collapsable={false} style={styles.contentContainer}>
+      {anchor && <View pointerEvents="none" style={styles.selection} />}
       {/* time, pace: 세로 레이아웃 (라벨 위, 값 아래) */}
       {type === 'time' || type === 'pace' ? (
-        <View style={[styles.verticalWrapper, onTrack && styles.flat]}>
-          <Text style={[styles.label, labelStyle, onTrack && styles.trackInk]}>{label}</Text>
-          <Text style={[styles.value, valueStyle, onTrack && styles.trackInk]}>{value}</Text>
+        <View style={[styles.verticalWrapper, darkInk && styles.flat]}>
+          <Text style={[styles.label, labelStyle, ink]}>{label}</Text>
+          <Text style={[styles.value, valueStyle, ink]}>{value}</Text>
         </View>
       ) : (
-        <View style={[styles.contentWrapper, onTrack && styles.flat]}>
-          <Text style={[styles.value, valueStyle, onTrack && styles.trackInk]}>{value}</Text>
-          <Text style={[styles.label, labelStyle, onTrack && styles.trackInk]}>{label}</Text>
+        <View style={[styles.contentWrapper, darkInk && styles.flat]}>
+          <Text style={[styles.value, valueStyle, ink]}>{value}</Text>
+          <Text style={[styles.label, labelStyle, ink]}>{label}</Text>
         </View>
       )}
     </View>
@@ -103,15 +124,42 @@ export const DraggableStat: React.FC<DraggableStatProps> = ({
     return <Animated.View style={[styles.container, animatedStyle]}>{content}</Animated.View>;
   }
 
+  const gesture = onColorChange
+    ? Gesture.Race(
+        combinedGesture,
+        Gesture.LongPress().minDuration(450).maxDistance(7).runOnJS(true).onStart(openPalette),
+      )
+    : combinedGesture;
+
   return (
-    <GestureDetector gesture={combinedGesture}>
-      <Animated.View
-        style={[styles.container, styles.gestureSurface, animatedStyle]}
-        testID={`share-stat-gesture-surface-${type}`}
-      >
-        {content}
-      </Animated.View>
-    </GestureDetector>
+    <>
+      <GestureDetector gesture={gesture}>
+        <Animated.View
+          style={[styles.container, styles.gestureSurface, animatedStyle]}
+          testID={`share-stat-gesture-surface-${type}`}
+          accessible={!!onColorChange}
+          accessibilityRole="button"
+          accessibilityLabel={`${type === 'distance' ? t('거리') : label} ${value}, ${t('색상 변경')}`}
+          onAccessibilityTap={openPalette}
+          accessibilityActions={[{ name: 'activate' }]}
+          onAccessibilityAction={openPalette}
+        >
+          {content}
+        </Animated.View>
+      </GestureDetector>
+      {anchor && onColorChange && (
+        <StatColorPalette
+          anchor={anchor}
+          above={type === 'distance'}
+          selected={color ?? (onTrack ? GREY[900] : GREY.WHITE)}
+          onDismiss={() => setAnchor(null)}
+          onSelect={(value) => {
+            onColorChange(type, value);
+            setAnchor(null);
+          }}
+        />
+      )}
+    </>
   );
 };
 
@@ -127,6 +175,16 @@ const styles = StyleSheet.create({
     paddingBottom: DEFAULT_GESTURE_HIT_SLOP.bottom,
     paddingLeft: DEFAULT_GESTURE_HIT_SLOP.left,
     paddingRight: DEFAULT_GESTURE_HIT_SLOP.right,
+  },
+  selection: {
+    position: 'absolute',
+    top: -3,
+    bottom: -3,
+    left: -6,
+    right: -6,
+    borderColor: GREY.WHITE,
+    borderWidth: 1.5,
+    borderRadius: 8,
   },
   flat: { shadowOpacity: 0 },
   trackInk: {

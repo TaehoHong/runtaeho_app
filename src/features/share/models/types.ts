@@ -73,6 +73,7 @@ export type StatType = 'distance' | 'time' | 'pace' | 'map';
  * 개별 통계 요소 설정
  */
 export interface StatElementConfig {
+  color?: string;
   type: StatType;
   visible: boolean;
   transform: ElementTransform;

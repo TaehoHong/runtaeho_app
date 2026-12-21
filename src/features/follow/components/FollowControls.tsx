@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
 import type { ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { listAvatarStyle } from '~/features/character/components/listAvatarStyle';
 import { useAvatarThumbnail } from '~/features/character/skia/useAvatarThumbnail';
 import { useAppTranslation } from '~/i18n';
 import { Text } from '~/shared/components/typography';
@@ -71,14 +72,16 @@ export function FollowTabs<T extends string>({
 export function RunnerAvatar({ runner, size = 50 }: { runner: RunnerSummary; size?: number }) {
   const uri = useAvatarThumbnail(runner.avatar);
   return (
-    <Image
-      accessible={false}
-      source={uri ? { uri } : require('assets/images/default-profile-image.png')}
-      recyclingKey={String(runner.id)}
-      style={[styles.avatar, { width: size, height: size, borderRadius: size / 2 }]}
-      contentFit="cover"
-      cachePolicy="memory-disk"
-    />
+    <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2 }]}>
+      <Image
+        accessible={false}
+        source={uri ? { uri } : require('assets/images/default-profile-image.png')}
+        recyclingKey={String(runner.id)}
+        style={[{ width: size, height: size }, uri && size === 50 && listAvatarStyle]}
+        contentFit="cover"
+        cachePolicy="memory-disk"
+      />
+    </View>
   );
 }
 
@@ -199,7 +202,7 @@ const styles = StyleSheet.create({
   neutral: { backgroundColor: GREY[100] },
   ink: { color: GREY[900] },
   inactive: { opacity: 0.55 },
-  avatar: { backgroundColor: GREY[100] },
+  avatar: { backgroundColor: GREY[100], overflow: 'hidden' },
   status: {
     flex: 1,
     justifyContent: 'center',

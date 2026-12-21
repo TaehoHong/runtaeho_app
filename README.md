@@ -47,7 +47,7 @@ npm run test:all
 
 ## 새싹 캐릭터와 아이템 이미지 생성
 
-`tools/sprout/`의 `draw.cjs`, `hair.json`, `items.json`을 수정하면 앱 루트에서 다음 순서로 실행합니다. 캐릭터와 아이템은 부위별로 저장하고 착용 시 합성합니다. 도감과 로딩 이미지는 대기 동작의 첫 프레임에서 생성합니다.
+`tools/sprout/`의 `draw.cjs`, `hair.json`, `items.json`을 수정하면 앱 루트에서 다음 순서로 실행합니다. 캐릭터와 아이템은 부위별로 저장하고 착용 시 합성합니다. 도감과 기본 프로필은 대기 동작의 첫 프레임에서 생성합니다.
 
 ```bash
 node tools/sprout/pack.cjs
@@ -57,10 +57,10 @@ npm run assets:verify-hair-colors
 ```
 
 - 색상별 헤어는 `assets/items/Hair/<colorId>/`에, 상의와 하의·신발은 `assets/items/Sprout/`에 생성합니다.
-- 로딩 이미지는 `assets/images/icons/pixel-avatar.png`에 생성합니다.
+- 로딩 이미지는 기본 캐릭터의 달리기 8프레임을 가로로 이어 `assets/images/icons/pixel-avatar.png`와 @2x, @3x 파일로 생성합니다.
 - 기본 이미지 연결은 `src/shared/constants/images.ts`에서 관리합니다. 색상별 헤어 매핑은 `src/shared/constants/generated/hairColorImages.generated.ts`에 자동으로 생성합니다.
 
-## Android 스플래시 에셋 생성
+## 휴대폰 스플래시 에셋 생성
 
 앱 루트에서 아래 순서로 실행합니다.
 
@@ -71,9 +71,12 @@ node tools/sprout/brand.cjs
 node tools/sprout/brand.cjs --verify
 ```
 
-마지막 생성기는 대기와 달리기 도트에서 폰과 워치 아이콘, iOS 시작 화면과 Android 5개 밀도별 로고를 만듭니다.
+브랜드 생성기는 폰·워치 아이콘, iOS 정지 시작 이미지, Android 5개 밀도별 로고와 시작 애니메이션을 만듭니다.
 기존 `node tools/generate-android-splash.cjs` 명령도 같은 생성기를 실행합니다.
-Android에서는 288dp 캔버스에 러너를 160dp로 가운데 정렬하고 두 모드 모두 초록색(`#59EC3A`)을 씁니다.
+
+- iOS는 `SplashScreen.storyboard`에서 타이틀과 한강 트랙이 있는 정지 이미지를 화면에 맞게 채웁니다. 일반·다크 모드에 같은 이미지를 사용합니다.
+- Android는 일반·다크 모드 모두 흰 배경의 288dp 캔버스 중앙에 160dp 러너를 표시합니다. Android 12 이상은 `drawable-anydpi-v31`의 8프레임 달리기를 0.64초 동안 한 번 재생하며 앱이 준비되면 즉시 전환합니다. 11 이하는 첫 프레임을 표시합니다.
+
 런처와 시작 화면은 새 네이티브 빌드에 반영됩니다.
 
 ## 배포

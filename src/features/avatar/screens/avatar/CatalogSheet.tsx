@@ -22,10 +22,11 @@ import type { Item } from '../../models/Item';
 import { resolveAvatarItemImage } from '../../utils/avatarItemImageResolver';
 import { HairColorPicker } from './HairColorPicker';
 import { ItemImage } from './ItemImage';
-import type { HairColor } from '../../models/avatarConstants';
+import { ITEM_CATEGORIES, type HairColor } from '../../models/avatarConstants';
 
 export type Sheet = 'filter' | 'sort' | 'hair' | { name: string; parts: Item[] };
 interface Props {
+  book: boolean;
   sheet: Sheet;
   close: () => void;
   hair: string;
@@ -35,10 +36,21 @@ interface Props {
   onSort: (order: ItemListOrder) => void;
   onHair: (color: HairColor) => void;
 }
-export function CatalogSheet({ sheet, close, hair, filters, apply, order, onSort, onHair }: Props) {
+export function CatalogSheet({
+  book,
+  sheet,
+  close,
+  hair,
+  filters,
+  apply,
+  order,
+  onSort,
+  onHair,
+}: Props) {
   const t = useAppTranslation();
   const insets = useSafeAreaInsets();
   const [draft, setDraft] = useState(filters);
+  const { itemTypeId, ...otherFilters } = draft;
   const title =
     typeof sheet === 'object'
       ? sheet.name
@@ -47,7 +59,7 @@ export function CatalogSheet({ sheet, close, hair, filters, apply, order, onSort
   const detail = typeof sheet === 'object' ? sheet : null;
   return (
     <Modal transparent animationType="fade" onRequestClose={close}>
-      <View style={s.overlay}>
+      <View style={[s.overlay, detail && s.centered]}>
         <Pressable
           style={StyleSheet.absoluteFill}
           accessibilityRole="button"
@@ -55,7 +67,7 @@ export function CatalogSheet({ sheet, close, hair, filters, apply, order, onSort
           onPress={close}
         />
         <View
-          style={[s.sheet, { paddingBottom: Math.max(16, insets.bottom) }]}
+          style={detail ? s.popup : [s.sheet, { paddingBottom: Math.max(16, insets.bottom) }]}
           accessibilityViewIsModal
         >
           <View style={s.header}>
@@ -117,6 +129,31 @@ export function CatalogSheet({ sheet, close, hair, filters, apply, order, onSort
             )}
             {sheet === 'filter' && (
               <>
+                {book && (
+                  <View style={s.group}>
+                    <Text style={s.label}>{t('종류')}</Text>
+                    <View style={s.wrap}>
+                      {[{ type: undefined, displayName: t('전체') }, ...ITEM_CATEGORIES].map(
+                        ({ type, displayName }) => (
+                          <Pressable
+                            key={type ?? 'all'}
+                            accessibilityRole="button"
+                            accessibilityLabel={type == null ? t('모든 종류') : displayName}
+                            accessibilityState={{ selected: itemTypeId === type }}
+                            style={[s.chip, itemTypeId === type && s.selected]}
+                            onPress={() =>
+                              setDraft(
+                                type == null ? otherFilters : { ...otherFilters, itemTypeId: type },
+                              )
+                            }
+                          >
+                            <Text style={s.text}>{displayName}</Text>
+                          </Pressable>
+                        ),
+                      )}
+                    </View>
+                  </View>
+                )}
                 <View style={s.group}>
                   <Text style={s.label}>{t('보유 상태')}</Text>
                   <View style={s.wrap}>
@@ -212,6 +249,15 @@ export function CatalogSheet({ sheet, close, hair, filters, apply, order, onSort
 }
 const s = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' },
+  centered: { justifyContent: 'center', alignItems: 'center', paddingHorizontal: 20 },
+  popup: {
+    width: '100%',
+    maxWidth: 335,
+    maxHeight: '80%',
+    backgroundColor: GREY.WHITE,
+    borderRadius: 16,
+    paddingBottom: 8,
+  },
   sheet: {
     backgroundColor: GREY.WHITE,
     borderTopLeftRadius: 24,

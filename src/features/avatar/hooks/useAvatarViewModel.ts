@@ -16,11 +16,15 @@ import {
   type SessionSnapshot,
 } from '~/features/auth/stores/authStore';
 import { characterService } from '~/features/character/session/services/CharacterService';
-import { t } from '~/i18n';
 import { useUserStore } from '~/stores/user/userStore';
 import { useAvatarSelectionCommit } from './useAvatarSelectionCommit';
 import type { EquippedItemsMap } from '../models/Avatar';
-import { expandHairColorHex, ITEM_CATEGORIES, type HairColor } from '../models/avatarConstants';
+import {
+  ERROR_MESSAGES,
+  expandHairColorHex,
+  ITEM_CATEGORIES,
+  type HairColor,
+} from '../models/avatarConstants';
 import { ItemStatus, type Item } from '../models/Item';
 
 // ===================================
@@ -335,11 +339,7 @@ export function useAvatarViewModel(): AvatarViewModel {
     if (!failure) return clearDraft();
     setShowPurchaseModal(false);
     if (failure === 'version-blocked') return;
-    setActionError(
-      failure === 'equip-after-purchase'
-        ? t('구매는 완료됐지만 적용하지 못했어요. 다시 적용해주세요.')
-        : t('아이템 구매에 실패했습니다.'),
-    );
+    setActionError(ERROR_MESSAGES.ACTION_FAILED);
   }, [
     clearDraft,
     commitSelection,
@@ -366,7 +366,7 @@ export function useAvatarViewModel(): AvatarViewModel {
     if (!isSessionCurrent(viewSession)) return;
     if (!failure) return clearDraft();
     if (failure === 'version-blocked') return;
-    setActionError(t('착용 상태 업데이트에 실패했습니다.'));
+    setActionError(ERROR_MESSAGES.ACTION_FAILED);
   }, [
     attemptPurchase,
     clearDraft,

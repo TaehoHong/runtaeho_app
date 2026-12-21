@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Full-body C launcher and independent B splash artwork.
+// Full-body C launcher and native splash artwork.
 const fs = require('node:fs');
 const path = require('node:path');
 const { PNG } = require('pngjs');
@@ -13,8 +13,11 @@ const canvas = (width, height = width) => new PNG({ width, height });
 let count = 0;
 
 function save(file, image, opaque = false) {
+  saveBytes(file, PNG.sync.write(image, { colorType: opaque ? 2 : 6 }));
+}
+
+function saveBytes(file, bytes) {
   const dest = path.join(root, file);
-  const bytes = PNG.sync.write(image, { colorType: opaque ? 2 : 6 });
   if (verify) {
     if (!fs.readFileSync(dest).equals(bytes)) throw Error('Stale ' + file);
   } else {
@@ -46,7 +49,6 @@ function place(dst, src, left, top, width, height = width, tint) {
 // Compose the same stride and independently equipped starter items as the C preview.
 const draw = require('./draw.cjs');
 const { Cloth, Pant } = require('./items.json');
-const athlete = canvas(56);
 const outfit = {
   body: null,
   pant: Pant.New_Pant_02,
@@ -55,26 +57,20 @@ const outfit = {
   face: null,
   hair: require('./hair.json').Normal_Hair9,
 };
-for (const [part, item] of Object.entries(outfit)) {
-  draw(part, item, 0, 'icon', 4).forEach((rgba, i) => {
-    if (rgba) athlete.data.writeUInt32BE(rgba, i * 4);
-  });
-}
-
-// The original Android launch artwork is the 56px runner at 640px, offset (-18, -40).
-const launch = read('tools/sprout/splash-source.png');
-const runner = canvas(56);
-for (let y = 0; y < 56; y++) {
-  for (let x = 0; x < 56; x++) {
-    const u = Math.floor(((x + 0.5) * 640) / 56) - 18;
-    const v = Math.floor(((y + 0.5) * 640) / 56) - 40;
-    if (u < 0 || v < 0) continue;
-    const start = (v * 640 + u) * 4;
-    launch.data.copy(runner.data, (y * 56 + x) * 4, start, start + 4);
+function renderRunner(pose, frame) {
+  const image = canvas(56);
+  for (const [part, item] of Object.entries(outfit)) {
+    draw(part, item, 0, pose, frame).forEach((rgba, i) => {
+      if (rgba) image.data.writeUInt32BE(rgba, i * 4);
+    });
   }
+  return image;
 }
+const athlete = renderRunner('icon', 4);
+const frames = Array.from({ length: 8 }, (_, i) => renderRunner('run', i));
 
 const titles = ['run', 'taeho'].map((title) => read('assets/images/title_' + title + '@3x.png'));
+const wearTitleJa = read('tools/sprout/wear-title-ja.png');
 
 // Use the login artwork twice, first for the navy keyline, then for the white letters.
 function wordmark(img, lines, mono, inset) {
@@ -123,9 +119,11 @@ function reduce(src, size) {
   return dst;
 }
 
-function portrait(size, mode = 'square') {
+function portrait(size, mode = 'square', language) {
   const adaptive = ['front', 'back', 'mono'].includes(mode);
-  const circle = adaptive || mode === 'round' || mode === 'watch';
+  const iosTextless = mode === 'ios-textless';
+  const watch = mode === 'watch' || mode === 'wear';
+  const circle = adaptive || mode === 'round' || watch;
   const mono = mode === 'mono';
   // Coordinates are in the approved 1000px artwork. Allow for the adaptive safe zone.
   const inset = adaptive ? 325 : 0;
@@ -148,10 +146,16 @@ function portrait(size, mode = 'square') {
       rect(-inset, y, layer.width, h, [255, 249, 219]);
   }
   if (mode !== 'back') {
-    const [unit, cx, top] = circle ? [12, 498, 402] : [16, 677, 197];
+    const [unit, cx, top] = iosTextless
+      ? [18, 550, 158]
+      : watch && !language
+        ? [18, 492, 96]
+        : circle
+          ? [12, 498, 402]
+          : [16, 677, 197];
     const lines = circle
       ? [
-          [239, 110, 390],
+          [watch ? 268 : 239, 110, 390],
           [332, 238, 390],
         ]
       : [
@@ -181,12 +185,13 @@ function portrait(size, mode = 'square') {
         layer.data.fill(255, i, i + 3);
       }
     }
-    wordmark(layer, lines, mono, inset);
+    if (language === 'ja') place(layer, wearTitleJa, 285, 92, 433, 282);
+    else if (!iosTextless && (!watch || language === 'ko')) wordmark(layer, lines, mono, inset);
   }
-  const n = size <= 128 ? 6 : size <= 256 ? 4 : 1;
+  const n = watch && size < 512 ? 8 : size <= 128 ? 6 : size <= 256 ? 4 : 1;
   const img = canvas(size * n);
   place(img, layer, 0, 0, img.width);
-  if (mode === 'round') {
+  if (mode === 'round' || mode === 'wear') {
     for (let y = 0; y < img.height; y++) {
       for (let x = 0; x < img.width; x++) {
         if (Math.hypot(x + 0.5 - img.width / 2, y + 0.5 - img.height / 2) > img.width / 2)
@@ -202,9 +207,9 @@ const iconDir = ios + 'AppIcon.appiconset/';
 const catalog = require('../../ios/app/Images.xcassets/AppIcon.appiconset/Contents.json');
 const appleIcons = new Map();
 for (const { filename, idiom } of catalog.images) {
-  const mode = idiom.startsWith('watch') ? 'watch' : 'square';
+  const mode = idiom.startsWith('watch') ? 'watch' : idiom === 'mac' ? 'square' : 'ios-textless';
   if (appleIcons.has(filename) && appleIcons.get(filename) !== mode) {
-    throw Error('Watch and phone must use separate icon files: ' + filename);
+    throw Error('Icon layouts must use separate files: ' + filename);
   }
   appleIcons.set(filename, mode);
 }
@@ -213,13 +218,33 @@ for (const [file, mode] of appleIcons) {
 }
 const playIcon = portrait(512);
 save('android/app/src/main/ic_launcher-playstore.png', playIcon, true);
-for (const locale of ['ko-KR', 'ja-JP']) {
-  save('fastlane/metadata/android/' + locale + '/images/icon.png', playIcon, true);
+save('fastlane/metadata/android/ko-KR/images/icon.png', playIcon, true);
+// The Japan-only Play listing uses its own approved artwork.
+const japanPlayIcon = read('fastlane/metadata/android/ja-JP/images/icon.png');
+if (
+  japanPlayIcon.width !== 512 ||
+  japanPlayIcon.height !== 512 ||
+  japanPlayIcon.data.equals(playIcon.data)
+) {
+  throw Error('The Japan Play listing requires a distinct 512 × 512 icon');
 }
 save('assets/images/favicon.png', portrait(48), true);
 save('assets/images/android-icon-foreground.png', portrait(432, 'front'));
 save('assets/images/android-icon-background.png', portrait(432, 'back'), true);
 save('assets/images/android-icon-monochrome.png', portrait(432, 'mono'));
+
+// The original splash artwork is the 56px runner at 640px, offset (-18, -40).
+const launch = read('tools/sprout/splash-source.png');
+const runner = canvas(56);
+for (let y = 0; y < 56; y++) {
+  for (let x = 0; x < 56; x++) {
+    const u = Math.floor(((x + 0.5) * 640) / 56) - 18;
+    const v = Math.floor(((y + 0.5) * 640) / 56) - 40;
+    if (u < 0 || v < 0) continue;
+    const start = (v * 640 + u) * 4;
+    launch.data.copy(runner.data, (y * 56 + x) * 4, start, start + 4);
+  }
+}
 
 const track = read('assets/character/scene/apricot-track.png');
 for (const scale of [1, 2, 3]) {
@@ -245,7 +270,11 @@ for (const scale of [1, 2, 3]) {
   save(ios + 'splash.imageset/' + file, image, true);
 }
 
-save('assets/images/splash-android.png', launch);
+// Align Android's first frame with the animated splash.
+const firstFrame = canvas(640);
+place(firstFrame, frames[0], -6, -40, 640);
+save('assets/images/splash-android.png', firstFrame);
+saveBytes(res + 'drawable-anydpi-v31/splashscreen_logo.xml', Buffer.from(animatedSplash(frames)));
 const densities = { mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 };
 for (const [density, scale] of Object.entries(densities)) {
   const name = 'mipmap-' + density + '/ic_launcher';
@@ -254,10 +283,83 @@ for (const [density, scale] of Object.entries(densities)) {
   save(res + name + '_foreground.png', portrait(108 * scale, 'front'));
   save(res + name + '_background.png', portrait(108 * scale, 'back'), true);
   save(res + name + '_monochrome.png', portrait(108 * scale, 'mono'));
-  save('wearos/app/src/main/res/' + name + '.png', portrait(48 * scale, 'round'));
+  for (const language of ['', 'ko', 'ja']) {
+    const qualifier = language ? language + '-' : '';
+    save(
+      'wearos/app/src/main/res/mipmap-' + qualifier + density + '/ic_launcher.png',
+      portrait(96 * scale, 'wear', language),
+    );
+  }
   const splash = canvas(288 * scale);
-  splash.data.fill(Buffer.from(green));
-  place(splash, launch, 64 * scale, 64 * scale, 160 * scale);
+  splash.data.fill(255);
+  place(splash, firstFrame, 64 * scale, 64 * scale, 160 * scale);
   save(res + 'drawable-' + density + '/splashscreen_logo.png', splash, true);
 }
 console.log(verify ? 'Verified' : 'Generated', count, 'launcher and splash assets.');
+
+// Android 12+ animates vector drawables during system startup. Keep each row of
+// same-colour pixels together so the vector uses just one path per colour.
+function framePaths({ data, width, height }) {
+  const paths = new Map();
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width;) {
+      const start = x;
+      const rgba = data.readUInt32BE((y * width + x) * 4);
+      do {
+        x++;
+      } while (x < width && data.readUInt32BE((y * width + x) * 4) === rgba);
+      if (!(rgba & 255)) continue;
+      const color = (rgba >>> 8).toString(16).padStart(6, '0');
+      paths.set(
+        color,
+        (paths.get(color) || '') + 'M' + start + ',' + y + 'h' + (x - start) + 'v1H' + start + 'z',
+      );
+    }
+  }
+  return [...paths]
+    .map(
+      ([color, path]) =>
+        '        <path android:fillColor="#' + color + '" android:pathData="' + path + '"/>',
+    )
+    .join('\n');
+}
+
+function animatedSplash(frames) {
+  // One source pixel is 160/56 dp. Reveal each opaque frame in one step and
+  // return to the initial pose after 640 ms, without holding the launch screen.
+  const viewport = (288 * 56) / 160;
+  const left = viewport / 2 - 28.5;
+  const top = viewport / 2 - 31.5;
+  const hidden = (viewport + left).toFixed(1);
+  const groups = [];
+  const targets = [];
+  function jump(name, from, to, at) {
+    targets.push(`  <target android:name="${name}">
+    <aapt:attr name="android:animation">
+      <objectAnimator android:propertyName="translateX" android:valueType="floatType"
+          android:valueFrom="${from}" android:valueTo="${to}" android:startOffset="${at - 1}" android:duration="1"/>
+    </aapt:attr>
+  </target>`);
+  }
+  frames.forEach((frame, i) => {
+    groups.push(`      <group android:name="frame${i}" android:translateX="${i ? hidden : left}" android:translateY="${top}">
+        <path android:fillColor="#ffffff" android:pathData="M0,0h56v56H0z"/>
+${framePaths(frame)}
+      </group>`);
+    if (i) jump('frame' + i, hidden, left, i * 80);
+  });
+  jump('stride', 0, viewport, frames.length * 80);
+  return `<!-- Generated by tools/sprout/brand.cjs -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt">
+  <aapt:attr name="android:drawable">
+    <vector android:width="288dp" android:height="288dp" android:viewportWidth="${viewport}" android:viewportHeight="${viewport}">
+${groups[0]}
+      <group android:name="stride">
+${groups.slice(1).join('\n')}
+      </group>
+    </vector>
+  </aapt:attr>
+${targets.join('\n')}
+</animated-vector>
+`;
+}

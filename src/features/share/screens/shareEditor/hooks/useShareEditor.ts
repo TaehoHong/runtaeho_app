@@ -44,6 +44,7 @@ interface UseShareEditorReturn {
   setSelectedBackground: (background: BackgroundOption) => Promise<void>;
   setSelectedPose: (pose: PoseOption) => Promise<void>;
   updateStatTransform: (type: StatType, transform: ElementTransform) => void;
+  updateStatColor: (type: StatType, color: string) => void;
   toggleStatVisibility: (type: StatType) => void;
   toggleAvatarVisibility: () => void;
   shareResult: (
@@ -77,6 +78,7 @@ export const useShareEditor = ({ runningData }: UseShareEditorProps): UseShareEd
     selectBackground,
     selectPose,
     updateStatTransform,
+    updateStatColor,
     toggleStatVisibility,
     toggleAvatarVisibility: toggleAvatarVisibilityState,
     updateCharacterPosition: updateCharacterPositionState,
@@ -192,6 +194,7 @@ export const useShareEditor = ({ runningData }: UseShareEditorProps): UseShareEd
     setSelectedBackground,
     setSelectedPose,
     updateStatTransform,
+    updateStatColor,
     toggleStatVisibility,
     toggleAvatarVisibility,
     shareResult,

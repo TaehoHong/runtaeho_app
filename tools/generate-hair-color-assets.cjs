@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-// The catalog and the loading placeholder share the renderer's first idle frame.
+// Use the packed renderer frames for catalog cards, the profile and the loading runner.
 const fs = require('fs');
 const path = require('path');
 const { PNG } = require('pngjs');
@@ -23,8 +23,8 @@ function output(file, bytes) {
 }
 
 // Upscale by an integer before React Native resizes the small PNGs for high DPI displays.
-function preview(file, cells, size, scale = Math.ceil(180 / size)) {
-  const image = new PNG({ width: size * scale, height: size * scale });
+function preview(file, cells, size, scale = Math.ceil(180 / size), columns = 1) {
+  const image = new PNG({ width: size * scale * columns, height: size * scale });
   for (const [tile, left, top] of cells) {
     const [x, y, w, h] = sheet.rects[tile];
     for (let v = 0; v < h; v++)
@@ -90,18 +90,23 @@ Cloth.forEach((key, i) => card('assets/items/Sprout/' + key + '.png', sheet.clot
 Pant.forEach((key, i) => card('assets/items/Sprout/' + key + '.png', sheet.pant[i][0]));
 Shoe.forEach((key, i) => card('assets/items/Sprout/' + key + '.png', sheet.shoe[i][0]));
 hairMap();
-const starter = [
-  sheet.body[0],
-  sheet.pant[Pant.indexOf('New_Pant_02')][0],
-  sheet.shoe[Shoe.indexOf('New_Shoe_02')][0],
-  sheet.cloth[Cloth.indexOf('New_Cloth_10')][0],
-  sheet.face[0],
-  sheet.hair[Hair.indexOf('Normal_Hair9')][0][0],
+const starter = (frame) => [
+  sheet.body[frame],
+  sheet.pant[Pant.indexOf('New_Pant_02')][frame],
+  sheet.shoe[Shoe.indexOf('New_Shoe_02')][frame],
+  sheet.cloth[Cloth.indexOf('New_Cloth_10')][frame],
+  sheet.face[frame],
+  sheet.starterHair[frame],
 ];
-['', '@2x', '@3x'].forEach((suffix, i) =>
-  preview('assets/images/icons/pixel-avatar' + suffix + '.png', starter, 56, 2 * (i + 1)),
+// MOTIONS.MOVE in CharacterMotion.ts follows the 16 idle frames in sprout/pack.cjs.
+const run = Array.from({ length: 8 }, (_, i) =>
+  starter(16 + i).map(([tile, x, y]) => [tile, x + i * 56, y]),
 );
-preview('assets/images/default-profile-image.png', starter, 56, 8);
+const strip = run.flat();
+['', '@2x', '@3x'].forEach((suffix, i) =>
+  preview('assets/images/icons/pixel-avatar' + suffix + '.png', strip, 56, 2 * (i + 1), run.length),
+);
+preview('assets/images/default-profile-image.png', starter(0), 56, 8);
 console.log(
   (verify ? 'Verified' : 'Generated') +
     ' ' +

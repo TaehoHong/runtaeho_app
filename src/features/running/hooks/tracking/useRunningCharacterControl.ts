@@ -9,7 +9,7 @@
  * - Character Ready 상태 처리
  */
 
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { MOTIONS } from '~/features/character/runtime/CharacterMotion';
 import { characterService } from '../../../character/session/services/CharacterService';
 import { RunningState } from '~/stores/app/appStore';
@@ -19,13 +19,10 @@ export const useRunningCharacterControl = ({
   isCharacterReady,
   runningState,
   speed,
-  wasRunTooShort = false,
 }: UseRunningCharacterControlProps): UseRunningCharacterControlReturn => {
-  const celebrated = useRef(false);
   // Changes in recorded speed must not restart a pause or completion.
   const runningSpeed = runningState === RunningState.Running ? speed : 0;
   useEffect(() => {
-    if (runningState !== RunningState.Finished) celebrated.current = false;
     if (!isCharacterReady) return;
     if (runningState === RunningState.Running) {
       void characterService.setCharacterSpeed(runningSpeed);
@@ -47,12 +44,10 @@ export const useRunningCharacterControl = ({
         clearTimeout(rest);
       };
     }
-    if (runningState === RunningState.Finished && !wasRunTooShort) {
-      if (!celebrated.current) void characterService.setCharacterMotion('ATTACK');
-      celebrated.current = true;
-      return;
+    if (runningState === RunningState.Finished) {
+      return characterService.startFinishCelebration();
     }
     void characterService.stopCharacter();
-  }, [isCharacterReady, runningState, runningSpeed, wasRunTooShort]);
+  }, [isCharacterReady, runningState, runningSpeed]);
   return {};
 };

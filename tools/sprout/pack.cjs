@@ -65,8 +65,11 @@ const tuckedFace = sequence('tuckedFace');
 const cloth = items.Cloth.map((key) => sequence('cloth', source.Cloth[key]));
 const pant = items.Pant.map((key) => sequence('pant', source.Pant[key]));
 const shoe = items.Shoe.map((key) => sequence('shoe', source.Shoe[key]));
-const fx = Array.from({ length: 7 }, (_, d) => sequence('fx', null, d));
-const hair = items.Hair.map((key) => fx.map((_, d) => sequence('hair', source.Hair[key], d)));
+const dyeIds = Object.keys(require('../../src/features/avatar/models/hairPalette.json')).map(Number);
+const fx = dyeIds.map((id) => sequence('fx', null, id));
+const hair = items.Hair.map((key) => dyeIds.map((id) => sequence('hair', source.Hair[key], id)));
+const starterHair = sequence('hair', source.Hair.Normal_Hair9);
+const starterFx = sequence('fx');
 // Keep the track independent of equipment. Reuse identical river frames across poses.
 const river = require('./river.cjs');
 const track = poses.flatMap((pose) =>
@@ -108,6 +111,6 @@ output(
 );
 output(
   'src/features/character/generated/sprout.generated.json',
-  JSON.stringify({ items, rects, track, body, face, tuckedFace, cloth, pant, shoe, hair, fx }) +
+  JSON.stringify({ items, rects, track, body, face, tuckedFace, cloth, pant, shoe, hair, starterHair, fx, starterFx }) +
     '\n',
 );
