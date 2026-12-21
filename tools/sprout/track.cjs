@@ -43,8 +43,8 @@ const headSide = hairTop.concat([
   '.....oooooooooooooo...',
 ]);
 
-// Aligned with the running hair masks. Leave the forehead behind each fringe.
-const runningFace = [
+// The native splash keeps the original running face and starter fringe.
+const splashFace = [
   '......oooooooooooo.....',
   '....oowwwwwwwwwwwwoo...',
   '...owwwwwwwwwwwwwwwwo..',
@@ -127,7 +127,7 @@ module.exports = {
   palette,
   headFront,
   headSide,
-  runningFace,
+  splashFace,
   frontHair: fringe(headFront),
   sideHair: fringe(headSide),
 };

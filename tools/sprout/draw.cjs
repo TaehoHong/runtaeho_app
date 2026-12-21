@@ -94,7 +94,8 @@ function draw(layer, item, dye, pose, frame) {
   const box = (x, y, X, Y, v) => {
     for (let j = y; j <= Y; j++) for (let k = x; k <= X; k++) px(k, j, v);
   };
-  const run = pose === 'run' || pose === 'icon',
+  const brand = pose === 'icon' || pose === 'splash',
+    run = pose === 'run' || brand,
     stride = run || pose === 'tired' || pose === 'rest',
     step = frame % 16,
     f = step % 8;
@@ -118,15 +119,13 @@ function draw(layer, item, dye, pose, frame) {
       : pose === 'idle'
         ? at([0, 0, 0, 0, 0, 0, -1, -1, -1, 0, 0, 0, 1, 1, 0, 0])
         : 0;
-    if (pose === 'run') {
+    if (pose === 'splash') {
       part = layer;
       if (hair) {
-        // Running masks include the outline. Only the starter sprout sways above the crown.
-        const split = hair.sprout ? 4 : 0;
-        if (split) stamp(hx - 5 + sway, hy, hair.runMask.slice(0, split));
-        stamp(hx - 5, hy + split, hair.runMask.slice(split));
+        stamp(hx - 5 + sway, hy, hair.splashMask.slice(0, 4));
+        stamp(hx - 5, hy + 4, hair.splashMask.slice(4));
       } else {
-        stamp(hx, hy + 11, track.runningFace);
+        stamp(hx, hy + 11, track.splashFace);
       }
       return;
     }
@@ -191,7 +190,11 @@ function draw(layer, item, dye, pose, frame) {
       const style = stride ? track.sideHair : track.frontHair;
       stamp(hx + sway, hy, style.slice(0, 4));
       stamp(hx, hy + 4, style.slice(4, 12));
-      if (bow) box(hx + 1, hy + 11, hx + 20, hy + 11 + bow, 'H');
+      if (bow) {
+        box(hx + 1, hy + 11, hx + 20, hy + 11 + bow, 'H');
+        px(hx + 1, hy + 11, 'K');
+        px(hx + 20, hy + 11, 'K');
+      }
       for (let j = 0; j < bow; j++) {
         px(hx, hy + 12 + j, 'K');
         px(hx + 21, hy + 12 + j, 'K');
@@ -207,7 +210,7 @@ function draw(layer, item, dye, pose, frame) {
       px(hx + 18, hy + 12, 'K');
       part = 'hair';
       if (hair) {
-        crown(hair.mask, hx, hy + Math.min(2, bow), stride, px);
+        crown(stride ? hair.runMask : hair.mask, hx, hy + Math.min(2, bow), stride, px);
         if (stride && bow < 4) {
           for (let y = 18 + bow; y <= 21 + Math.min(bow, 1); y++) {
             if (a[index(hx + 18, hy + y)]) {
@@ -225,15 +228,20 @@ function draw(layer, item, dye, pose, frame) {
       px(hx + 17, hy + 23, 'S');
     }
     if (lowered) {
-      box(hx + 3, hy + 13, hx + 18, hy + 19, 'H');
       part = 'hair';
-      box(hx + 3, hy + 17, hx + 18, hy + 19, 'H');
+      box(hx + 3, hy + 13, hx + 18, hy + 19, 'H');
       stamp(hx + 3, hy + 20, [
         'DHHHHHHDHHHHHHHD',
         'KDHHHHDDHHHHHDDK',
         'SKDDDDKSKDDDDDKS',
         'SSKKKKSSSKKKKKSS',
       ]);
+      // The cheeks are still above the shoulders on the first deep bow.
+      if (step === 9) {
+        part = 'face';
+        px(hx + 3, hy + 23, 'K');
+        px(hx + 18, hy + 23, 'K');
+      }
       return;
     }
     const eyes = stride ? [9, 16] : [6, 14];
@@ -243,14 +251,26 @@ function draw(layer, item, dye, pose, frame) {
       box(hx + e, top, hx + e + 1, low, 'E');
     }
   }
-  // Sample the same eight-column chest panel in every pose, following torso lean.
+  // Use a dedicated running panel when shrinking the front would break the pattern.
   function jersey(x, y, rows, lean) {
     if (layer !== 'cloth') return;
+    // Keep chest details intact when the torso loses a row or expands with a breath.
+    let chestRows;
+    if (pose === 'rest' && rows === 7 && ['badge', 'pocket', 'court'].includes(shirt.accent))
+      chestRows = [1, 2, 4, 5, 6, 7, 8];
+    if (shirt.accent === 'stripes' && (pose === 'rest' || pose === 'breathe')) {
+      if (rows === 6) chestRows = [1, 3, 4, 5, 6, 7];
+      if (rows === 7) chestRows = pose === 'rest' ? [1, 3, 4, 5, 6, 7, 8] : [1, 2, 3, 4, 5, 6, 7];
+      if (rows === 9) chestRows = [1, 2, 3, 4, 5, 6, 7, 8, 8];
+    }
     for (let j = 0; j < rows; j++) {
       const offset = Math.round(lean * (1 - j / (rows - 1)));
-      const row = shirt.front[1 + Math.round((j * 7) / (rows - 1))];
+      const row =
+        run && shirt.runChest
+          ? shirt.runChest[j]
+          : shirt.front[chestRows?.[j] ?? 1 + Math.round((j * 7) / (rows - 1))].slice(4, 12);
       for (let i = 0; i < 8; i++) {
-        const c = row[i + 4];
+        const c = row[i];
         if (c !== '#' && c !== '.') px(x + offset + i, y + j, c);
       }
     }
@@ -455,14 +475,6 @@ function draw(layer, item, dye, pose, frame) {
     });
     jersey(20, cy, 6, 1);
     arm(close, true);
-    if (layer === 'cloth') {
-      if (shirt.accent === 'pocket' || shirt.accent === 'badge') {
-        for (let y = cy + 1; y <= cy + 2; y++)
-          for (let x = 26; x <= 27; x++) {
-            if (a[index(x, y)] === parseInt(A, 16) * 256 + 255) px(x, y, 'C');
-          }
-      }
-    }
   }
 
   const bare = pant.short;
@@ -482,8 +494,8 @@ function draw(layer, item, dye, pose, frame) {
     }
     const [mask, dx, dy] = [
       null,
-      ['....KKK/..KKbaK/KKedchg/KlkjiWK/KWWWWK./KKKKK..', -2, -1],
-      ['KKK..../KfeKK../KlidcKK/KKkjbaK/..KWhgK/....KKK', -3, -1],
+      [`....KKK/..KKbaK/KKedch${brand ? 'g' : 'K'}/KlkjiWK/KWWWWK./KKKKK..`, -2, -1],
+      [`KKK..../KfeKK../KlidcKK/KKkjbaK/..KWhgK/...${brand ? '.' : 'K'}KKK`, -3, -1],
       ['..KKK./.KWaK./.KWbK./KWicK./KWjdK./.KkeK./..KK..', -3, -2],
       ['..KKK../.KagWK./KdbhWWK/KeicjWK/KfkjjWK/.KllWWK/..KKKK.', -2, 0],
     ][angle];
@@ -665,7 +677,6 @@ function draw(layer, item, dye, pose, frame) {
     shorts(22, 41);
     shirtAt(22, 33 + bob, 40, -2);
     leg(20, 42, 28, 43, 37, 43 - lift);
-    box(31, 40, 34, 40, 'W');
     drawShoe(37, 39 - lift, 4);
     sleeve(16, 35 + bob, 13, 39, 12, 43);
     head();
@@ -732,6 +743,7 @@ function draw(layer, item, dye, pose, frame) {
       front();
       head();
       break;
+    case 'splash':
     case 'icon':
     case 'run':
       motion();

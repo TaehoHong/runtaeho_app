@@ -67,7 +67,7 @@ function renderRunner(pose, frame) {
   return image;
 }
 const athlete = renderRunner('icon', 4);
-const frames = Array.from({ length: 8 }, (_, i) => renderRunner('run', i));
+const frames = Array.from({ length: 8 }, (_, i) => renderRunner('splash', i));
 
 const titles = ['run', 'taeho'].map((title) => read('assets/images/title_' + title + '@3x.png'));
 const wearTitleJa = read('tools/sprout/wear-title-ja.png');
