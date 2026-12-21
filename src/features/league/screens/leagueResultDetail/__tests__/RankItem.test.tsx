@@ -31,14 +31,20 @@ it('keeps the newest outfit in the result row when a previous thumbnail finishes
   expect(imageSource()).toEqual({ uri: participant.profileImageUrl });
 });
 
-it('preserves profile fallbacks for unsupported outfits, bots and older responses', async () => {
+it('preserves profile fallbacks for unsupported outfits and older responses', async () => {
   mockRenderAvatar.mockRejectedValue(new Error('unsupported sprite'));
   const view = render(<RankItem participant={{ ...participant, avatar }} />);
   await waitFor(() => expect(mockRenderAvatar).toHaveBeenCalledTimes(1));
   expect(imageSource()).toEqual({ uri: participant.profileImageUrl });
-  view.rerender(<RankItem participant={{ ...participant, isBot: true, avatar, profileImageUrl: null }} />);
+  view.rerender(<RankItem participant={{ ...participant, isBot: true, avatar: null, profileImageUrl: null }} />);
   expect(imageSource()).toEqual(require('assets/images/default-profile-image.png'));
   view.rerender(<RankItem participant={participant} />);
   expect(imageSource()).toEqual({ uri: participant.profileImageUrl });
   expect(mockRenderAvatar).toHaveBeenCalledTimes(1);
+});
+
+it.each([false, true])('renders a bot outfit supplied by the server (result row %s)', async (resultRow) => {
+  mockRenderAvatar.mockResolvedValue('data:image/png;base64,bot');
+  render(<RankItem participant={{ ...participant, isBot: true, avatar, profileImageUrl: null }} resultRow={resultRow} />);
+  await waitFor(() => expect(imageSource()).toEqual({ uri: 'data:image/png;base64,bot' }));
 });

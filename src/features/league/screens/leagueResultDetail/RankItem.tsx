@@ -38,7 +38,7 @@ export const RankItem = ({
   const meText = resultRow || friendRow ? styles.resultTextMe : styles.textMe;
   const displayName = isMe ? t('나') : (participant.nickname ?? t('익명'));
   const distanceFormatted = formatDistance(participant.distance);
-  const thumbnail = useAvatarThumbnail(participant.isBot ? null : participant.avatar);
+  const thumbnail = useAvatarThumbnail(participant.avatar);
   const uri = thumbnail ?? buildFullImageUrl(participant.profileImageUrl);
   const imageSource = uri ? { uri } : require('assets/images/default-profile-image.png');
 
