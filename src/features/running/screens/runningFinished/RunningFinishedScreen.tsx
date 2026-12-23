@@ -1,9 +1,18 @@
-import { getSessionSnapshot, isSessionCurrent } from '~/features/auth/stores/authStore';
+import {
+  getSessionSnapshot,
+  isSessionCurrent,
+  type SessionSnapshot,
+} from '~/features/auth/stores/authStore';
+import { PushOptInSheet } from '~/features/notifications/components/PushOptInSheet';
+import {
+  canOfferPushOptIn,
+  markPushOptInOffered,
+} from '~/features/notifications/services/pushOptIn';
 import { t, useAppTranslation } from '~/i18n';
 import { Text } from '~/shared/components/typography';
 import { useScreenLifetime } from '~/shared/hooks/useScreenLifetime';
 import { SessionSupersededError } from '~/utils/storage/errors';
-import { useState, useMemo, useRef } from 'react';
+import { useEffect, useState, useMemo, useRef } from 'react';
 import { View, StyleSheet, ScrollView, Dimensions, Alert, ActivityIndicator } from 'react-native';
 import { router } from 'expo-router';
 import { useUserStore } from '~/stores/user/userStore';
@@ -51,6 +60,24 @@ export function RunningFinishedScreen() {
   } | null>(null);
   const [isUpdating, setIsUpdating] = useState(false);
   const confirmationRef = useRef(false);
+  const [pushOfferSession, setPushOfferSession] = useState<SessionSnapshot | null>(null);
+  const canOfferPush = useRef(false);
+
+  // Checked ahead of time so a slow response never delays leaving the screen.
+  useEffect(() => {
+    let isActive = true;
+    void canOfferPushOptIn()
+      .then((canOffer) => {
+        if (isActive) canOfferPush.current = canOffer;
+      })
+      .catch(() => {
+        /* Without a known setting the runner simply continues. */
+      });
+    return () => {
+      isActive = false;
+    };
+  }, []);
+
   const { shareRun, cancelShare } = useFinishedRunShare({
     recordId: currentRecord?.id,
     locations,
@@ -98,6 +125,17 @@ export function RunningFinishedScreen() {
     });
   };
 
+  function leave(shouldNavigate: boolean) {
+    resetRunning();
+    if (shouldNavigate) router.replace('/(tabs)/league');
+  }
+
+  function handlePushOfferClose() {
+    const session = pushOfferSession;
+    setPushOfferSession(null);
+    if (session && isSessionCurrent(session)) leave(captureScreen()());
+  }
+
   async function handleComplete() {
     if (confirmationRef.current || isWaitingForShoeChoices) return;
     cancelShare();
@@ -119,9 +157,15 @@ export function RunningFinishedScreen() {
         if (isFocused()) Alert.alert(t('오류'), t('러닝 기록을 찾을 수 없습니다.'));
         return;
       }
-      const shouldNavigate = isFocused();
-      resetRunning();
-      if (shouldNavigate) router.replace('/(tabs)/league');
+      if (canOfferPush.current && !wasRunTooShort && isFocused()) {
+        canOfferPush.current = false;
+        void markPushOptInOffered().catch(() =>
+          console.warn('[RunningFinishedScreen] Push offer state unavailable'),
+        );
+        setPushOfferSession(session);
+        return;
+      }
+      leave(isFocused());
     } catch (error) {
       if (error instanceof SessionSupersededError || !isFocused() || !isSessionCurrent(session))
         return;
@@ -190,6 +234,9 @@ export function RunningFinishedScreen() {
           />
         </View>
       </ScrollView>
+      {pushOfferSession && (
+        <PushOptInSheet session={pushOfferSession} onClose={handlePushOfferClose} />
+      )}
     </View>
   );
 }

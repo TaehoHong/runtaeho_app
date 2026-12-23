@@ -146,10 +146,22 @@ jest.mock('~/features/running/components/ShoeSnapCarousel', () => ({
   },
 }));
 
+const mockCanOfferPushOptIn = jest.fn();
+const mockMarkPushOptInOffered = jest.fn();
+const mockEnablePush = jest.fn();
+jest.mock('~/features/notifications/services/pushOptIn', () => ({
+  canOfferPushOptIn: () => mockCanOfferPushOptIn(),
+  markPushOptInOffered: () => mockMarkPushOptInOffered(),
+  enablePush: (...args: unknown[]) => mockEnablePush(...args),
+}));
+
 describe('RunningFinishedScreen', () => {
   beforeEach(() => {
     mockScreenFocused = true;
     jest.clearAllMocks();
+    mockCanOfferPushOptIn.mockResolvedValue(false);
+    mockMarkPushOptInOffered.mockResolvedValue(undefined);
+    mockEnablePush.mockResolvedValue(true);
     resetAllStores();
     useUserStore.setState({
       currentUser: {
@@ -854,4 +866,42 @@ describe('RunningFinishedScreen', () => {
       }
     },
   );
+
+  describe('push opt-in', () => {
+    const complete = async () => {
+      renderWithProviders(<RunningFinishedScreen />);
+      await act(async () => {});
+      fireEvent.press(screen.getByRole('button', { name: '확인' }));
+    };
+
+    it.each(['알림 받기', '나중에 하기'])('continues to the league after %s', async (choice) => {
+      mockCanOfferPushOptIn.mockResolvedValue(true);
+      await complete();
+      fireEvent.press(await screen.findByRole('button', { name: choice }));
+      await waitFor(() => expect(mockRouterReplace).toHaveBeenCalledWith('/(tabs)/league'));
+      expect(mockMarkPushOptInOffered).toHaveBeenCalledTimes(1);
+      expect(mockEnablePush).toHaveBeenCalledTimes(choice === '알림 받기' ? 1 : 0);
+      expect(useAppStore.getState().runningState).toBe(RunningState.Stopped);
+    });
+
+    it('still leaves the screen when turning push on fails', async () => {
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+      mockCanOfferPushOptIn.mockResolvedValue(true);
+      mockEnablePush.mockRejectedValue(new Error('offline'));
+      await complete();
+      fireEvent.press(await screen.findByRole('button', { name: '알림 받기' }));
+      await waitFor(() => expect(mockRouterReplace).toHaveBeenCalledWith('/(tabs)/league'));
+      expect(alert).toHaveBeenCalled();
+    });
+
+    it.each([
+      ['is unavailable', () => mockCanOfferPushOptIn.mockRejectedValue(new Error('offline'))],
+      ['has not answered', () => mockCanOfferPushOptIn.mockReturnValue(new Promise(() => {}))],
+    ])('does not hold the runner when the setting %s', async (_name, arrange) => {
+      arrange();
+      await complete();
+      await waitFor(() => expect(mockRouterReplace).toHaveBeenCalledWith('/(tabs)/league'));
+      expect(screen.queryByRole('button', { name: '알림 받기' })).toBeNull();
+    });
+  });
 });

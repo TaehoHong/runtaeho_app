@@ -32,6 +32,8 @@ Metro의 `__DEV__`, 선택된 앱 manifest의 `extra.env=local`, `EXPO_PUBLIC_UI
 
 `populated`의 `RUN1234567`은 나를 팔로우한 가을러너의 코드다. 친구 찾기에서 팔로우하면 친구 순위에 추가되고 해제하면 팔로워에만 남는다. 달리미는 공유 기록이 없는 팔로잉이다. 내 정보 → 설정에서 주간 거리 공유를 바꿔도 내 순위는 유지되며, 시나리오를 다시 열면 공유가 꺼진다. 순위는 2026년 12월 14~20일의 고정 예시다.
 
+주간 목표는 `populated`에서 3일 중 2일과 4주 연속, `empty`에서 미설정으로 시작한다. 전광판을 눌러 저장한 목표는 시나리오를 다시 열 때까지 유지된다. 기간과 진행도는 고정 예시다.
+
 실행 예: Android는 `adb shell am start -a android.intent.action.VIEW -d 'runtaeho-dev://qa?scenario=empty' com.runtaeho.runtaeho.dev`, iOS는 `xcrun simctl openurl <UDID> 'runtaeho-dev://qa?scenario=empty'`.
 
 Mac 잠금 여부만으로 iOS 시뮬레이터 QA를 중단하지 않는다. 데스크톱 CUA 입력과 Simulator API는 별도 경로다. 잠긴 Mac에서도 `simctl` 설치·실행·스크린샷과 Maestro/XCTest의 앱 탐색이 실제로 동작했다. 먼저 해당 명령의 결과를 확인하고, 데스크톱 조작이 실제 필요한 단계에서만 잠금 해제를 요청한다.

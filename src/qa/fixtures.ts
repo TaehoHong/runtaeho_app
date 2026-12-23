@@ -54,6 +54,7 @@ let leagueJoined = true;
 let resultPending = false;
 let following: number[];
 let sharing = false;
+let weeklyGoal: { goalType: string | null; goalValue: number | null };
 
 export function configureQaScenario(value: string): QaScenario {
   if (!QA_SCENARIOS.includes(value as QaScenario)) throw new Error(`Unknown QA scenario: ${value}`);
@@ -165,6 +166,8 @@ export function configureQaScenario(value: string): QaScenario {
   leagueJoined = scenario !== 'empty';
   following = scenario === 'empty' ? [] : [1, 2, 3, 4, 5, 6];
   sharing = false;
+  weeklyGoal =
+    value === 'empty' ? { goalType: null, goalValue: null } : { goalType: 'DAYS', goalValue: 3 };
   resultPending = scenario === 'league-result';
   console.info(
     `[UI_QA] scenario=${scenario}; synthetic data; HTTP adapter has no network fallback`,
@@ -305,6 +308,22 @@ function resolve(
   if (path === '/app/version-check')
     return { forceUpdate: false, minimumVersion: null, message: null };
   if (path === '/auth/refresh' || path.startsWith('/oauth/')) return qaTokens();
+  if (path === '/weekly-goal') {
+    if (method === 'put') {
+      weeklyGoal = { goalType: String(body.goalType), goalValue: Number(body.goalValue) };
+    }
+    const isEmpty = scenario === 'empty';
+    return {
+      ...weeklyGoal,
+      weekStart: '2026-12-21',
+      weekEnd: '2026-12-27',
+      runDays: isEmpty ? 0 : 2,
+      distance: isEmpty ? 0 : 7540,
+      streakWeeks: isEmpty ? 0 : 4,
+      hasRestPass: !isEmpty,
+      restedLastWeek: false,
+    };
+  }
   if (path.startsWith('/friends/')) {
     const followers = scenario === 'empty' ? [] : [0, 1, 3, 5];
     if (method === 'get' && path === '/friends/me') {

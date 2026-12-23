@@ -14,6 +14,7 @@ import { useUserStore } from '~/stores/user/userStore';
 import { useCharacterStore } from '~/stores/character/characterStore';
 import { useLeagueCheck } from '~/features/league/hooks/useLeagueCheck';
 import { useLeagueResultNavigation } from '~/features/league/hooks/useLeagueResultNavigation';
+import { WeeklyGoalBoard } from '~/features/weeklyGoal/components/WeeklyGoalBoard';
 import { RunningProvider } from '../../contexts/RunningContext';
 import { RunningControlPanel } from './RunningControlPanel';
 import { useRunningViewport } from './useRunningViewport';
@@ -372,6 +373,9 @@ export function RunningScreen() {
                 collapsable={false}
               />
             </CharacterLoadingState>
+            {!isCharacterSectionLoading && runningState === RunningState.Stopped && (
+              <WeeklyGoalBoard />
+            )}
           </View>
         )}
 

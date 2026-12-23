@@ -5,6 +5,11 @@ import { MOTIONS, type CharacterMotion } from '../runtime/CharacterMotion';
 import type { JsCharacterRuntimeState } from '../runtime/JsCharacterRuntime';
 import type { BuildSpumSpritesOptions, SpumSprite } from './spumSprites';
 
+/** Points per pixel of the 96×104 river scene that covers a viewport. */
+export function getRiverScale(width: number, height: number): number {
+  return Math.ceil(Math.max(width / 96, height / 104));
+}
+
 // Source cells are 56px square. All poses use the same ground line and camera.
 export function buildSproutSprites(
   motion: CharacterMotion,
@@ -35,7 +40,7 @@ export function buildSproutSprites(
   };
   // Use one pixel grid for the 96×104 river and the runner on the track.
   const scale = river
-    ? Math.ceil(Math.max((scene.side + 2 * scene.x) / 96, (scene.side + scene.y) / 104))
+    ? getRiverScale(scene.side + 2 * scene.x, scene.side + scene.y)
     : track
       ? Math.max(1, Math.round(scene.edge / 92))
       : (scene.side * transform.scale) / 168;
