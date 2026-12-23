@@ -5,6 +5,10 @@ jest.mock('~/shared/constants/generated/hairColorImages.generated', () => ({
   HAIR_COLOR_IMAGES: { 1: { New_Hair_01: 11 }, 2: { New_Hair_01: 21 } },
 }));
 
+jest.mock('~/shared/constants/images', () => ({
+  ITEM_IMAGE: { New_Cloth_01: 31 },
+}));
+
 const hair: Item = {
   id: 1,
   name: 'New_Hair_01',
@@ -22,6 +26,11 @@ describe('resolveAvatarItemImage', () => {
 
   it('falls back to chestnut for an unknown dye', () => {
     expect(resolveAvatarItemImage(hair, '#ABCDEF')).toBe(21);
+  });
+
+  it('uses the clothing image regardless of the selected hair dye', () => {
+    const shirt = { ...hair, name: 'New_Cloth_01.png', itemType: { id: 2, name: '상의' } };
+    expect(resolveAvatarItemImage(shirt, '#000000')).toBe(31);
   });
 
   it('returns undefined when the item is missing from both image sets', () => {

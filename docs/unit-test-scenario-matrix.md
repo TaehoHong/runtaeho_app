@@ -43,7 +43,7 @@
 | LEAGUE-MODEL-001 | League 승강등 경계 | Given rank 경계값, When promotion 계산, Then 승/강등 상태 정확 | 경계값 | /Users/hongtaeho/running/runtaeho_app/src/features/league/__tests__/LeagueModel.test.ts | PASS | 상/하위 경계 비교 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
 | LEAGUE-MODEL-002 | League 진행도 계산 | Given 참가자/거리, When progress 계산, Then 0~1 범위 정규화 | 상태전이 | /Users/hongtaeho/running/runtaeho_app/src/features/league/__tests__/LeagueModel.test.ts | PASS | 결과 범위 + single participant 경계 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
 | LEAGUE-MODEL-003 | League 결과 메시지 | Given 결과 enum, When message 변환, Then fallback 포함 정확 | UI 분기 | /Users/hongtaeho/running/runtaeho_app/src/features/league/__tests__/LeagueModel.test.ts | PASS | known/unknown enum 메시지 검증 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
-| LEAGUE-QUERY-003 | leagueQueries mutation invalidation | Given join/confirm 성공, When mutation, Then 캐시 invalidation | 회귀(캐시) | /Users/hongtaeho/running/runtaeho_app/src/features/league/__tests__/leagueQueries.test.tsx | PASS | invalidate/clear 호출 검증 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
+| LEAGUE-QUERY-003 | 리그 결과 확인 | 참가자 ID 유무에 따라 결과를 확인한 뒤 현재 리그를 갱신한다 | 회귀(캐시) | src/features/league/__tests__/leagueResultNavigation.test.tsx | PASS | 확인 URL, 현재 리그 캐시 무효화, 다른 미확인 결과 보존 | PASS | PASS | 응답 뒤 실제 캐시 상태 확인 | 일반 확인과 참가자별 확인을 구분 |
 | LEAGUE-SCREEN-001 | LeagueScreen 탭 전환 | 리그 미가입 상태에서 친구 순위 탭을 열고 리그로 돌아온다 | UI 분기 | src/features/league/__tests__/LeagueView.test.tsx | PASS | 기본 선택 탭과 미가입 안내의 숨김·복귀 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
 | LEAGUE-SCREEN-002 | LeagueScreen 조회 실패 | 유효한 데이터 없이 조회가 실패하면 오류를 표시한다 | UI 분기 | src/features/league/__tests__/LeagueView.test.tsx | PASS | 오류 문구 표시와 미가입 안내 미노출 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
 | LEAGUE-SCREEN-003 | 리그 새로고침 실패 | 순위가 캐시된 상태에서 새로고침이 실패해도 기존 기록을 유지한다 | 오류 복구 | src/features/league/__tests__/LeagueView.test.tsx | PASS | 오류 화면 미노출, 내 순위와 주간 거리 단위 변환 | PASS | PASS | 요청 실패 확인 후 화면 검증 | 캐시가 없는 최초 조회 실패와 구분 |
@@ -57,9 +57,9 @@
 | USER-CONN-001 | useAccountConnection connect 성공 | Given Google/Apple 연결 가능, When connect, Then API+refresh 호출 | 인증 상태 | /Users/hongtaeho/running/runtaeho_app/src/features/user/__tests__/useAccountConnection.test.tsx | PASS | strategy/API/refresh 호출 순서 검증 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
 | USER-CONN-002 | useAccountConnection cancel/already-connected | Given 취소 또는 이미 연결됨, When connect, Then API 미호출 | 오류 복구 | /Users/hongtaeho/running/runtaeho_app/src/features/user/__tests__/useAccountConnection.test.tsx | PASS | alert 분기 + API 미호출 부정 단정 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
 | USER-CONN-003 | useAccountConnection disconnect 가드 | Given 단일계정/다중계정, When disconnect, Then 차단 또는 확인 후 해제 | 상태전이 | /Users/hongtaeho/running/runtaeho_app/src/features/user/__tests__/useAccountConnection.test.tsx | PASS | Alert action 수동 실행 + disconnect/refresh 호출 검증 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
-| USER-SET-001 | SettingsView logout 성공 | Given 로그아웃 확인, When confirm, Then logout + 로그인 이동 | 인증 상태 | /Users/hongtaeho/running/runtaeho_app/src/features/user/__tests__/SettingsView.test.tsx | PASS | modal confirm 후 action 호출 검증 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
+| USER-SET-001 | SettingsView 로그아웃 | 로그아웃을 확인하면 화면에서 직접 이동하지 않고 인증 상태 전환에 맡긴다 | 인증 상태 | src/features/user/__tests__/SettingsView.test.tsx | PASS | logout 1회 호출과 router.replace 미호출 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
 | USER-SET-002 | SettingsView logout 실패/취소 | Given 실패 또는 cancel, When 처리, Then alert 또는 no-op | 오류 복구 | /Users/hongtaeho/running/runtaeho_app/src/features/user/__tests__/SettingsView.test.tsx | PASS | 실패 alert, cancel 시 API 미호출 부정 단정 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
-| USER-SET-003 | SettingsView withdraw | Given withdraw confirm, When 실행, Then API/리다이렉트 또는 실패 alert | UI 분기 | /Users/hongtaeho/running/runtaeho_app/src/features/user/__tests__/SettingsView.test.tsx | PASS | success/fail/cancel 3분기 검증 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
+| USER-SET-003 | SettingsView 회원 탈퇴 | 탈퇴가 성공하면 해당 사용자의 ID를 전달해 로그아웃한다 | UI 분기 | src/features/user/__tests__/SettingsView.test.tsx | PASS | 탈퇴와 로그아웃 각 1회, withdrawnUserId 일치 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
 
 ## Point
 | Scenario ID | 기능명 | Given/When/Then | Risk Type | Test File | Pass 여부 | 검증 근거(assert 핵심) | Validity | Fit | Validity 근거 | Fit 근거 |
@@ -70,6 +70,7 @@
 | POINT-VM-001 | 최근 내역 없음 | 최근 내역이 비어 있어도 과거 기록을 조회한다 | UI 분기 | src/features/point/__tests__/PointViewModel.test.tsx | PASS | 과거 내역 ID 확인 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
 | POINT-VM-002 | 필터 전환 | 사용 내역으로 전환하면 최근 내역 커서부터 다시 조회한다 | 상태전이 | src/features/point/__tests__/PointViewModel.test.tsx | PASS | 기존 페이지 제외와 요청 커서·isEarned 확인 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
 | POINT-VM-003 | 페이지 오류 복구 | 다음 페이지 로딩 실패 시 기존 내역을 유지하고 실패한 커서만 재시도한다 | 오류 복구 | src/features/point/__tests__/PointViewModel.test.tsx | PASS | 기존 내역 보존과 재시도 결과 ID 확인 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
+| POINT-VM-004 | 포인트 내역 새로고침 | 커서를 유지한 채 최근·과거 내역을 변경하고 새로고침한다 | 회귀(캐시) | src/features/point/__tests__/PointViewModel.test.tsx | PASS | 두 페이지의 변경된 ID, 사라진 행과 중복 여부 | PASS | PASS | 전후 목록을 따로 확인 | 커서가 같아도 새 결과를 표시 |
 | POINT-SCREEN-001 | 포인트 내역 없음과 오류 | 빈 내역과 초기 조회 실패를 구분한다 | UI 분기 | src/features/point/__tests__/PointHistoryView.test.tsx | PASS | 조회 실패 시 빈 안내 대신 재시도 표시 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
 | POINT-SCREEN-002 | PointHistoryView filter/loadMore guard | Given 탭 변경/hasMore false, When onEndReached, Then select 호출 또는 load skip | 상태전이 | /Users/hongtaeho/running/runtaeho_app/src/features/point/__tests__/PointHistoryView.test.tsx | PASS | filter 인자 검증 + loadMore 미호출 부정 단정 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
 
@@ -102,13 +103,12 @@
 | Scenario ID | 기능명 | Given/When/Then | Risk Type | Test File | Pass 여부 | 검증 근거(assert 핵심) | Validity | Fit | Validity 근거 | Fit 근거 |
 |---|---|---|---|---|---|---|---|---|---|---|
 | APP-LC-001 | background 저장 | Given 로그인 상태, When `background`, Then `backgroundEnterTime` 저장 | 상태전이 | /Users/hongtaeho/running/runtaeho_app/src/providers/__tests__/AppStateProvider.lifecycle.test.tsx | PASS | `AsyncStorage.setItem('backgroundEnterTime', ...)` 호출 검증 + 사용자 포인트 동기화 미호출 부정 단정 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
-| APP-LC-002 | short foreground 복귀 | Given 백그라운드 300초 미만, When `active`, Then 기본 foreground 작업만 실행 | 동기화 | /Users/hongtaeho/running/runtaeho_app/src/providers/__tests__/AppStateProvider.lifecycle.test.tsx | PASS | `syncReadyState` 호출 + `resetGameObjectReady/getUserPoint` 미호출 부정 단정 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
-| APP-LC-003 | long foreground 복귀 | Given 백그라운드 300초 초과, When `active`, Then long-branch 실행 | 오류 복구/동기화 | /Users/hongtaeho/running/runtaeho_app/src/providers/__tests__/AppStateProvider.lifecycle.test.tsx | PASS | `resetGameObjectReady`, `getUserPoint` 호출 + `useUserStore.totalPoint` 반영 검증 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
-| APP-LC-004 | stale Character 복구 | Given `validateCharacterState=false`, When `active`, Then Character 강제 복구 | 오류 복구 | /Users/hongtaeho/running/runtaeho_app/src/providers/__tests__/AppStateProvider.lifecycle.test.tsx | PASS | `forceResetCharacter` 호출 + 이후 `syncReadyState` 호출 검증 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
-| APP-LC-005 | foreground 중복가드 | Given foreground 작업 진행중, When `active` 연속 호출, Then 1회 실행 | 상태전이 | /Users/hongtaeho/running/runtaeho_app/src/providers/__tests__/AppStateProvider.lifecycle.test.tsx | PASS | deferred Promise로 in-flight 유지 후 `getItem/syncReadyState` 호출수 1회 검증 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
-| APP-LC-006 | 로그아웃 가드 | Given 로그아웃 상태, When `background/active`, Then 생명주기 동기화 스킵 | 상태전이 | /Users/hongtaeho/running/runtaeho_app/src/providers/__tests__/AppStateProvider.lifecycle.test.tsx | PASS | `backgroundEnterTime` set/remove 미호출 + `getUserPoint/syncReadyState` 미호출 부정 단정 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
+| APP-LC-002 | 짧은 백그라운드 복귀 | 120초 뒤 복귀하면 연결만 복구한다 | 동기화 | src/providers/__tests__/AppStateProvider.lifecycle.test.tsx | PASS | 연결 복구 1회, 저장 시각 제거, 아바타 재동기화와 포인트 조회 미호출 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
+| APP-LC-003 | 긴 백그라운드 복귀 | 301초 뒤 복귀하면 아바타와 포인트를 동기화한다 | 오류 복구/동기화 | src/providers/__tests__/AppStateProvider.lifecycle.test.tsx | PASS | 아바타 재동기화와 포인트 조회 1회, 해당 사용자 잔액 갱신 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
+| APP-LC-004 | 포그라운드 중복 실행 방지 | 복구 도중 다시 활성화되어도 동일한 복구를 중복 실행하지 않는다 | 상태전이 | src/providers/__tests__/AppStateProvider.lifecycle.test.tsx | PASS | 복구 완료를 지연시킨 동안 저장 시각 조회와 연결 복구 각 1회 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
+| APP-LC-005 | 로그아웃 상태 | 로그아웃 후 백그라운드에 들어갔다 복귀해도 동기화하지 않는다 | 상태전이 | src/providers/__tests__/AppStateProvider.lifecycle.test.tsx | PASS | 저장 시각 쓰기·삭제, 포인트 조회와 연결 복구 미호출 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
 
-## Lifecycle Gate Results
+## Lifecycle Gate Results (이전 테스트 구성)
 | Feature | Unit 실행 | Coverage 대상 | Coverage 결과 | 시나리오 검증 |
 |---|---|---|---|---|
 | AppStateProvider | PASS | AppStateProvider lifecycle | Statements 83.05 / Branches 72 | PASS |

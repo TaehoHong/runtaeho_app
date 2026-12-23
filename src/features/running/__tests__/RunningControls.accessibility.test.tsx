@@ -14,7 +14,7 @@ afterEach(async () => {
   });
 });
 
-it('exposes the icon actions and updates their spoken names with the app language', async () => {
+it('RUN-SCREEN-004 updates the spoken names of running controls after a language change', async () => {
   const onPause = jest.fn();
   const onResume = jest.fn();
   const onStop = jest.fn();

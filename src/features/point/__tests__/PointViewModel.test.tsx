@@ -63,20 +63,24 @@ describe('point history pagination', () => {
       expect(result.current.filteredPointHistory.map((item) => item.id)).toEqual([9]),
     );
   });
-  it('refreshes recent and paginated history without duplicating an unchanged cursor', async () => {
+  it('POINT-VM-004 replaces both pages when refreshed history keeps the same cursor', async () => {
+    let recent = [history(100)];
+    let older = [history(99)];
     request.mockImplementation(async (params) =>
       params.startCreatedTimestamp !== undefined
-        ? { content: [history(100)], cursor: 100, hasNext: true }
-        : { content: [history(99)], cursor: 99, hasNext: false },
+        ? { content: recent, cursor: 100, hasNext: true }
+        : { content: older, hasNext: false },
     );
     const { result } = setup();
-    await waitFor(() =>
-      expect(result.current.filteredPointHistory.map((item) => item.id)).toEqual([100, 99]),
-    );
+    const ids = () => result.current.filteredPointHistory.map((item) => item.id);
+    await waitFor(() => expect(ids()).toEqual([100, 99]));
+
+    recent = [history(101), history(100)];
+    older = [history(98)];
     await act(async () => {
       await result.current.refreshPointHistory();
     });
-    expect(result.current.filteredPointHistory.map((item) => item.id)).toEqual([100, 99]);
+    await waitFor(() => expect(ids()).toEqual([101, 100, 98]));
   });
   it('retries the failed initial query before attempting past history', async () => {
     request.mockRejectedValue(new Error('request-failed'));

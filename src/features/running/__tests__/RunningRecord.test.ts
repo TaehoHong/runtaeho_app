@@ -1,10 +1,4 @@
-import {
-  calculateAveragePace,
-  calculateAverageSpeed,
-  formatDuration,
-  formatRunningRecord,
-  type RunningRecord,
-} from '~/features/running/models/RunningRecord';
+import { formatRunningRecord, type RunningRecord } from '~/features/running/models/RunningRecord';
 
 describe('RunningRecord model helpers', () => {
   const sampleRecord: RunningRecord = {
@@ -18,15 +12,9 @@ describe('RunningRecord model helpers', () => {
     startTimestamp: 1700000000,
   };
 
-  it('calculates pace and speed from distance and duration', () => {
-    expect(calculateAveragePace(sampleRecord)).toBe(5);
-    expect(calculateAverageSpeed(sampleRecord)).toBeCloseTo(12, 5);
-  });
-
-  it('formats duration and running record for UI', () => {
-    expect(formatDuration(125)).toBe('02:05');
-
+  it('formats running record metrics in their display units', () => {
     const formatted = formatRunningRecord(sampleRecord);
+    expect(formatted.duration).toBe('25:00');
     expect(formatted.distance).toBe('5.00 km');
     expect(formatted.pace).toBe('5\'00"/km');
     expect(formatted.speed).toBe('12.0 km/h');

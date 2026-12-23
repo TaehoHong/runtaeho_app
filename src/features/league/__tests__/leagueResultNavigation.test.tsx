@@ -11,6 +11,7 @@ import { useAuthStore } from '~/features/auth/stores/authStore';
 import { useUserStore } from '~/stores/user/userStore';
 import { createUser } from '~/features/user/models/User';
 import { apiClient } from '~/services/api/client';
+import { queryKeys } from '~/services/queryClient';
 import { LeagueResultStatus, LeagueTierType, type LeagueResult } from '../models';
 
 const mockFocusContext = React.createContext(true);
@@ -183,31 +184,46 @@ it.each([RunningState.Running, RunningState.Paused, RunningState.Finished])(
   },
 );
 
-it('uses the viewed participation even when the automatic route has no explicit ID', async () => {
-  const participant = {
-    rank: 1,
-    nickname: 'Runner',
-    profileImageUrl: null,
-    distance: 1000,
-    isBot: false,
-  };
-  const viewed = {
-    ...pending,
-    participants: [
-      { ...participant, id: 22, isMe: false },
-      { ...participant, id: 77, isMe: true, rank: 2 },
-    ],
-  };
-  const post = jest.fn();
-  apiClient.defaults.adapter = async (config) => {
-    post(config.url);
-    return { config, data: null, status: 200, statusText: 'OK', headers: {} };
-  };
-  renderWithProviders(<LeagueResultDetailScreen result={viewed} />);
-  fireEvent.press(screen.getByRole('button', { name: '확인' }));
-  await waitFor(() => expect(routerMock.back).toHaveBeenCalledTimes(2));
-  expect(post).toHaveBeenCalledWith('/league/results/77/confirm');
-});
+const participant = {
+  rank: 1,
+  nickname: 'Runner',
+  profileImageUrl: null,
+  distance: 1000,
+  isBot: false,
+};
+const viewed = {
+  ...pending,
+  participants: [
+    { ...participant, id: 22, isMe: false },
+    { ...participant, id: 77, isMe: true, rank: 2 },
+  ],
+};
+
+it.each([
+  ['/league/result/confirm', pending, null],
+  ['/league/results/77/confirm', viewed, pending],
+] as const)(
+  'LEAGUE-QUERY-003 confirms via %s and only clears the pending result for a general confirmation',
+  async (url, result, remaining) => {
+    const post = jest.fn();
+    apiClient.defaults.adapter = async (config) => {
+      post(config.url);
+      return { config, data: null, status: 200, statusText: 'OK', headers: {} };
+    };
+    const { queryClient } = renderWithProviders(<LeagueResultDetailScreen result={result} />);
+    queryClient.setQueryData(queryKeys.league.current, { sessionId: 1 });
+    queryClient.setQueryData(queryKeys.league.result, pending);
+
+    fireEvent.press(screen.getByRole('button', { name: '확인' }));
+    await waitFor(() => expect(routerMock.back).toHaveBeenCalledTimes(2));
+    expect(post).toHaveBeenCalledWith(url);
+    expect(queryClient.getQueryState(queryKeys.league.current)?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(queryKeys.league.result)).toMatchObject({
+      data: remaining,
+      isInvalidated: remaining !== null,
+    });
+  },
+);
 
 it.each(['success', 'failure'])(
   'keeps a newly opened notification after late %s',
