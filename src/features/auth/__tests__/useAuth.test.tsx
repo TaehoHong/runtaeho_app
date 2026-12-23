@@ -45,7 +45,7 @@ describe('useAuth', () => {
     mockTokenStorage.saveTokens.mockImplementation(async (_access, _refresh, options) => { options?.onCommit?.(); });
   });
 
-  it('AUTH-HOOK-001 returns false when there is no access token', async () => {
+  it('AUTH-HOOK-001 returns false without starting login when there is no access token', async () => {
     const { result } = renderHook(() => useAuth());
 
     await act(async () => {
@@ -55,6 +55,8 @@ describe('useAuth', () => {
 
     expect(mockTokenStorage.getAccessToken).toHaveBeenCalledTimes(1);
     expect(useAuthStore.getState().isLoggedIn).toBe(false);
+    expect(mockTokenStorage.saveTokens).not.toHaveBeenCalled();
+    expect(useUserStore.getState().currentUser).toBeNull();
     expect(mockGetUserData).not.toHaveBeenCalled();
     expect(mockSetUserContext).not.toHaveBeenCalled();
   });
@@ -89,19 +91,6 @@ describe('useAuth', () => {
     expect(useUserStore.getState().currentUser?.nickname).toBe('Runner');
     expect(useUserStore.getState().hairColor).toBe('#000000');
     expect(mockSetUserContext).toHaveBeenCalledWith('10');
-  });
-
-  it('AUTH-HOOK-003 does not trigger login side-effects when token verification fails', async () => {
-    const { result } = renderHook(() => useAuth());
-
-    await act(async () => {
-      await result.current.verifyAndRefreshToken();
-    });
-
-    expect(mockTokenStorage.saveTokens).not.toHaveBeenCalled();
-    expect(mockGetUserData).not.toHaveBeenCalled();
-    expect(mockSetUserContext).not.toHaveBeenCalled();
-    expect(useUserStore.getState().currentUser).toBeNull();
   });
 });
 

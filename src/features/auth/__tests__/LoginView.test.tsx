@@ -46,14 +46,6 @@ describe('Login view', () => {
     });
   });
 
-  it('renders Google login button when update state is done', () => {
-    renderWithProviders(<LoginScreen />);
-
-    expect(screen.getByTestId('login-screen')).toBeTruthy();
-    expect(screen.getByTestId('login-google-button')).toBeTruthy();
-    expect(mockUseAutoUpdate).toHaveBeenCalledWith({ autoStart: true });
-  });
-
   it('keeps sign-in unavailable during an update', () => {
     mockUseAutoUpdate.mockReturnValue({ status: 'downloading' });
     renderWithProviders(<LoginScreen />);

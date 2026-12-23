@@ -59,9 +59,6 @@ jest.mock('~/features/running/screens/running/RunningControlPanel', () => ({
 jest.mock('~/features/league/hooks/useLeagueViewModel', () => ({
   useLeagueViewModel: () => ({ formattedData: null, handleRefresh: mockRefresh }),
 }));
-jest.mock('../screens/leagueResultDetail/LeagueResultCharacterView', () => ({
-  LeagueResultCharacterView: () => null,
-}));
 const mockRefresh = jest.fn();
 const pending: LeagueResult = {
   previousTier: LeagueTierType.BRONZE,

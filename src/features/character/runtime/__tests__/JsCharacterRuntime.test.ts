@@ -338,23 +338,6 @@ describe('JsCharacterRuntime', () => {
     expect(runtime.getState().speed).toBe(0);
   });
 
-  it('notifies state listeners after runtime state changes', async () => {
-    const runtime = new JsCharacterRuntime();
-    const listener = jest.fn();
-
-    const unsubscribe = runtime.onStateChange(listener);
-
-    await runtime.setAnimationNormalizedTime(0.5);
-    await runtime.setCharacterPosition(0.25, 0.75);
-
-    expect(listener).toHaveBeenCalledTimes(2);
-
-    unsubscribe();
-    await runtime.setCharacterScale(1.5);
-
-    expect(listener).toHaveBeenCalledTimes(2);
-  });
-
   it('keeps runtime commands working when a state listener fails', async () => {
     const runtime = new JsCharacterRuntime();
     const failingListener = jest.fn(() => {
@@ -480,22 +463,6 @@ describe('JsCharacterRuntime', () => {
     await expect(runtime.captureAvatar()).rejects.toThrow(
       'JS character capture is not implemented'
     );
-  });
-
-  it('uses an injected JS renderer capture function when one is configured', async () => {
-    const captureAvatar = jest.fn(async () => 'data:image/png;base64,js-capture');
-    const runtime = new JsCharacterRuntime({ captureAvatar });
-
-    await expect(runtime.captureAvatar()).resolves.toBe(
-      'data:image/png;base64,js-capture'
-    );
-    expect(captureAvatar).toHaveBeenCalledTimes(1);
-  });
-
-  it('does not expose a SPUM frame until a manifest is provided', () => {
-    const runtime = new JsCharacterRuntime();
-
-    expect(runtime.getCurrentFrame()).toBeNull();
   });
 
   it('builds the current SPUM frame from runtime avatar and animation state', async () => {

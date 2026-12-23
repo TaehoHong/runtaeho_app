@@ -1,7 +1,8 @@
 import React from 'react';
 import { Alert } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
-import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
+import { createTestQueryClient } from '~/test-utils/queryClient';
 import { queryKeys } from '~/services/queryClient';
 import { router } from 'expo-router';
 import { NotificationDetailScreen } from '../screens/NotificationDetailScreen';
@@ -26,7 +27,7 @@ jest.mock('../services/pushRegistration', () => ({
 }));
 
 const item = { id: 42, title: '공지 제목', body: '공지 본문', type: 'NOTICE' as const, leagueParticipantId: null, readDatetime: null, createdDatetime: '2026-10-13T00:00:00Z' };
-function view(element: React.ReactElement, client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })) {
+function view(element: React.ReactElement, client = createTestQueryClient()) {
   return render(<QueryClientProvider client={client}>{element}</QueryClientProvider>);
 }
 
@@ -65,7 +66,7 @@ it('offers an inbox return instead of retrying a notification that no longer exi
 
 it('keeps existing notifications and reports a failed refresh', async () => {
   jest.useFakeTimers();
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = createTestQueryClient();
   jest.mocked(notificationService.list).mockResolvedValue({ content: [item], cursor: 42, hasNext: false });
   const screen = view(<NotificationInboxScreen />, client);
   try {
@@ -81,7 +82,7 @@ it('keeps existing notifications and reports a failed refresh', async () => {
 });
 
 it('keeps a successful read in the inbox cache when the following refresh fails', async () => {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  const client = createTestQueryClient();
   const key = queryKeys.notifications.inbox(7, 'ko');
   client.setQueryData(key, { pages: [{ content: [item], cursor: 42, hasNext: false }], pageParams: [undefined] });
   jest.mocked(notificationService.open).mockResolvedValue({ ...item, readDatetime: '2026-10-13T01:00:00Z' });
@@ -172,7 +173,7 @@ it.each([
 });
 
 it('keeps cached inbox content while an offline refresh waits and resumes once online', async () => {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = createTestQueryClient();
   const key = queryKeys.notifications.inbox(7, 'ko');
   client.setQueryData(key, {
     pages: [{ content: [item], cursor: 42, hasNext: false }],

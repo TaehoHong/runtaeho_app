@@ -41,8 +41,11 @@ npm run android:local
 ## 테스트
 
 ```bash
-# 단위/화면/훅 테스트
+# 단위/화면/훅 테스트를 한 번 실행하면서 커버리지 수집
 npm run test:all
+
+# 동일한 테스트를 커버리지 없이 직렬 실행
+npm run test:unit
 ```
 
 ## 새싹 캐릭터와 아이템 이미지 생성

@@ -3,11 +3,12 @@ import { Alert, AppState } from 'react-native';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import {
   MutationCache,
-  QueryClient,
+  type QueryClient,
   QueryClientProvider,
   type InfiniteData,
 } from '@tanstack/react-query';
 import { AxiosError, type InternalAxiosRequestConfig } from 'axios';
+import { createTestQueryClient } from '~/test-utils/queryClient';
 import { apiClient } from '~/services/api/client';
 import { getSessionSnapshot, useAuthStore } from '~/features/auth/stores/authStore';
 import { checkVersionFromServer, getAppVersion } from '~/features/forceUpdate/api/forceUpdateApi';
@@ -98,10 +99,7 @@ function login(userId: number, changed = false) {
   });
 }
 function setup<T>(hook: () => T, mutationCache?: MutationCache) {
-  const client = new QueryClient({
-    ...(mutationCache ? { mutationCache } : {}),
-    defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } },
-  });
+  const client = createTestQueryClient(mutationCache);
   const wrapper = ({ children }: PropsWithChildren) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );

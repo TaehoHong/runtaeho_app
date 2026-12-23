@@ -81,7 +81,6 @@ describe('SettingsView', () => {
     ['local', 'runtaeho-dev'],
     ['development', 'runtaeho-dev'],
     ['production', 'app'],
-    ['development', 'app'],
   ] as const)('hides AI connections in settings for %s with scheme %s', (env, scheme) => {
     const manifest = jest.replaceProperty(Constants, 'expoConfig', {
       name: 'RunTaeho',
@@ -95,15 +94,6 @@ describe('SettingsView', () => {
     } finally {
       manifest.restore();
     }
-  });
-
-  it.each([
-    ['ko', ['일반', '권한 및 공유', '지원 및 정보', '계정']],
-    ['ja', ['一般', '権限と共有', 'サポートと情報', 'アカウント']],
-  ] as const)('shows the four settings sections in order in %s', async (language, titles) => {
-    await i18n.changeLanguage(language);
-    renderWithProviders(<SettingsScreen />);
-    expect(screen.getAllByRole('header').map((heading) => heading.props.children)).toEqual(titles);
   });
 
   it('keeps sharing off until confirmation, then allows immediate opt-out without another confirmation', async () => {

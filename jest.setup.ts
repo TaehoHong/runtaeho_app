@@ -3,6 +3,7 @@ import 'react-native-gesture-handler/jestSetup';
 import { act, cleanup } from '@testing-library/react-native';
 import { notifyManager } from '@tanstack/react-query';
 import './src/test-utils/mocks/native';
+import { clearTestQueryClients } from './src/test-utils/queryClient';
 
 Object.defineProperty(global, '__DEV__', {
   value: true,
@@ -35,6 +36,7 @@ beforeAll(() => {
 
 afterEach(() => {
   cleanup();
+  clearTestQueryClients();
   jest.clearAllMocks();
 });
 

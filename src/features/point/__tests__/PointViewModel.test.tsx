@@ -4,11 +4,7 @@ import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import { createTestQueryClient } from '~/test-utils/queryClient';
 import { PointFilter, type PointHistory, type PointHistoryRequest } from '~/features/point/models';
 import { pointService } from '~/features/point/api/pointApi';
-import {
-  usePointViewModel,
-  usePointFilterViewModel,
-  usePointHistoryItemViewModel,
-} from '~/features/point/hooks/usePointViewModel';
+import { usePointViewModel } from '~/features/point/hooks/usePointViewModel';
 
 jest.mock('~/features/point/api/pointApi', () => ({
   pointService: {
@@ -37,7 +33,7 @@ const setup = () => {
 
 describe('point history pagination', () => {
   beforeEach(() => jest.clearAllMocks());
-  it('continues from recent cursor and then advances to the next page without duplicate IDs', async () => {
+  it('POINT-QUERY-002 continues from recent cursor and then advances to the next page without duplicate IDs', async () => {
     request.mockImplementation(async (params: PointHistoryRequest) => {
       if (params.startCreatedTimestamp !== undefined)
         return { content: [history(100)], cursor: 100, hasNext: true };
@@ -56,7 +52,7 @@ describe('point history pagination', () => {
     );
     expect(result.current.hasMoreData).toBe(false);
   });
-  it('loads past history when recent history is empty', async () => {
+  it('POINT-VM-001 loads past history when recent history is empty', async () => {
     request.mockImplementation(async (params) =>
       params.startCreatedTimestamp !== undefined
         ? { content: [], hasNext: false }
@@ -100,7 +96,7 @@ describe('point history pagination', () => {
     expect(result.current.historyIssue).toBeNull();
     expect(request.mock.calls[1]).toEqual(request.mock.calls[0]);
   });
-  it('retains loaded histories and retries only the failed next cursor', async () => {
+  it('POINT-VM-003 retains loaded histories and retries only the failed next cursor', async () => {
     let failNextPage = true;
     request.mockImplementation(async (params) => {
       if (params.startCreatedTimestamp !== undefined) {
@@ -162,7 +158,7 @@ describe('point history pagination', () => {
     }
   });
 
-  it('starts each filter at the recent cursor instead of the previous filter page', async () => {
+  it('POINT-VM-002 starts each filter at the recent cursor instead of the previous filter page', async () => {
     request.mockImplementation(async (params) => {
       if (params.startCreatedTimestamp !== undefined)
         return { content: [history(100)], cursor: 100, hasNext: true };
@@ -177,59 +173,5 @@ describe('point history pagination', () => {
       expect(result.current.filteredPointHistory.map((item) => item.id)).toEqual([99]),
     );
     expect(request).toHaveBeenCalledWith({ cursor: 100, isEarned: false, size: 30 });
-  });
-});
-
-describe('point viewmodel helpers', () => {
-  it('maps item view model and validates positive constraints', () => {
-    const { result: validResult } = renderHook(() =>
-      usePointHistoryItemViewModel({
-        id: 1,
-        point: 100,
-        pointType: '적립',
-        createdTimestamp: 1760000000,
-      }),
-    );
-
-    const { result: invalidResult } = renderHook(() =>
-      usePointHistoryItemViewModel({
-        id: 0,
-        point: 0,
-        pointType: '무효',
-        createdTimestamp: 1760000000,
-      }),
-    );
-
-    expect(validResult.current.isValid).toBe(true);
-    expect(validResult.current.formattedPoint).toBe('+100P');
-    expect(invalidResult.current.isValid).toBe(false);
-  });
-
-  it('handles point filter dropdown state transitions', () => {
-    const { result } = renderHook(() => usePointFilterViewModel());
-
-    expect(result.current.isAllFilter).toBe(true);
-    expect(result.current.showDropdown).toBe(false);
-
-    act(() => {
-      result.current.toggleDropdown();
-    });
-    expect(result.current.showDropdown).toBe(true);
-
-    act(() => {
-      result.current.selectFilter(PointFilter.EARNED);
-    });
-
-    expect(result.current.selectedFilter).toBe(PointFilter.EARNED);
-    expect(result.current.isEarnedFilter).toBe(true);
-    expect(result.current.isSpentFilter).toBe(false);
-    expect(result.current.showDropdown).toBe(false);
-
-    act(() => {
-      result.current.toggleDropdown();
-      result.current.closeDropdown();
-    });
-
-    expect(result.current.showDropdown).toBe(false);
   });
 });

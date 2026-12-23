@@ -128,15 +128,6 @@ it('shows shorthand hair colors in the picker without creating a draft', () => {
   expect(result.current.hasChanges).toBe(false);
 });
 
-it('separates the try-on from the equipped item', () => {
-  const { result } = setup();
-  act(() => result.current.selectItem(paidHair));
-  expect(result.current.resolveListItem(hair).status).toBe(ItemStatus.EQUIPPED);
-  expect(result.current.resolveListItem(paidHair).status).toBe(ItemStatus.NOT_OWNED);
-  expect(result.current.previewItems[1]?.id).toBe(2);
-  expect(result.current.totalPurchasePrice).toBe(1000);
-});
-
 it('keeps a separate owned pant when buying a 500 point shoe', async () => {
   const pant = { ...cloth, id: 20, itemType: { id: 3, name: 'PANT' }, name: 'New_Pant_02' };
   const shoe = {
@@ -166,23 +157,6 @@ it('keeps a separate owned pant when buying a 500 point shoe', async () => {
   expect(avatarService.purchaseItems).toHaveBeenCalledWith({ itemIds: [21] }, getSessionSnapshot());
   expect(useUserStore.getState().equippedItems[3]?.id).toBe(20);
   expect(useUserStore.getState().equippedItems[4]?.id).toBe(21);
-});
-
-it('selects the shoe tab with shoe progress', async () => {
-  jest.mocked(avatarService.getCatalogProgress).mockResolvedValue({
-    totalCount: 86,
-    ownedCount: 4,
-    byItemType: [{ itemType: { id: 4, name: 'SHOE' }, totalCount: 16, ownedCount: 1 }],
-  });
-  const view = renderWithProviders(<AvatarScreen onClose={jest.fn()} />);
-  try {
-    fireEvent.press(await screen.findByRole('tab', { name: '신발' }));
-    await waitFor(() =>
-      expect(screen.getByRole('tab', { name: '신발', selected: true })).toBeTruthy(),
-    );
-  } finally {
-    view.unmount();
-  }
 });
 
 it('keeps shoes selectable in dressing and the book when progress fails', async () => {

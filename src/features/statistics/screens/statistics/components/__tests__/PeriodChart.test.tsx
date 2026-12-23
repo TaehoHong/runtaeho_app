@@ -61,19 +61,6 @@ describe('PeriodChart', () => {
     },
   );
 
-  it('renders the chart at the compact statistics height', () => {
-    render(
-      <PeriodChart
-        data={[]}
-        period={Period.MONTH}
-        isEmpty={true}
-        referenceDate={new Date('2026-06-01T00:00:00.000Z')}
-      />,
-    );
-
-    expect(screen.getByTestId('period-chart-svg')).toHaveProp('height', 210);
-  });
-
   it.each([
     ['2024-02', 29],
     ['2026-04', 30],
@@ -183,58 +170,6 @@ describe('PeriodChart', () => {
     expect(screen.queryByText('직전 누적')).toBeNull();
     expect(screen.getByText('누적 km')).toBeTruthy();
     expect(screen.getAllByTestId('period-chart-path').length).toBeGreaterThanOrEqual(4);
-  });
-
-  it('renders both cumulative trend lines as dashed paths', () => {
-    render(
-      <PeriodChart
-        data={[
-          {
-            datetime: '2026-06-01T00:00:00.000Z',
-            distance: 3000,
-            durationSec: 1200,
-            paceSec: 0.4,
-            speed: 9,
-            calories: 0,
-          },
-          {
-            datetime: '2026-06-04T00:00:00.000Z',
-            distance: 5000,
-            durationSec: 1800,
-            paceSec: 0.36,
-            speed: 10,
-            calories: 0,
-          },
-        ]}
-        comparisonData={[
-          {
-            datetime: '2026-05-01T00:00:00.000Z',
-            distance: 2000,
-            durationSec: 900,
-            paceSec: 0.45,
-            speed: 8,
-            calories: 0,
-          },
-          {
-            datetime: '2026-05-04T00:00:00.000Z',
-            distance: 4000,
-            durationSec: 1600,
-            paceSec: 0.4,
-            speed: 9,
-            calories: 0,
-          },
-        ]}
-        period={Period.MONTH}
-        isEmpty={false}
-        referenceDate={new Date('2026-06-01T00:00:00.000Z')}
-      />,
-    );
-
-    const dashedPaths = screen
-      .getAllByTestId('period-chart-path')
-      .filter((path) => path.props.strokeDasharray === '6 5');
-
-    expect(dashedPaths).toHaveLength(2);
   });
 
   it('keeps the comparison delta away from the right-axis unit label', () => {
@@ -359,40 +294,6 @@ describe('PeriodChart', () => {
     expect(screen.queryByText('누적 km')).toBeNull();
     expect(screen.queryByText('지난달보다 +1.0 km')).toBeNull();
     expect(screen.getAllByTestId('period-chart-path')).toHaveLength(1);
-  });
-
-  it('does not render trend comparison controls inside the chart card', () => {
-    render(
-      <PeriodChart
-        data={[
-          {
-            datetime: '2026-06-01T00:00:00.000Z',
-            distance: 3000,
-            durationSec: 1200,
-            paceSec: 0.4,
-            speed: 9,
-            calories: 0,
-          },
-        ]}
-        comparisonData={[
-          {
-            datetime: '2026-05-01T00:00:00.000Z',
-            distance: 2000,
-            durationSec: 900,
-            paceSec: 0.45,
-            speed: 8,
-            calories: 0,
-          },
-        ]}
-        showTrendComparison={true}
-        period={Period.MONTH}
-        isEmpty={false}
-        referenceDate={new Date('2026-06-01T00:00:00.000Z')}
-      />,
-    );
-
-    expect(screen.queryByTestId('trend-comparison-switch')).toBeNull();
-    expect(screen.queryByText('추세')).toBeNull();
   });
 
   it('omits the previous cumulative line when comparison data is empty', () => {

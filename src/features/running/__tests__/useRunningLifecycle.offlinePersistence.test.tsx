@@ -16,6 +16,8 @@ const mockClearBackgroundData = jest.fn();
 const mockGetCurrentLeague = jest.fn();
 const originalSetItem = jest.mocked(AsyncStorage.setItem).getMockImplementation()!;
 
+jest.mock('~/features/auth/services/activityLog', () => ({ reportActivityLog: jest.fn() }));
+
 jest.mock('~/features/auth/stores/authStore', () => ({
   ...jest.requireActual('~/features/auth/stores/authStore'),
   getSessionSnapshot: () => ({ generation: 1, userId: 1 }),

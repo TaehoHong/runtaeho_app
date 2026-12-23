@@ -111,6 +111,13 @@ function setup<T>(hook: () => T) {
 }
 const balanceRequests = () => requests.filter(request => request.url === API_ENDPOINTS.POINT.BASE);
 
+// These hooks share the app client so cache invalidation reaches all reward sources.
+const defaults = queryClient.getDefaultOptions();
+beforeAll(() => {
+  queryClient.setDefaultOptions({ ...defaults, mutations: { ...defaults.mutations, gcTime: Infinity } });
+});
+afterAll(() => queryClient.setDefaultOptions(defaults));
+
 beforeEach(async () => {
   Platform.OS = 'ios';
   await AsyncStorage.clear();

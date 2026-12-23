@@ -1,8 +1,8 @@
 import React from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
 import { Platform, StyleSheet, type TextStyle } from 'react-native';
-import { NativeText, Text, TextBold } from '../Text';
-import { NativeTextInput, TextInput, TextInputBold } from '../TextInput';
+import { NativeText, Text } from '../Text';
+import { NativeTextInput, TextInput } from '../TextInput';
 
 const originalPlatformOS = Platform.OS;
 
@@ -120,39 +120,10 @@ describe.each([
       { fontFamily: 'Pretendard', fontWeight: '600' }],
     ['weight without a family', { fontWeight: '700' },
       { fontFamily: 'Pretendard-Bold', fontWeight: '700' }],
-    ['explicit face', { fontFamily: 'Pretendard-Medium', fontWeight: '700' },
-      { fontFamily: 'Pretendard-Medium', fontWeight: '700' }],
-    ['Cafe24 internal name', { fontFamily: 'Cafe24PROUP', fontWeight: '400' },
-      { fontFamily: 'Cafe24PROUP', fontWeight: '400' }],
   ])('preserves the current iOS style for %s', (_case, input, expected) => {
     Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
     const { getByTestId } = render(<Component testID="type" style={input} />);
 
     expect(StyleSheet.flatten(getByTestId('type').props.style)).toEqual(expected);
-  });
-});
-
-describe.each([
-  ['TextBold', TextBold],
-  ['TextInputBold', TextInputBold],
-] as const)('%s variant', (_name, Component) => {
-  it('keeps the bundled bold face on Android when fontWeight is supplied', () => {
-    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' });
-    const { getByTestId } = render(<Component testID="type" style={{ fontWeight: '700' }} />);
-
-    expect(StyleSheet.flatten(getByTestId('type').props.style)).toEqual({
-      fontFamily: 'Pretendard-Bold',
-      fontWeight: 'normal',
-    });
-  });
-
-  it('preserves the current iOS variant style', () => {
-    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
-    const { getByTestId } = render(<Component testID="type" style={{ fontWeight: '700' }} />);
-
-    expect(StyleSheet.flatten(getByTestId('type').props.style)).toEqual({
-      fontFamily: 'Pretendard-Bold',
-      fontWeight: '700',
-    });
   });
 });

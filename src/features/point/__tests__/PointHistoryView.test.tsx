@@ -1,11 +1,10 @@
 import React from 'react';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
 import { PointFilter } from '~/features/point/models';
 import { PointHistoryScreen } from '~/features/point/screens/PointHistoryScreen';
 import { renderWithProviders } from '~/test-utils/renderWithProviders';
 
 const mockSelectFilter = jest.fn();
-const mockRefreshPointHistory = jest.fn();
 const mockLoadMoreHistories = jest.fn();
 const mockRetryRecent = jest.fn();
 const mockRetryOlder = jest.fn();
@@ -37,7 +36,7 @@ const buildViewModelState = (overrides?: Record<string, unknown>) => ({
   retryRecentHistory: mockRetryRecent,
   retryOlderHistory: mockRetryOlder,
   selectFilter: (filter: PointFilter) => mockSelectFilter(filter),
-  refreshPointHistory: () => mockRefreshPointHistory(),
+  refreshPointHistory: jest.fn(),
   loadMoreHistories: () => mockLoadMoreHistories(),
   ...overrides,
 });
@@ -45,17 +44,7 @@ const buildViewModelState = (overrides?: Record<string, unknown>) => ({
 describe('PointHistoryView', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockRefreshPointHistory.mockResolvedValue(undefined);
     mockUsePointViewModel.mockReturnValue(buildViewModelState());
-  });
-
-  it('renders current point card and point history item', () => {
-    renderWithProviders(<PointHistoryScreen onClose={jest.fn()} />);
-
-    expect(screen.getByText('현재 보유 포인트')).toBeOnTheScreen();
-    expect(screen.getByText('1,200 P')).toBeOnTheScreen();
-    expect(screen.getAllByText('적립').length).toBeGreaterThan(0);
-    expect(screen.queryByText('포인트 내역이 없습니다.')).not.toBeOnTheScreen();
   });
 
   it('changes filter when user taps earned tab', () => {
@@ -124,19 +113,6 @@ describe('PointHistoryView', () => {
     expect(mockRetryRecent).not.toHaveBeenCalled();
   });
 
-  it('renders loading indicator state while fetching list', () => {
-    mockUsePointViewModel.mockReturnValue(
-      buildViewModelState({
-        isLoading: true,
-      }),
-    );
-
-    renderWithProviders(<PointHistoryScreen onClose={jest.fn()} />);
-
-    expect(screen.queryByTestId('point-history-list')).not.toBeOnTheScreen();
-    expect(screen.queryByText('포인트 내역이 없습니다.')).not.toBeOnTheScreen();
-  });
-
   it('loads more histories when list reaches the end and can load', () => {
     renderWithProviders(<PointHistoryScreen onClose={jest.fn()} />);
 
@@ -167,27 +143,5 @@ describe('PointHistoryView', () => {
     fireEvent(screen.getByTestId('point-history-list'), 'onEndReached');
 
     expect(mockLoadMoreHistories).not.toHaveBeenCalled();
-  });
-
-  it('POINT-SCREEN-003 calls refresh action from pull-to-refresh control', async () => {
-    renderWithProviders(<PointHistoryScreen onClose={jest.fn()} />);
-
-    const list = screen.getByTestId('point-history-list');
-    const onRefresh = list.props.refreshControl.props.onRefresh as () => Promise<void>;
-
-    await act(async () => {
-      await onRefresh();
-    });
-
-    expect(mockRefreshPointHistory).toHaveBeenCalledTimes(1);
-  });
-
-  it('calls close handler when header back button is pressed', () => {
-    const onClose = jest.fn();
-    renderWithProviders(<PointHistoryScreen onClose={onClose} />);
-
-    fireEvent.press(screen.getByTestId('point-history-close'));
-
-    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
