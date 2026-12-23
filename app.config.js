@@ -1,8 +1,15 @@
 // Environment-specific configuration
 // 앱 프로파일은 app-profiles.json, 서버 값은 app-profile.cjs에서 선택한다.
-const ENV = process.env.EXPO_PUBLIC_ENV || 'local';
+const ENV = process.env.EXPO_PUBLIC_ENV || 'develop';
 const { getProfile } = require('./scripts/app-profile.cjs');
 const profile = getProfile(ENV);
+const local = process.env.RUNTAEHO_LOCAL === '1';
+if ((process.env.EAS_BUILD_PROFILE && process.env.EAS_BUILD_PROFILE !== ENV) ||
+    (process.env.EXPO_PUBLIC_API_BASE_URL && process.env.EXPO_PUBLIC_API_BASE_URL !== profile.apiBaseUrl) ||
+    (process.env.RUNTAEHO_OTA_CHANNEL && process.env.RUNTAEHO_OTA_CHANNEL !== profile.channel) ||
+    (local && ENV !== 'develop')) {
+  throw new Error('앱 프로파일, API 주소, OTA 채널을 확인하세요.');
+}
 
 // Platform app versions and OTA compatibility are independent of the npm package version.
 const packageJson = require('./package.json');
@@ -18,7 +25,7 @@ const googleMapsAndroidApiKey =
 
 export default {
   expo: {
-    name: profile.name,
+    name: local ? profile.localName : profile.name,
     slug: "runtaeho",
     version: appVersion,
     orientation: "portrait",
@@ -28,7 +35,7 @@ export default {
     assetBundlePatterns: ["**/*"],
     // EAS Update 설정
     updates: {
-      enabled: ENV !== 'local',
+      enabled: !local,
       checkAutomatically: "ON_LOAD",
       fallbackToCacheTimeout: 0,
       url: "https://u.expo.dev/daaffe2d-52cf-427d-ad87-2b05cde55f58",
@@ -167,6 +174,7 @@ export default {
     extra: {
       // 앱에서 접근 가능한 환경변수
       env: ENV,
+      local,
       apiBaseUrl: process.env.EXPO_PUBLIC_API_BASE_URL,
       googleIosClientId: profile.iosClientId,
       googleServerClientId: process.env.EXPO_PUBLIC_GOOGLE_SERVER_CLIENT_ID,

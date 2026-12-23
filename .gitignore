@@ -32,14 +32,15 @@ coverage/
 *.pem
 
 # Environment files
-# NODE_ENV 기반 자동 로딩 체계:
-# - .env.development: 개발 환경 (NODE_ENV=development)
-# - .env.production: 운영 환경 (NODE_ENV=production)
+# scripts/app-profile.cjs에서 선택 환경을 읽는다.
+# - .env.develop: 개발 환경
+# - .env.production: 운영 환경
 # - .env.local: 개인 로컬 설정 (gitignored)
 .env
 .env.local
 .env.*.local
 .env.development
+.env.develop
 .env.production
 .env.staging
 

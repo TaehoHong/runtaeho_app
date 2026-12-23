@@ -6,14 +6,15 @@
 # 나갈 수 없다. 그런 변경은 scripts/deploy-store.sh를 써야 한다.
 #
 #   bash scripts/deploy-ota.sh -m "결제 화면 문구 수정"
-#   bash scripts/deploy-ota.sh -m "스테이징 확인" -b staging
+#   bash scripts/deploy-ota.sh -m "개발 확인" -b develop
 #
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-BRANCH="production"
+BRANCH=""
+if [[ "${EXPO_PUBLIC_ENV:-}" != develop ]]; then BRANCH=production; fi
 PLATFORM="all"
 MESSAGE=""
 ALLOW_DIRTY=0
@@ -27,7 +28,7 @@ usage() {
 사용법: bash scripts/deploy-ota.sh -m "<변경 요약>" [옵션]
 
   -m, --message <text>   업데이트 메시지 (필수)
-  -b, --branch <name>    production | staging  (기본: production)
+  -b, --branch <name>    production | develop  (기본: production)
   -p, --platform <name>  all | ios | android   (기본: all)
       --allow-dirty      커밋되지 않은 변경이 있어도 진행
       --dry-run          실행할 명령만 출력
@@ -50,8 +51,8 @@ done
 
 case "$BRANCH" in
   production) ENVIRONMENT="production" ;;
-  staging) ENVIRONMENT="preview" ;;
-  *) die "지원하지 않는 브랜치: $BRANCH (production | staging)" ;;
+  develop) ENVIRONMENT="development" ;;
+  *) die "지원하지 않는 브랜치: $BRANCH (production | develop)" ;;
 esac
 
 case "$PLATFORM" in

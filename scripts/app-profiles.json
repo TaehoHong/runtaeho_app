@@ -1,23 +1,15 @@
 {
-  "local": {
-    "applicationId": "com.runtaeho.runtaeho.dev",
-    "name": "[L]달려라 태호군",
-    "channel": "development",
-    "scheme": "runtaeho-dev",
-    "iosClientId": "322350985432-8ncbik7vqu55b9k0elq2rnrf7utl42ka.apps.googleusercontent.com",
-    "iosConfiguration": "Debug",
-    "iosScheme": "Local",
-    "androidClientId": "322350985432-f8eaakdqciansfscj572kvfpj0o3sco3.apps.googleusercontent.com"
-  },
-  "development": {
+  "develop": {
     "applicationId": "com.runtaeho.runtaeho.dev",
     "name": "[D]달려라 태호군",
-    "channel": "staging",
+    "channel": "develop",
     "scheme": "runtaeho-dev",
     "iosClientId": "322350985432-8ncbik7vqu55b9k0elq2rnrf7utl42ka.apps.googleusercontent.com",
     "iosConfiguration": "Development",
     "iosScheme": "Development",
-    "androidClientId": "322350985432-f8eaakdqciansfscj572kvfpj0o3sco3.apps.googleusercontent.com"
+    "androidClientId": "322350985432-f8eaakdqciansfscj572kvfpj0o3sco3.apps.googleusercontent.com",
+    "apiBaseUrl": "https://dev-api-run-taeho.com:12653/api/v1",
+    "localName": "[L]달려라 태호군"
   },
   "production": {
     "applicationId": "com.runtaeho.runtaeho",
@@ -27,6 +19,7 @@
     "iosClientId": "322350985432-ilfhl51v50rtvgn0hho7tiui5e8km5en.apps.googleusercontent.com",
     "iosConfiguration": "Release",
     "iosScheme": "app",
-    "androidClientId": "322350985432-1lob7ji8e0tpsbsunqirodjga1e8iua5.apps.googleusercontent.com"
+    "androidClientId": "322350985432-1lob7ji8e0tpsbsunqirodjga1e8iua5.apps.googleusercontent.com",
+    "apiBaseUrl": "https://dev-api-run-taeho.com:12643/api/v1"
   }
 }

@@ -2,7 +2,7 @@ import React from 'react';
 import { act, render, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import * as Notifications from 'expo-notifications';
-import { NotificationProvider } from '../NotificationProvider';
+import { matchesPushEnvironment, NotificationProvider } from '../NotificationProvider';
 import { syncPushRegistration } from '../services/pushRegistration';
 import { notificationService, type NotificationItem } from '../api/notificationApi';
 
@@ -19,6 +19,7 @@ const legacyItem: NotificationItem = {
 };
 let mockResponse: { actionIdentifier: string; notification: { request: { identifier: string; content: { data: Record<string, unknown> } } } } | null = null;
 
+jest.mock('~/services/api/config', () => ({ API_CONFIG: { ENV: 'production' } }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 jest.mock('~/i18n', () => ({ useAppLanguage: () => 'ko', t: (value: string) => value }));
 jest.mock('@tanstack/react-query', () => ({
@@ -191,4 +192,12 @@ it('ignores a legacy ownership response after the session changes', async () => 
   screen.rerender(<NotificationProvider />);
   await act(async () => { allow(legacyItem); });
   expect(router.push).not.toHaveBeenCalled();
+});
+
+it('accepts legacy pushes only in production and rejects the other environment', () => {
+  expect(matchesPushEnvironment(undefined, 'production')).toBe(true);
+  expect(matchesPushEnvironment(undefined, 'develop')).toBe(false);
+  expect(matchesPushEnvironment('develop', 'production')).toBe(false);
+  expect(matchesPushEnvironment('production', 'develop')).toBe(false);
+  expect(matchesPushEnvironment('develop', 'develop')).toBe(true);
 });

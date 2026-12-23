@@ -43,7 +43,11 @@ function stubOta(f) {
   fs.writeFileSync(path.join(f.root, 'android/app/src/main/AndroidManifest.xml'), 'expo.modules.updates.EXPO_RUNTIME_VERSION" android:value="1.8.0"');
   fs.writeFileSync(path.join(f.root, 'bin/npx'), `#!/bin/sh
 if [ "$2" = env:exec ]; then
-  export EXPO_PUBLIC_API_BASE_URL=https://example.invalid/api
+  if [ "$3" = development ]; then
+    export EXPO_PUBLIC_ENV=develop EXPO_PUBLIC_API_BASE_URL=https://dev-api-run-taeho.com:12653/api/v1
+  else
+    export EXPO_PUBLIC_ENV=production EXPO_PUBLIC_API_BASE_URL=https://dev-api-run-taeho.com:12643/api/v1
+  fi
   export EXPO_PUBLIC_S3_BUCKET_URL=https://example.invalid/assets
   export EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID=ios-client
   export EXPO_PUBLIC_GOOGLE_SERVER_CLIENT_ID=web-client
@@ -116,18 +120,21 @@ touch app/build/outputs/apk/development/release/app-development-release.apk app/
 `, { mode: 0o755 });
   fs.writeFileSync(path.join(f.root, 'bin/jarsigner'), '#!/bin/sh\necho "CN=Release Upload"\necho "jar verified."\n', { mode: 0o755 });
   const env = {
-    EXPO_NO_DOTENV: '1', EXPO_PUBLIC_API_BASE_URL: 'https://example.invalid/api',
+    EXPO_NO_DOTENV: '1', EXPO_PUBLIC_API_BASE_URL: 'https://dev-api-run-taeho.com:12643/api/v1',
     EXPO_PUBLIC_S3_BUCKET_URL: 'https://example.invalid/assets', EXPO_PUBLIC_GOOGLE_SERVER_CLIENT_ID: 'web-client',
     SENTRY_AUTH_TOKEN: 'test-only-token', ORG_GRADLE_PROJECT_RUNTAEHO_UPLOAD_STORE_FILE: '/test/upload.jks',
     ORG_GRADLE_PROJECT_RUNTAEHO_UPLOAD_STORE_PASSWORD: 'test-only-password',
     ORG_GRADLE_PROJECT_RUNTAEHO_UPLOAD_KEY_ALIAS: 'test-alias', ORG_GRADLE_PROJECT_RUNTAEHO_UPLOAD_KEY_PASSWORD: 'test-only-password',
   };
-  return { ...f, env };
+  return { ...f, env, run(command, args, values = {}) {
+    const development = args.includes('develop') || args.includes('scripts/run-local.sh');
+    return f.run(command, args, development ? { ...values, EXPO_PUBLIC_API_BASE_URL: "https://dev-api-run-taeho.com:12653/api/v1" } : values);
+  } };
 }
 
 for (const scenario of [
-  { profile: 'development', platform: 'android', build: /gradle :app:assembleDevelopmentRelease/, upload: /firebase appdistribution:distribute .*\.apk --project example-project --app 1:123456789:android:abcdef --groups dev-testers/ },
-  { profile: 'development', platform: 'ios', build: /xcodebuild .* -scheme Development -configuration Development .* archive/, upload: /fastlane pilot upload .*--app_identifier com\.runtaeho\.runtaeho\.dev .*--groups DevTesters/ },
+  { profile: 'develop', platform: 'android', build: /gradle :app:assembleDevelopmentRelease/, upload: /firebase appdistribution:distribute .*\.apk --project example-project --app 1:123456789:android:abcdef --groups dev-testers/ },
+  { profile: 'develop', platform: 'ios', build: /xcodebuild .* -scheme Development -configuration Development .* archive/, upload: /fastlane pilot upload .*--app_identifier com\.runtaeho\.runtaeho\.dev .*--groups DevTesters/ },
   { profile: 'production', platform: 'android', build: /gradle :app:bundleProductionRelease/, upload: /eas submit --platform android --path .*\.aab --profile production --non-interactive/ },
   { profile: 'production', platform: 'ios', build: /xcodebuild .* -scheme app -configuration Release .* archive/, upload: /fastlane pilot upload .*--app_identifier com\.runtaeho\.runtaeho .*--ipa .*\.ipa .*--skip_waiting_for_build_processing true --skip_submission true/ },
 ]) {
@@ -146,7 +153,7 @@ for (const scenario of [
     }
     assert.doesNotMatch(result.stdout + result.stderr + f.calls(), /test-only-token|test-only-private-key|test-only-password/);
     assert.equal(fs.existsSync(path.join(f.root, 'build/deploy.lock')), false);
-    if (scenario.profile === 'development') assert.doesNotMatch(f.calls(), /eas submit|deliver/);
+    if (scenario.profile === 'develop') assert.doesNotMatch(f.calls(), /eas submit|deliver/);
     if (scenario.profile === 'production' && scenario.platform === 'ios') assert.match(f.calls(), /deliver .*--build_number 2 .*--submit_for_review --automatic_release false/);
   });
 }
@@ -155,7 +162,7 @@ test('missing tester settings stops before the build number or a native build ch
   const f = nativeFixture(t);
   fs.writeFileSync(path.join(f.root, '../credentials/deployment.sh'), 'export FIREBASE_PROJECT_ID=example-project\n');
   const before = fs.readFileSync(path.join(f.root, 'android/app/build.gradle'), 'utf8');
-  const result = f.run('bash', ['scripts/deploy-store.sh', '--profile', 'development', '--platform', 'android'], {
+  const result = f.run('bash', ['scripts/deploy-store.sh', '--profile', 'develop', '--platform', 'android'], {
     ...f.env, FIREBASE_ANDROID_APP_ID: '', FIREBASE_TESTER_GROUPS: '',
   });
   assert.notEqual(result.status, 0);
@@ -168,7 +175,7 @@ test('another native deployment is rejected before changing versions', (t) => {
   const f = nativeFixture(t);
   fs.mkdirSync(path.join(f.root, 'build/deploy.lock'), { recursive: true });
   const before = fs.readFileSync(path.join(f.root, 'android/app/build.gradle'), 'utf8');
-  const result = f.run('bash', ['scripts/deploy-store.sh', '--profile', 'development', '--platform', 'android'], f.env);
+  const result = f.run('bash', ['scripts/deploy-store.sh', '--profile', 'develop', '--platform', 'android'], f.env);
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /다른 배포/);
   assert.equal(fs.readFileSync(path.join(f.root, 'android/app/build.gradle'), 'utf8'), before);
@@ -179,7 +186,7 @@ test('a Firebase app from another target is rejected before a native build', (t)
   const f = nativeFixture(t);
   fs.appendFileSync(path.join(f.root, '../credentials/deployment.sh'), 'export FIREBASE_ANDROID_APP_ID=1:987654321:android:other\n');
   const before = fs.readFileSync(path.join(f.root, 'android/app/build.gradle'), 'utf8');
-  const result = f.run('bash', ['scripts/deploy-store.sh', '--profile', 'development', '--platform', 'android'], f.env);
+  const result = f.run('bash', ['scripts/deploy-store.sh', '--profile', 'develop', '--platform', 'android'], f.env);
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /Firebase App ID/);
   assert.equal(fs.readFileSync(path.join(f.root, 'android/app/build.gradle'), 'utf8'), before);
@@ -190,7 +197,7 @@ test('unavailable iOS platform stops before changing the build number', (t) => {
   const f = nativeFixture(t);
   fs.writeFileSync(path.join(f.root, 'bin/xcodebuild'), '#!/bin/sh\nexit 64\n', { mode: 0o755 });
   const before = fs.readFileSync(path.join(f.root, 'ios/app.xcodeproj/project.pbxproj'), 'utf8');
-  const result = f.run('bash', ['scripts/deploy-store.sh', '--profile', 'development', '--platform', 'ios'], f.env);
+  const result = f.run('bash', ['scripts/deploy-store.sh', '--profile', 'develop', '--platform', 'ios'], f.env);
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /iOS 플랫폼/);
   assert.equal(fs.readFileSync(path.join(f.root, 'ios/app.xcodeproj/project.pbxproj'), 'utf8'), before);
@@ -273,6 +280,20 @@ test('combined OTA dry-run shows the same platform-scoped commands as publishing
   assert.equal(f.calls(), '');
 });
 
+test('develop OTA uses the development variable environment and rejects obsolete branches', (t) => {
+  const f = fixture(t);
+  stubOta(f);
+  const publish = branch => f.run('bash', ['scripts/deploy-ota.sh', '-p', 'ios', '-b', branch, '-m', 'audit']);
+  for (const branch of ['development', 'preview', 'staging']) {
+    assert.notEqual(publish(branch).status, 0);
+  }
+  assert.equal(f.calls(), '');
+  const result = publish('develop');
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(f.calls(), /eas update --branch develop --environment development --platform ios /);
+  assert.doesNotMatch(f.calls(), /--branch production/);
+});
+
 test('OTA dirty source fails before bumping or contacting EAS', (t) => {
   const f = fixture(t);
   fs.writeFileSync(path.join(f.root, 'bin/git'), '#!/bin/sh\nif [ "$1" = status ]; then echo " M package.json"; fi\n', { mode: 0o755 });
@@ -345,7 +366,7 @@ test('release retry rejects changed source, another platform, and another app pr
   assert.equal(f.run('node', ['scripts/release-state.cjs', 'save', 'ios']).status, 0);
   assert.equal(f.run('node', ['scripts/release-state.cjs', 'check', 'ios']).status, 0);
   assert.notEqual(f.run('node', ['scripts/release-state.cjs', 'check', 'android']).status, 0);
-  assert.notEqual(f.run('node', ['scripts/release-state.cjs', 'check', 'ios', 'development']).status, 0);
+  assert.notEqual(f.run('node', ['scripts/release-state.cjs', 'check', 'ios', 'develop']).status, 0);
   fs.appendFileSync(path.join(f.root, 'package.json'), '\n');
   assert.notEqual(f.run('node', ['scripts/release-state.cjs', 'check', 'ios']).status, 0);
 });
@@ -353,7 +374,7 @@ test('release retry rejects changed source, another platform, and another app pr
 test('development app cannot be submitted through production review automation', (t) => {
   const f = fixture(t);
   const before = fs.readFileSync(path.join(f.root, 'package.json'), 'utf8');
-  const result = f.run('bash', ['scripts/deploy-store.sh', '--profile', 'development', '--submit-review']);
+  const result = f.run('bash', ['scripts/deploy-store.sh', '--profile', 'develop', '--submit-review']);
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /개발 앱은 운영 심사에 제출하지 않는다/);
   assert.equal(fs.readFileSync(path.join(f.root, 'package.json'), 'utf8'), before);
@@ -365,7 +386,7 @@ test('local Android command builds the dev variant and only installs or launches
   fs.mkdirSync(path.join(f.root, 'platform-tools'));
   fs.writeFileSync(path.join(f.root, 'platform-tools/adb'), '#!/bin/sh\nprintf "adb %s\\n" "$*" >> "$CALL_LOG"\n', { mode: 0o755 });
   fs.writeFileSync(path.join(f.root, 'android/gradlew'), '#!/bin/sh\nprintf "gradle %s\\n" "$*" >> "$CALL_LOG"\n', { mode: 0o755 });
-  const result = f.run('bash', ['scripts/run-local.sh', 'android'], { ANDROID_HOME: f.root, EXPO_NO_DOTENV: '1' });
+  const result = f.run('bash', ['scripts/run-local.sh', 'android'], { ANDROID_HOME: f.root, EXPO_PUBLIC_API_BASE_URL: 'https://dev-api-run-taeho.com:12653/api/v1', EXPO_NO_DOTENV: '1' });
   assert.equal(result.status, 0, result.stderr);
   assert.match(f.calls(), /gradle :app:assembleLocalDebug/);
   assert.match(f.calls(), /adb -e install -r .*app-local-debug\.apk/);
@@ -419,13 +440,13 @@ test('phone build excludes the deferred Watch app from dependencies and packagin
 test('environment validation rejects missing values and localhost without exposing values', () => {
   const { validate } = require('./check-env.cjs');
   const env = {
-    EXPO_PUBLIC_API_BASE_URL: 'https://example.invalid/api/v1',
+    EXPO_PUBLIC_API_BASE_URL: 'https://dev-api-run-taeho.com:12643/api/v1',
     EXPO_PUBLIC_S3_BUCKET_URL: 'https://example.invalid/assets',
     EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID: 'ios-client', EXPO_PUBLIC_GOOGLE_SERVER_CLIENT_ID: 'web-client',
     EXPO_PUBLIC_ENV: 'production',
   };
   assert.doesNotThrow(() => validate(env));
-  assert.throws(() => validate({ ...env, EXPO_PUBLIC_ENV: 'development' }, 'production'), /배포 대상/);
+  assert.throws(() => validate({ ...env, EXPO_PUBLIC_ENV: 'develop' }, 'production'), /배포 대상/);
   assert.throws(() => validate({ ...env, EXPO_PUBLIC_GOOGLE_SERVER_CLIENT_ID: '' }), /EXPO_PUBLIC_GOOGLE_SERVER_CLIENT_ID/);
   assert.throws(() => validate({ ...env, EXPO_PUBLIC_API_BASE_URL: 'http://localhost/private-value' }), (error) => {
     assert.match(error.message, /HTTPS/);
@@ -573,7 +594,7 @@ test('OTA missing remote config cannot fall back to local shell values', (t) => 
   fs.writeFileSync(path.join(f.root, 'bin/npx'), '#!/bin/sh\nif [ "$2" = env:exec ]; then exec /bin/sh -c "$4"; fi\necho unexpected-publish >> "$CALL_LOG"\n', { mode: 0o755 });
   const result = spawnSync('node', ['scripts/publish-ota.cjs', 'production', 'production', 'all', 'audit'], {
     cwd: f.root, encoding: 'utf8', env: { ...process.env, PATH: `${f.root}/bin:${process.env.PATH}`, CALL_LOG: path.join(f.root, 'calls'),
-      EXPO_PUBLIC_API_BASE_URL: 'https://example.invalid/api', EXPO_PUBLIC_S3_BUCKET_URL: 'https://example.invalid/assets',
+      EXPO_PUBLIC_API_BASE_URL: 'https://dev-api-run-taeho.com:12643/api/v1', EXPO_PUBLIC_S3_BUCKET_URL: 'https://example.invalid/assets',
       EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID: 'local-ios', EXPO_PUBLIC_GOOGLE_SERVER_CLIENT_ID: 'local-web' },
   });
   assert.notEqual(result.status, 0);
@@ -602,7 +623,7 @@ done
     assert.equal(result.status, 0, result.stderr);
   }
   const env = {
-    EXPO_PUBLIC_API_BASE_URL: 'https://example.invalid/api', EXPO_PUBLIC_S3_BUCKET_URL: 'https://example.invalid/assets',
+    EXPO_PUBLIC_API_BASE_URL: 'https://dev-api-run-taeho.com:12643/api/v1', EXPO_PUBLIC_S3_BUCKET_URL: 'https://example.invalid/assets',
     EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID: 'ios-client', EXPO_PUBLIC_GOOGLE_SERVER_CLIENT_ID: 'web-client',
     SENTRY_AUTH_TOKEN: 'test-only-token',
   };

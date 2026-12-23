@@ -12,9 +12,9 @@ afterEach(() => { jest.restoreAllMocks(); });
 
 it('keeps local telemetry disabled when Metro retains another environment', () => {
   const original = { environment: process.env.EXPO_PUBLIC_ENV, dsn: process.env.EXPO_PUBLIC_SENTRY_DSN, extra: Constants.expoConfig?.extra };
-  process.env.EXPO_PUBLIC_ENV = 'development';
+  process.env.EXPO_PUBLIC_ENV = 'develop';
   process.env.EXPO_PUBLIC_SENTRY_DSN = 'https://public@example.invalid/1';
-  Constants.expoConfig!.extra = { env: 'local' };
+  Constants.expoConfig!.extra = { env: 'develop', local: true };
   jest.mocked(Sentry.init).mockClear();
   jest.mocked(Sentry.captureException).mockClear();
   jest.mocked(Sentry.setUser).mockClear();
@@ -80,12 +80,16 @@ it('removes request secrets and excludes arbitrary console objects without loggi
 
 it('does not print a user identity when local telemetry is disabled', () => {
   const originalEnvironment = process.env.EXPO_PUBLIC_ENV;
-  process.env.EXPO_PUBLIC_ENV = 'local';
+  const originalExtra = Constants.expoConfig!.extra;
+  Constants.expoConfig!.extra = { env: 'develop', local: true };
+  process.env.EXPO_PUBLIC_ENV = 'develop';
   const log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
   try {
     setUserContext('123');
     expect(log).toHaveBeenCalledWith('[Sentry Disabled] Set User Context');
   } finally {
+    if (originalExtra === undefined) delete Constants.expoConfig!.extra;
+    else Constants.expoConfig!.extra = originalExtra;
     if (originalEnvironment === undefined) delete process.env.EXPO_PUBLIC_ENV;
     else process.env.EXPO_PUBLIC_ENV = originalEnvironment;
   }

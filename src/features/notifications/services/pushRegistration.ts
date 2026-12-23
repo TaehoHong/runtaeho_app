@@ -3,6 +3,7 @@ import * as Crypto from 'expo-crypto';
 import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 import Constants from 'expo-constants';
+import { applicationId } from 'expo-application';
 import { AppState, Platform } from 'react-native';
 import { getCalendars } from 'expo-localization';
 import { apiClient } from '~/services/api/client';
@@ -126,6 +127,8 @@ async function syncRegistrationAttempt(
         '/notifications/device',
         {
           installationId: installation,
+          environment: API_CONFIG.ENV,
+          applicationId,
           pushToken: token,
           platform: Platform.OS === 'ios' ? 'IOS' : 'ANDROID',
           language: i18n.resolvedLanguage === 'ja' ? 'ja' : 'ko',

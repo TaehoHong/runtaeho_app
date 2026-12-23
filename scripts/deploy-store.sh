@@ -50,7 +50,7 @@ usage() {
   cat <<'EOF'
 사용법: bash scripts/deploy-store.sh [옵션]
 
-  --profile <name>      development | production (기본: production)
+  --profile <name>      develop | production (기본: production)
   --platform <name>     all | ios | android      (기본: all)
   --version <x.y.z>     앱 버전을 이 값으로 올린다 (생략하면 현재 버전 유지)
   --no-bump             빌드번호/versionCode 증가를 건너뛴다
@@ -91,8 +91,8 @@ esac
 
 case "$PROFILE" in
   production) ;;
-  development) OUT_DIR="$ROOT/build/development" ;;
-  *) die "지원하지 않는 배포 프로파일: $PROFILE (development | production)" ;;
+  develop) OUT_DIR="$ROOT/build/develop" ;;
+  *) die "지원하지 않는 배포 프로파일: $PROFILE (develop | production)" ;;
 esac
 [[ "$PROFILE" == production || $SUBMIT_REVIEW -eq 0 ]] || die "개발 앱은 운영 심사에 제출하지 않는다."
 source "$ROOT/scripts/deployment-config.sh"
@@ -132,7 +132,7 @@ elif [[ $ALLOW_DIRTY -eq 0 ]] && [[ -n "$(git status --porcelain)" ]]; then
   die "커밋되지 않은 변경이 있다. 어떤 커밋이 스토어에 올라갔는지 추적할 수 없다."
 fi
 
-# 빌드와 OTA에서 앱 모드를 명시한다. 백엔드 주소는 현재 공유 서버를 유지한다.
+# 빌드와 OTA에서 앱 모드를 명시한다. 선택한 환경의 API 주소를 검증한다.
 PROFILE_EXPORTS="$(node scripts/app-profile.cjs shell "$PROFILE")"
 eval "$PROFILE_EXPORTS"
 node scripts/check-env.cjs remote "$PROFILE"
@@ -149,7 +149,7 @@ if want_ios; then
 fi
 
 if want_android; then
-  if [[ "$PROFILE" == development ]]; then
+  if [[ "$PROFILE" == develop ]]; then
     [[ -f "$CREDENTIALS_DIR/android-development.properties" ]] || die "npm run signing:dev:android로 개발 서명키를 먼저 준비한다."
   else
   for key in RUNTAEHO_UPLOAD_STORE_FILE RUNTAEHO_UPLOAD_STORE_PASSWORD \
@@ -252,7 +252,7 @@ if want_android; then
   export RUNTAEHO_PLATFORM=android
   step "Android 빌드 ($ANDROID_VERSION versionCode $ANDROID_CODE)"
 
-  if [[ "$PROFILE" == development ]]; then
+  if [[ "$PROFILE" == develop ]]; then
     (cd android && ./gradlew :app:assembleDevelopmentRelease)
     BUILT_ANDROID="$ROOT/android/app/build/outputs/apk/development/release/app-development-release.apk"
     ANDROID_PATH="$OUT_DIR/android/app-$ANDROID_VERSION-$ANDROID_CODE.apk"
@@ -276,7 +276,7 @@ if [[ $SUBMIT -eq 1 ]]; then
   fi
 
   if [[ -n "$ANDROID_PATH" ]]; then
-    if [[ "$PROFILE" == development ]]; then step "Firebase App Distribution 업로드"; else step "Google Play 업로드"; fi
+    if [[ "$PROFILE" == develop ]]; then step "Firebase App Distribution 업로드"; else step "Google Play 업로드"; fi
     bash scripts/submit-store.sh --profile "$PROFILE" --platform android --path "$ANDROID_PATH"
   fi
   if [[ -n "$IPA_PATH" && $SUBMIT_REVIEW -eq 1 ]]; then
@@ -296,7 +296,7 @@ if [[ -n "$ANDROID_PATH" ]]; then
 fi
 echo ""
 
-if [[ $SUBMIT -eq 1 && "$PROFILE" == development ]]; then
+if [[ $SUBMIT -eq 1 && "$PROFILE" == develop ]]; then
   [[ -z "$IPA_PATH" ]] || echo "iOS 개발 앱: TestFlight 내부 그룹 배포 완료"
   [[ -z "$ANDROID_PATH" ]] || echo "Android 개발 앱: Firebase 테스터 그룹 배포 완료"
 elif [[ $SUBMIT -eq 1 ]]; then

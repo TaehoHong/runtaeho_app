@@ -51,6 +51,47 @@ describe('useAuthSignIn', () => {
     jest.restoreAllMocks();
   });
 
+  it('opens the same app session for email and blocks overlapping sign-in', async () => {
+    let resolveTokens!: (tokens: Awaited<ReturnType<typeof authApiService.getTestLoginToken>>) => void;
+    const emailRequest = jest.spyOn(authApiService, 'getTestLoginToken').mockImplementation(
+      () => new Promise((resolve) => { resolveTokens = resolve; }),
+    );
+    const { result } = renderHook(() => useAuthSignIn());
+
+    let login!: Promise<void>;
+    await act(async () => {
+      login = result.current.signInWithEmail('runner-a@example.test', 'fixture-password');
+      await result.current.signInWithGoogle();
+    });
+    expect(result.current.pendingProvider).toBe('email');
+    expect(emailRequest).toHaveBeenCalledWith('runner-a@example.test', 'fixture-password');
+    expect(mockGetStrategy).not.toHaveBeenCalled();
+
+    await act(async () => {
+      resolveTokens({ userId: 21, accessToken: 'access-token', refreshToken: 'refresh-token' });
+      await login;
+    });
+    expect(mockCompleteLogin).toHaveBeenCalledWith('access-token', 'refresh-token', {
+      attempt: expect.any(Number), generation: expect.any(Number),
+    });
+    expect(result.current.isLoading).toBe(false);
+  });
+
+  it('reports invalid email credentials without establishing a session', async () => {
+    jest.spyOn(authApiService, 'getTestLoginToken').mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 401, data: { code: 'INVALID_TEST_LOGIN' } },
+    });
+    const { result } = renderHook(() => useAuthSignIn());
+
+    await act(async () => {
+      await result.current.signInWithEmail('runner-a@example.test', 'invalid');
+    });
+
+    expect(Alert.alert).toHaveBeenCalledWith('로그인 실패', '이메일 또는 비밀번호를 확인해주세요.');
+    expect(mockCompleteLogin).not.toHaveBeenCalled();
+  });
+
   it('AUTH-SIGNIN-001 completes Google sign-in and clears loading state', async () => {
     const { result } = renderHook(() => useAuthSignIn());
 

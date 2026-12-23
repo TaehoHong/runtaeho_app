@@ -4,8 +4,8 @@ set -e
 if [[ -f "$PROJECT_DIR/.xcode.env" ]]; then source "$PROJECT_DIR/.xcode.env"; fi
 if [[ -f "$PROJECT_DIR/.xcode.env.local" ]]; then source "$PROJECT_DIR/.xcode.env.local"; fi
 case "$CONFIGURATION" in
-  Debug) RUNTAEHO_PROFILE=local ;;
-  Development) RUNTAEHO_PROFILE=development ;;
+  Debug) export RUNTAEHO_LOCAL=1; RUNTAEHO_PROFILE=develop ;;
+  Development) RUNTAEHO_PROFILE=develop ;;
   Release) RUNTAEHO_PROFILE=production ;;
   *) echo "지원하지 않는 Xcode 앱 구성" >&2; exit 1 ;;
 esac

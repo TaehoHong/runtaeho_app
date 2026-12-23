@@ -38,6 +38,15 @@ export const authApiService = {
     return data;
   },
 
+  getTestLoginToken: async (email: string, password: string): Promise<TokenDto> => {
+    const { data } = await apiClient.post<TokenDto>(
+      API_ENDPOINTS.AUTH.TEST_LOGIN,
+      { email, password },
+      { headers: { 'x-requires-auth': 'false' } },
+    );
+    return data;
+  },
+
   /**
    * 토큰 갱신
    */

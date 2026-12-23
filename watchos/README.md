@@ -34,7 +34,7 @@ xcodebuild -project RunTaehoWatch.xcodeproj -scheme WatchLocal -sdk watchsimulat
 xcodebuild -project RunTaehoWatch.xcodeproj -scheme WatchDevelopment -sdk watchsimulator -derivedDataPath /tmp/watch-development CODE_SIGNING_ALLOWED=NO build
 xcodebuild -project RunTaehoWatch.xcodeproj -scheme WatchProduction -sdk watchsimulator -derivedDataPath /tmp/watch-production CODE_SIGNING_ALLOWED=NO build
 python3 Tests/verify-built-profile.py local /tmp/watch-local/Build/Products/Debug-watchsimulator/RunTaehoWatch.app
-python3 Tests/verify-built-profile.py development /tmp/watch-development/Build/Products/Development-watchsimulator/RunTaehoWatch.app
+python3 Tests/verify-built-profile.py develop /tmp/watch-development/Build/Products/Development-watchsimulator/RunTaehoWatch.app
 python3 Tests/verify-built-profile.py production /tmp/watch-production/Build/Products/Release-watchsimulator/RunTaehoWatch.app
 ```
 

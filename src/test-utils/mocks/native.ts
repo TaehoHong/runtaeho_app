@@ -72,6 +72,8 @@ jest.mock('expo-linear-gradient', () => {
   return { LinearGradient };
 });
 
+jest.mock('expo-application', () => ({ applicationId: 'com.runtaeho.runtaeho.dev' }));
+
 jest.mock('expo-updates', () => ({
   isEnabled: false,
   checkForUpdateAsync: jest.fn(),

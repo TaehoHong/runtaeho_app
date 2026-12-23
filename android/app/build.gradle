@@ -101,6 +101,11 @@ def enableMinifyInReleaseBuilds = (findProperty('android.enableMinifyInReleaseBu
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
 apply from: new File(["node", "--print", "require.resolve('@sentry/react-native/package.json')"].execute().text.trim(), "../sentry.gradle")
+// Sentry CLI runs outside Gradle's offline dependency resolver.
+if (gradle.startParameter.offline) {
+    project.ext.shouldSentryAutoUploadGeneral = { -> false }
+}
+
 android {
     ndkVersion rootProject.ext.ndkVersion
 
@@ -173,10 +178,10 @@ android {
         }
     }
     productFlavors.all { flavor ->
-        def profile = appProfiles[flavor.name]
+        def profile = appProfiles[flavor.name == 'production' ? 'production' : 'develop']
         applicationId profile.applicationId
         manifestPlaceholders += [
-            RUNTAEHO_APP_NAME: flavor.name == 'production' ? '@string/app_name' : profile.name,
+            RUNTAEHO_APP_NAME: flavor.name == 'production' ? '@string/app_name' : (flavor.name == 'local' ? profile.localName : profile.name),
             RUNTAEHO_URL_SCHEME: profile.scheme,
             RUNTAEHO_DEV_CLIENT_SCHEME: flavor.name == 'production' ? 'exp+app' : 'exp+runtaeho-dev',
             RUNTAEHO_OTA_CHANNEL: profile.channel,
@@ -227,14 +232,17 @@ tasks.matching { it.name in ['preLocalDebugBuild', 'preDevelopmentReleaseBuild']
 
 // Expo Constants는 모든 flavor가 하나의 생성 task를 공유한다. 한 번에 한 환경만 빌드한다.
 gradle.taskGraph.whenReady { graph ->
-    def selected = appProfiles.keySet().findAll { profileName ->
+    def selected = ['local', 'development', 'production'].findAll { profileName ->
         graph.allTasks.any {
             it.project == project && !it.name.startsWith('pre') && it.name =~ /(?i)${profileName}(Debug|Release)/
         }
     }
     if (selected.size() > 1) throw new GradleException('앱 프로파일은 한 번에 하나씩 빌드한다.')
     if (selected.size() == 1) {
-        def profileName = selected.first()
+        def profileName = selected.first() == 'production' ? 'production' : 'develop'
+        if (selected.first() == 'local') {
+            rootProject.findProject(':expo-constants')?.tasks?.findByName('createExpoConfig')?.environment('RUNTAEHO_LOCAL', '1')
+        }
         if (profileName != 'production' && !developmentSigningFile.exists() &&
             graph.allTasks.any { it.name.startsWith('validateSigning') }) {
             throw new GradleException('개발 서명키가 없다. npm run signing:dev:android를 먼저 실행한다.')

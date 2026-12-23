@@ -2,7 +2,7 @@ import Constants from 'expo-constants';
 
 // Use the selected app-profile manifest; Metro's virtual env can retain dotenv values.
 export const isUiQaEnabled = (dev: boolean, environment?: string, flag?: string): boolean =>
-  dev && environment === 'local' && flag === '1';
+  dev && environment === 'develop' && flag === '1';
 
 export const UI_QA_ENABLED = isUiQaEnabled(
   __DEV__,

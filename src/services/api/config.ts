@@ -2,17 +2,24 @@
  * API Configuration
  */
 
-// Environment-aware API configuration
-// Android 에뮬레이터: `adb reverse tcp:8080 tcp:8080` 실행 필요
+import { applicationId } from 'expo-application';
+import profiles from '../../../scripts/app-profiles.json';
+
+const environment = process.env.EXPO_PUBLIC_ENV || (__DEV__ ? 'develop' : '');
+
 const getApiBaseUrl = (): string => {
-  const baseUrl = process.env.EXPO_PUBLIC_API_BASE_URL;
-
-  if (!baseUrl) {
-    console.log('⚠️ EXPO_PUBLIC_API_BASE_URL not set, using localhost');
-    return 'http://localhost:8080/api/v1';
+  if (environment !== 'develop' && environment !== 'production') {
+    throw new Error('지원하지 않는 앱 환경입니다.');
   }
-
-  return baseUrl;
+  const profile = profiles[environment];
+  const url = process.env.EXPO_PUBLIC_API_BASE_URL;
+  if (
+    (url && url !== profile.apiBaseUrl) ||
+    (!__DEV__ && (!url || applicationId !== profile.applicationId))
+  ) {
+    throw new Error('앱과 API 환경이 일치하지 않습니다.');
+  }
+  return profile.apiBaseUrl;
 };
 
 const isLoggingEnabled = (): boolean => {
@@ -25,7 +32,7 @@ export const API_CONFIG = {
   BASE_URL: getApiBaseUrl(),
 
   // Environment
-  ENV: process.env.EXPO_PUBLIC_ENV || 'local',
+  ENV: environment,
 
   // Timeout 설정
   TIMEOUT: 30000, // 30초
@@ -66,6 +73,7 @@ export const API_ENDPOINTS = {
   AUTH: {
     OAUTH_GOOGLE: '/oauth/google',
     OAUTH_APPLE: '/oauth/apple',
+    TEST_LOGIN: '/auth/test-login',
     REFRESH: '/auth/refresh',
   },
   USER: {

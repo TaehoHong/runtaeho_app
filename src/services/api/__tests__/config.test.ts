@@ -4,22 +4,57 @@ it('declares the bundled Sprout catalog to the API', () => {
 });
 
 describe('release API logging', () => {
+  const original = process.env;
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, '__DEV__');
+
+  beforeEach(() => {
+    jest.resetModules();
+    Object.defineProperty(globalThis, '__DEV__', { value: false, configurable: true });
+    process.env = {
+      ...original,
+      EXPO_PUBLIC_ENV: 'production',
+      EXPO_PUBLIC_API_BASE_URL: 'https://dev-api-run-taeho.com:12643/api/v1',
+    };
+    jest.doMock('expo-application', () => ({ applicationId: 'com.runtaeho.runtaeho' }));
+  });
+
+  afterEach(() => {
+    process.env = original;
+    if (descriptor) Object.defineProperty(globalThis, '__DEV__', descriptor);
+    jest.dontMock('expo-application');
+  });
+
+  const loadConfig = () => jest.requireActual<typeof import('../config')>('../config').API_CONFIG;
+
+  it('requires an explicit profile for release binaries', () => {
+    process.env = { ...process.env, EXPO_PUBLIC_ENV: undefined };
+    process.env.EXPO_PUBLIC_API_BASE_URL = 'https://dev-api-run-taeho.com:12653/api/v1';
+    jest.doMock('expo-application', () => ({ applicationId: 'com.runtaeho.runtaeho.dev' }));
+    jest.isolateModules(() => {
+      expect(loadConfig).toThrow('지원하지 않는 앱 환경');
+    });
+  });
+
   it('does not enable payload logging in a release even when env requests it', () => {
-    const descriptor = Object.getOwnPropertyDescriptor(globalThis, '__DEV__');
-    const previous = process.env.EXPO_PUBLIC_ENABLE_LOGGING;
-    const log = jest.spyOn(console, 'log').mockImplementation(() => {});
-    try {
-      Object.defineProperty(globalThis, '__DEV__', { value: false, configurable: true });
-      process.env.EXPO_PUBLIC_ENABLE_LOGGING = 'true';
-      jest.isolateModules(() => {
-        const { API_CONFIG } = jest.requireActual<typeof import('../config')>('../config');
-        expect(API_CONFIG.LOGGING.ENABLED).toBe(false);
-      });
-    } finally {
-      if (descriptor) Object.defineProperty(globalThis, '__DEV__', descriptor);
-      if (previous === undefined) delete process.env.EXPO_PUBLIC_ENABLE_LOGGING;
-      else process.env.EXPO_PUBLIC_ENABLE_LOGGING = previous;
-      log.mockRestore();
-    }
+    process.env.EXPO_PUBLIC_ENABLE_LOGGING = 'true';
+    jest.isolateModules(() => {
+      expect(loadConfig().LOGGING.ENABLED).toBe(false);
+    });
+  });
+
+  it('blocks a develop OTA in the production binary even with matching develop variables', () => {
+    process.env.EXPO_PUBLIC_ENV = 'develop';
+    process.env.EXPO_PUBLIC_API_BASE_URL = 'https://dev-api-run-taeho.com:12653/api/v1';
+    jest.isolateModules(() => {
+      expect(loadConfig).toThrow('앱과 API 환경');
+    });
+  });
+
+  it('blocks the production endpoint in the develop binary', () => {
+    jest.doMock('expo-application', () => ({ applicationId: 'com.runtaeho.runtaeho.dev' }));
+    process.env.EXPO_PUBLIC_ENV = 'develop';
+    jest.isolateModules(() => {
+      expect(loadConfig).toThrow('앱과 API 환경');
+    });
   });
 });

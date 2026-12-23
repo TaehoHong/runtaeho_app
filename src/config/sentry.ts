@@ -5,6 +5,7 @@ import Constants from 'expo-constants';
 let navigationIntegration: ReturnType<typeof Sentry.reactNavigationIntegration> | undefined;
 
 // The selected profile is authoritative; Metro can retain an older virtual env.
+const isLocal = () => Constants.expoConfig?.extra?.local === true;
 const getEnvironment = (): string =>
   Constants.expoConfig?.extra?.env || process.env.EXPO_PUBLIC_ENV || 'production';
 
@@ -36,7 +37,7 @@ export const initializeSentry = () => {
   const environment = getEnvironment();
 
   // local 환경에서는 Sentry 비활성화
-  if (environment === 'local') {
+  if (isLocal()) {
     console.log('Sentry가 비활성화되었습니다. (profile=local)');
     return;
   }
@@ -153,8 +154,7 @@ export const initializeSentry = () => {
  * Sentry 활성화 여부 확인
  */
 export const isSentryEnabled = (): boolean => {
-  const environment = getEnvironment();
-  return environment !== 'local' && Boolean(process.env.EXPO_PUBLIC_SENTRY_DSN);
+  return !isLocal() && Boolean(process.env.EXPO_PUBLIC_SENTRY_DSN);
 };
 
 /**

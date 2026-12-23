@@ -5,11 +5,12 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 PLATFORM="${1:-}"
 case "$PLATFORM" in ios|android) ;; *) echo '사용법: run-local.sh ios|android' >&2; exit 1 ;; esac
+export RUNTAEHO_LOCAL=1
 export RUNTAEHO_PLATFORM="$PLATFORM"
-PROFILE_EXPORTS="$(node scripts/app-profile.cjs shell local)"
+PROFILE_EXPORTS="$(node scripts/app-profile.cjs shell develop)"
 eval "$PROFILE_EXPORTS"
-APPLICATION_ID="$(node scripts/app-profile.cjs get local applicationId)"
-SCHEME="$(node scripts/app-profile.cjs get local scheme)"
+APPLICATION_ID="$(node scripts/app-profile.cjs get develop applicationId)"
+SCHEME="$(node scripts/app-profile.cjs get develop scheme)"
 URL="$SCHEME://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081"
 echo '다른 터미널에서 npm start로 Metro(8081)를 실행한다.'
 

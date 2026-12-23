@@ -13,7 +13,7 @@ let mockExtraParam: Record<string, string>;
 
 jest.mock('expo-constants', () => ({
   __esModule: true,
-  default: { expoConfig: { extra: { env: 'development' }, scheme: 'runtaeho-dev' } },
+  default: { expoConfig: { extra: { env: 'develop' }, scheme: 'runtaeho-dev' } },
 }));
 jest.mock('expo-router', () => ({
   Redirect: ({ href }: { href: string }) =>
@@ -67,7 +67,7 @@ beforeEach(() => {
   mockGeneration = 2;
   mockRouteCode = undefined;
   mockExtraParam = {};
-  Constants.expoConfig!.extra!.env = 'development';
+  Constants.expoConfig!.extra!.env = 'develop';
   Constants.expoConfig!.scheme = 'runtaeho-dev';
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   jest.mocked(apiClient.get).mockReset().mockResolvedValue({ data: [] });
@@ -127,7 +127,7 @@ it.each([
 );
 
 it.each([
-  ['development', 'runtaeho-dev'],
+  ['develop', 'runtaeho-dev'],
   ['production', 'app'],
 ] as const)(
   'updates the %s connection list after PC completion and waits for revoke confirmation',

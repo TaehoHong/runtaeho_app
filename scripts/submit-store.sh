@@ -14,29 +14,29 @@ while [[ $# -gt 0 ]]; do
     --profile) PROFILE="${2:?프로파일 필요}"; shift 2 ;;
     --path) ARTIFACT="${2:?산출물 경로 필요}"; shift 2 ;;
     --preflight-only) PREFLIGHT_ONLY=1; shift ;;
-    *) die "사용법: submit-store.sh --platform ios|android [--profile development|production] --path <ipa|aab|apk> [--preflight-only]" ;;
+    *) die "사용법: submit-store.sh --platform ios|android [--profile develop|production] --path <ipa|aab|apk> [--preflight-only]" ;;
   esac
 done
 case "$PROFILE:$PLATFORM" in
-  development:ios|development:android|production:ios|production:android) ;;
+  develop:ios|develop:android|production:ios|production:android) ;;
   *) die "개발/운영 프로파일과 ios/android 플랫폼을 지정한다." ;;
 esac
 if [[ $PREFLIGHT_ONLY -eq 0 ]]; then
   case "$PROFILE:$PLATFORM:$ARTIFACT" in
-    development:android:*.apk|development:ios:*.ipa|production:android:*.aab|production:ios:*.ipa) ;;
+    develop:android:*.apk|develop:ios:*.ipa|production:android:*.aab|production:ios:*.ipa) ;;
     *) die "배포 프로파일·플랫폼과 산출물 확장자가 다르다." ;;
   esac
   [[ -f "$ARTIFACT" ]] || die "산출물이 없다: $ARTIFACT"
 fi
 source "$ROOT/scripts/deployment-config.sh"
 
-if [[ "$PROFILE" == development && "$PLATFORM" == android ]]; then
+if [[ "$PROFILE" == develop && "$PLATFORM" == android ]]; then
   [[ -n "${FIREBASE_PROJECT_ID:-}" ]] || die "FIREBASE_PROJECT_ID를 설정한다."
   [[ -n "${FIREBASE_ANDROID_APP_ID:-}" ]] || die "FIREBASE_ANDROID_APP_ID에 .dev 앱의 Firebase App ID를 설정한다."
   [[ -n "${FIREBASE_TESTER_GROUPS:-}" ]] || die "FIREBASE_TESTER_GROUPS에 테스터 그룹 별칭을 설정한다."
   command -v firebase >/dev/null || die "Firebase CLI가 필요하다. docs/deployment.md의 1회 설정을 확인한다."
   FIREBASE_APPS="$(firebase apps:list ANDROID --project "$FIREBASE_PROJECT_ID" --json 2>/dev/null)" || die "Firebase 로그인·서비스 계정과 프로젝트 접근 권한을 확인한다."
-  APP_IDENTIFIER="$(node scripts/app-profile.cjs get development applicationId)"
+  APP_IDENTIFIER="$(node scripts/app-profile.cjs get develop applicationId)"
   printf '%s' "$FIREBASE_APPS" | node -e '
     const data = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
     if (!Array.isArray(data.result) || !data.result.some(app =>
@@ -50,14 +50,14 @@ elif [[ "$PLATFORM" == ios ]]; then
   check_asc_api_key || exit 1
   APP_IDENTIFIER="$(node scripts/app-profile.cjs get "$PROFILE" applicationId)"
   export FASTLANE_SKIP_UPDATE_CHECK=1 FASTLANE_HIDE_CHANGELOG=1
-  if [[ "$PROFILE" == development ]]; then
+  if [[ "$PROFILE" == develop ]]; then
     [[ -n "${TESTFLIGHT_DEV_GROUPS:-}" ]] || die "App Store Connect에서 .dev 앱·TestFlight 내부 그룹을 등록하고 TESTFLIGHT_DEV_GROUPS에 그룹 이름을 설정한다."
     fastlane development_preflight || die "https://appstoreconnect.apple.com/apps 에서 .dev 앱·내부 그룹과 API key 접근 권한을 확인한다."
   else
     fastlane production_preflight || die "https://appstoreconnect.apple.com/apps 에서 운영 앱과 API key 접근 권한을 확인한다."
   fi
   [[ $PREFLIGHT_ONLY -eq 0 ]] || exit 0
-  if [[ "$PROFILE" == development ]]; then
+  if [[ "$PROFILE" == develop ]]; then
     fastlane pilot upload --api_key_path "$ASC_API_KEY_PATH" \
       --app_identifier "$APP_IDENTIFIER" --ipa "$ARTIFACT" --groups "$TESTFLIGHT_DEV_GROUPS" \
       --distribute_external false --submit_beta_review false --skip_submission false --skip_waiting_for_build_processing false \

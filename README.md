@@ -16,7 +16,7 @@
 `shared/watchsync-android/`의 전송·저장 코드를 함께 사용합니다.
 기록 동기화 계약과 검증 절차는 [워치 연동 안내](src/features/watchSync/README.md)를 참조합니다.
 
-워치도 휴대폰과 같은 `local / development / production` 프로필을 사용합니다.
+워치도 휴대폰과 같은 `develop / production` 프로필을 사용합니다.
 로컬·개발은 `.dev` 앱 ID와 개발 서명키를 공유하고, 운영은 기존 앱 ID를 사용합니다.
 watchOS는 `WatchLocal / WatchDevelopment / WatchProduction` 스킴으로,
 Wear OS는 `local / development / production` Gradle flavor로 빌드합니다.
@@ -29,13 +29,13 @@ Wear OS는 `local / development / production` Gradle flavor로 빌드합니다.
 npm install
 
 # 개발 서버 실행
-npm run start:local
+npm start
 
 # iOS 실행
-npm run ios:local
+npm run ios
 
 # Android 실행
-npm run android:local
+npm run android
 ```
 
 ## 테스트
@@ -91,7 +91,7 @@ open ios/app.xcworkspace
 
 ### 2. OTA 업데이트 (심사 불필요)
 
-OTA 업데이트는 EAS 환경 변수를 사용한다. 배포 전 EAS `preview`/`production` 환경에 아래 값이 등록되어 있어야 한다.
+OTA 업데이트는 EAS 환경 변수를 사용한다. 배포 전 EAS `development`/`production` 환경에 아래 값이 등록되어 있어야 한다.
 
 - `EXPO_PUBLIC_GOOGLE_SERVER_CLIENT_ID`: Google Cloud OAuth의 `Web application` 타입 Client ID
 - `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`
@@ -101,8 +101,8 @@ OTA 업데이트는 EAS 환경 변수를 사용한다. 배포 전 EAS `preview`/
 휴대폰 OTA 스크립트는 iOS/Android 업데이트를 각각 발행한다.
 
 ```bash
-# 스테이징 배포
-npm run update:staging "메시지"
+# 개발 배포
+npm run update:develop "메시지"
 
 # 프로덕션 배포
 npm run update:prod "메시지"

@@ -6,7 +6,7 @@ if [[ "$RUNTAEHO_PROFILE" != production ]]; then
 fi
 EXPO_PLIST="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Expo.plist"
 /usr/libexec/PlistBuddy -c "Set :EXUpdatesRequestHeaders:expo-channel-name $RUNTAEHO_OTA_CHANNEL" "$EXPO_PLIST"
-if [[ "$RUNTAEHO_PROFILE" == local ]]; then
+if [[ "$CONFIGURATION" == Debug ]]; then
   /usr/libexec/PlistBuddy -c 'Set :EXUpdatesEnabled false' "$EXPO_PLIST"
 else
   /usr/libexec/PlistBuddy -c 'Set :EXUpdatesEnabled true' "$EXPO_PLIST"

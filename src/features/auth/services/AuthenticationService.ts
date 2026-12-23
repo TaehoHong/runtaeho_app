@@ -1,10 +1,10 @@
 /**
  * Authentication Service
  *
- * OAuth 로그인 (초기 토큰 획득) 담당
+ * 로그인 (초기 토큰 획득) 담당
  *
  * 역할 분리:
- * - AuthenticationService: OAuth 로그인
+ * - AuthenticationService: 초기 토큰 발급
  * - SilentTokenRefreshService: 토큰 갱신 + 재시도
  * - TokenRefreshInterceptor: 401 자동 처리 + 요청 큐
  */
@@ -32,6 +32,23 @@ export class AuthenticationService {
    */
   static get shared(): AuthenticationService {
     return AuthenticationService.getInstance();
+  }
+
+  async getTestLoginToken(email: string, password: string): Promise<TokenDto> {
+    try {
+      return await authApiService.getTestLoginToken(email, password);
+    } catch (error) {
+      if (isAxiosError(error)) {
+        if (!error.response) throw AuthError.networkError();
+        if (error.response.status === 401 || error.response.status === 400) {
+          throw new AuthError(AuthErrorType.INVALID_TEST_LOGIN, 'Invalid test login');
+        }
+        if (error.response.status >= 500) {
+          throw new AuthError(AuthErrorType.SERVER_ERROR, 'Server error');
+        }
+      }
+      throw new AuthError(AuthErrorType.TOKEN_EXCHANGE_FAILED, 'Token exchange failed');
+    }
   }
 
   /**

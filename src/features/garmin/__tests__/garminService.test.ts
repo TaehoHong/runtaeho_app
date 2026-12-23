@@ -13,7 +13,7 @@ jest.mock('~/features/auth/stores/authStore', () => ({
 
 const returnUrl = 'runtaeho-dev://user/activity-connection';
 const state = `runtaeho-dev_${'a'.repeat(43)}`;
-const authorizationUrl = `https://connect.garmin.com/oauth2Confirm?state=${state}`;
+const authorizationUrl = `https://connect.garmin.com/oauth2Confirm?state=${state}&redirect_uri=https://dev-api-run-taeho.com:12653/api/v1/garmin/callback`;
 beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(Linking.resolveScheme).mockReturnValue('runtaeho-dev');
@@ -32,7 +32,7 @@ it('opens Garmin and verifies the callback against authenticated server status',
 
 it('uses the production app profile for authorization and browser return', async () => {
   const productionState = `app_${'b'.repeat(43)}`;
-  const productionUrl = `https://connect.garmin.com/oauth2Confirm?state=${productionState}`;
+  const productionUrl = `https://connect.garmin.com/oauth2Confirm?state=${productionState}&redirect_uri=https://dev-api-run-taeho.com:12643/api/v1/garmin/callback`;
   jest.mocked(Linking.resolveScheme).mockReturnValue('app');
   jest.mocked(apiClient.post).mockResolvedValue({ data: { authorizationUrl: productionUrl, state: productionState } });
   jest.mocked(WebBrowser.openAuthSessionAsync).mockResolvedValue({ type: 'success', url: `app://user/activity-connection?garminResult=connected&state=${productionState}` });
@@ -55,7 +55,7 @@ it.each(['https', 'unknown'])('rejects an unsupported app profile scheme %s', as
 
 it('rejects an authorization state bound to another app profile', async () => {
   const otherState = `app_${'a'.repeat(43)}`;
-  jest.mocked(apiClient.post).mockResolvedValue({ data: { authorizationUrl: `https://connect.garmin.com/oauth2Confirm?state=${otherState}`, state: otherState } });
+  jest.mocked(apiClient.post).mockResolvedValue({ data: { authorizationUrl: `https://connect.garmin.com/oauth2Confirm?state=${otherState}&redirect_uri=https://dev-api-run-taeho.com:12653/api/v1/garmin/callback`, state: otherState } });
 
   await expect(garminService.connect()).rejects.toThrow();
 
@@ -108,4 +108,12 @@ it('does not expose disconnect results to a replacement session', async () => {
   jest.mocked(apiClient.delete).mockResolvedValue({ data: { status: 'DISCONNECTED' } });
   jest.mocked(isSessionCurrent).mockReturnValue(false);
   await expect(garminService.disconnect()).rejects.toThrow('Session superseded');
+});
+
+it('rejects the production callback in the develop app before opening Garmin', async () => {
+  jest.mocked(apiClient.post).mockResolvedValue({ data: {
+    authorizationUrl: authorizationUrl.replace('12653', '12643'), state,
+  } });
+  await expect(garminService.connect()).rejects.toThrow();
+  expect(WebBrowser.openAuthSessionAsync).not.toHaveBeenCalled();
 });

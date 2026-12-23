@@ -314,7 +314,7 @@ describe('AuthProvider navigation', () => {
 
   it('opens a pending push only after the current login, terms, OTA and initial route complete', async () => {
     mockNotificationResponse = { actionIdentifier: 'default', notification: {
-      request: { identifier: 'login-push', content: { data: { notificationId: '42', recipientUserId: '1' } } },
+      request: { identifier: 'login-push', content: { data: { notificationId: '42', recipientUserId: '1', environment: 'develop' } } },
     } };
     render(<QueryClientProvider client={queryClient}><AuthProvider><NotificationProvider /></AuthProvider></QueryClientProvider>);
     const auth = renderHook(() => useAuth());

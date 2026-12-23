@@ -1,3 +1,4 @@
+import profiles from '../../../../scripts/app-profiles.json';
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
 import type { ActivityConnection } from '~/features/activity-connection/models/ActivityConnection';
@@ -48,6 +49,7 @@ export const garminService = {
     const snapshot = getSessionSnapshot();
     const appScheme = Linking.resolveScheme({});
     if (!['app', 'runtaeho-dev'].includes(appScheme)) throw new Error('Invalid Garmin app scheme');
+    const profile = appScheme === 'runtaeho-dev' ? profiles.develop : profiles.production;
     const returnUrl = `${appScheme}://user/activity-connection`;
     const appReturn = new URL(returnUrl);
     const { data } = await apiClient.post<GarminAuthorization>(
@@ -60,6 +62,8 @@ export const garminService = {
     if (
       authorization.origin !== 'https://connect.garmin.com' ||
       authorization.pathname !== '/oauth2Confirm' ||
+      authorization.searchParams.getAll('redirect_uri').length !== 1 ||
+      authorization.searchParams.get('redirect_uri') !== `${profile.apiBaseUrl}/garmin/callback` ||
       authorization.username ||
       authorization.password ||
       authorization.hash ||

@@ -7,7 +7,7 @@ end
 
 desc '개발 앱과 지정한 내부 TestFlight 그룹 확인 (변경 없음)'
 lane :development_preflight do
-  bundle_id = JSON.parse(File.read(File.expand_path('../scripts/app-profiles.json', __dir__))).fetch('development').fetch('applicationId')
+  bundle_id = JSON.parse(File.read(File.expand_path('../scripts/app-profiles.json', __dir__))).fetch('develop').fetch('applicationId')
   app = asc_app(bundle_id)
   requested = ENV.fetch('TESTFLIGHT_DEV_GROUPS').split(',').map(&:strip).reject(&:empty?)
   internal_groups = app.get_beta_groups.select(&:is_internal_group).map(&:name)

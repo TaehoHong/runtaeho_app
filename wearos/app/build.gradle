@@ -69,9 +69,9 @@ android {
         }
     }
     productFlavors.all { flavor ->
-        def profile = appProfiles[flavor.name]
+        def profile = appProfiles[flavor.name == 'production' ? 'production' : 'develop']
         applicationId profile.applicationId
-        manifestPlaceholders += [RUNTAEHO_APP_NAME: profile.name]
+        manifestPlaceholders += [RUNTAEHO_APP_NAME: (flavor.name == 'local' ? profile.localName : profile.name)]
     }
     buildTypes {
         debug { signingConfig null }

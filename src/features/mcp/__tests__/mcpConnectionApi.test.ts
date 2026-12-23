@@ -5,7 +5,7 @@ import { mcpConnectionApi } from '../api/mcpConnectionApi';
 
 jest.mock('expo-constants', () => ({
   __esModule: true,
-  default: { expoConfig: { extra: { env: 'development' }, scheme: 'runtaeho-dev' } },
+  default: { expoConfig: { extra: { env: 'develop' }, scheme: 'runtaeho-dev' } },
 }));
 jest.mock('~/features/auth/stores/authStore', () => ({ isSessionCurrent: jest.fn() }));
 jest.mock('~/services/api/client', () => ({
@@ -25,7 +25,7 @@ const preview = {
 };
 
 beforeEach(() => {
-  Constants.expoConfig!.extra!.env = 'development';
+  Constants.expoConfig!.extra!.env = 'develop';
   jest.mocked(isSessionCurrent).mockReturnValue(true);
 });
 

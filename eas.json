@@ -5,35 +5,14 @@
     "requireCommit": true
   },
   "build": {
-    "base": {
-      "node": "20.18.0"
-    },
-    "local": {
-      "extends": "base",
-      "developmentClient": true,
+    "develop": {
+      "node": "20.18.0",
       "distribution": "internal",
-      "channel": "development",
+      "channel": "develop",
+      "autoIncrement": true,
       "environment": "development",
       "env": {
-        "EXPO_PUBLIC_ENV": "local"
-      },
-      "ios": {
-        "simulator": true,
-        "scheme": "Local",
-        "buildConfiguration": "Debug"
-      },
-      "android": {
-        "gradleCommand": ":app:assembleLocalDebug"
-      }
-    },
-    "development": {
-      "extends": "base",
-      "distribution": "internal",
-      "channel": "staging",
-      "autoIncrement": true,
-      "environment": "preview",
-      "env": {
-        "EXPO_PUBLIC_ENV": "development"
+        "EXPO_PUBLIC_ENV": "develop"
       },
       "ios": {
         "distribution": "store",
@@ -46,7 +25,7 @@
       }
     },
     "production": {
-      "extends": "base",
+      "node": "20.18.0",
       "autoIncrement": true,
       "channel": "production",
       "environment": "production",

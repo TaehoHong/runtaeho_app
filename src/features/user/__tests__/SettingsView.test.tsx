@@ -78,10 +78,9 @@ describe('SettingsView', () => {
   });
 
   it.each([
-    ['local', 'runtaeho-dev'],
-    ['development', 'runtaeho-dev'],
+    ['develop', 'runtaeho-dev'],
     ['production', 'app'],
-    ['development', 'app'],
+    ['develop', 'app'],
   ] as const)('hides AI connections in settings for %s with scheme %s', (env, scheme) => {
     const manifest = jest.replaceProperty(Constants, 'expoConfig', {
       name: 'RunTaeho',

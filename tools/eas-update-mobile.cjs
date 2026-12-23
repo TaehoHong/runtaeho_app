@@ -14,7 +14,7 @@ if (!branch || !environment || !message) {
   process.exit(1);
 }
 
-if ({ production: 'production', staging: 'preview' }[branch] !== environment) {
+if ({ production: 'production', develop: 'development' }[branch] !== environment) {
   console.error('지원하지 않는 OTA 브랜치/환경 조합');
   process.exit(1);
 }

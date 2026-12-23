@@ -87,13 +87,13 @@ it('uses UTC bounds and groups runs by the requested calendar day or month', asy
 });
 
 it.each([
-  [false, 'local', '1'], [true, 'production', '1'], [true, 'development', '1'], [true, 'local', undefined],
+  [false, 'develop', '1'], [true, 'production', '1'], [true, 'development', '1'], [true, 'local', undefined],
 ])('does not enable QA outside the explicit local development opt-in: %s %s %s', (dev, env, flag) => {
   expect(isUiQaEnabled(dev, env, flag)).toBe(false);
 });
 
 it('enables only local development and prevents a saved synthetic token from using the normal API', () => {
-  expect(isUiQaEnabled(true, 'local', '1')).toBe(true);
+  expect(isUiQaEnabled(true, 'develop', '1')).toBe(true);
   expect(() => assertQaTokenIsLocal(false, qaTokens().accessToken)).toThrow('Local UI QA session');
   expect(() => assertQaTokenIsLocal(true, qaTokens().accessToken)).not.toThrow();
   expect(() => assertQaTokenIsLocal(false, 'real-session')).not.toThrow();

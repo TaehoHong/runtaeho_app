@@ -69,8 +69,8 @@ def load_profile(path, bundle, source):
 
 def credentials(profile):
     profiles = json.loads((ROOT / "scripts/app-profiles.json").read_text())
-    if profile not in ["development", "production"]:
-        raise ValueError("서명 프로파일은 development 또는 production이어야 합니다.")
+    if profile not in ["develop", "production"]:
+        raise ValueError("서명 프로파일은 develop 또는 production이어야 합니다.")
     p12 = CREDENTIALS / "ios-production-signing.p12"
     config = CREDENTIALS / "ios-production-signing.json"
     for file in [p12, config]:
@@ -80,10 +80,11 @@ def credentials(profile):
     if not password:
         raise ValueError("ios-production-signing.json의 certificatePassword가 필요합니다.")
     bundle = profiles[profile]["applicationId"]
+    signing_profile = "development" if profile == "develop" else "production"
     source = plistlib.loads((ROOT / "ios/app/app.entitlements").read_bytes())
-    phone = load_profile(CREDENTIALS / f"ios-{profile}-phone.mobileprovision", bundle, source)
+    phone = load_profile(CREDENTIALS / f"ios-{signing_profile}-phone.mobileprovision", bundle, source)
     widget = load_profile(
-        CREDENTIALS / f"ios-{profile}-running-live-status.mobileprovision",
+        CREDENTIALS / f"ios-{signing_profile}-running-live-status.mobileprovision",
         f"{bundle}.RunningLiveStatusWidget",
         {},
     )

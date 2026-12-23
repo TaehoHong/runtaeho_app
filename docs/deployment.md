@@ -2,12 +2,12 @@
 
 ## 앱 프로파일
 
-실행 프로파일은 세 개지만 앱 식별자와 Google OAuth는 **로컬·개발 공용 / 운영** 두 묶음이다.
+실행 프로파일은 **develop과 production** 두 개다. 개발 프로파일은 로컬 디버그와 테스터 배포에 공통으로 사용한다.
 
 | 프로파일 | 대상 | 앱 ID | 빌드 | OTA 채널 |
 |---|---|---|---|---|
-| `local` | iOS 시뮬레이터·Android 에뮬레이터 | `com.runtaeho.runtaeho.dev` | Debug + Metro | 사용 안 함 |
-| `development` | 테스터 | `com.runtaeho.runtaeho.dev` | Release, 독립 실행 | `staging` |
+| `develop` | iOS 시뮬레이터·Android 에뮬레이터 | `com.runtaeho.runtaeho.dev` | Debug + Metro | 사용 안 함 |
+| `develop` | 테스터 | `com.runtaeho.runtaeho.dev` | Release, 독립 실행 | `develop` |
 | `production` | 운영 사용자 | `com.runtaeho.runtaeho` | Release, 독립 실행 | `production` |
 
 `Release`는 최적화된 빌드 방식이며 운영 서버를 의미하지 않는다.
@@ -34,16 +34,16 @@ npm run build:dev:android     # 개발 APK 빌드만
 Google Cloud의 개발 Android OAuth에는 이 키의 SHA-1 하나를 등록한다. iOS도 `.dev`용
 클라이언트 하나를 로컬·개발이 공유하며 Backend용 Web Client ID는 기존 값을 유지한다.
 
-`scripts/app-profile.cjs`는 로컬·개발에서 기존 `.env.development`, 운영에서 `.env.production`을
-읽는다. 개발 Release의 `NODE_ENV=production`과 서버 환경 선택을 구분한다. 현재 두 파일의
-API 주소는 같은 공유 서버이며 서버 분리 시 개발 주소만 바꾼다. 스크립트는 환경 파일을 수정하지 않는다.
-OTA의 EAS 원격 변수 환경은 기존대로 `staging → preview`, `production → production`을 사용한다.
+`scripts/app-profile.cjs`는 로컬·개발에서 `.env.develop`, 운영에서 `.env.production`을
+읽는다. 개발 Release의 `NODE_ENV=production`과 서버 환경 선택을 구분한다. 호스트는 `dev-api-run-taeho.com`이며 개발 API는 `:12653/api/v1`, 운영은 `:12643/api/v1`으로 고정한다.
+공통 `.env`를 섞지 않는다. 프로파일이나 주소가 일치하지 않으면 먼저 환경 파일과 셸 변수를 확인한다.
+OTA의 EAS 원격 변수 환경은 `develop → development`, `production → production`을 사용한다.
 
-Android Maps 키는 선택 환경의 `.env.development.local` / `.env.production.local` 또는
+Android Maps 키는 선택 환경의 `.env.develop.local` / `.env.production.local` 또는
 빌드 환경의 `EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_API_KEY` / `GOOGLE_MAPS_ANDROID_API_KEY`로 제공한다.
 운영 빌드는 개발 `.local` 파일을 읽지 않는다. `android/app/build.gradle`의
 `validateGoogleMapsApiKey`가 빈 키로 네이티브 빌드가 성공하는 것을 차단한다.
-`node ../scripts/app-profile.cjs run production ./gradlew :app:processProductionReleaseManifestForPackage`
+`SENTRY_DISABLE_AUTO_UPLOAD=true node ../scripts/app-profile.cjs run production ./gradlew :app:processProductionReleaseManifestForPackage`
 를 `android/`에서 실행해 최종 package manifest의 키 존재를 값 출력 없이 확인한다.
 기존 AAB에는 새 키가 소급 반영되지 않으며 네이티브 재빌드가 필요하다. 실제 배포 기기의
 지도 타일과 Google Cloud의 패키지·Play 앱 서명 인증서 제한은 기기에서 확인한다.
@@ -51,7 +51,7 @@ Android Maps 키는 선택 환경의 `.env.development.local` / `.env.production
 운영 패키지·실제 Play 앱 서명을 각각 등록한다. 환경 파일에 키를 추가해도 이 허용 목록은 바뀌지 않는다.
 Play 서명 지문은 Play Console 또는 Play가 생성한 APK로 확인하며 업로드 인증서와 구분한다.
 
-개발 산출물은 `build/development/`에 저장되며 `--profile development`로 배포한다.
+개발 산출물은 `build/develop/`에 저장되며 `--profile develop`로 배포한다.
 개발 빌드도 기본적으로 커밋 상태를 확인한다. 작업 중인 변경을 포함하려면
 `npm run build:dev:android -- --allow-dirty`처럼 명시한다.
 Android APK는 Firebase App Distribution, iOS IPA는 fastlane을 통해 TestFlight로 배포한다.
@@ -164,8 +164,9 @@ Google Services 플러그인이 variant의 applicationId와 일치하는 client�
 두 앱이 등록된 프로젝트의 실제 설정을 받는다. 다른 package의 설정을 복사하거나 식별자를 임의로 바꾸지 않는다.
 `android/`에서 `./gradlew :app:processLocalDebugGoogleServices :app:processLocalDebugResources`로
 FCM 초기화 리소스가 생성되는지 확인한다. 네이티브 설정 추가는 새 바이너리가 필요하다.
-Release의 `process*Resources`는 JS 번들·Sentry 소스맵 업로드 훅까지 실행할 수 있으므로,
-업로드가 필요 없는 검증에서는 `SENTRY_DISABLE_AUTO_UPLOAD=true`를 주입한다.
+Release의 매니페스트·리소스 검사도 JS 번들과 Sentry 훅을 실행한다. Android `--offline`에서는
+`app/build.gradle`이 소스맵 자동 업로드를 차단한다. 검증 명령에는
+`SENTRY_DISABLE_AUTO_UPLOAD=true SENTRY_DISABLE_NATIVE_DEBUG_UPLOAD=true`도 지정한다.
 실제 Expo 푸시 발송에는 해당 FCM 프로젝트의 V1 발송 자격증명도 Expo에 연결되어야 한다.
 
 운영 업로드 키의 절대 경로와 비밀번호는 로컬 배포 설정의 `ORG_GRADLE_PROJECT_RUNTAEHO_UPLOAD_*`
@@ -226,19 +227,18 @@ iPhone·iPad와 App Store는 글자 없는 공통 아이콘을 사용한다. Goo
 
 | 프로필 | watchOS 스킴 / 구성 | Wear OS 빌드 예시 |
 |---|---|---|
-| `local` | `WatchLocal` / Debug | `:app:assembleLocalDebug` |
-| `development` | `WatchDevelopment` / Development | `:app:assembleDevelopmentRelease` |
+| `develop` | `WatchLocal` / Debug | `:app:assembleLocalDebug` |
+| `develop` | `WatchDevelopment` / Development | `:app:assembleDevelopmentRelease` |
 | `production` | `WatchProduction` / Release | `:app:bundleProductionRelease` |
 
 Wear OS의 `local`·`development`는 휴대폰과 동일한 개발 서명 설정 파일을 읽는다.
 운영에서는 휴대폰과 같은 서명 설정을 사용하며, Play 배포 시에는 설치된 양쪽 앱의
 앱 서명 인증서가 일치해야 한다. 업로드 인증서만으로 설치 인증서의 일치를 판단하지 않는다.
 개발 앱과 운영 앱은 앱 ID가 달라 기록·설정 저장공간이 분리된다.
-`local`과 `development`는 같은 개발 앱을 교체 설치하므로 저장공간도 공유한다.
+로컬 디버그와 테스터 빌드는 같은 개발 앱을 교체 설치하므로 저장공간도 공유한다.
 
 워치는 서버 URL이나 로그인 토큰을 별도로 보관하지 않고 같은 환경의 휴대폰으로
-기록을 전달한다. 현재 휴대폰의 개발·운영 API가 같은 공유 서버를 사용하므로,
-앱 프로필 분리는 서버 데이터 분리를 의미하지 않는다.
+기록을 전달한다. 휴대폰의 프로파일에 따라 개발 12653 또는 운영 12643으로 연결한다.
 독립 빌드와 실제 산출물 검증은 [watchOS](../watchos/README.md),
 [Wear OS](../wearos/README.md) 안내를 참조한다.
 
@@ -319,7 +319,7 @@ Google Play Console에서 만든 서비스 계정 JSON을 등록한다. `eas.jso
 교체해야 한다. 파일에서 제거해도 Git 이력이나 원격 서비스의 토큰이 폐기되지는 않는다.
 
 앱의 오류 수집은 `EXPO_PUBLIC_SENTRY_DSN`, 빌드·OTA 소스맵 업로드는 비공개
-`SENTRY_AUTH_TOKEN`을 사용한다. OTA에 사용하는 EAS `production`·`preview` 환경에는
+`SENTRY_AUTH_TOKEN`을 사용한다. OTA에 사용하는 EAS `production`·`development` 환경에는
 로컬 `env:exec`가 읽을 수 있도록 토큰을 **sensitive** visibility로 설정한다. 토큰은
 `EXPO_PUBLIC_` 변수로 만들지 않는다. 기존 Sentry 조직·프로젝트를 유지하는 계정 전환에는
 앱 DSN 변경이 필요하지 않다.
@@ -338,7 +338,7 @@ EAS 환경의 DSN·업로드 토큰을 함께 변경한다. 기존 설치 앱의
 ```bash
 npm run deploy:ota -- -m "러닝 상세 화면 문구 수정" -p android
 npm run deploy:ota -- -m "러닝 상세 화면 문구 수정" -p ios
-npm run deploy:ota -- -m "스테이징 확인" -b staging -p android
+npm run deploy:ota -- -m "개발 확인" -b develop -p android
 ```
 
 모바일 양쪽을 발행할 때는 `-p all`을 사용할 수 있다. 배포 도구는 이를 iOS·Android의
@@ -370,10 +370,10 @@ iOS `1.12.3 / runtime 1.12.0`, Android `1.13.1 / runtime 1.13.0`이다.
 
 ```bash
 node scripts/publish-ota.cjs production production --upload-only /absolute/path/to/build/ota-XXXXXX
-# staging은 staging preview --upload-only <폴더>
+# 개발은 develop development --upload-only <폴더>
 ```
 
-`update:prod`, `update:staging`, `release:ota`도 이 경로를 사용한다. `--dry-run`은 네트워크나
+`update:prod`, `update:develop`, `release:ota`도 이 경로를 사용한다. `--dry-run`은 네트워크나
 파일·Git 변경 없이 로컬 검사와 실행 계획만 표시한다. 런타임·원격 환경·인증 검증 실패 시에도
 버전은 바뀌지 않는다. 게시 시도 이후 실패하면 생성한 버전 커밋과 산출물을 보존한다.
 새 게시 시도는 다음 patch를 사용하며, `--upload-only`는 버전을 바꾸거나 다시 게시하지 않는다.
@@ -381,7 +381,7 @@ node scripts/publish-ota.cjs production production --upload-only /absolute/path/
 런타임 검사는 로컬 소스 기준이므로 실제 설치된 스토어 바이너리의 값도 확인해야 한다.
 네이티브 코드를 변경한 경우, 값이 같다는 이유만으로 OTA로 배포하지 않는다.
 
-브랜치는 `production` → 환경 `production`, `staging` → 환경 `preview`로 매핑된다.
+브랜치는 `production` → 환경 `production`, `develop` → 환경 `development`로 매핑된다.
 
 ## 4. 스토어 배포
 
@@ -536,8 +536,8 @@ Wear OS는 `wearos/`에서 별도로 빌드하며, `wearos/app/build.gradle`의
 
 ## 환경과 검증
 
-백엔드는 현재 개발/운영이 공유 서버를 사용한다. 지금 서버를 분리할 필요는 없다.
-운영 빌드는 `.env.production`, 개발 빌드는 `.env.development`와 셸 환경, OTA는 EAS 환경을 읽으므로 아래 필수 공개 값을
+서버는 공유하되 백엔드 컨테이너와 데이터베이스 스키마는 환경별로 구분한다.
+운영 빌드는 `.env.production`, 개발 빌드는 `.env.develop`와 셸 환경, OTA는 EAS 환경을 읽으므로 아래 필수 공개 값을
 양쪽에 맞춘다. 파일/원격 설정을 자동 수정하지는 않는다.
 
 - `EXPO_PUBLIC_API_BASE_URL`
@@ -545,9 +545,9 @@ Wear OS는 `wearos/`에서 별도로 빌드하며, `wearos/app/build.gradle`의
 - `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`
 - `EXPO_PUBLIC_GOOGLE_SERVER_CLIENT_ID`
 
-앱 모드는 스토어/production OTA가 `production`, staging OTA가 `development`로 지정된다.
-API/S3는 배포 가능한 HTTPS 주소여야 한다. 개발 앱의 `staging` 채널은 `staging` 브랜치를 가리키며,
-EAS `preview`의 공개 설정으로 개발 API에 접속한다. 기본 OTA 명령으로 소스맵 전송까지 하려면 같은 환경에 `SENTRY_AUTH_TOKEN`이 필요하다.
+`EXPO_PUBLIC_ENV` 값은 `production` 또는 `develop`이다. 개발용 EAS 변수 저장소만 `development`를 쓴다. API와 S3는 HTTPS를 사용한다. 개발 채널을 구독하는 새 바이너리가 필요하다.
+개발 OTA 복구는 `npm run update:rollback:develop`으로 한정한다. 일반 `update:rollback`은 운영용이다.
+기본 OTA 명령으로 소스맵 전송까지 하려면 같은 환경에 `SENTRY_AUTH_TOKEN`이 필요하다.
 Release 앱의 API 요청/응답 콘솔 로깅은 환경변수와 무관하게 비활성화한다. 개발 중에도
 요청 헤더·본문·쿼리·URL 식별자·응답 본문은 기록하지 않는다. API 오류는 상태와 메서드만
 Sentry에 전달하고, 원본 오류는 호출자에게 유지한다.

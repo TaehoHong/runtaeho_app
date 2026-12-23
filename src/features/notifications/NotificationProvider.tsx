@@ -16,6 +16,11 @@ import { notificationIdFromData, notificationService } from './api/notificationA
 import { syncPushRegistration } from './services/pushRegistration';
 import { queryKeys } from '~/services/queryClient';
 import { useUpdateStore } from '~/features/updates/stores/updateStore';
+import { API_CONFIG } from '~/services/api/config';
+
+export function matchesPushEnvironment(value: unknown, environment = API_CONFIG.ENV) {
+  return value === environment || (environment === 'production' && value === undefined);
+}
 
 export function NotificationProvider() {
   const language = useAppLanguage();
@@ -51,7 +56,8 @@ export function NotificationProvider() {
         const recipientId = notificationIdFromData({ notificationId: data.recipientUserId });
         const show =
           !ownPush ||
-          (useAuthStore.getState().isLoggedIn &&
+          (matchesPushEnvironment(data.environment) &&
+            useAuthStore.getState().isLoggedIn &&
             recipientId !== null &&
             recipientId === useUserStore.getState().currentUser?.id);
         return {
@@ -110,7 +116,11 @@ export function NotificationProvider() {
         console.warn('[Notifications] Could not clear response'),
       );
     };
-    if (id === null || (data.recipientUserId !== undefined && recipientId !== userId)) {
+    if (
+      !matchesPushEnvironment(data.environment) ||
+      id === null ||
+      (data.recipientUserId !== undefined && recipientId !== userId)
+    ) {
       consume();
       return;
     }

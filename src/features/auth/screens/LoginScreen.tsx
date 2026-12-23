@@ -3,6 +3,8 @@ import React, { useState } from 'react';
 import { Platform, StyleSheet, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
+import { applicationId } from 'expo-application';
+import Constants from 'expo-constants';
 import { SpumCharacterSurface } from '~/features/character/components/SpumCharacterSurface';
 import { createGeneratedJsSkiaCharacterRuntime } from '~/features/character/runtime/generatedJsSkiaCharacterRuntime';
 import { Text } from '~/shared/components/typography';
@@ -11,6 +13,8 @@ import { GREY, PRIMARY } from '~/shared/styles';
 import { useAuthSignIn } from '../hooks/useAuthSignIn';
 import { AuthProviderType, supportsSignIn } from '../models/AuthType';
 import { useAutoUpdate, UpdateOverlay } from '~/features/updates';
+import appProfiles from '../../../../scripts/app-profiles.json';
+import { TestEmailLoginForm } from './TestEmailLoginForm';
 
 const MINT_SKY = '#82E8C1';
 
@@ -26,7 +30,15 @@ export const LoginScreen: React.FC = () => {
     return runtime;
   });
 
-  const { isLoading, pendingProvider, signInWithGoogle, signInWithApple } = useAuthSignIn();
+  const [showEmailLogin, setShowEmailLogin] = useState(false);
+  const { isLoading, pendingProvider, signInWithGoogle, signInWithApple, signInWithEmail } =
+    useAuthSignIn();
+  const config = Constants.expoConfig;
+  const environment: unknown = config?.extra?.env;
+  const canUseEmailLogin =
+    environment === 'develop' &&
+    config?.scheme === appProfiles[environment].scheme &&
+    applicationId === appProfiles[environment].applicationId;
 
   // OTA 자동 업데이트
   const {
@@ -126,9 +138,27 @@ export const LoginScreen: React.FC = () => {
                 </Text>
               </TouchableOpacity>
             )}
+            {canUseEmailLogin && (
+              <TouchableOpacity
+                style={styles.googleButton}
+                onPress={() => setShowEmailLogin(true)}
+                disabled={isLoading}
+                accessibilityRole="button"
+              >
+                <Text style={styles.googleButtonText}>{t('이메일로 로그인')}</Text>
+              </TouchableOpacity>
+            )}
           </>
         )}
       </View>
+
+      {showLoginButtons && canUseEmailLogin && showEmailLogin && (
+        <TestEmailLoginForm
+          isLoading={isLoading}
+          onClose={() => setShowEmailLogin(false)}
+          onSignIn={signInWithEmail}
+        />
+      )}
 
       {/* 업데이트 오버레이 */}
       {isUpdating && (

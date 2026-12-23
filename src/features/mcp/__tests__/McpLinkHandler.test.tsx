@@ -14,7 +14,7 @@ import { McpLinkHandler } from '../McpLinkHandler';
 
 jest.mock('expo-constants', () => ({
   __esModule: true,
-  default: { expoConfig: { extra: { env: 'development' }, scheme: 'runtaeho-dev' } },
+  default: { expoConfig: { extra: { env: 'develop' }, scheme: 'runtaeho-dev' } },
 }));
 jest.mock('expo-linking', () => ({
   getInitialURL: jest.fn(),
@@ -42,7 +42,7 @@ function mountAt(route: ContextType<typeof AuthRouteContext>) {
 }
 
 beforeEach(() => {
-  Constants.expoConfig!.extra!.env = 'development';
+  Constants.expoConfig!.extra!.env = 'develop';
   Constants.expoConfig!.scheme = 'runtaeho-dev';
   jest.mocked(isSessionCurrent).mockReturnValue(true);
   jest.mocked(Linking.getInitialURL).mockResolvedValue(initialUrl);
@@ -68,7 +68,7 @@ function firstProductionLaunch() {
 }
 
 it.each([
-  ['development', 'runtaeho-dev'],
+  ['develop', 'runtaeho-dev'],
   ['production', 'app'],
 ] as const)(
   'opens a %s initial QR code once after authenticated navigation belongs to the current member',
@@ -287,7 +287,7 @@ it('discards the native referrer if the ready member changes before exchange', a
 
 it.each([
   ['ios', 'production', 'app'],
-  ['android', 'development', 'runtaeho-dev'],
+  ['android', 'develop', 'runtaeho-dev'],
 ] as const)('does not check install referrers on %s in %s', async (platform, env, scheme) => {
   jest.replaceProperty(Platform, 'OS', platform);
   Constants.expoConfig!.extra!.env = env;

@@ -6,7 +6,7 @@ const execute = args[0] === '--execute';
 if (execute) args.shift();
 const [branch, environment, platform, message] = args;
 const uploadOnly = platform === '--upload-only';
-if ({ production: 'production', staging: 'preview' }[branch] !== environment ||
+if ({ production: 'production', develop: 'development' }[branch] !== environment ||
     (!uploadOnly && !['all', 'ios', 'android'].includes(platform)) || !message) {
   throw new Error('잘못된 OTA 배포 인자');
 }
@@ -18,17 +18,18 @@ function runCommand(command, args, env = process.env) {
   return result.status ?? 1;
 }
 const run = (args, env) => runCommand('npx', args, env);
-const appMode = branch === 'production' ? 'production' : 'development';
+const appMode = branch;
 if (!execute) {
   const env = { ...process.env, EXPO_NO_DOTENV: '1' };
   for (const key of Object.keys(env)) {
-    if (key.startsWith('EXPO_PUBLIC_')) delete env[key];
+    if (key.startsWith('EXPO_PUBLIC_') || key === 'SENTRY_AUTH_TOKEN' || key === 'RUNTAEHO_OTA_CHANNEL') delete env[key];
   }
-  const command = `export EXPO_PUBLIC_ENV="\${EXPO_PUBLIC_ENV:-${appMode}}"; node scripts/check-env.cjs remote ${appMode} && ` +
+  const command = `node scripts/check-env.cjs remote ${appMode} && ` +
     ['node', 'scripts/app-profile.cjs', 'run', appMode, 'node', 'scripts/publish-ota.cjs', '--execute',
       branch, environment, platform, message].map(quote).join(' ');
   process.exitCode = run(['eas', 'env:exec', environment, command, '--non-interactive'], env);
 } else {
+  require('./check-env.cjs').validate(process.env, appMode);
   if (!process.env.SENTRY_AUTH_TOKEN?.trim()) {
     throw new Error('OTA 게시 전에 SENTRY_AUTH_TOKEN을 배포 환경에 설정한다.');
   }

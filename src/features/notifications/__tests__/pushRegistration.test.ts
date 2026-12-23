@@ -16,7 +16,8 @@ jest.mock('~/features/auth/stores/authStore', () => ({
 }));
 jest.mock('axios', () => ({ post: jest.fn(), isAxiosError: (error: { isAxiosError?: boolean }) => error?.isAxiosError === true }));
 jest.mock('~/services/api/client', () => ({ apiClient: { put: jest.fn() } }));
-jest.mock('~/services/api/config', () => ({ API_CONFIG: { BASE_URL: 'https://test.invalid/api/v1' } }));
+jest.mock('expo-application', () => ({ applicationId: 'com.runtaeho.runtaeho.dev' }));
+jest.mock('~/services/api/config', () => ({ API_CONFIG: { ENV: 'develop', BASE_URL: 'https://test.invalid/api/v1' } }));
 jest.mock('../api/notificationApi', () => ({ notificationService: { configuration: jest.fn(), configure: jest.fn() } }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => '12345678-1234-1234-1234-123456789abc' }));
 jest.mock('expo-constants', () => ({ easConfig: { projectId: 'test-project' } }));
@@ -51,7 +52,7 @@ it('retries a transient binding failure while the same session remains active', 
   await expect(syncPushRegistration()).rejects.toThrow('offline');
   await jest.advanceTimersByTimeAsync(30000);
   expect(apiClient.put).toHaveBeenCalledTimes(2);
-  expect(apiClient.put).toHaveBeenLastCalledWith('/notifications/device', expect.objectContaining({ pushToken: 'ExpoPushToken[test]' }), expect.anything());
+  expect(apiClient.put).toHaveBeenLastCalledWith('/notifications/device', expect.objectContaining({ pushToken: 'ExpoPushToken[test]', environment: 'develop', applicationId: 'com.runtaeho.runtaeho.dev' }), expect.anything());
 });
 
 it('cancels a scheduled registration retry when logging out', async () => {
