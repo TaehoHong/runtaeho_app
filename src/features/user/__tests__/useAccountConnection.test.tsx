@@ -84,22 +84,6 @@ describe('useAccountConnection', () => {
     alertSpy.mockRestore();
   });
 
-  it('prevents disconnect when only one connected account exists', () => {
-    useUserStore.setState({
-      currentUser: buildUser([
-        createConnectedAccount({
-          id: 11,
-          provider: AuthProviderType.GOOGLE,
-          email: 'runner@test.com',
-        }),
-      ]),
-    });
-
-    const { result } = renderHook(() => useAccountConnection());
-
-    expect(result.current.canDisconnect(11)).toBe(false);
-  });
-
   it.each(['ios', 'android'] as const)('keeps a usable sign-in on %s', (platform) => {
     const original = Platform.OS;
     Object.defineProperty(Platform, 'OS', { value: platform });

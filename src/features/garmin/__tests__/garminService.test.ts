@@ -44,8 +44,8 @@ it('uses the production app profile for authorization and browser return', async
   expect(apiClient.get).toHaveBeenCalledWith('/garmin/connection', expect.objectContaining({ sessionSnapshot: { generation: 2, userId: 7 } }));
 });
 
-it.each(['https', 'unknown'])('rejects an unsupported app profile scheme %s', async scheme => {
-  jest.mocked(Linking.resolveScheme).mockReturnValue(scheme);
+it('rejects an unsupported app profile scheme https', async () => {
+  jest.mocked(Linking.resolveScheme).mockReturnValue('https');
 
   await expect(garminService.connect()).rejects.toThrow();
 

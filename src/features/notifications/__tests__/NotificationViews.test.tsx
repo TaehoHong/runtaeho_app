@@ -1,7 +1,8 @@
 import React from 'react';
 import { Alert } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
-import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
+import { createTestQueryClient } from '~/test-utils/queryClient';
 import { queryKeys } from '~/services/queryClient';
 import { router } from 'expo-router';
 import { NotificationDetailScreen } from '../screens/NotificationDetailScreen';
@@ -26,7 +27,7 @@ jest.mock('../services/pushRegistration', () => ({
 }));
 
 const item = { id: 42, title: '공지 제목', body: '공지 본문', type: 'NOTICE' as const, leagueParticipantId: null, readDatetime: null, createdDatetime: '2026-10-13T00:00:00Z' };
-function view(element: React.ReactElement, client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })) {
+function view(element: React.ReactElement, client = createTestQueryClient()) {
   return render(<QueryClientProvider client={client}>{element}</QueryClientProvider>);
 }
 
@@ -65,7 +66,7 @@ it('offers an inbox return instead of retrying a notification that no longer exi
 
 it('keeps existing notifications and reports a failed refresh', async () => {
   jest.useFakeTimers();
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = createTestQueryClient();
   jest.mocked(notificationService.list).mockResolvedValue({ content: [item], cursor: 42, hasNext: false });
   const screen = view(<NotificationInboxScreen />, client);
   try {
@@ -81,12 +82,13 @@ it('keeps existing notifications and reports a failed refresh', async () => {
 });
 
 it('keeps a successful read in the inbox cache when the following refresh fails', async () => {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  const client = createTestQueryClient();
   const key = queryKeys.notifications.inbox(7, 'ko');
   client.setQueryData(key, { pages: [{ content: [item], cursor: 42, hasNext: false }], pageParams: [undefined] });
   jest.mocked(notificationService.open).mockResolvedValue({ ...item, readDatetime: '2026-10-13T01:00:00Z' });
   const screen = view(<NotificationDetailScreen />, client);
   await screen.findByText('공지 본문');
+  expect(notificationService.open).toHaveBeenCalledWith(42, 'ko');
   await waitFor(() => expect(client.getQueryData(key)).toEqual(expect.objectContaining({
     pages: [expect.objectContaining({ content: [expect.objectContaining({ id: 42, readDatetime: '2026-10-13T01:00:00Z' })] })],
   })));
@@ -94,13 +96,6 @@ it('keeps a successful read in the inbox cache when the following refresh fails'
   screen.rerender(<QueryClientProvider client={client}><NotificationInboxScreen /></QueryClientProvider>);
   await waitFor(() => expect(notificationService.list).toHaveBeenCalled());
   expect(screen.queryByText('읽지 않음')).toBeNull();
-});
-
-it('opening an item uses the server ownership-checked read endpoint', async () => {
-  jest.mocked(notificationService.open).mockResolvedValue({ ...item, readDatetime: '2026-10-13T01:00:00Z' });
-  const screen = view(<NotificationDetailScreen />);
-  await waitFor(() => expect(screen.getByText('공지 본문')).toBeTruthy());
-  expect(notificationService.open).toHaveBeenCalledWith(42, 'ko');
 });
 
 it('a permission request exception reports an error and leaves opt-in disabled', async () => {
@@ -140,7 +135,6 @@ it('an inbox fetch failure offers retry rather than an empty inbox', async () =>
   expect(screen.queryByText('아직 받은 알림이 없어요.')).toBeNull();
 });
 
-
 it('leaving detail while league result loads does not navigate on its late response', async () => {
   let finish!: (value: any) => void;
   jest.mocked(notificationService.open).mockResolvedValue({ ...item, type: 'LEAGUE_RESULT', leagueParticipantId: 12 });
@@ -151,7 +145,6 @@ it('leaving detail while league result loads does not navigate on its late respo
   await act(async () => { finish({ id: 12 }); });
   expect(router.push).not.toHaveBeenCalled();
 });
-
 
 it.each([
   ['inbox', <NotificationInboxScreen key="inbox" />, notificationService.list],
@@ -172,7 +165,7 @@ it.each([
 });
 
 it('keeps cached inbox content while an offline refresh waits and resumes once online', async () => {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = createTestQueryClient();
   const key = queryKeys.notifications.inbox(7, 'ko');
   client.setQueryData(key, {
     pages: [{ content: [item], cursor: 42, hasNext: false }],

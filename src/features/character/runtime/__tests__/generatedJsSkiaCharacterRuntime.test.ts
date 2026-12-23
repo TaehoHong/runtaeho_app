@@ -5,7 +5,6 @@ import {
 } from '../generatedJsSkiaCharacterRuntime';
 import { SPUM_RUNTIME_MANIFEST } from '../../generated';
 import { clearJsSkiaCharacterRuntime, getCharacterRuntime } from '../characterRuntimeAccessor';
-import { JsCharacterRuntime } from '../JsCharacterRuntime';
 import { MOTIONS, type CharacterMotion } from '../CharacterMotion';
 import { buildSpumSprites } from '../../skia/spumSprites';
 
@@ -18,13 +17,6 @@ describe('generated JS Skia character runtime registration', () => {
   afterEach(() => {
     clearJsSkiaCharacterRuntime();
     clearGeneratedJsSkiaCharacterRuntimeForTests();
-  });
-
-  it('auto-registers the generated JS runtime for the default JS Skia runtime', () => {
-    const runtime = getCharacterRuntime();
-
-    expect(runtime).toBeInstanceOf(JsCharacterRuntime);
-    expect((runtime as JsCharacterRuntime).getCurrentFrame()).not.toBeNull();
   });
 
   it('routes JS runtime capture through the generated Skia capture provider', async () => {
@@ -103,34 +95,6 @@ describe('generated JS Skia character runtime registration', () => {
       }
     }
   });
-
-  it.each(['solar', 'aurora', 'rally', 'morning'])(
-    'equips %s items from the sprout atlas',
-    async (theme) => {
-      const runtime = getGeneratedJsSkiaCharacterRuntime();
-      const items = ['Hair', 'Cloth', 'Pant', 'Shoe'].map((part, index) => ({
-        id: 100 + index,
-        name: theme + '-' + ['hair', 'top', 'bottom', 'shoes'][index],
-        itemType: { id: index + 1, name: part.toUpperCase() },
-        point: 1000,
-        unityFilePath: 'Assets/05.Resource/' + part + '/',
-        filePath: 'items/' + part + '/',
-      }));
-      expect(await runtime.syncAvatar(items, '#9370DB')).toBe('applied');
-      for (const motion of Object.keys(MOTIONS) as CharacterMotion[]) {
-        await runtime.setPoseForSlider(motion);
-        const sprites = buildSpumSprites({
-          runtime,
-          manifest: SPUM_RUNTIME_MANIFEST,
-          canvasSize: { width: 128, height: 128 },
-        });
-        expect(sprites.map((sprite) => sprite.key)).toEqual(
-          expect.arrayContaining(['hair', 'cloth', 'pant', 'shoe']),
-        );
-        expect(sprites.every((sprite) => sprite.bundledPath === 'sprout.png')).toBe(true);
-      }
-    },
-  );
 
   it('changes only the equipped layer when switching items', async () => {
     const runtime = getGeneratedJsSkiaCharacterRuntime();

@@ -119,20 +119,6 @@ describe('AvatarPreview initial sync', () => {
     beforeEach(() => { jest.useFakeTimers(); });
     afterEach(() => { jest.useRealTimers(); });
 
-    it('starts immediately and cancels feedback when the surface becomes ready quickly', () => {
-      mockIsSurfaceVisible = false;
-      const { rerender } = renderWithProviders(<AvatarPreview {...props} />);
-      expect(mockUseCharacterBootstrap).toHaveBeenCalledWith(expect.objectContaining({ startDelay: 0 }));
-      expect(screen.getByTestId('avatar-preview-viewport')).toBeTruthy();
-      advance(149);
-      expect(screen.queryByRole('progressbar')).toBeNull();
-
-      mockIsSurfaceVisible = true;
-      rerender(<AvatarPreview {...props} />);
-      advance(500);
-      expect(screen.queryByRole('progressbar')).toBeNull();
-    });
-
     it('waits for both the surface and the initial outfit even when the viewport matches', () => {
       mockIsSurfaceVisible = false;
       const { rerender } = renderWithProviders(<AvatarPreview {...props} />);

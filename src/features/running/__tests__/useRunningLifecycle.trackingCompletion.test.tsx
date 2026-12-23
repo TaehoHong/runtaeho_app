@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
 import { getSessionSnapshot, useAuthStore } from '~/features/auth/stores/authStore';
+import { reportActivityLog } from '~/features/auth/services/activityLog';
 import { createUser } from '~/features/user/models/User';
 import { useUserStore } from '~/stores/user/userStore';
 import { RunningState, useAppStore } from '~/stores/app/appStore';
@@ -20,6 +21,8 @@ import { pedometerService } from '../services/sensors/PedometerService';
 import { DEFAULT_RUNNING_STATS, type PaceSnapshot } from '../models/RunningStats';
 
 const mockEndRunning = jest.fn();
+jest.mock('~/features/auth/services/activityLog', () => ({ reportActivityLog: jest.fn() }));
+
 jest.mock('~/features/running/queries/runningQueries', () => ({
   useStartRunning: () => ({ mutateAsync: async () => ({ id: 404, startTimestamp: 1735689600 }) }),
   useEndRunning: () => ({ mutateAsync: mockEndRunning }),
@@ -126,6 +129,7 @@ describe('tracking completion snapshot', () => {
     mockEndRunning.mockResolvedValueOnce({ id: 404, acceptanceStatus: 'ACCEPTED' });
     const { result } = renderHook(useTrackingRun);
     await act(async () => { await result.current.startRunning(); });
+    const session = getSessionSnapshot();
     const started = Date.now();
     now.mockReturnValue(started + 15000);
     act(() => {
@@ -141,6 +145,10 @@ describe('tracking completion snapshot', () => {
     await act(async () => { result.current.pauseRunning(); });
     now.mockReturnValue(started + 26000);
     await act(async () => { result.current.resumeRunning(); });
+    expect(jest.mocked(reportActivityLog).mock.calls).toEqual([
+      ['RUN_PAUSE', session],
+      ['RUN_RESUME', session],
+    ]);
     now.mockReturnValue(started + 30000);
     await act(async () => { await result.current.endRunning(); });
     expect(result.current.currentRecord).toMatchObject({ distance: 15, durationSec: 20 });

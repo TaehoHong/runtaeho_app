@@ -126,52 +126,44 @@ it.each([
   },
 );
 
-it.each([
-  ['development', 'runtaeho-dev'],
-  ['production', 'app'],
-] as const)(
-  'updates the %s connection list after PC completion and waits for revoke confirmation',
-  async (env, scheme) => {
-    Constants.expoConfig!.extra!.env = env;
-    Constants.expoConfig!.scheme = scheme;
-    if (env === 'production') {
-      mockRouteCode = code;
-      jest.mocked(apiClient.post).mockResolvedValueOnce({ data: consentData() });
-    }
-    const { clientId, clientName, scope, sources, expiresAt } = consentData();
-    const connections = [
-      { clientId, clientName, scope, sources, expiresAt, connectedAt: new Date().toISOString() },
-    ];
-    const page = setup();
-    if (env === 'production') fireEvent.press(page.getByRole('button', { name: '요청 확인' }));
-    expect(await page.findByText('연결된 AI 서비스가 없어요.')).toBeTruthy();
+it('updates the production connection list after PC completion and waits for revoke confirmation', async () => {
+  Constants.expoConfig!.extra!.env = 'production';
+  Constants.expoConfig!.scheme = 'app';
+  mockRouteCode = code;
+  jest.mocked(apiClient.post).mockResolvedValueOnce({ data: consentData() });
+  const { clientId, clientName, scope, sources, expiresAt } = consentData();
+  const connections = [
+    { clientId, clientName, scope, sources, expiresAt, connectedAt: new Date().toISOString() },
+  ];
+  const page = setup();
+  fireEvent.press(page.getByRole('button', { name: '요청 확인' }));
+  expect(await page.findByText('연결된 AI 서비스가 없어요.')).toBeTruthy();
 
-    jest.mocked(apiClient.get).mockResolvedValue({ data: connections });
-    fireEvent.press(page.getByRole('button', { name: '연결 목록 새로고침' }));
-    const revoke = await page.findByRole('button', { name: 'Synthetic AI 연결 해제' });
+  jest.mocked(apiClient.get).mockResolvedValue({ data: connections });
+  fireEvent.press(page.getByRole('button', { name: '연결 목록 새로고침' }));
+  const revoke = await page.findByRole('button', { name: 'Synthetic AI 연결 해제' });
 
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
-    fireEvent.press(revoke);
-    expect(apiClient.delete).not.toHaveBeenCalled();
-    expect(alert).toHaveBeenCalledWith(
-      '연결 해제 확인',
-      expect.stringContaining(clientName),
-      expect.any(Array),
-    );
-    jest.mocked(apiClient.delete).mockResolvedValue({});
-    jest.mocked(apiClient.get).mockResolvedValue({ data: [] });
-    act(() =>
-      alert.mock.calls[0]?.[2]?.find((button) => button.style === 'destructive')?.onPress?.(),
-    );
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  fireEvent.press(revoke);
+  expect(apiClient.delete).not.toHaveBeenCalled();
+  expect(alert).toHaveBeenCalledWith(
+    '연결 해제 확인',
+    expect.stringContaining(clientName),
+    expect.any(Array),
+  );
+  jest.mocked(apiClient.delete).mockResolvedValue({});
+  jest.mocked(apiClient.get).mockResolvedValue({ data: [] });
+  act(() =>
+    alert.mock.calls[0]?.[2]?.find((button) => button.style === 'destructive')?.onPress?.(),
+  );
 
-    await waitFor(() =>
-      expect(apiClient.delete).toHaveBeenCalledWith('/mcp/connections/synthetic-ai', {
-        sessionSnapshot: { generation: 2, userId: 7 },
-      }),
-    );
-    expect(await page.findByText('연결된 AI 서비스가 없어요.')).toBeTruthy();
-  },
-);
+  await waitFor(() =>
+    expect(apiClient.delete).toHaveBeenCalledWith('/mcp/connections/synthetic-ai', {
+      sessionSnapshot: { generation: 2, userId: 7 },
+    }),
+  );
+  expect(await page.findByText('연결된 AI 서비스가 없어요.')).toBeTruthy();
+});
 
 it('clears the visible preview when the app switches members', async () => {
   mockRouteCode = code;

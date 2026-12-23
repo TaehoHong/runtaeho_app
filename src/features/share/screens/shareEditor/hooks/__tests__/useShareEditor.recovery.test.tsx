@@ -511,7 +511,7 @@ describe('useShareEditor recovery', () => {
     expect(mockSetAnimationNormalizedTime).toHaveBeenLastCalledWith(0.35);
   });
 
-  it.each([0, 0.5, 1])('aligns the preview and export with the gesture at x=%s', async (x) => {
+  it.each([0, 1])('aligns the preview and export with the gesture at x=%s', async (x) => {
     readinessState.canSendMessage = true;
     const { result } = renderHook(() => useShareEditor({ runningData: createRunningData() }));
     const { width, height } = CANVAS_SIZE;

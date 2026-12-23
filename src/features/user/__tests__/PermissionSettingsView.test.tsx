@@ -174,7 +174,7 @@ it.each(['cancel', 'confirm', 'session replacement', 'blur'] as const)(
     const confirm = await screen.findByRole('button', { name: '가져오기 켜기' });
     if (choice === 'cancel') fireEvent.press(screen.getByRole('button', { name: '취소' }));
     if (choice === 'session replacement')
-      act(() => {
+      await act(async () => {
         useAuthStore.getState().invalidateSession();
       });
     if (choice === 'blur') {

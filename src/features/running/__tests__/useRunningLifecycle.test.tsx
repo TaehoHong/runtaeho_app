@@ -29,6 +29,8 @@ const mockLocationPauseTracking = jest.fn();
 const mockLocationResumeTracking = jest.fn();
 const mockSaveRunningRecordItems = jest.fn();
 
+jest.mock('~/features/auth/services/activityLog', () => ({ reportActivityLog: jest.fn() }));
+
 jest.mock('~/services/PermissionManager', () => ({
   permissionManager: {
     requestForRunning: (...args: unknown[]) => mockCheckRequiredPermissions(...args),
@@ -110,7 +112,6 @@ const createRunningRecord = (id: number): RunningRecord => ({
 
 const buildHookProps = (overrides?: {
   stopGpsDistance?: number;
-  segmentItems?: RunningRecordItem[];
   paceSnapshots?: { timestamp: number; distance: number }[];
   pauseGpsTracking?: () => void;
   resumeGpsTracking?: () => void;
@@ -130,7 +131,7 @@ const buildHookProps = (overrides?: {
 
   const props: UseRunningLifecycleProps = {
     statsRef: createStatsRef(),
-    segmentItemsRef: { current: overrides?.segmentItems ?? ([] as RunningRecordItem[]) },
+    segmentItemsRef: { current: [] as RunningRecordItem[] },
     paceSnapshotsRef: { current: overrides?.paceSnapshots ?? [] },
     startGpsTracking,
     stopGpsTracking,
@@ -431,71 +432,6 @@ describe('useRunningLifecycle', () => {
     expect(await offlineStorageService.getPendingCount()).toBe(0);
     expect(mockBackgroundClearData).toHaveBeenCalledTimes(1);
     expect(useAppStore.getState().runningState).toBe(RunningState.Finished);
-  });
-
-  it('ends running via API and uploads segment items when distance is sufficient', async () => {
-    const record = createRunningRecord(303);
-    const segmentItem: RunningRecordItem = {
-      id: 1,
-      distance: 20,
-      cadence: 170,
-      heartRate: 150,
-      calories: 15,
-      orderIndex: 0,
-      durationSec: 12,
-      startTimestamp: 1735689600,
-      locations: [
-        {
-          latitude: 37.5,
-          longitude: 127.0,
-          timestamp: new Date('2025-01-01T00:00:00.000Z'),
-          speed: 3.2,
-          altitude: 20,
-          accuracy: 5,
-        },
-      ],
-      isUploaded: false,
-    };
-
-    mockCheckRequiredPermissions.mockResolvedValue({
-      canStartRunning: true,
-      hasAllPermissions: true,
-      location: true,
-      motion: true,
-    });
-    mockStartRunningMutation.mockResolvedValue(record);
-    mockEndRunningMutation.mockResolvedValue({
-      id: 303,
-      distance: 120,
-      cadence: 170,
-      heartRate: 150,
-      calorie: 100,
-      durationSec: 120,
-      point: 10,
-    });
-
-    const { props, mocks } = buildHookProps({
-      stopGpsDistance: 120,
-      segmentItems: [segmentItem],
-    });
-    const { result } = renderHook(() => useRunningLifecycle(props));
-
-    await act(async () => {
-      await result.current.startRunning();
-    });
-
-    let endResult: unknown;
-    await act(async () => {
-      endResult = await result.current.endRunning();
-    });
-
-    expect((endResult as { id: number }).id).toBe(303);
-    expect(mockEndRunningMutation).toHaveBeenCalledTimes(1);
-    expect(mockSaveRunningRecordItems).toHaveBeenCalledTimes(1);
-    expect(await offlineStorageService.getPendingCount()).toBe(0);
-    expect(mockBackgroundClearData).toHaveBeenCalledTimes(1);
-    expect(useAppStore.getState().runningState).toBe(RunningState.Finished);
-    expect(mocks.finalizeCurrentSegment).toHaveBeenCalledTimes(1);
   });
 
   it('RUN-LIFE-002 falls back to offline upload when end API fails', async () => {

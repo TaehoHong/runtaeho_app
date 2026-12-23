@@ -41,7 +41,7 @@ it('sends the exact eight-digit code in an authenticated body and verifies the r
 });
 
 it.each(['1234567', '01234567\n', '１２３４５６７８'])(
-  'blocks an invalid code before sending it',
+  'blocks an invalid code %p before sending it',
   async (code) => {
     await expect(mcpConnectionApi.preview(snapshot, code)).rejects.toMatchObject({
       code: 'invalid-code',
@@ -51,16 +51,19 @@ it.each(['1234567', '01234567\n', '１２３４５６７８'])(
 );
 
 it.each([
-  { userCode: '87654321' },
-  { scope: 'runs:write' },
-  { sources: ['LIVE', 'UNKNOWN_SOURCE'] },
-])('declines to present an unverified consent response', async (untrusted) => {
-  jest.mocked(apiClient.post).mockResolvedValue({ data: { ...preview, ...untrusted } });
+  ['user code', { userCode: '87654321' }],
+  ['scope', { scope: 'runs:write' }],
+  ['source list', { sources: ['LIVE', 'UNKNOWN_SOURCE'] }],
+] as const)(
+  'declines to present a consent response with an unverified %s',
+  async (_case, untrusted) => {
+    jest.mocked(apiClient.post).mockResolvedValue({ data: { ...preview, ...untrusted } });
 
-  await expect(mcpConnectionApi.preview(snapshot, '01234567')).rejects.toMatchObject({
-    code: 'invalid-response',
-  });
-});
+    await expect(mcpConnectionApi.preview(snapshot, '01234567')).rejects.toMatchObject({
+      code: 'invalid-response',
+    });
+  },
+);
 
 it.each(['approve', 'deny'] as const)(
   'sends only the explicit %s decision and drops browser continuation data',

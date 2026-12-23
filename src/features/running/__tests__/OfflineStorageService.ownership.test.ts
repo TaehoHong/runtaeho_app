@@ -130,10 +130,10 @@ it('preserves another owner pending upload even when its local queue ID collides
 });
 
 it.each([
-  new Error('network unavailable'),
-  { isAxiosError: true, response: { status: 503, data: { extra: { code: 'RUNNING_INVALID_METRICS' } } } },
-  { isAxiosError: true, response: { status: 400, data: { extra: { code: 'UNRECOGNIZED_ERROR' } } } },
-])('keeps a non-definitive failure queued with its segments', async (error) => {
+  ['a network error', new Error('network unavailable')],
+  ['a 503 with a validation code', { isAxiosError: true, response: { status: 503, data: { extra: { code: 'RUNNING_INVALID_METRICS' } } } }],
+  ['an unknown 400 code', { isAxiosError: true, response: { status: 400, data: { extra: { code: 'UNRECOGNIZED_ERROR' } } } }],
+] as const)('keeps the upload and segments queued after %s', async (_case, error) => {
   await offlineStorageService.addPendingUpload(10, createRunningRecord(10));
   await offlineStorageService.addPendingSegmentUpload(10, []);
 

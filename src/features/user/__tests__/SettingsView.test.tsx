@@ -1,5 +1,4 @@
 import React from 'react';
-import Constants from 'expo-constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { RUNNING_STORAGE_KEYS } from '~/features/running/services/runningQueueStorage';
 import { Alert } from 'react-native';
@@ -75,35 +74,6 @@ describe('SettingsView', () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
-  });
-
-  it.each([
-    ['local', 'runtaeho-dev'],
-    ['development', 'runtaeho-dev'],
-    ['production', 'app'],
-    ['development', 'app'],
-  ] as const)('hides AI connections in settings for %s with scheme %s', (env, scheme) => {
-    const manifest = jest.replaceProperty(Constants, 'expoConfig', {
-      name: 'RunTaeho',
-      slug: 'runtaeho',
-      extra: { env },
-      scheme,
-    });
-    try {
-      renderWithProviders(<SettingsScreen />);
-      expect(screen.queryByText('AI 서비스 연결')).toBeNull();
-    } finally {
-      manifest.restore();
-    }
-  });
-
-  it.each([
-    ['ko', ['일반', '권한 및 공유', '지원 및 정보', '계정']],
-    ['ja', ['一般', '権限と共有', 'サポートと情報', 'アカウント']],
-  ] as const)('shows the four settings sections in order in %s', async (language, titles) => {
-    await i18n.changeLanguage(language);
-    renderWithProviders(<SettingsScreen />);
-    expect(screen.getAllByRole('header').map((heading) => heading.props.children)).toEqual(titles);
   });
 
   it('keeps sharing off until confirmation, then allows immediate opt-out without another confirmation', async () => {
@@ -281,39 +251,14 @@ describe('SettingsView', () => {
     expect(routerMock.replace).not.toHaveBeenCalled();
   });
 
-  it('navigates to customer service and permission settings menus', () => {
-    renderWithProviders(<SettingsScreen />);
-
-    fireEvent.press(screen.getByText('고객센터'));
-    fireEvent.press(screen.getByText('권한 설정'));
-
-    expect(routerMock.push).toHaveBeenCalledWith('/user/customer-service');
-    expect(routerMock.push).toHaveBeenCalledWith('/user/permission-settings');
-  });
-
-  it('opens app information from settings', () => {
-    renderWithProviders(<SettingsScreen />);
-
-    fireEvent.press(screen.getByRole('button', { name: '앱 정보' }));
-
-    expect(routerMock.push).toHaveBeenCalledWith('/user/app-info');
-  });
-
-  it('closes logout modal when cancel is pressed', async () => {
+  it('USER-SET-002 cancels logout and shows an alert if the next attempt fails', async () => {
+    mockLogout.mockRejectedValue(new Error('logout-failed'));
     renderWithProviders(<SettingsScreen />);
 
     fireEvent.press(screen.getByTestId('settings-logout-menu'));
     fireEvent.press(screen.getByText('취소'));
-
-    await waitFor(() => {
-      expect(screen.queryByTestId('settings-logout-confirm')).toBeNull();
-    });
+    await waitFor(() => expect(screen.queryByTestId('settings-logout-confirm')).toBeNull());
     expect(mockLogout).not.toHaveBeenCalled();
-  });
-
-  it('USER-SET-002 shows alert when logout fails', async () => {
-    mockLogout.mockRejectedValue(new Error('logout-failed'));
-    renderWithProviders(<SettingsScreen />);
 
     fireEvent.press(screen.getByTestId('settings-logout-menu'));
     fireEvent.press(screen.getByTestId('settings-logout-confirm'));

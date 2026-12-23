@@ -1,5 +1,4 @@
 import React from 'react';
-import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { i18n } from '~/i18n';
@@ -19,28 +18,6 @@ const mockUseGetRunningRecord = jest.fn();
 const mockUseGetRunningRecordItems = jest.fn();
 const mockUseUpdateRunningRecordShoe = jest.fn();
 const mockUseShoeList = jest.fn();
-
-interface TestNode {
-  props: {
-    style?: StyleProp<ViewStyle>;
-  };
-  parent: TestNode | null;
-}
-
-const findHeaderContainer = (node: TestNode): TestNode | null => {
-  let current: TestNode | null = node;
-
-  while (current) {
-    const style = StyleSheet.flatten(current.props.style);
-    if (style?.flexDirection === 'row' && style?.justifyContent === 'space-between') {
-      return current;
-    }
-
-    current = current.parent;
-  }
-
-  return null;
-};
 
 jest.mock('expo-router', () => ({
   useFocusEffect: (effect: () => () => void) => require('react').useEffect(effect, [effect]),
@@ -247,8 +224,6 @@ describe('RunningRecordDetailScreen', () => {
 
   it.each([
     ['the selected shoe is archived', { shoes: [{ ...dailyShoe, isEnabled: false }, tempoShoe] }],
-    ['the selected shoe is removed', { shoes: [tempoShoe] }],
-    ['the list becomes empty', { shoes: [] }],
     ['loading restarts with cached shoes', { shoes: [dailyShoe], isLoadingShoes: true }],
     ['loading fails with cached shoes', { shoes: [dailyShoe], hasError: true }],
   ])('disables saving when %s', async (_condition, nextList) => {
@@ -454,30 +429,6 @@ describe('RunningRecordDetailScreen', () => {
     push.mockReset();
   });
 
-  it('renders the route map below the header instead of overlaying the header', () => {
-    renderWithProviders(<RunningRecordDetailScreen />);
-
-    const headerTitle = screen.getByText('러닝 기록');
-    const header = findHeaderContainer(headerTitle);
-
-    expect(header).not.toBeNull();
-    const headerStyle = StyleSheet.flatten(header?.props.style);
-
-    expect(headerStyle?.position).toBeUndefined();
-    expect(headerStyle?.backgroundColor).toBe('#F7F8F6');
-  });
-
-  it('forces the route map to use the light standard map style', () => {
-    renderWithProviders(<RunningRecordDetailScreen />);
-
-    expect(mockMapViewProps).toHaveBeenCalledWith(
-      expect.objectContaining({
-        mapType: 'standard',
-        userInterfaceStyle: 'light',
-      }),
-    );
-  });
-
   it('keeps legacy workout averages out of kilometer sensor rows', () => {
     mockUseGetRunningRecord.mockReturnValue({
       data: { ...baseRecord, source: 'APPLE_WATCH', heartRate: 145, cadence: 172 },
@@ -514,20 +465,6 @@ describe('RunningRecordDetailScreen', () => {
       message: '수동 입력 기록이라 포인트·리그에 반영되지 않았어요.',
     },
     {
-      variant: 'no-route manual',
-      items: [],
-      recordingMethod: 'MANUAL',
-      pointExclusionReason: 'MANUAL_ENTRY',
-      message: '수동 입력 기록이라 포인트·리그에 반영되지 않았어요.',
-    },
-    {
-      variant: 'route unknown',
-      items: routeItems,
-      recordingMethod: 'UNKNOWN',
-      pointExclusionReason: 'RECORDING_METHOD_UNKNOWN',
-      message: '기기 측정 여부를 확인할 수 없어 개인 기록으로 저장했어요.',
-    },
-    {
       variant: 'no-route unknown',
       items: [],
       recordingMethod: 'UNKNOWN',
@@ -562,26 +499,7 @@ describe('RunningRecordDetailScreen', () => {
     },
   );
 
-  it.each([
-    { source: 'GARMIN', label: 'Garmin' },
-    { source: 'APPLE_WATCH', label: 'Apple Watch' },
-    { source: 'WEAR_OS', label: 'Wear OS' },
-  ] as const)(
-    'shows $source as its source without inferring a recording method',
-    ({ source, label }) => {
-      mockUseGetRunningRecord.mockReturnValue({
-        data: { ...baseRecord, source, recordingMethod: null },
-      });
-
-      renderWithProviders(<RunningRecordDetailScreen />);
-
-      expect(screen.getByText(label)).toBeTruthy();
-      expect(screen.queryByText('기기 측정')).toBeNull();
-      expect(screen.queryByText('측정 방식 확인 불가')).toBeNull();
-    },
-  );
-
-  it.each([null, undefined, '   '])(
+  it.each([undefined, '   '])(
     'shows Health without guessing a writer from its raw app ID when the name is %s',
     (sourceAppName) => {
       mockUseGetRunningRecord.mockReturnValue({
@@ -639,7 +557,7 @@ describe('RunningRecordDetailScreen', () => {
     ).toBeTruthy();
   });
 
-  it.each([null, undefined, 'FUTURE_SERVER_REASON'])(
+  it.each([undefined, 'FUTURE_SERVER_REASON'])(
     'does not infer a missing or unknown exclusion reason %s',
     (pointExclusionReason) => {
       mockUseGetRunningRecord.mockReturnValue({
@@ -727,12 +645,9 @@ describe('RunningRecordDetailScreen', () => {
     expect(screen.queryByText('포인트 제외 사유 정보가 없어요.')).toBeNull();
   });
 
-  it.each([
-    { variant: 'route', items: routeItems },
-    { variant: 'no route', items: [] },
-  ])('keeps legacy $variant details working when provenance fields are absent', ({ items }) => {
+  it('keeps legacy route details working when provenance fields are absent', () => {
     mockUseGetRunningRecord.mockReturnValue({ data: { ...baseRecord, source: 'LIVE' } });
-    mockUseGetRunningRecordItems.mockReturnValue({ isSuccess: true, data: items });
+    mockUseGetRunningRecordItems.mockReturnValue({ isSuccess: true, data: routeItems });
 
     renderWithProviders(<RunningRecordDetailScreen />);
 

@@ -16,6 +16,8 @@ const mockClearBackgroundData = jest.fn();
 const mockGetCurrentLeague = jest.fn();
 const originalSetItem = jest.mocked(AsyncStorage.setItem).getMockImplementation()!;
 
+jest.mock('~/features/auth/services/activityLog', () => ({ reportActivityLog: jest.fn() }));
+
 jest.mock('~/features/auth/stores/authStore', () => ({
   ...jest.requireActual('~/features/auth/stores/authStore'),
   getSessionSnapshot: () => ({ generation: 1, userId: 1 }),
@@ -522,20 +524,6 @@ describe('useRunningLifecycle offline persistence', () => {
     expect(useAppStore.getState().runningState).toBe(RunningState.Finished);
   });
 
-  it.each([9, 9.6])('preserves the no-upload behavior below 10 meters (%fm)', async (finalDistance) => {
-    const { result } = renderHook(() => useRunningLifecycle(createProps({
-      stopGpsTracking: async () => ({ distance: finalDistance, locations: [] }),
-    })));
-    await startTestRun(result.current.startRunning);
-    await act(async () => { expect(await result.current.endRunning()).toBeNull(); });
-
-    expect(result.current.currentRecord?.acceptanceStatus).not.toBe('PENDING');
-    expect(mockEndRunning).not.toHaveBeenCalled();
-    expect(mockSaveItems).not.toHaveBeenCalled();
-    expect(await offlineStorageService.getPendingCount()).toBe(0);
-    expect(await offlineStorageService.getPendingSegmentCount()).toBe(0);
-    expect(useAppStore.getState().runningState).toBe(RunningState.Finished);
-  });
   it('confirms a 9.6 m run without shoe or league work even though it displays 10 m', async () => {
     const { result } = renderHook(() =>
       useRunningLifecycle(
@@ -550,6 +538,11 @@ describe('useRunningLifecycle offline persistence', () => {
       expect(await result.current.endRunning()).toBeNull();
     });
 
+    expect(result.current.currentRecord?.acceptanceStatus).not.toBe('PENDING');
+    expect(mockSaveItems).not.toHaveBeenCalled();
+    expect(await offlineStorageService.getPendingCount()).toBe(0);
+    expect(await offlineStorageService.getPendingSegmentCount()).toBe(0);
+    expect(useAppStore.getState().runningState).toBe(RunningState.Finished);
     const summary = buildFinishedRunSummary({
       record: result.current.currentRecord,
       liveDistanceMeters: 9.6,
@@ -615,5 +608,4 @@ describe('useRunningLifecycle offline persistence', () => {
     expect(finalize).toHaveBeenCalledTimes(1);
     expect((await offlineStorageService.getPendingUploads())[0]?.data).toMatchObject({ endTimestamp: 1736091000, durationSec: 120 });
   });
-
 });

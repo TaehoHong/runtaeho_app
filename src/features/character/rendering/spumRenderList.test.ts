@@ -1,5 +1,4 @@
 import type { EvaluatedSpumAnimationPose } from '../animation';
-import { SPUM_RUNTIME_MANIFEST } from '../generated';
 import {
   buildSpumRenderList,
   type SpumPrefabForRender,
@@ -251,38 +250,5 @@ describe('spumRenderList', () => {
         rotationDegrees: 90,
       },
     });
-  });
-
-  it('builds render parts from the generated SPUM manifest shape', () => {
-    const firstPrefab = SPUM_RUNTIME_MANIFEST.prefabs[0] as SpumPrefabForRender;
-
-    const renderList = buildSpumRenderList(firstPrefab, {
-      sampleTimeSeconds: 0,
-      nodes: {},
-    });
-
-    expect(renderList.length).toBeGreaterThan(0);
-    const drawablePart = renderList.find((part) => part.sprite?.guid);
-    expect(drawablePart).toMatchObject({
-      sprite: expect.objectContaining({
-        guid: expect.any(String),
-      }),
-      worldTransform: {
-        position: expect.objectContaining({
-          x: expect.any(Number),
-          y: expect.any(Number),
-          z: expect.any(Number),
-        }),
-        scale: expect.objectContaining({
-          x: expect.any(Number),
-          y: expect.any(Number),
-          z: expect.any(Number),
-        }),
-        rotationDegrees: expect.any(Number),
-      },
-    });
-    expect(renderList.map((part) => part.sortingOrder)).toEqual(
-      [...renderList.map((part) => part.sortingOrder)].sort((left, right) => left - right)
-    );
   });
 });

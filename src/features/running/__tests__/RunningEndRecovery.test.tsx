@@ -1,6 +1,6 @@
 import React from 'react';
 import { Alert } from 'react-native';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { RunningControlPanel } from '~/features/running/screens/running/RunningControlPanel';
 import { i18n } from '~/i18n';
 import { useUserStore } from '~/stores/user/userStore';
@@ -66,6 +66,7 @@ describe('running end recovery', () => {
   });
 
   afterEach(async () => {
+    cleanup();
     jest.restoreAllMocks();
     await i18n.changeLanguage('ko');
   });

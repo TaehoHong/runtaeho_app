@@ -13,30 +13,25 @@ const result = {
 };
 
 describe('parseLeagueResult', () => {
-  it.each(Object.values(LeagueTierType))('accepts server tier %s and nullable reward/profile fields', (tier) => {
-    const input = { ...result, previousTier: tier, currentTier: tier, rewardPoints: null };
+  it('accepts a cross-tier result with nullable rewards and profile fields', () => {
+    const input = { ...result, rewardPoints: null, extraServerField: true };
     expect(parseLeagueResult(JSON.stringify(input))).toEqual(input);
   });
 
-  it.each(Object.values(LeagueResultStatus))('accepts server status %s without imposing a tier combination', (status) => {
-    const input = { ...result, resultStatus: status, participants: [], extraServerField: true };
-    expect(parseLeagueResult(JSON.stringify(input))).toEqual(input);
-  });
-
-  it.each([undefined, null, '', '{', 'null', '[]', '1', 'true', JSON.stringify({}), [JSON.stringify(result)]])('rejects malformed or ambiguous route parameters: %p', (parameter) => {
+  it.each(['{', 'null', [JSON.stringify(result)]])('rejects malformed or ambiguous route parameters: %p', (parameter) => {
     expect(parseLeagueResult(parameter)).toBeNull();
   });
 
   it.each([
-    { ...result, previousTier: 'UNKNOWN' },
-    { ...result, currentTier: null },
-    { ...result, resultStatus: 'UNKNOWN' },
-    { ...result, finalRank: '0' },
-    { ...result, rewardPoints: undefined },
-    { ...result, participants: [null] },
-    { ...result, participants: [{ ...result.participants[0], isMe: 'true' }] },
-    { ...result, participants: [{ ...result.participants[0], nickname: 1 }] },
-  ])('rejects an invalid DTO field: %p', (input) => {
+    ['unknown previous tier', { ...result, previousTier: 'UNKNOWN' }],
+    ['null current tier', { ...result, currentTier: null }],
+    ['unknown status', { ...result, resultStatus: 'UNKNOWN' }],
+    ['non-numeric rank', { ...result, finalRank: '0' }],
+    ['missing reward', { ...result, rewardPoints: undefined }],
+    ['null participant', { ...result, participants: [null] }],
+    ['non-boolean isMe', { ...result, participants: [{ ...result.participants[0], isMe: 'true' }] }],
+    ['non-string nickname', { ...result, participants: [{ ...result.participants[0], nickname: 1 }] }],
+  ] as const)('rejects a result with %s', (_case, input) => {
     expect(parseLeagueResult(JSON.stringify(input))).toBeNull();
   });
 

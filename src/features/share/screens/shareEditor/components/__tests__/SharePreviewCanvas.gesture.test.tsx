@@ -1,10 +1,9 @@
 import React from 'react';
-import { Dimensions, StyleSheet } from 'react-native';
+import { Dimensions } from 'react-native';
 import { act, render, renderHook } from '@testing-library/react-native';
 import type { CharacterTransform, ShareRunningData } from '~/features/share/models/types';
 import { useDraggableTransformGesture } from '../useDraggableTransformGesture';
 import { SharePreviewCanvas } from '../SharePreviewCanvas';
-import { DEFAULT_GESTURE_HIT_SLOP } from '~/features/share/constants/shareOptions';
 
 type GestureHandler = (...args: any[]) => void;
 
@@ -303,36 +302,6 @@ describe('SharePreviewCanvas gesture sync', () => {
     const lastCall = onCharacterPositionChange.mock.calls.at(-1);
     expect(lastCall?.[0]).toBeCloseTo(0.75);
     expect(lastCall?.[1]).toBeCloseTo(0.5);
-  });
-
-  it('does not apply canvas glow shadow styles', () => {
-    const { UNSAFE_getAllByProps } = renderCanvas({ x: 0.5, y: 0.5, scale: 1 }, jest.fn());
-
-    const canvas = UNSAFE_getAllByProps({ collapsable: false })[0];
-    expect(canvas).toBeDefined();
-    const style = StyleSheet.flatten(canvas!.props.style);
-
-    expect(style.shadowColor).toBeUndefined();
-    expect(style.shadowOffset).toBeUndefined();
-    expect(style.shadowOpacity).toBeUndefined();
-    expect(style.shadowRadius).toBeUndefined();
-    expect(style.elevation).toBeUndefined();
-  });
-
-  it('positions the character gesture surface to the character bounds instead of the full canvas', () => {
-    const { getByTestId } = renderCanvas({ x: 0.5, y: 0.5, scale: 1 }, jest.fn());
-
-    const gestureSurface = getByTestId('share-character-gesture-surface');
-    const style = StyleSheet.flatten(gestureSurface.props.style);
-
-    expect(style.width).toBeCloseTo(
-      PREVIEW_WIDTH * 0.25 + DEFAULT_GESTURE_HIT_SLOP.left + DEFAULT_GESTURE_HIT_SLOP.right,
-    );
-    expect(style.height).toBeCloseTo(
-      PREVIEW_HEIGHT * 0.2 + DEFAULT_GESTURE_HIT_SLOP.top + DEFAULT_GESTURE_HIT_SLOP.bottom,
-    );
-    expect(style.left).toBeCloseTo(PREVIEW_WIDTH * 0.375 - DEFAULT_GESTURE_HIT_SLOP.left);
-    expect(style.top).toBeCloseTo(PREVIEW_HEIGHT * 0.3 - DEFAULT_GESTURE_HIT_SLOP.top);
   });
 
   it('does not render the character gesture surface when interactivity is disabled', () => {

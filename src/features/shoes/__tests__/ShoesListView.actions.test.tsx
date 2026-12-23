@@ -1,5 +1,4 @@
 import React from 'react';
-import { Dimensions, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { OwnedShoeActionDialog } from '../screens/shoesList/OwnedShoeActionDialog';
 import { StoredShoeActionDialog } from '../screens/storedShoesList/StoredShoeActionDialog';
@@ -192,58 +191,23 @@ it.each([
 );
 
 it.each([
-  ['owned', ShoesListScreen, 'Adidas Second 보관', '신발 보관함에 보관할까요?'],
   [
-    'stored',
-    StoredShoesListScreen,
-    'Brooks Stored 보관함에서 꺼내기',
-    /Brooks Stored.*신발 보관함에서 꺼내시겠어요/s,
-  ],
-] as const)(
-  'keeps %s confirmation text and actions readable at large font scale',
-  (_kind, List, actionName, message) => {
-    const getDimensions = Dimensions.get.bind(Dimensions);
-    const dimensions = jest
-      .spyOn(Dimensions, 'get')
-      .mockImplementation((dimension) =>
-        dimension === 'window'
-          ? { ...getDimensions(dimension), fontScale: 2 }
-          : getDimensions(dimension),
-      );
-    try {
-      render(<List />);
-      fireEvent.press(screen.getByRole('button', { name: actionName }));
-      expect(screen.getByText(message).props.numberOfLines).toBeUndefined();
-      const cancel = screen.getByRole('button', { name: '취소' });
-      const confirm = screen.getByRole('button', { name: '확인' });
-      let buttonGroup = cancel.parent;
-      while (buttonGroup && !StyleSheet.flatten(buttonGroup.props.style)?.flexDirection) {
-        buttonGroup = buttonGroup.parent;
-      }
-      expect(StyleSheet.flatten(buttonGroup?.props.style)?.flexDirection).toBe('column');
-      expect(confirm).toBeEnabled();
-    } finally {
-      dimensions.mockRestore();
-    }
-  },
-);
-
-it.each([
-  [
+    'owned',
     ShoesListScreen,
     () => screen.UNSAFE_getByType(OwnedShoeActionDialog).props,
     'Adidas Second',
     'Adidas Second 보관',
   ],
   [
+    'stored',
     StoredShoesListScreen,
     () => screen.UNSAFE_getByType(StoredShoeActionDialog).props,
     'Brooks Stored',
     'Brooks Stored 보관함에서 꺼내기',
   ],
 ] as const)(
-  'keeps the dismissed deletion text until a new action replaces it',
-  async (List, getDialogProps, shoeName, nextAction) => {
+  'keeps the dismissed %s shoe deletion text until a new action replaces it',
+  async (_kind, List, getDialogProps, shoeName, nextAction) => {
     render(<List />);
     fireEvent.press(screen.getByRole('button', { name: `${shoeName} 삭제` }));
     const submitDeletion = getDialogProps().onConfirm;

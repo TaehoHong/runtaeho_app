@@ -115,7 +115,7 @@ it.each([
   expect(mockRefresh).not.toHaveBeenCalled();
 });
 
-it('discards a pending pull after the same user starts a new session', async () => {
+it('STAT-SCREEN-001 discards a pending pull after the same user starts a new session', async () => {
   renderWithProviders(<StatisticsScreen />);
   await waitFor(() => expect(mockRefresh).toHaveBeenCalledTimes(1));
 
@@ -136,7 +136,7 @@ it('discards a pending pull after the same user starts a new session', async () 
   expect(sync).toHaveBeenLastCalledWith(originalSession);
 });
 
-it('drops a blurred pull and leaves the next pull indicator after refocus active', async () => {
+it('STAT-SCREEN-001 keeps the new refresh active when a request from before blur fails', async () => {
   const view = renderWithProviders(<StatisticsScreen />);
   await waitFor(() => expect(mockRefresh).toHaveBeenCalledTimes(1));
 

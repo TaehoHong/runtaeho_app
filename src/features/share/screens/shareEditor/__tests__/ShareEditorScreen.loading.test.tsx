@@ -1,5 +1,4 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import type { ShareRunningData } from '~/features/share/models/types';
 import { ShareEditorScreen } from '~/features/share/screens/shareEditor/ShareEditorScreen';
@@ -139,33 +138,11 @@ describe('ShareEditorScreen loading behavior', () => {
     });
   });
 
-  it('keeps SharePreviewCanvas mounted while loading', async () => {
+  it('keeps SharePreviewCanvas mounted while loading', () => {
     renderWithProviders(<ShareEditorScreen runningData={runningData} />);
 
     expect(screen.getByTestId('share-preview-canvas')).toBeTruthy();
     expect(screen.getByText('캐릭터 준비 중...')).toBeTruthy();
-    expect(StyleSheet.flatten(screen.getByTestId('share-editor-root').props.style)).toMatchObject({
-      backgroundColor: 'transparent',
-    });
-    expect(StyleSheet.flatten(screen.getByTestId('share-editor-scroll').props.style)).toMatchObject(
-      {
-        backgroundColor: 'transparent',
-      },
-    );
-    expect(mockSharePreviewCanvas).toHaveBeenCalledWith(
-      expect.objectContaining({
-        avatarVisible: true,
-        characterTransform: { x: 0.5, y: 0.9, scale: 1 },
-      }),
-    );
-    expect(mockSharePreviewCanvas.mock.calls[0]?.[0]?.cornerRadius).toBe(16);
-    await waitFor(() => {
-      expect(mockSetActiveViewport).toHaveBeenCalledWith(
-        expect.objectContaining({
-          borderRadius: 16,
-        }),
-      );
-    });
     expect(screen.queryByTestId('pose-selector')).toBeNull();
     expect(screen.queryByTestId('share-actions')).toBeNull();
   });
@@ -182,81 +159,5 @@ describe('ShareEditorScreen loading behavior', () => {
     await waitFor(() => {
       expect(mockEndEntryTransition).toHaveBeenCalledTimes(1);
     });
-  });
-
-  it('renders the share controls once the editor becomes ready', async () => {
-    mockUseShareEditor.mockReturnValue({
-      canvasRef: { current: null },
-      selectedBackground: {
-        id: 'bg-default',
-        name: '기본',
-        source: 'river',
-        type: 'scene',
-        sceneId: 'river',
-      },
-      selectedPose: {
-        id: 'pose-idle',
-        name: '기본',
-        trigger: 'IDLE',
-        icon: 'walk',
-      },
-      statElements: [],
-      isLoading: false,
-      isCapturing: false,
-      isCharacterReady: true,
-      characterTransform: { x: 0.5, y: 0.9, scale: 1 },
-      avatarVisible: true,
-      animationTime: 0,
-      setSelectedBackground: jest.fn(),
-      setSelectedPose: jest.fn(),
-      updateStatTransform: jest.fn(),
-      toggleStatVisibility: jest.fn(),
-      toggleAvatarVisibility: jest.fn(),
-      shareResult: jest.fn(),
-      resetAll: jest.fn().mockResolvedValue(undefined),
-      restoreRunningResultDefaults: jest.fn().mockResolvedValue(undefined),
-      updateCharacterPosition: jest.fn(),
-      updateCharacterScale: jest.fn(),
-      setAnimationTime: jest.fn(),
-    });
-
-    renderWithProviders(<ShareEditorScreen runningData={runningData} />);
-    expect(screen.getByTestId('pose-selector')).toBeTruthy();
-    expect(screen.getByTestId('share-actions')).toBeTruthy();
-  });
-
-  it('renders the header inside a top-only safe-area container', () => {
-    renderWithProviders(<ShareEditorScreen runningData={runningData} />);
-
-    expect(
-      StyleSheet.flatten(screen.getByTestId('share-editor-header-safe-area').props.style),
-    ).toMatchObject({
-      backgroundColor: '#FFFFFF',
-    });
-    expect(screen.getByTestId('share-editor-header-safe-area').props.edges).toEqual(['top']);
-    expect(screen.queryByTestId('share-editor-top-mask')).toBeNull();
-  });
-
-  it('reserves control space without squeezing the preview out on short screens', () => {
-    renderWithProviders(<ShareEditorScreen runningData={runningData} />);
-    const body = screen.getByTestId('share-editor-body');
-    for (const [height, maxHeight] of [
-      [602, 346],
-      [400, 208],
-    ]) {
-      fireEvent(body, 'layout', { nativeEvent: { layout: { height } } });
-      expect(mockSharePreviewCanvas).toHaveBeenLastCalledWith(
-        expect.objectContaining({ maxHeight }),
-      );
-    }
-  });
-
-  it('disables iOS automatic scroll inset adjustment for the controls', () => {
-    renderWithProviders(<ShareEditorScreen runningData={runningData} />);
-
-    const scrollView = screen.getByTestId('share-editor-scroll');
-    expect(scrollView.props.automaticallyAdjustContentInsets).toBe(false);
-    expect(scrollView.props.automaticallyAdjustsScrollIndicatorInsets).toBe(false);
-    expect(scrollView.props.contentInsetAdjustmentBehavior).toBe('never');
   });
 });

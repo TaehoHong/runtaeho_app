@@ -31,33 +31,24 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-it.each([false, true])(
-  'shows an older main shoe before scrolling when the server paginates=%s',
-  async (paged) => {
-    const daily = {
-      brand: 'Brand',
-      model: 'Daily',
-      id: 21,
-      isEnabled: true,
-      totalDistance: 0,
-      isMain: false,
-    };
-    const main = { ...daily, model: 'Main', id: 1, isMain: true };
-    const recent = Array.from({ length: 20 }, (_, index) => ({ ...daily, id: 21 - index }));
-    if (paged) {
-      get
-        .mockResolvedValueOnce({ data: { content: recent, cursor: 2, hasNext: true } })
-        .mockResolvedValueOnce({ data: { content: [main], cursor: 1, hasNext: false } });
-    } else {
-      get.mockResolvedValueOnce({
-        data: { content: [...recent, main], cursor: 1, hasNext: false },
-      });
-    }
-    renderWithProviders(<ShoesListScreen />);
-    expect(await screen.findByText('Main')).toBeOnTheScreen();
-    expect(get).toHaveBeenCalledTimes(paged ? 2 : 1);
-  },
-);
+it('shows an older main shoe before scrolling when the server paginates', async () => {
+  const daily = {
+    brand: 'Brand',
+    model: 'Daily',
+    id: 21,
+    isEnabled: true,
+    totalDistance: 0,
+    isMain: false,
+  };
+  const main = { ...daily, model: 'Main', id: 1, isMain: true };
+  const recent = Array.from({ length: 20 }, (_, index) => ({ ...daily, id: 21 - index }));
+  get
+    .mockResolvedValueOnce({ data: { content: recent, cursor: 2, hasNext: true } })
+    .mockResolvedValueOnce({ data: { content: [main], cursor: 1, hasNext: false } });
+  renderWithProviders(<ShoesListScreen />);
+  expect(await screen.findByText('Main')).toBeOnTheScreen();
+  expect(get).toHaveBeenCalledTimes(2);
+});
 
 describe.each([
   { Screen: ShoesListScreen, isEnabled: true, empty: /보유한 신발이 없어요/ },

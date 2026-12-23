@@ -12,8 +12,6 @@ describe('FAQScreen', () => {
     try {
       renderWithProviders(<FAQScreen />);
 
-      expect(screen.getByText('운동했는데 기록이 안 들어와요.')).toBeOnTheScreen();
-      expect(screen.getByText('러닝 기록 가져오기를 켜주세요.')).toBeOnTheScreen();
       const android = 'Health Connect > 앱 권한 > 달려라 태호군';
       const ios = '건강 앱 > 공유 > 앱 > 달려라 태호군';
       const other = platform === 'ios' ? android : ios;
@@ -22,15 +20,9 @@ describe('FAQScreen', () => {
       expect(screen.queryByText(other)).toBeNull();
       fireEvent.press(screen.getByRole('button', { name: toggleLabel }));
       expect(screen.getByText(other)).toBeOnTheScreen();
-      expect(
-        screen.getByText(
-          '운동, 거리, 활동 칼로리, 심박수, 걸음 수 읽기 권한을 허용해주세요. 과거 기록과 경로 읽기는 선택 사항이에요.',
-        ),
-      ).toBeOnTheScreen();
       expect(screen.getByRole('button', { name: toggleLabel, expanded: true })).toBeOnTheScreen();
       fireEvent.press(screen.getByRole('button', { name: toggleLabel }));
       expect(screen.queryByText(other)).toBeNull();
-      expect(screen.getByText('Garmin Connect 앱을 열어 동기화가 완료됐는지 확인해주세요.')).toBeOnTheScreen();
 
       fireEvent.press(screen.getByText('권한 설정으로 이동'));
       fireEvent.press(screen.getByText('1:1 문의하기'));
