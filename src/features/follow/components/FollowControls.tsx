@@ -8,7 +8,7 @@ import { Text } from '~/shared/components/typography';
 import { GREY, PRIMARY } from '~/shared/styles';
 import type { RunnerSummary } from '../models/Follow';
 
-type ActionTone = 'text' | 'quiet' | 'primary' | 'neutral';
+type ActionTone = 'text' | 'muted' | 'quiet' | 'primary' | 'neutral';
 
 export function FollowAction({
   label,
@@ -33,7 +33,13 @@ export function FollowAction({
         (pressed || disabled) && styles.inactive,
       ]}
     >
-      <Text style={[styles.actionText, (tone === 'primary' || tone === 'neutral') && styles.ink]}>
+      <Text
+        style={[
+          styles.actionText,
+          (tone === 'primary' || tone === 'neutral') && styles.ink,
+          tone === 'muted' && styles.mutedText,
+        ]}
+      >
         {label}
       </Text>
     </Pressable>
@@ -197,10 +203,12 @@ const styles = StyleSheet.create({
   },
   actionText: { color: PRIMARY[950], fontSize: 14, fontWeight: '700', textAlign: 'center' },
   text: { paddingHorizontal: 0 },
+  muted: { paddingHorizontal: 0 },
   quiet: { backgroundColor: PRIMARY[50], minWidth: 116 },
   primary: { backgroundColor: PRIMARY[600] },
   neutral: { backgroundColor: GREY[100] },
   ink: { color: GREY[900] },
+  mutedText: { color: GREY[700], fontWeight: '400' },
   inactive: { opacity: 0.55 },
   avatar: { backgroundColor: GREY[100], overflow: 'hidden' },
   status: {

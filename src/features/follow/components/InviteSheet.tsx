@@ -158,7 +158,12 @@ export function InviteSheet({
                 />
               )}
               {(state.type === 'ready' || state.type === 'error') && (
-                <FollowAction label={t('나중에')} onPress={close} disabled={accepting} />
+                <FollowAction
+                  tone="muted"
+                  label={t('나중에')}
+                  onPress={close}
+                  disabled={accepting}
+                />
               )}
             </View>
           )}
