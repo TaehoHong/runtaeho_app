@@ -154,14 +154,18 @@ describe('useShareEditor recovery', () => {
     );
     await result.current.shareResult(stage);
     expect(mockCaptureAndShare.mock.calls.at(-1)?.[2]).toBe(
-      '오늘 3.00 km 달렸어요! #RunTaeho #러닝',
+      '오늘 3.00 km 달렸어요! #RunTaeho #러닝\nhttps://dev-api-run-taeho.com/i',
     );
     rerender({ ...data, startTimestamp: '2020-01-01T00:00:00Z' });
     await result.current.shareResult(stage);
-    expect(mockCaptureAndShare.mock.calls.at(-1)?.[2]).toBe('3.00 km 달렸어요! #RunTaeho #러닝');
+    expect(mockCaptureAndShare.mock.calls.at(-1)?.[2]).toBe(
+      '3.00 km 달렸어요! #RunTaeho #러닝\nhttps://dev-api-run-taeho.com/i',
+    );
     act(() => result.current.toggleStatVisibility('distance'));
     await result.current.shareResult(stage);
-    expect(mockCaptureAndShare.mock.calls.at(-1)?.[2]).toBe('#RunTaeho #러닝');
+    expect(mockCaptureAndShare.mock.calls.at(-1)?.[2]).toBe(
+      '#RunTaeho #러닝\nhttps://dev-api-run-taeho.com/i',
+    );
   });
 
   it('replays the latest live Character state when canSendMessage recovers', async () => {

@@ -414,6 +414,7 @@ function resolve(
     }
     if (
       (method === 'post' && path === '/friends/lookup') ||
+      (method === 'post' && path === '/friends/invitations/accept') ||
       (method === 'put' && path === '/friends/following')
     ) {
       const code = String(body.code).replace(/\s/g, '').toLowerCase();
@@ -421,7 +422,7 @@ function resolve(
       const index = friends.findIndex((runner) => runner.code === code);
       if (index < 0) throw new Error('FRIEND_CODE_NOT_FOUND');
       const exists = following.includes(index);
-      if (method === 'post') return { ...friend(index), following: exists };
+      if (path === '/friends/lookup') return { ...friend(index), following: exists };
       if (!exists) following.unshift(index);
       return null;
     }

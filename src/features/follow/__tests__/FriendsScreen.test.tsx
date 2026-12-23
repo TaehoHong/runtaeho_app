@@ -1,4 +1,4 @@
-import '~/test-utils/mocks/native';
+import { routerMock } from '~/test-utils/mocks/native';
 import { AppState } from 'react-native';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import FriendsRoute from '@/user/friends';
@@ -9,7 +9,7 @@ import { apiClient } from '~/services/api/client';
 import { useUserStore } from '~/stores/user/userStore';
 import { renderWithProviders } from '~/test-utils/renderWithProviders';
 
-let mockParams: { tab?: string; search?: string };
+let mockParams: { tab?: string; search?: string; invite?: string };
 jest.mock('expo-router/react-navigation', () => ({ useIsFocused: () => true }));
 jest.mock('expo-router', () => ({
   useRouter: () => require('~/test-utils/mocks/native').routerMock,
@@ -230,4 +230,85 @@ it('opens the search sheet over followers and returns to the outgoing tab after 
   expect(await screen.findByRole('tab', { name: '팔로잉 1', selected: true })).toBeVisible();
   expect(screen.getByText('한강러너님을 팔로우했어요.')).toBeVisible();
   expect(screen.queryByLabelText('친구 코드 10자리')).toBeNull();
+});
+
+describe('invitation link', () => {
+  const lookup = { data: { ...follower, following: false } };
+  const failure = (status: number, code: string) => ({
+    isAxiosError: true,
+    response: { status, data: { code } },
+  });
+
+  beforeEach(() => {
+    mockParams = { invite: 'h7t32py6wk' };
+    jest.mocked(routerMock.setParams).mockImplementation(() => {
+      mockParams = {};
+    });
+  });
+
+  it('accepts once and refreshes both directions', async () => {
+    let complete!: (value: unknown) => void;
+    jest
+      .mocked(apiClient.post)
+      .mockResolvedValueOnce(lookup)
+      .mockReturnValueOnce(new Promise((resolve) => (complete = resolve)));
+    renderWithProviders(<FriendsRoute />);
+    expect(await screen.findByText('새벽러너님과 친구가 될까요?')).toBeVisible();
+    const action = screen.getByRole('button', { name: '수락' });
+    act(() => {
+      fireEvent.press(action);
+      fireEvent.press(action);
+    });
+    fireEvent.press(screen.getByRole('button', { name: '나중에' }));
+    expect(routerMock.setParams).not.toHaveBeenCalled();
+    jest.mocked(apiClient.get).mockClear();
+    await act(async () => complete({ status: 200 }));
+
+    expect(jest.mocked(apiClient.post).mock.calls).toEqual([
+      ['/friends/lookup', { code: 'h7t32py6wk' }, expect.anything()],
+      ['/friends/invitations/accept', { code: 'h7t32py6wk' }, { sessionSnapshot: session }],
+    ]);
+    expect(await screen.findByText('새벽러너님과 친구가 됐어요.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: '수락' })).toBeNull();
+    expect(
+      jest
+        .mocked(apiClient.get)
+        .mock.calls.map(([url]) => url)
+        .sort(),
+    ).toEqual(['/friends/following', '/friends/me']);
+  });
+
+  it.each([
+    [failure(400, 'CANNOT_FOLLOW_SELF'), '내가 보낸 초대 링크예요.'],
+    [failure(404, 'FRIEND_CODE_NOT_FOUND'), '더 이상 사용할 수 없는 초대예요.'],
+  ])('explains an invitation that cannot be accepted', async (error, message) => {
+    jest.mocked(apiClient.post).mockRejectedValueOnce(error);
+    renderWithProviders(<FriendsRoute />);
+    expect(await screen.findByText(message)).toBeVisible();
+    expect(screen.queryByRole('button', { name: '수락' })).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: '확인' }));
+    expect(routerMock.setParams).toHaveBeenCalledWith({ invite: undefined });
+  });
+
+  it('recovers from a failed read and a failed acceptance without leaving the sheet', async () => {
+    jest
+      .mocked(apiClient.post)
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(lookup)
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockRejectedValueOnce(failure(404, 'FRIEND_CODE_NOT_FOUND'));
+    renderWithProviders(<FriendsRoute />);
+    fireEvent.press(await screen.findByRole('button', { name: '다시 시도' }));
+    fireEvent.press(await screen.findByRole('button', { name: '수락' }));
+    expect(await screen.findByText('수락하지 못했어요. 다시 시도해 주세요.')).toBeVisible();
+    fireEvent.press(screen.getByRole('button', { name: '수락' }));
+    expect(await screen.findByText('더 이상 사용할 수 없는 초대예요.')).toBeVisible();
+  });
+
+  it('ignores a malformed code', async () => {
+    mockParams = { invite: 'H7T32PY6W' };
+    renderWithProviders(<FriendsRoute />);
+    expect(await screen.findByText('한강러너')).toBeVisible();
+    expect(apiClient.post).not.toHaveBeenCalled();
+  });
 });

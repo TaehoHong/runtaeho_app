@@ -24,8 +24,10 @@ import {
   FollowTabs,
   RunnerAvatar,
 } from '../components/FollowControls';
+import { InviteSheet } from '../components/InviteSheet';
 import type { FollowList, RunnerSummary } from '../models/Follow';
 import { invalidateFollowing, useFollowSession, useFriends } from '../queries/followQueries';
+import { toInviteCode } from '../services/friendInvite';
 import { FindRunnerScreen } from './FindRunnerScreen';
 
 export function FriendsScreen() {
@@ -35,7 +37,7 @@ export function FriendsScreen() {
 
 function FriendsContent({ session }: { session: SessionSnapshot }) {
   const router = useRouter();
-  const params = useLocalSearchParams<{ tab?: string; search?: string }>();
+  const params = useLocalSearchParams<{ tab?: string; search?: string; invite?: string }>();
   const t = useAppTranslation();
   const captureLifetime = useScreenLifetime();
   const client = useQueryClient();
@@ -43,10 +45,14 @@ function FriendsContent({ session }: { session: SessionSnapshot }) {
     params.tab === 'followers' ? 'followers' : 'following',
   );
   const [finding, setFinding] = useState(params.search === '1');
+  const invite = toInviteCode(params.invite);
   const [target, setTarget] = useState<RunnerSummary | null>(null);
   const [removing, setRemoving] = useState(false);
   const [removeError, setRemoveError] = useState(false);
-  const [notice, setNotice] = useState<{ type: 'follow' | 'unfollow'; nickname: string }>();
+  const [notice, setNotice] = useState<{
+    type: 'follow' | 'unfollow' | 'invite';
+    nickname: string;
+  }>();
   const removingRef = useRef(false);
   const { profile, list, followingCount, followerCount } = useFriends(session, tab);
   const following = tab === 'following';
@@ -195,7 +201,9 @@ function FriendsContent({ session }: { session: SessionSnapshot }) {
           {t(
             notice.type === 'follow'
               ? '{{name}}님을 팔로우했어요.'
-              : '{{name}}님을 팔로우 해제했어요.',
+              : notice.type === 'invite'
+                ? '{{name}}님과 친구가 됐어요.'
+                : '{{name}}님을 팔로우 해제했어요.',
             { name: notice.nickname },
           )}
         </Text>
@@ -213,7 +221,20 @@ function FriendsContent({ session }: { session: SessionSnapshot }) {
           <RunnerAvatar runner={target} size={58} />
         </FollowConfirmation>
       )}
-      {finding && (
+      {invite && (
+        <InviteSheet
+          key={invite}
+          session={session}
+          code={invite}
+          onClose={() => router.setParams({ invite: undefined })}
+          onAccepted={(nickname) => {
+            setNotice({ type: 'invite', nickname });
+            setTab('following');
+            router.setParams({ invite: undefined });
+          }}
+        />
+      )}
+      {finding && !invite && (
         <FindRunnerScreen
           session={session}
           ownCode={profile.data?.code}

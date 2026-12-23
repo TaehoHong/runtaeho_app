@@ -1,6 +1,7 @@
 import '~/test-utils/mocks/native';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import * as Clipboard from 'expo-clipboard';
+import { Share } from 'react-native';
 import { i18n } from '~/i18n';
 import { apiClient } from '~/services/api/client';
 import { useAuthStore } from '~/features/auth/stores/authStore';
@@ -141,3 +142,12 @@ it.each(['input', 'session'] as const)(
     await waitFor(() => expect(screen.queryByText(runner.nickname)).toBeNull());
   },
 );
+
+it('sends an invitation link that carries only the own code', () => {
+  const share = jest.spyOn(Share, 'share').mockRejectedValue(new Error('unavailable'));
+  renderSheet();
+  fireEvent.press(screen.getByRole('button', { name: '초대 링크 보내기' }));
+  expect(share).toHaveBeenCalledWith({
+    message: '달려라 태호군에서 같이 달려요!\nhttps://dev-api-run-taeho.com/i/th7r2k9m4q',
+  });
+});

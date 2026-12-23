@@ -49,6 +49,11 @@ export const followApi = {
   follow: async (session: SessionSnapshot, code: string) => {
     await request(session, (config) => apiClient.put(`${FRIENDS}/following`, { code }, config));
   },
+  acceptInvitation: async (session: SessionSnapshot, code: string) => {
+    await request(session, (config) =>
+      apiClient.post(`${FRIENDS}/invitations/accept`, { code }, config),
+    );
+  },
   unfollow: async (session: SessionSnapshot, targetId: number) => {
     await request(session, (config) =>
       apiClient.delete(`${FRIENDS}/following/${targetId}`, config),

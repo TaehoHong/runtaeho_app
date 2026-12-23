@@ -3,6 +3,7 @@ const mockRouter = {
   replace: jest.fn(),
   back: jest.fn(),
   canGoBack: jest.fn(() => true),
+  setParams: jest.fn(),
 };
 
 jest.mock('@react-native-async-storage/async-storage', () =>

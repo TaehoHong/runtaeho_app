@@ -6,6 +6,7 @@ import type { ShareResult, ShareRunningData } from '../../../models/types';
 import { captureAndShare, type ViewBounds } from '../../../services/shareService';
 import { RunningStatusFormat } from '~/shared/utils/formatters';
 import { getSessionSnapshot } from '~/features/auth/stores/authStore';
+import { APP_LINK } from '~/shared/constants/app';
 import { reportActivityLog } from '~/features/auth/services/activityLog';
 
 interface UseShareCaptureActionsOptions {
@@ -53,7 +54,7 @@ export const useShareCaptureActions = ({
       const result = await captureAndShare(
         exportStageRef,
         t('RunTaeho 러닝 기록'),
-        message,
+        `${message}\n${APP_LINK}`,
         exportStageBounds,
         isCurrent,
       );

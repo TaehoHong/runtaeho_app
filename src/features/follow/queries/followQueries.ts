@@ -102,6 +102,14 @@ export async function saveDistanceSharing(
   return sharing;
 }
 
+/** 초대를 수락하면 팔로잉과 팔로워가 함께 바뀐다. */
+export async function invalidateFriends(client: QueryClient, session: SessionSnapshot) {
+  const queryKey = ['friends', session.userId, session.generation];
+  // An in-flight first read may have captured the old relationships before the write.
+  await client.cancelQueries({ queryKey });
+  if (isSessionCurrent(session)) void client.invalidateQueries({ queryKey });
+}
+
 export async function invalidateFollowing(
   client: QueryClient,
   session: SessionSnapshot,

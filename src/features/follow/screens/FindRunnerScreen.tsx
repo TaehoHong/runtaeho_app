@@ -23,6 +23,7 @@ import { followApi } from '../api/followApi';
 import { FollowAction, RunnerAvatar } from '../components/FollowControls';
 import type { RunnerLookup } from '../models/Follow';
 import { invalidateFollowing } from '../queries/followQueries';
+import { shareInvite } from '../services/friendInvite';
 
 type LookupState =
   | { type: 'idle' | 'loading' | 'self' | 'notFound' | 'lookupError' }
@@ -229,6 +230,12 @@ export function FindRunnerScreen({
             <Text style={styles.title} accessibilityRole="header">
               {t('친구 찾기')}
             </Text>
+            <FollowAction
+              tone="primary"
+              label={t('초대 링크 보내기')}
+              onPress={() => myCode && void shareInvite(myCode).catch(() => undefined)}
+              disabled={!myCode}
+            />
             <View
               style={[
                 styles.field,
