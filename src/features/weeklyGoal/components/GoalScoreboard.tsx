@@ -1,7 +1,8 @@
 import { Pressable, StyleSheet, View } from 'react-native';
+import { fitDot, getPixelNumber, PixelNumber } from '~/shared/components/pixel/PixelNumber';
 import { NativeText as Text } from '~/shared/components/typography';
 import type { GoalProgress } from '../models/WeeklyGoal';
-import { fitDot, getPixelNumber, PixelFlame, PixelNumber } from './PixelNumber';
+import { PixelFlame } from './PixelFlame';
 
 // Shares the outline and shadow colours of the pixel runner standing next to it.
 const FRAME = '#25224D';

@@ -16,6 +16,7 @@ import { useLeagueCheck } from '~/features/league/hooks/useLeagueCheck';
 import { useLeagueResultNavigation } from '~/features/league/hooks/useLeagueResultNavigation';
 import { WeeklyGoalBoard } from '~/features/weeklyGoal/components/WeeklyGoalBoard';
 import { RunningProvider } from '../../contexts/RunningContext';
+import { FinishedRunAchievements } from '../runningFinished/FinishedRunAchievements';
 import { RunningControlPanel } from './RunningControlPanel';
 import { useRunningViewport } from './useRunningViewport';
 
@@ -376,6 +377,7 @@ export function RunningScreen() {
             {!isCharacterSectionLoading && runningState === RunningState.Stopped && (
               <WeeklyGoalBoard />
             )}
+            {runningState === RunningState.Finished && <FinishedRunAchievements />}
           </View>
         )}
 

@@ -1,4 +1,4 @@
-import { getPixelNumber } from '../components/PixelNumber';
+import { getPixelNumber } from '../PixelNumber';
 
 it('draws every digit differently and spaces them by one dot', () => {
   const digits = [...'0123456789'].map((digit) => getPixelNumber(digit).path);

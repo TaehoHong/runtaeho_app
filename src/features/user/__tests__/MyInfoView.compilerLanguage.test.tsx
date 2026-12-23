@@ -71,7 +71,12 @@ it('updates the compiler-transformed MyInfo screen when the language changes', a
 it('opens each authenticated relation count at its matching list', async () => {
   useAuthStore.setState({ sessionGeneration: 2 });
   useUserStore.setState({ currentUser: createUser({ id: 44, nickname: 'QA' }) });
-  const read = jest.spyOn(apiClient, 'get').mockResolvedValue({ data: { code: 'a123456789', sharing: false, followingCount: 3, followerCount: 5 } });
+  let followerCount = 5;
+  const read = jest.spyOn(apiClient, 'get').mockImplementation(async (url) => {
+    if (url === '/titles/me') return { data: [] };
+    if (url === '/achievements/me') return { data: { achievedCount: 0, totalCount: 57, hasPending: true, categories: [] } };
+    return { data: { code: 'a123456789', sharing: false, followingCount: 3, followerCount } };
+  });
   mockPush.mockClear();
   try {
     const view = renderWithProviders(<MyInfoScreen />);
@@ -79,11 +84,14 @@ it('opens each authenticated relation count at its matching list', async () => {
     fireEvent.press(screen.getByRole('button', { name: '팔로워 5' }));
     expect(mockPush).toHaveBeenNthCalledWith(1, { pathname: '/user/friends', params: { tab: 'following' } });
     expect(mockPush).toHaveBeenNthCalledWith(2, { pathname: '/user/friends', params: { tab: 'followers' } });
+    expect(screen.queryByRole('button', { name: /칭호/ })).toBeNull();
+    fireEvent.press(await screen.findByRole('button', { name: '업적, 새 메달 있음' }));
+    expect(mockPush).toHaveBeenLastCalledWith('/user/achievements');
     expect(screen.getAllByRole('button', { name: /프로필 편집/ })).toHaveLength(1);
     expect(screen.getByRole('button', { name: /QA.*프로필 편집/ })).toBeVisible();
     mockFocused = false;
     view.rerender(<MyInfoScreen />);
-    read.mockResolvedValue({ data: { code: 'a123456789', sharing: false, followingCount: 3, followerCount: 6 } });
+    followerCount = 6;
     mockFocused = true;
     view.rerender(<MyInfoScreen />);
     expect(await screen.findByRole('button', { name: '팔로워 6' })).toBeVisible();

@@ -5,6 +5,14 @@ import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { Modal, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { PixelMedal } from '~/features/achievements/components/PixelMedal';
+import { TitleSheet } from '~/features/achievements/components/TitleSheet';
+import { CABINET } from '~/features/achievements/models/cabinetColors';
+import {
+  useAchievementSession,
+  useMyAchievements,
+  useMyTitles,
+} from '~/features/achievements/queries/achievementQueries';
 import { useAuth } from '~/features/auth/hooks/useAuth';
 import { FOLLOW_LISTS } from '~/features/follow/models/Follow';
 import { useFollowProfile, useFollowSession } from '~/features/follow/queries/followQueries';
@@ -12,7 +20,7 @@ import { PointHistoryScreen } from '~/features/point/screens/PointHistoryScreen'
 import { ShoesListScreen } from '~/features/shoes/screens/shoesList/ShoesListScreen';
 import { Text } from '~/shared/components/typography';
 import { Icon } from '~/shared/components/ui';
-import { GREY } from '~/shared/styles';
+import { GREY, RED } from '~/shared/styles';
 import { useProfileImageSource } from '../hooks/useProfileImageSource';
 import type { User } from '../models/User';
 
@@ -29,6 +37,10 @@ export const MyInfoScreen: React.FC = () => {
   const followSession = useFollowSession();
   const profile = useFollowProfile(followSession);
   const followProfile = profile.isError || profile.isPaused ? undefined : profile.data;
+  const achievementSession = useAchievementSession();
+  const { data: achievements } = useMyAchievements(achievementSession);
+  const { data: titles } = useMyTitles(achievementSession);
+  const [showTitles, setShowTitles] = useState(false);
   const [showPointModal, setShowPointModal] = useState(false);
   const [showShoesModal, setShowShoesModal] = useState(false);
 
@@ -43,11 +55,16 @@ export const MyInfoScreen: React.FC = () => {
           totalPoint={totalPoint}
           followingCount={followProfile?.followingCount}
           followerCount={followProfile?.followerCount}
+          title={titles?.find(({ isMain }) => isMain)?.name}
+          hasTitles={titles?.some(({ isAcquired }) => isAcquired) ?? false}
+          onTitlePress={() => setShowTitles(true)}
           onPointPress={() => setShowPointModal(true)}
         />
 
         {/* 메인 메뉴 카드 */}
         <MainMenuCard
+          hasNewAchievements={achievements?.hasPending ?? false}
+          onAchievementsPress={() => router.push('/user/achievements')}
           onShoesPress={() => setShowShoesModal(true)}
           onAvatarPress={() => router.push('/user/avatar')}
         />
@@ -64,6 +81,14 @@ export const MyInfoScreen: React.FC = () => {
         <AdBanner visible={!showPointModal && !showShoesModal} />
       </ScrollView>
 
+      {titles && showTitles && (
+        <TitleSheet
+          titles={titles}
+          session={achievementSession}
+          onClose={() => setShowTitles(false)}
+        />
+      )}
+
       {/* 모달들 - iOS fullScreenCover 대응 */}
       <PointModal visible={showPointModal} onClose={() => setShowPointModal(false)} />
       <ShoesModal visible={showShoesModal} onClose={() => setShowShoesModal(false)} />
@@ -79,6 +104,9 @@ interface ProfileCardProps {
   totalPoint: number;
   followingCount: number | undefined;
   followerCount: number | undefined;
+  title: string | undefined;
+  hasTitles: boolean;
+  onTitlePress: () => void;
   onPointPress: () => void;
 }
 
@@ -87,6 +115,9 @@ const ProfileCard: React.FC<ProfileCardProps> = ({
   totalPoint,
   followingCount,
   followerCount,
+  title,
+  hasTitles,
+  onTitlePress,
   onPointPress,
 }) => {
   const t = useAppTranslation();
@@ -105,6 +136,18 @@ const ProfileCard: React.FC<ProfileCardProps> = ({
           <Image style={styles.profileImage} source={imageSource} contentFit="cover" />
         </TouchableOpacity>
         <View style={styles.profileIdentity}>
+          {hasTitles && (
+            <TouchableOpacity
+              style={styles.titleButton}
+              onPress={onTitlePress}
+              accessibilityRole="button"
+              accessibilityLabel={title ? `${t('칭호')} ${t(title)}` : t('칭호 고르기')}
+            >
+              <Text style={[styles.titleChip, !title && styles.titleChipEmpty]} numberOfLines={1}>
+                {title ? t(title) : t('칭호 고르기')}
+              </Text>
+            </TouchableOpacity>
+          )}
           <TouchableOpacity
             style={styles.usernameContainer}
             onPress={handleEditProfile}
@@ -170,14 +213,35 @@ const ProfileCard: React.FC<ProfileCardProps> = ({
  * iOS MainMenuCard 대응
  */
 interface MainMenuCardProps {
+  hasNewAchievements: boolean;
+  onAchievementsPress: () => void;
   onShoesPress: () => void;
   onAvatarPress: () => void;
 }
 
-const MainMenuCard: React.FC<MainMenuCardProps> = ({ onShoesPress, onAvatarPress }) => {
+const MainMenuCard: React.FC<MainMenuCardProps> = ({
+  hasNewAchievements,
+  onAchievementsPress,
+  onShoesPress,
+  onAvatarPress,
+}) => {
   const t = useAppTranslation();
   return (
     <View style={[styles.mainMenuCard, styles.rowCentered]}>
+      <TouchableOpacity
+        style={[styles.menuItemButton, styles.rowCentered]}
+        onPress={onAchievementsPress}
+        accessibilityRole="button"
+        accessibilityLabel={hasNewAchievements ? t('업적, 새 메달 있음') : t('업적')}
+        testID="myinfo-achievements"
+      >
+        <PixelMedal code="ACHIEVEMENT_META" stage={3} dot={1.5} />
+        <Text style={styles.menuItemLabel} lineBreakStrategyIOS="standard">
+          {t('업적')}
+        </Text>
+        {hasNewAchievements && <View style={styles.newDot} />}
+      </TouchableOpacity>
+
       <TouchableOpacity style={[styles.menuItemButton, styles.rowCentered]} onPress={onShoesPress}>
         <Icon name="pixel_shoes" size={24} />
         <Text style={styles.menuItemLabel} lineBreakStrategyIOS="standard">
@@ -320,6 +384,26 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     gap: 8,
   },
+  newDot: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: RED.DEFAULT,
+  },
+  titleButton: { minHeight: 32, alignSelf: 'flex-start', justifyContent: 'flex-end' },
+  titleChip: {
+    overflow: 'hidden',
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    fontFamily: 'Cafe24PROUP',
+    fontSize: 13,
+    color: CABINET.gold,
+    backgroundColor: CABINET.frame,
+  },
+  titleChipEmpty: { color: GREY[600], backgroundColor: GREY[100] },
   menuItemLabel: {
     flexShrink: 1,
     fontSize: 13,

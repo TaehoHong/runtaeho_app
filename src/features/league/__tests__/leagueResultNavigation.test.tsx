@@ -53,6 +53,9 @@ jest.mock('~/features/character/session/services/CharacterService', () => ({
 jest.mock('~/features/running/contexts/RunningContext', () => ({
   RunningProvider: ({ children }: React.PropsWithChildren) => children,
 }));
+jest.mock('~/features/running/screens/runningFinished/FinishedRunAchievements', () => ({
+  FinishedRunAchievements: () => null,
+}));
 jest.mock('~/features/running/screens/running/RunningControlPanel', () => ({
   RunningControlPanel: () => null,
 }));

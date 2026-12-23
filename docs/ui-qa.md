@@ -34,6 +34,8 @@ Metro의 `__DEV__`, 선택된 앱 manifest의 `extra.env=local`, `EXPO_PUBLIC_UI
 
 주간 목표는 `populated`에서 3일 중 2일과 4주 연속, `empty`에서 미설정으로 시작한다. 전광판을 눌러 저장한 목표는 시나리오를 다시 열 때까지 유지된다. 기간과 진행도는 고정 예시다.
 
+업적은 `populated`에서 16개 달성과 칭호 3개, `empty`에서 0개로 시작한다. `populated`에서는 진열장을 열거나 러닝을 마치는 첫 확인에서 새 메달 3개와 900P를 한 번 보여준다. 포인트 잔액은 바뀌지 않는 예시다.
+
 실행 예: Android는 `adb shell am start -a android.intent.action.VIEW -d 'runtaeho-dev://qa?scenario=empty' com.runtaeho.runtaeho.dev`, iOS는 `xcrun simctl openurl <UDID> 'runtaeho-dev://qa?scenario=empty'`.
 
 Mac 잠금 여부만으로 iOS 시뮬레이터 QA를 중단하지 않는다. 데스크톱 CUA 입력과 Simulator API는 별도 경로다. 잠긴 Mac에서도 `simctl` 설치·실행·스크린샷과 Maestro/XCTest의 앱 탐색이 실제로 동작했다. 먼저 해당 명령의 결과를 확인하고, 데스크톱 조작이 실제 필요한 단계에서만 잠금 해제를 요청한다.

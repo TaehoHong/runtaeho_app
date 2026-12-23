@@ -54,6 +54,8 @@ let leagueJoined = true;
 let resultPending = false;
 let following: number[];
 let sharing = false;
+let hasNewAchievements = false;
+let mainTitleId: number | null = null;
 let weeklyGoal: { goalType: string | null; goalValue: number | null };
 
 export function configureQaScenario(value: string): QaScenario {
@@ -166,6 +168,8 @@ export function configureQaScenario(value: string): QaScenario {
   leagueJoined = scenario !== 'empty';
   following = scenario === 'empty' ? [] : [1, 2, 3, 4, 5, 6];
   sharing = false;
+  hasNewAchievements = value !== 'empty';
+  mainTitleId = value === 'empty' ? null : 3;
   weeklyGoal =
     value === 'empty' ? { goalType: null, goalValue: null } : { goalType: 'DAYS', goalValue: 3 };
   resultPending = scenario === 'league-result';
@@ -286,6 +290,47 @@ function friend(index: number) {
   };
 }
 
+const achievementStages: [string, number, number[], number][] = [
+  ['RUNNING_DISTANCE', 512340, [100000, 500000, 1000000, 2000000, 3000000, 5000000], 2],
+  ['RUNNING_COUNT', 63, [1, 10, 50, 100, 300, 500], 3],
+  ['RUNNING_SINGLE', 10270, [3000, 5000, 10000, 15000, 21000, 42000], 3],
+  ['WEEKLY_STREAK', 7, [4, 12, 26, 52], 1],
+  ['SHOE', 3, [1, 3, 5, 10], 2],
+  ['AVATAR_ITEM', 1, [1, 5, 10, 15, 20], 1],
+  ['LEAGUE_PROMOTION', 2, [1, 5, 10, 20, 50], 1],
+  ['LEAGUE_PODIUM', 1, [3, 10, 30, 50], 0],
+  ['LEAGUE_CHAMPION', 0, [1, 5, 10], 0],
+  ['LEAGUE_REBIRTH', 0, [1, 3, 6, 10, 20, 35, 50], 0],
+  ['ACHIEVEMENT_META', 13, [1, 5, 10, 20, 30, 40, 50], 3],
+];
+const titles = [
+  ['새싹 러너', '첫 러닝'],
+  ['작심삼일 탈출', '4주 연속 러닝'],
+  ['한강 단골', '누적 100km'],
+  ['진짜 마라토너', '한 번에 42km'],
+  ['태호군의 라이벌', '누적 3,000km'],
+  ['꾸준함의 끝판왕', '러닝 횟수 업적 모두 달성'],
+];
+
+function achievements() {
+  const isEmpty = scenario === 'empty';
+  return {
+    achievedCount: isEmpty ? 0 : 16,
+    totalCount: 57,
+    hasPending: hasNewAchievements,
+    categories: achievementStages.map(([code, value, goals, achieved]) => ({
+      code,
+      value: isEmpty ? 0 : value,
+      stages: goals.map((goal, index) => ({
+        goal,
+        rewardPoint: [200, 1000, 2000, 3500, 5000, 5000, 5000][index],
+        isAchieved: !isEmpty && index < achieved,
+        title: code === 'RUNNING_DISTANCE' && goal === 3000000 ? '태호군의 라이벌' : null,
+      })),
+    })),
+  };
+}
+
 function result() {
   return {
     previousTier: 'BRONZE',
@@ -308,6 +353,33 @@ function resolve(
   if (path === '/app/version-check')
     return { forceUpdate: false, minimumVersion: null, message: null };
   if (path === '/auth/refresh' || path.startsWith('/oauth/')) return qaTokens();
+  if (path === '/achievements/me') return achievements();
+  if (path === '/achievements/check') {
+    const isNew = hasNewAchievements;
+    hasNewAchievements = false;
+    return {
+      achievements: isNew
+        ? [
+            { code: 'RUNNING_COUNT', stage: 1, goal: 1 },
+            { code: 'RUNNING_SINGLE', stage: 2, goal: 5000 },
+            { code: 'ACHIEVEMENT_META', stage: 1, goal: 1 },
+          ]
+        : [],
+      titles: isNew ? ['새싹 러너'] : [],
+      rewardPoint: isNew ? 900 : 0,
+      totalPoint: user.totalPoint,
+    };
+  }
+  if (path === '/titles/me' || path === '/titles/main') {
+    if (method === 'put') mainTitleId = body.titleId ?? null;
+    return titles.map(([name, description], index) => ({
+      id: index + 1,
+      name,
+      description,
+      isAcquired: scenario !== 'empty' && index < 3,
+      isMain: index + 1 === mainTitleId,
+    }));
+  }
   if (path === '/weekly-goal') {
     if (method === 'put') {
       weeklyGoal = { goalType: String(body.goalType), goalValue: Number(body.goalValue) };

@@ -9,7 +9,7 @@ const GLYPHS: Record<string, readonly string[]> = {
   '4': ['#.#', '#.#', '###', '..#', '..#'],
   '5': ['###', '#..', '###', '..#', '###'],
   '6': ['###', '#..', '###', '#.#', '###'],
-  '7': ['###', '..#', '..#', '..#', '..#'],
+  '7': ['###', '..#', '.#.', '.#.', '.#.'],
   '8': ['###', '#.#', '###', '#.#', '###'],
   '9': ['###', '#.#', '###', '..#', '###'],
   '.': ['.', '.', '.', '.', '#'],
@@ -19,13 +19,11 @@ const GLYPHS: Record<string, readonly string[]> = {
 };
 const ROWS = 5;
 
-const FLAME = ['..o..', '..oo.', '.ooo.', 'ooyoo', 'oyyyo', '.oyo.'];
-const FLAME_COLORS = { o: '#FF7A3D', y: '#FFD84A' };
-
-function dotsPath(rows: readonly string[], mark: string, left = 0) {
+/** SVG path of the marked dots, one unit per dot. */
+export function dotsPath(rows: readonly string[], mark: string, left = 0, top = 0) {
   return rows
     .flatMap((row, y) =>
-      [...row].map((dot, x) => (dot === mark ? `M${left + x} ${y}h1v1h-1z` : '')),
+      [...row].map((dot, x) => (dot === mark ? `M${left + x} ${top + y}h1v1h-1z` : '')),
     )
     .join('');
 }
@@ -56,21 +54,6 @@ export function PixelNumber({ value, color, dot }: PixelNumberProps) {
   return (
     <Svg width={columns * dot} height={ROWS * dot} viewBox={`0 0 ${columns} ${ROWS}`}>
       <Path d={path} fill={color} />
-    </Svg>
-  );
-}
-
-export function PixelFlame({ dot }: { dot: number }) {
-  const columns = FLAME[0]!.length;
-  return (
-    <Svg
-      width={columns * dot}
-      height={FLAME.length * dot}
-      viewBox={`0 0 ${columns} ${FLAME.length}`}
-    >
-      {Object.entries(FLAME_COLORS).map(([mark, color]) => (
-        <Path key={mark} d={dotsPath(FLAME, mark)} fill={color} />
-      ))}
     </Svg>
   );
 }
