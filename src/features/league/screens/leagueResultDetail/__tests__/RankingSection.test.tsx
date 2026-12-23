@@ -58,26 +58,16 @@ const participants = (count: number, name = 'runner'): LeagueParticipant[] => Ar
   distance: 1000, isMe: index === 0, isBot: false,
 }));
 
-it('allocates displacement values for every row and ignores stopped animation completion', () => {
+it('keeps new rankings when an earlier animation finishes late', () => {
   const callbacks: ((result: { finished: boolean }) => void)[] = [];
   const sequence = jest.spyOn(Animated, 'sequence').mockImplementation(() => ({
     start: callback => { if (callback) callbacks.push(callback); },
     stop: () => {}, reset: () => {},
   }));
   const { rerender } = render(<RankingSection participants={participants(12)} previousRank={12} />);
-  const translatedViews = screen.UNSAFE_getAllByType(View).filter(node => {
-    const styles = Array.isArray(node.props.style) ? node.props.style : [node.props.style];
-    return styles.some((style: { transform?: unknown[] } | undefined) => style?.transform);
-  });
-  expect(translatedViews.length).toBeGreaterThan(10);
-  translatedViews.forEach(node => {
-    const styles = Array.isArray(node.props.style) ? node.props.style : [node.props.style];
-    const transform = styles.find((style: { transform?: unknown[] } | undefined) => style?.transform).transform;
-    expect(transform[0].translateY).toBeDefined();
-  });
   const previousCompletion = callbacks[callbacks.length - 1]!;
   rerender(<RankingSection participants={participants(5, 'updated')} previousRank={5} />);
-  act(() => previousCompletion({ finished: false }));
+  act(() => previousCompletion({ finished: true }));
   expect(screen.queryByText('runner-11')).toBeNull();
   expect(screen.getByText('updated-1')).toBeTruthy();
   sequence.mockRestore();

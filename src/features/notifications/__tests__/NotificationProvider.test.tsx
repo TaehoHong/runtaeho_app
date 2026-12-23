@@ -132,7 +132,7 @@ it.each(['8', undefined])('hides foreground text and sound without a matching re
   expect(behavior).toMatchObject({ shouldShowBanner: false, shouldShowList: false, shouldPlaySound: false });
 });
 
-it.each(['7', 7])('shows a foreground notification for the current recipient (%s)', async recipientUserId => {
+it.each(['7', 7])('shows a foreground notification for the current recipient (%p)', async recipientUserId => {
   readySession();
   mockResponse!.notification.request.content.data.recipientUserId = recipientUserId;
   render(<NotificationProvider />);

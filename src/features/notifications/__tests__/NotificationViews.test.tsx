@@ -88,6 +88,7 @@ it('keeps a successful read in the inbox cache when the following refresh fails'
   jest.mocked(notificationService.open).mockResolvedValue({ ...item, readDatetime: '2026-10-13T01:00:00Z' });
   const screen = view(<NotificationDetailScreen />, client);
   await screen.findByText('공지 본문');
+  expect(notificationService.open).toHaveBeenCalledWith(42, 'ko');
   await waitFor(() => expect(client.getQueryData(key)).toEqual(expect.objectContaining({
     pages: [expect.objectContaining({ content: [expect.objectContaining({ id: 42, readDatetime: '2026-10-13T01:00:00Z' })] })],
   })));
@@ -95,13 +96,6 @@ it('keeps a successful read in the inbox cache when the following refresh fails'
   screen.rerender(<QueryClientProvider client={client}><NotificationInboxScreen /></QueryClientProvider>);
   await waitFor(() => expect(notificationService.list).toHaveBeenCalled());
   expect(screen.queryByText('읽지 않음')).toBeNull();
-});
-
-it('opening an item uses the server ownership-checked read endpoint', async () => {
-  jest.mocked(notificationService.open).mockResolvedValue({ ...item, readDatetime: '2026-10-13T01:00:00Z' });
-  const screen = view(<NotificationDetailScreen />);
-  await waitFor(() => expect(screen.getByText('공지 본문')).toBeTruthy());
-  expect(notificationService.open).toHaveBeenCalledWith(42, 'ko');
 });
 
 it('a permission request exception reports an error and leaves opt-in disabled', async () => {
@@ -141,7 +135,6 @@ it('an inbox fetch failure offers retry rather than an empty inbox', async () =>
   expect(screen.queryByText('아직 받은 알림이 없어요.')).toBeNull();
 });
 
-
 it('leaving detail while league result loads does not navigate on its late response', async () => {
   let finish!: (value: any) => void;
   jest.mocked(notificationService.open).mockResolvedValue({ ...item, type: 'LEAGUE_RESULT', leagueParticipantId: 12 });
@@ -152,7 +145,6 @@ it('leaving detail while league result loads does not navigate on its late respo
   await act(async () => { finish({ id: 12 }); });
   expect(router.push).not.toHaveBeenCalled();
 });
-
 
 it.each([
   ['inbox', <NotificationInboxScreen key="inbox" />, notificationService.list],

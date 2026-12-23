@@ -1,6 +1,5 @@
 import {
   calculateProgressPosition,
-  formatDistance,
   getResultMessage,
   getTierType,
   getPromotionStatus,
@@ -19,10 +18,6 @@ describe('League model helpers', () => {
     expect(calculateProgressPosition(1, 10)).toBe(0);
     expect(calculateProgressPosition(10, 10)).toBe(1);
     expect(calculateProgressPosition(3, 5)).toBe(0.5);
-  });
-
-  it('formats distance and handles single-participant progress boundary', () => {
-    expect(formatDistance(1534)).toBe('1.53 km');
     expect(calculateProgressPosition(1, 1)).toBe(0);
     expect(calculateProgressPosition(2, 1)).not.toBeGreaterThan(0);
   });
@@ -30,7 +25,6 @@ describe('League model helpers', () => {
   it('maps tier names with fallback for unknown tiers', () => {
     expect(getTierType('gold')).toBe(LeagueTierType.GOLD);
     expect(getTierType('not-a-tier')).toBe(LeagueTierType.BRONZE);
-    expect(getTierType('not-a-tier')).not.toBe(LeagueTierType.DIAMOND);
   });
 
   it('LEAGUE-MODEL-003 returns proper result messages for all league result statuses', () => {

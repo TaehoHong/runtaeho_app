@@ -103,7 +103,7 @@ it.each([
   [404, 'FRIEND_CODE_NOT_FOUND', '일치하는 친구 코드가 없어요.'],
   [404, undefined, '검색하지 못했어요. 연결 상태를 확인해 주세요.'],
   [500, 'SERVER_ERROR', '검색하지 못했어요. 연결 상태를 확인해 주세요.'],
-])('distinguishes %i inside the open sheet', async (status, code, message) => {
+])('distinguishes %i (%s) inside the open sheet', async (status, code, message) => {
   jest
     .mocked(apiClient.post)
     .mockRejectedValueOnce({ isAxiosError: true, response: { status, data: { code } } });

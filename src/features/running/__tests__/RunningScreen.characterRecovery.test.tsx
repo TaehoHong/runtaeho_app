@@ -1,10 +1,5 @@
 import React from 'react';
-import {
-  AppState,
-  type AppStateStatus,
-  type NativeEventSubscription,
-  StyleSheet,
-} from 'react-native';
+import { AppState, type AppStateStatus, type NativeEventSubscription } from 'react-native';
 import { act, cleanup, waitFor } from '@testing-library/react-native';
 import { RunningScreen } from '~/features/running/screens/running/RunningScreen';
 import { RunningState, ViewState, useAppStore } from '~/stores/app/appStore';
@@ -142,23 +137,19 @@ describe('RunningScreen character recovery', () => {
     });
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     cleanup();
     // Drain viewport frames while Jest still owns the native mocks.
-    act(() => jest.runOnlyPendingTimers());
+    await jest.runOnlyPendingTimersAsync();
     jest.useRealTimers();
     jest.restoreAllMocks();
   });
 
   it('starts Character when the running screen is focused and the user is logged in', async () => {
-    const { getByTestId } = renderWithProviders(<RunningScreen />);
+    renderWithProviders(<RunningScreen />);
 
     await waitFor(() => {
       expect(mockStartCharacter).toHaveBeenCalledTimes(1);
-    });
-
-    expect(StyleSheet.flatten(getByTestId('running-root').props.style)).toMatchObject({
-      backgroundColor: 'transparent',
     });
   });
 

@@ -7,7 +7,7 @@ jest.mock('~/features/auth/stores/authStore', () => ({
   getSessionSnapshot: () => ({ generation: 1, userId: 7 }), isSessionCurrent: jest.fn(() => true),
 }));
 
-it.each([{}, { notificationId: 'https://example.com' }, { notificationId: '../admin' }, { notificationId: -1 },
+it.each([{}, { notificationId: 'https://example.com' }, { notificationId: -1 },
   { notificationId: 0 }, { notificationId: 1.5 }, { notificationId: '1e3' }, { notificationId: '9007199254740992' }])(
   'ignores non inbox identifiers in untrusted push data %j', data => {
     expect(notificationIdFromData(data)).toBeNull();

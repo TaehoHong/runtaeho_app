@@ -176,13 +176,13 @@ describe('Health change cursor synchronization', () => {
   });
 
   it.each([
-    { createdCount: 1, updatedCount: 0, duplicateCount: 0, awardedPoint: 3, leagueDistanceChanged: false },
-    { ...response, createdCount: 0.5, updatedCount: 0.5 },
-    { ...response, createdCount: 0 },
-    { ...response, awardedPoint: -1 },
-    { ...response, personalOnlyCount: 2 },
-    { ...response, leagueDistanceChanged: 'false' },
-  ])('does not acknowledge a page when HTTP 200 lacks a complete valid processing acknowledgment', async (acknowledgment) => {
+    ['missing processing fields', { createdCount: 1, updatedCount: 0, duplicateCount: 0, awardedPoint: 3, leagueDistanceChanged: false }],
+    ['fractional counts', { ...response, createdCount: 0.5, updatedCount: 0.5 }],
+    ['a mismatched total', { ...response, createdCount: 0 }],
+    ['negative points', { ...response, awardedPoint: -1 }],
+    ['excess personal-only records', { ...response, personalOnlyCount: 2 }],
+    ['a string league flag', { ...response, leagueDistanceChanged: 'false' }],
+  ] as const)('keeps the cursor when HTTP 200 contains %s', async (_case, acknowledgment) => {
     readChanges.mockResolvedValue(page({ workouts: [workout('requires-confirmed-processing')] }));
     api.post.mockResolvedValueOnce({ data: acknowledgment });
 
@@ -265,9 +265,9 @@ describe('Health change cursor synchronization', () => {
   });
 
   it.each([
-    { isAxiosError: true, response: { status: 400, data: { extra: { code: 'UNKNOWN_FAILURE' } } } },
-    { isAxiosError: true, response: { status: 503, data: { extra: { code: 'RUNNING_INVALID_GPS' } } } },
-  ])('does not split or advance for unrecognized or transient HTTP errors', async (error) => {
+    ['an unrecognized 400', { isAxiosError: true, response: { status: 400, data: { extra: { code: 'UNKNOWN_FAILURE' } } } }],
+    ['a 503 with a GPS rejection code', { isAxiosError: true, response: { status: 503, data: { extra: { code: 'RUNNING_INVALID_GPS' } } } }],
+  ] as const)('does not split or advance on %s', async (_case, error) => {
     readChanges.mockResolvedValue(page({ workouts: [workout('first'), workout('second')] }));
     api.post.mockRejectedValueOnce(error);
 
@@ -347,12 +347,12 @@ describe('Health change cursor synchronization', () => {
   });
 
   it.each([
-    { ...page(), workouts: [null] },
-    { ...page(), workouts: [{ ...workout('invalid-source-name'), sourceAppName: 42 }] },
-    { ...page(), nextCursor: null },
-    { ...page(), nextCursor: 'previous', hasMore: true },
-    page({ workouts: [{ ...workout('unread-route'), routeStatus: 'readFailed' }] }),
-  ])('rejects malformed or incomplete native pages without acknowledging them', async (nativePage) => {
+    ['a null workout', { ...page(), workouts: [null] }],
+    ['an invalid source name', { ...page(), workouts: [{ ...workout('invalid-source-name'), sourceAppName: 42 }] }],
+    ['a missing cursor', { ...page(), nextCursor: null }],
+    ['a repeated cursor', { ...page(), nextCursor: 'previous', hasMore: true }],
+    ['an unreadable route', page({ workouts: [{ ...workout('unread-route'), routeStatus: 'readFailed' }] })],
+  ] as const)('rejects a native page with %s without advancing', async (_case, nativePage) => {
     readChanges.mockResolvedValue(nativePage as unknown as HealthRunningWorkoutChanges);
 
     await expect(healthImportService.sync()).rejects.toMatchObject({ code: 'health_read_failed' });

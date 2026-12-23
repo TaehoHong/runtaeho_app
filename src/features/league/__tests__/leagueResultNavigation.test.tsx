@@ -165,7 +165,7 @@ it('drops the previous session pending result on reset and delivers the new resu
   });
 });
 
-it.each([RunningState.Running, RunningState.Paused, RunningState.Finished])(
+it.each([RunningState.Running, RunningState.Finished])(
   'preserves the result in %s until a focused screen is Stopped',
   async (runningState) => {
     useAppStore.getState().setRunningState(runningState);

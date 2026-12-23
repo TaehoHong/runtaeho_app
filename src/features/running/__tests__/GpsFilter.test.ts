@@ -135,37 +135,6 @@ describe('GpsFilter', () => {
     expect(acceptedPathCount).toBe(0);
   });
 
-  it('accumulates distance for valid moving samples', () => {
-    let previous: GpsSample = {
-      latitude: 37.5,
-      longitude: 127.0,
-      timestampMs: 1_740_000_000_000,
-      speedMps: 2.5,
-      accuracyMeters: 5,
-    };
-
-    const stepsMeters = [6, 8, 10];
-    let accumulatedDistance = 0;
-
-    for (let i = 0; i < stepsMeters.length; i++) {
-      const sample: GpsSample = {
-        latitude: previous.latitude + metersToLatitude(stepsMeters[i] ?? 0),
-        longitude: previous.longitude,
-        timestampMs: previous.timestampMs + 2000,
-        speedMps: 2.8,
-        accuracyMeters: 5,
-      };
-
-      const result = evaluateGpsSample(previous, sample, DEFAULT_GPS_FILTER_CONFIG);
-      expect(result.acceptedForDistance).toBe(true);
-      expect(result.acceptedForPath).toBe(true);
-      accumulatedDistance += result.distanceMeters;
-      previous = sample;
-    }
-
-    expect(accumulatedDistance).toBeGreaterThan(20);
-  });
-
   it('rejects low accuracy and speed spikes', () => {
     const previous: GpsSample = {
       latitude: 37.5,

@@ -71,7 +71,9 @@ it('reports a rejected clipboard write in the language active when it fails', as
   render(<AppInfoScreen />);
   await act(async () => fireEvent.press(screen.getByRole('button', { name: /^문의하기/ })));
   const action = jest.mocked(Alert.alert).mock.lastCall?.[2]?.[0];
-  act(() => action?.onPress?.());
+  act(() => {
+    void action?.onPress?.();
+  });
   await act(async () => {
     await i18n.changeLanguage('ja');
   });

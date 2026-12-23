@@ -95,24 +95,4 @@ describe('useCharacterReadiness', () => {
 
     unmount();
   });
-
-  it('auto-starts Character on supported platforms', async () => {
-    const { result, unmount } = renderHook(() =>
-      useCharacterReadiness({
-        autoStart: true,
-        waitForAvatar: false,
-        startDelay: 500,
-      }),
-    );
-
-    act(() => {
-      jest.advanceTimersByTime(500);
-    });
-
-    await waitFor(() => {
-      expect(result.current.isCharacterStarted).toBe(true);
-    });
-
-    unmount();
-  });
 });

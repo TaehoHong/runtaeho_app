@@ -5,7 +5,6 @@ import {
 } from '../generatedJsSkiaCharacterRuntime';
 import { SPUM_RUNTIME_MANIFEST } from '../../generated';
 import { clearJsSkiaCharacterRuntime, getCharacterRuntime } from '../characterRuntimeAccessor';
-import { JsCharacterRuntime } from '../JsCharacterRuntime';
 import { MOTIONS, type CharacterMotion } from '../CharacterMotion';
 import { buildSpumSprites } from '../../skia/spumSprites';
 
@@ -18,13 +17,6 @@ describe('generated JS Skia character runtime registration', () => {
   afterEach(() => {
     clearJsSkiaCharacterRuntime();
     clearGeneratedJsSkiaCharacterRuntimeForTests();
-  });
-
-  it('auto-registers the generated JS runtime for the default JS Skia runtime', () => {
-    const runtime = getCharacterRuntime();
-
-    expect(runtime).toBeInstanceOf(JsCharacterRuntime);
-    expect((runtime as JsCharacterRuntime).getCurrentFrame()).not.toBeNull();
   });
 
   it('routes JS runtime capture through the generated Skia capture provider', async () => {

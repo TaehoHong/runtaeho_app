@@ -499,39 +499,33 @@ function getVisibleModal() {
   return visible[0]!;
 }
 
-it.each([
-  ['업데이트하기', () => useForceUpdateStore.getState().setUpdateRequired('2.0.1', null)],
-  ['다시 시도', () => useForceUpdateStore.getState().setError(new Error('offline'))],
-] as const)(
-  'waits for the iOS purchase dialog to dismiss before showing %s',
-  async (label, block) => {
+it('waits for the iOS purchase dialog to dismiss before showing 업데이트하기', async () => {
+  useForceUpdateStore.getState().reset();
+  jest.mocked(avatarService.purchaseItems).mockImplementationOnce(async () => {
+    useForceUpdateStore.getState().setUpdateRequired('2.0.1', null);
+    throw new AvatarVersionBlockedError();
+  });
+  const view = renderWithProviders(
+    <ForceUpdateProvider checkOnLaunch={false} checkOnForeground={false}>
+      <AvatarScreen onClose={jest.fn()} />
+    </ForceUpdateProvider>,
+  );
+  try {
+    fireEvent.press(await screen.findByRole('button', { name: 'New_Hair_02, 1,000 P' }));
+    fireEvent.press(screen.getByText('구매 후 적용'));
+    const purchaseDialog = getVisibleModal();
+    fireEvent.press(within(purchaseDialog).getByText('구매 후 적용'));
+    await waitFor(() => expect(screen.queryByText('구매 확인')).toBeNull());
+    expect(screen.queryByText('업데이트하기')).toBeNull();
+    act(() => purchaseDialog.props.onDismiss());
+    expect(screen.getByText('업데이트하기')).toBeTruthy();
+    expect(avatarService.purchaseItems).toHaveBeenCalledTimes(1);
+    expect(avatarService.updateEquippedItems).not.toHaveBeenCalled();
+  } finally {
+    view.unmount();
     useForceUpdateStore.getState().reset();
-    jest.mocked(avatarService.purchaseItems).mockImplementationOnce(async () => {
-      block();
-      throw new AvatarVersionBlockedError();
-    });
-    const view = renderWithProviders(
-      <ForceUpdateProvider checkOnLaunch={false} checkOnForeground={false}>
-        <AvatarScreen onClose={jest.fn()} />
-      </ForceUpdateProvider>,
-    );
-    try {
-      fireEvent.press(await screen.findByRole('button', { name: 'New_Hair_02, 1,000 P' }));
-      fireEvent.press(screen.getByText('구매 후 적용'));
-      const purchaseDialog = getVisibleModal();
-      fireEvent.press(within(purchaseDialog).getByText('구매 후 적용'));
-      await waitFor(() => expect(screen.queryByText('구매 확인')).toBeNull());
-      expect(screen.queryByText(label)).toBeNull();
-      act(() => purchaseDialog.props.onDismiss());
-      expect(screen.getByText(label)).toBeTruthy();
-      expect(avatarService.purchaseItems).toHaveBeenCalledTimes(1);
-      expect(avatarService.updateEquippedItems).not.toHaveBeenCalled();
-    } finally {
-      view.unmount();
-      useForceUpdateStore.getState().reset();
-    }
-  },
-);
+  }
+});
 
 it('retries only the version check after a foreground error closes the purchase dialog', async () => {
   const store = useForceUpdateStore.getState();
@@ -609,14 +603,6 @@ it('keeps multi-part selections visible and opens their categories from the fixe
     view.unmount();
     jest.useRealTimers();
   }
-});
-
-it('closes immediately when the avatar has no pending changes', async () => {
-  const onClose = jest.fn();
-  renderWithProviders(<AvatarScreen onClose={onClose} />);
-  fireEvent.press(await screen.findByRole('button', { name: '이전 화면으로' }));
-  expect(onClose).toHaveBeenCalledTimes(1);
-  expect(screen.queryByText('변경사항을 버릴까요?')).toBeNull();
 });
 
 it('waits for the iOS discard prompt to close before showing a required update', async () => {

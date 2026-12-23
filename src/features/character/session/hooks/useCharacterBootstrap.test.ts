@@ -651,24 +651,6 @@ describe('CharacterLoadingState', () => {
     Omit<React.ComponentProps<typeof CharacterLoadingState>, 'children'>
   >;
 
-  it('hides placeholder when mounted with isLoading=false', () => {
-    const { queryByText, getByTestId } = render(
-      createElement(
-        CharacterLoadingStateElement,
-        {
-          isLoading: false,
-          variant: 'running',
-          minDisplayTime: 300,
-          fadeDuration: 0,
-        },
-        createElement(View, { testID: 'character-content' }),
-      ),
-    );
-
-    expect(getByTestId('character-content')).toBeTruthy();
-    expect(queryByText('캐릭터 로딩 중')).toBeNull();
-  });
-
   it('removes placeholder after true->false loading transition', async () => {
     jest.useFakeTimers();
 

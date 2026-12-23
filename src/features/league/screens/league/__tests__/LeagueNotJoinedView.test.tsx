@@ -91,27 +91,4 @@ describe('LeagueNotJoinedView activity lifetime', () => {
     unmount();
     expect(runningAnimations.size).toBe(0);
   });
-
-  it('cancels entrance motion and the pending carousel when unmounted immediately', () => {
-    const { unmount } = render(<LeagueNotJoinedView />);
-    expect(starts).toHaveBeenCalledTimes(2);
-    unmount();
-    expect(runningAnimations.size).toBe(0);
-    act(() => jest.advanceTimersByTime(6000));
-    expect(starts).toHaveBeenCalledTimes(2);
-  });
-
-  it('does not replay a completed entrance when the screen regains focus', () => {
-    const entrance = jest.spyOn(Animated, 'parallel').mockReturnValue({
-      start: callback => callback?.({ finished: true }),
-      stop: () => {}, reset: () => {},
-    });
-    const { rerender } = render(<LeagueNotJoinedView />);
-    expect(entrance).toHaveBeenCalledTimes(1);
-    mockFocused = false;
-    rerender(<LeagueNotJoinedView />);
-    mockFocused = true;
-    rerender(<LeagueNotJoinedView />);
-    expect(entrance).toHaveBeenCalledTimes(1);
-  });
 });

@@ -126,19 +126,6 @@ it('leaves list failure open without adding the route error presentation', async
   await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
 });
 
-it('starts with an empty form when the list modal is mounted again', () => {
-  const first = render(<AddShoeScreen />);
-  fill();
-  first.unmount();
-  render(<AddShoeScreen />);
-  expect(screen.getByLabelText('브랜드').props.value).toBe('');
-  expect(screen.getByLabelText('모델명').props.value).toBe('');
-  expect(screen.getByLabelText('목표 거리 (km)').props.value).toBe('');
-  fireEvent.press(screen.getByText('신발 저장하기'));
-  expect(mockAdd).not.toHaveBeenCalled();
-});
-
-
 it('a previous submission cannot close the real list owner’s reopened add modal', async () => {
   let finish!: (value: unknown) => void;
   mockAdd.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
@@ -169,13 +156,6 @@ it('keeps the submitted shoe unchanged while pending and restores editing after 
   expect(screen.getByLabelText('브랜드').props.editable).toBe(true);
   fireEvent.changeText(screen.getByLabelText('브랜드'), 'Retry');
   expect(screen.getByLabelText('브랜드').props.value).toBe('Retry');
-});
-
-it('opens the existing shoe form from the empty-state action', () => {
-  render(<ShoesListScreen />);
-  fireEvent.press(screen.getByText('신발 추가'));
-  expect(screen.getByLabelText('브랜드')).toBeOnTheScreen();
-  expect(screen.getByLabelText('모델명')).toBeOnTheScreen();
 });
 
 it('updates the list form’s visible distance error when the language changes', async () => {

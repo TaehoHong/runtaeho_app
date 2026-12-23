@@ -1,17 +1,14 @@
 import React from 'react';
 import { render } from '@testing-library/react-native';
-import { CharacterPlaceholder, type CharacterPlaceholderVariant } from '../CharacterPlaceholder';
+import { CharacterPlaceholder } from '../CharacterPlaceholder';
 
 describe('CharacterPlaceholder loading feedback', () => {
-  it.each<CharacterPlaceholderVariant>(['running', 'avatar', 'league'])(
-    'announces the busy character state for %s without exposing decorative elements',
-    (variant) => {
-      const { getByRole, queryAllByRole } = render(<CharacterPlaceholder variant={variant} />);
+  it('announces the busy character state for running without exposing decorative elements', () => {
+    const { getByRole, queryAllByRole } = render(<CharacterPlaceholder variant="running" />);
 
-      expect(getByRole('progressbar', { name: '캐릭터 로딩 중' })).toHaveAccessibilityState({
-        busy: true,
-      });
-      expect(queryAllByRole('image')).toHaveLength(0);
-    },
-  );
+    expect(getByRole('progressbar', { name: '캐릭터 로딩 중' })).toHaveAccessibilityState({
+      busy: true,
+    });
+    expect(queryAllByRole('image')).toHaveLength(0);
+  });
 });

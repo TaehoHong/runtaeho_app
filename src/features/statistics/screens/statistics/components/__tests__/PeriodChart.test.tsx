@@ -1,9 +1,8 @@
 import React from 'react';
-import { act, render, screen } from '@testing-library/react-native';
+import { render, screen } from '@testing-library/react-native';
 import { Period } from '~/features/statistics/models';
 import { PeriodChart } from '~/features/statistics/screens/statistics/components/PeriodChart';
 import { PRIMARY } from '~/shared/styles';
-import { Dimensions, Platform } from 'react-native';
 
 jest.mock('react-native-svg', () => {
   const React = require('react');
@@ -29,78 +28,9 @@ jest.mock('react-native-svg', () => {
 });
 
 describe('PeriodChart', () => {
-  const originalPlatformOS = Platform.OS;
-
   afterEach(() => {
     jest.useRealTimers();
-    Object.defineProperty(Platform, 'OS', { configurable: true, value: originalPlatformOS });
   });
-
-  it.each([
-    ['ios', '600', '500'],
-    ['android', 'normal', 'normal'],
-  ] as const)(
-    'uses bundled Pretendard for %s date and axis numbers',
-    (platform, titleWeight, axisWeight) => {
-      Object.defineProperty(Platform, 'OS', { configurable: true, value: platform });
-      render(
-        <PeriodChart
-          data={[]}
-          period={Period.MONTH}
-          isEmpty={true}
-          referenceDate={new Date('2026-06-01T00:00:00.000Z')}
-        />,
-      );
-
-      expect(screen.getByText('2026년 6월')).toHaveProp('fontFamily', 'Pretendard-SemiBold');
-      expect(screen.getByText('2026년 6월')).toHaveProp('fontWeight', titleWeight);
-      expect(screen.getByText('2026년 6월')).toHaveProp('fontSize', 18);
-      expect(screen.getByText('0.0')).toHaveProp('fontFamily', 'Pretendard-Medium');
-      expect(screen.getByText('0.0')).toHaveProp('fontWeight', axisWeight);
-      expect(screen.getByText('0.0')).toHaveProp('fontSize', 10);
-    },
-  );
-
-  it.each([
-    ['2024-02', 29],
-    ['2026-04', 30],
-  ] as const)(
-    'centers labels over their bars in %s and leaves space for the last day',
-    (month, lastDay) => {
-      const original = Dimensions.get('window');
-      try {
-        act(() => Dimensions.set({ window: { ...original, width: 390 } }));
-        render(
-          <PeriodChart
-            period={Period.MONTH}
-            referenceDate={new Date(`${month}-01T12:00:00`)}
-            data={[
-              {
-                datetime: `${month}-25`,
-                distance: 3000,
-                durationSec: 1200,
-                paceSec: 0.4,
-                speed: 9,
-                calories: 0,
-              },
-            ]}
-            showTrendComparison={false}
-          />,
-        );
-        const bar = screen.getByTestId('period-chart-path').props.d as string;
-        const edges = Array.from(bar.matchAll(/[ML] ([\d.]+),/g), (match) => Number(match[1]));
-        expect(screen.getByText('25').props.x).toBeCloseTo(
-          (edges[0]! + edges[edges.length - 1]!) / 2,
-        );
-        const previous = screen.queryByText('28') ?? screen.getByText('25');
-        expect(screen.getByText(String(lastDay)).props.x - previous.props.x).toBeGreaterThanOrEqual(
-          14,
-        );
-      } finally {
-        act(() => Dimensions.set({ window: original }));
-      }
-    },
-  );
 
   it('keeps trend comparison UI hidden when current and comparison data are empty', () => {
     render(

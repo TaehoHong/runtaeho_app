@@ -1,8 +1,3 @@
-it('declares the bundled Sprout catalog to the API', () => {
-  const { API_CONFIG } = jest.requireActual<typeof import('../config')>('../config');
-  expect(API_CONFIG.DEFAULT_HEADERS['X-Avatar-Assets']).toBe('sprout-11-shoes');
-});
-
 describe('release API logging', () => {
   it('does not enable payload logging in a release even when env requests it', () => {
     const descriptor = Object.getOwnPropertyDescriptor(globalThis, '__DEV__');

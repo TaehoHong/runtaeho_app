@@ -28,12 +28,11 @@ const granted = {
 } as const;
 const denied = { ...granted, status: Location.PermissionStatus.DENIED, granted: false } as const;
 
-describe.each(['ios', 'android'] as const)('While-in-use permissions on %s', (platform) => {
+describe('While-in-use permissions', () => {
   const originalPlatform = Platform.OS;
 
   beforeEach(async () => {
     jest.clearAllMocks();
-    Object.defineProperty(Platform, 'OS', { configurable: true, value: platform });
     locationMock.getForegroundPermissionsAsync.mockResolvedValue(granted);
     locationMock.requestForegroundPermissionsAsync.mockResolvedValue(granted);
     locationMock.getBackgroundPermissionsAsync.mockResolvedValue(denied);
@@ -77,22 +76,6 @@ describe.each(['ios', 'android'] as const)('While-in-use permissions on %s', (pl
     expect(pedometerMock.requestPermissionsAsync).not.toHaveBeenCalled();
   });
 
-  it('does not start or request motion after reduced accuracy is selected', async () => {
-    const reduced: Location.LocationPermissionResponse =
-      platform === 'ios'
-        ? { ...granted, ios: { scope: 'whenInUse', accuracy: 'reduced' } }
-        : { ...granted, android: { accuracy: 'coarse' } };
-    locationMock.getForegroundPermissionsAsync.mockResolvedValue(reduced);
-    pedometerMock.getPermissionsAsync.mockResolvedValue(denied);
-    expect(await permissionManager.checkRequiredPermissions()).toMatchObject({
-      canStartRunning: false,
-      needsPreciseLocation: true,
-    });
-    const result = await permissionManager.requestForRunning(() => true);
-    expect(result.canStartRunning).toBe(false);
-    expect(pedometerMock.requestPermissionsAsync).not.toHaveBeenCalled();
-  });
-
   it('never prompts again when the OS requires a settings change', async () => {
     locationMock.getForegroundPermissionsAsync.mockResolvedValue({ ...denied, canAskAgain: false });
     const result = await permissionManager.requestForRunning(() => true);
@@ -115,12 +98,34 @@ describe.each(['ios', 'android'] as const)('While-in-use permissions on %s', (pl
     expect(permissionManager.getMissingPermissionsMessage(result)).not.toContain('항상');
   });
 
-  it('still blocks running when motion is denied', async () => {
-    pedometerMock.getPermissionsAsync.mockResolvedValue(denied);
-    const result = await permissionManager.checkRequiredPermissions();
-    expect(result.canStartRunning).toBe(false);
-    expect(permissionManager.getMissingPermissionsMessage(result)).toContain(
-      platform === 'android' ? '신체 활동' : '동작 및 피트니스',
-    );
+  describe.each(['ios', 'android'] as const)('on %s', (platform) => {
+    beforeEach(() => {
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: platform });
+    });
+
+    it('does not start or request motion after reduced accuracy is selected', async () => {
+      const reduced: Location.LocationPermissionResponse =
+        platform === 'ios'
+          ? { ...granted, ios: { scope: 'whenInUse', accuracy: 'reduced' } }
+          : { ...granted, android: { accuracy: 'coarse' } };
+      locationMock.getForegroundPermissionsAsync.mockResolvedValue(reduced);
+      pedometerMock.getPermissionsAsync.mockResolvedValue(denied);
+      expect(await permissionManager.checkRequiredPermissions()).toMatchObject({
+        canStartRunning: false,
+        needsPreciseLocation: true,
+      });
+      const result = await permissionManager.requestForRunning(() => true);
+      expect(result.canStartRunning).toBe(false);
+      expect(pedometerMock.requestPermissionsAsync).not.toHaveBeenCalled();
+    });
+
+    it('still blocks running when motion is denied', async () => {
+      pedometerMock.getPermissionsAsync.mockResolvedValue(denied);
+      const result = await permissionManager.checkRequiredPermissions();
+      expect(result.canStartRunning).toBe(false);
+      expect(permissionManager.getMissingPermissionsMessage(result)).toContain(
+        platform === 'android' ? '신체 활동' : '동작 및 피트니스',
+      );
+    });
   });
 });

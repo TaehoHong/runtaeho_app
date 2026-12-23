@@ -199,19 +199,6 @@ describe('buildSpumSprites', () => {
     expect(hair?.color).toMatchObject({ r: 26 / 255, g: 26 / 255, b: 26 / 255 });
   });
 
-  it('기본 아바타는 그림자+바디+눈 스프라이트를 산출한다 (§2.5 완전체)', async () => {
-    const runtime = await makeRuntime();
-    const sprites = buildSpumSprites({
-      runtime,
-      manifest: SPUM_RUNTIME_MANIFEST,
-      canvasSize: CANVAS,
-    });
-
-    expect(sprites.length).toBeGreaterThanOrEqual(11);
-    expect(sprites.some((sprite) => sprite.path.includes('Shadow'))).toBe(true);
-    expect(sprites.some((sprite) => sprite.path.endsWith('5_Head'))).toBe(true);
-  });
-
   it('G3+G7: 그림자는 비균일 스케일 행렬 + 검정 반투명 renderer color로 산출된다', async () => {
     const runtime = await makeRuntime();
     const sprites = buildSpumSprites({

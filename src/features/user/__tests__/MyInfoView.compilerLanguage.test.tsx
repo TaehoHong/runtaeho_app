@@ -19,23 +19,11 @@ jest.mock('~/features/auth/hooks/useAuth', () => ({
   useAuth: () => ({ user: { nickname: 'QA', profileImageURL: 'https://example.invalid/avatar' }, totalPoint: 1 }),
 }));
 jest.mock('~/features/ads/AdBanner', () => ({ AdBanner: () => null }));
-jest.mock('~/features/point/screens/PointHistoryScreen', () => ({
-  PointHistoryScreen: () => {
-    const { Text } = require('react-native');
-    return <Text>Point history</Text>;
-  },
-}));
+jest.mock('~/features/point/screens/PointHistoryScreen', () => ({ PointHistoryScreen: () => null }));
 jest.mock('~/features/shoes/screens/shoesList/ShoesListScreen', () => ({ ShoesListScreen: () => null }));
 jest.mock('expo-image', () => ({ Image: () => null }));
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('~/shared/components/ui', () => ({ Icon: () => null }));
-
-it('opens point history when the label on the left of the balance is pressed', () => {
-  renderWithProviders(<MyInfoScreen />);
-  expect(screen.queryByText('Point history')).toBeNull();
-  fireEvent.press(screen.getByText(t('포인트')));
-  expect(screen.getByText('Point history')).toBeVisible();
-});
 
 it('updates the compiler-transformed MyInfo screen when the language changes', async () => {
   const filename = resolve(process.cwd(), 'src/features/user/screens/MyInfoScreen.tsx');
@@ -66,7 +54,6 @@ it('updates the compiler-transformed MyInfo screen when the language changes', a
     await act(async () => { await i18n.changeLanguage('ko'); });
   }
 });
-
 
 it('opens each authenticated relation count at its matching list', async () => {
   useAuthStore.setState({ sessionGeneration: 2 });

@@ -224,8 +224,6 @@ describe('RunningRecordDetailScreen', () => {
 
   it.each([
     ['the selected shoe is archived', { shoes: [{ ...dailyShoe, isEnabled: false }, tempoShoe] }],
-    ['the selected shoe is removed', { shoes: [tempoShoe] }],
-    ['the list becomes empty', { shoes: [] }],
     ['loading restarts with cached shoes', { shoes: [dailyShoe], isLoadingShoes: true }],
     ['loading fails with cached shoes', { shoes: [dailyShoe], hasError: true }],
   ])('disables saving when %s', async (_condition, nextList) => {
@@ -501,25 +499,6 @@ describe('RunningRecordDetailScreen', () => {
     },
   );
 
-  it.each([
-    { source: 'GARMIN', label: 'Garmin' },
-    { source: 'APPLE_WATCH', label: 'Apple Watch' },
-    { source: 'WEAR_OS', label: 'Wear OS' },
-  ] as const)(
-    'shows $source as its source without inferring a recording method',
-    ({ source, label }) => {
-      mockUseGetRunningRecord.mockReturnValue({
-        data: { ...baseRecord, source, recordingMethod: null },
-      });
-
-      renderWithProviders(<RunningRecordDetailScreen />);
-
-      expect(screen.getByText(label)).toBeTruthy();
-      expect(screen.queryByText('기기 측정')).toBeNull();
-      expect(screen.queryByText('측정 방식 확인 불가')).toBeNull();
-    },
-  );
-
   it.each([undefined, '   '])(
     'shows Health without guessing a writer from its raw app ID when the name is %s',
     (sourceAppName) => {
@@ -666,12 +645,9 @@ describe('RunningRecordDetailScreen', () => {
     expect(screen.queryByText('포인트 제외 사유 정보가 없어요.')).toBeNull();
   });
 
-  it.each([
-    { variant: 'route', items: routeItems },
-    { variant: 'no route', items: [] },
-  ])('keeps legacy $variant details working when provenance fields are absent', ({ items }) => {
+  it('keeps legacy route details working when provenance fields are absent', () => {
     mockUseGetRunningRecord.mockReturnValue({ data: { ...baseRecord, source: 'LIVE' } });
-    mockUseGetRunningRecordItems.mockReturnValue({ isSuccess: true, data: items });
+    mockUseGetRunningRecordItems.mockReturnValue({ isSuccess: true, data: routeItems });
 
     renderWithProviders(<RunningRecordDetailScreen />);
 

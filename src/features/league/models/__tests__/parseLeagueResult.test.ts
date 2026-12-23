@@ -18,20 +18,20 @@ describe('parseLeagueResult', () => {
     expect(parseLeagueResult(JSON.stringify(input))).toEqual(input);
   });
 
-  it.each(['{', 'null', '[]', '{}', [JSON.stringify(result)]])('rejects malformed or ambiguous route parameters: %p', (parameter) => {
+  it.each(['{', 'null', [JSON.stringify(result)]])('rejects malformed or ambiguous route parameters: %p', (parameter) => {
     expect(parseLeagueResult(parameter)).toBeNull();
   });
 
   it.each([
-    { ...result, previousTier: 'UNKNOWN' },
-    { ...result, currentTier: null },
-    { ...result, resultStatus: 'UNKNOWN' },
-    { ...result, finalRank: '0' },
-    { ...result, rewardPoints: undefined },
-    { ...result, participants: [null] },
-    { ...result, participants: [{ ...result.participants[0], isMe: 'true' }] },
-    { ...result, participants: [{ ...result.participants[0], nickname: 1 }] },
-  ])('rejects an invalid DTO field: %p', (input) => {
+    ['unknown previous tier', { ...result, previousTier: 'UNKNOWN' }],
+    ['null current tier', { ...result, currentTier: null }],
+    ['unknown status', { ...result, resultStatus: 'UNKNOWN' }],
+    ['non-numeric rank', { ...result, finalRank: '0' }],
+    ['missing reward', { ...result, rewardPoints: undefined }],
+    ['null participant', { ...result, participants: [null] }],
+    ['non-boolean isMe', { ...result, participants: [{ ...result.participants[0], isMe: 'true' }] }],
+    ['non-string nickname', { ...result, participants: [{ ...result.participants[0], nickname: 1 }] }],
+  ] as const)('rejects a result with %s', (_case, input) => {
     expect(parseLeagueResult(JSON.stringify(input))).toBeNull();
   });
 

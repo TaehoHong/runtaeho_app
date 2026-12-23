@@ -48,10 +48,10 @@ describe('global Character rendering lifetime', () => {
     });
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     cleanup();
     // Drain deferred host measurements after the viewport refs are released.
-    act(() => jest.runOnlyPendingTimers());
+    await jest.runOnlyPendingTimersAsync();
     jest.useRealTimers();
   });
 

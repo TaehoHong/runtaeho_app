@@ -126,7 +126,7 @@ it('keeps polling for disconnection when an older connected read finishes late',
     await act(async () => {
       finish(connected);
       await read;
-      jest.advanceTimersByTime(10000);
+      await jest.advanceTimersByTimeAsync(10000);
     });
     await waitFor(() =>
       expect(

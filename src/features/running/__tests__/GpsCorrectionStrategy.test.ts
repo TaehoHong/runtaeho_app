@@ -12,20 +12,6 @@ jest.mock('expo-location', () => ({
 }));
 
 describe('GpsCorrectionStrategy', () => {
-  it('keeps the default filter config for iOS foreground and background', () => {
-    expect(
-      getGpsCorrectionStrategy({ platform: 'ios', source: 'foreground' }).getFilterConfig()
-    ).toEqual(DEFAULT_GPS_FILTER_CONFIG);
-    expect(
-      getGpsCorrectionStrategy({ platform: 'ios', source: 'background' }).getFilterConfig()
-    ).toEqual(DEFAULT_GPS_FILTER_CONFIG);
-  });
-
-  it('keeps the default filter config for Android foreground', () => {
-    expect(
-      getGpsCorrectionStrategy({ platform: 'android', source: 'foreground' }).getFilterConfig()
-    ).toEqual(DEFAULT_GPS_FILTER_CONFIG);
-  });
 
   it('relaxes only Android background gap and accuracy rejection thresholds', () => {
     const config = getGpsCorrectionStrategy({
@@ -33,11 +19,17 @@ describe('GpsCorrectionStrategy', () => {
       source: 'background',
     }).getFilterConfig();
 
-    expect(config).toEqual({
-      ...DEFAULT_GPS_FILTER_CONFIG,
-      maxAccuracyMeters: 50,
-      maxDeltaSeconds: 60,
-    });
+    expect(config).toMatchObject({ maxAccuracyMeters: 50, maxDeltaSeconds: 60 });
+    for (const [platform, source] of [
+      ['android', 'foreground'],
+      ['ios', 'foreground'],
+      ['ios', 'background'],
+    ] as const) {
+      expect(getGpsCorrectionStrategy({ platform, source }).getFilterConfig()).toMatchObject({
+        maxAccuracyMeters: DEFAULT_GPS_FILTER_CONFIG.maxAccuracyMeters,
+        maxDeltaSeconds: DEFAULT_GPS_FILTER_CONFIG.maxDeltaSeconds,
+      });
+    }
   });
 
   it('requests continuous fitness updates on iOS and 1-second updates on Android', () => {

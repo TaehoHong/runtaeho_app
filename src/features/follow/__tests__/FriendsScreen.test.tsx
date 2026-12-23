@@ -33,9 +33,14 @@ function resumeApp() {
   });
 }
 
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => {
+  jest.useRealTimers();
+  jest.restoreAllMocks();
+});
 
 beforeEach(async () => {
+  // Keep VirtualizedList's deferred row updates inside the test renderer's act scope.
+  jest.useFakeTimers();
   jest.resetAllMocks();
   jest.spyOn(AppState, 'addEventListener').mockReturnValue({ remove: jest.fn() });
   mockParams = {};

@@ -41,8 +41,8 @@
 | Scenario ID | 기능명 | Given/When/Then | Risk Type | Test File | Pass 여부 | 검증 근거(assert 핵심) | Validity | Fit | Validity 근거 | Fit 근거 |
 |---|---|---|---|---|---|---|---|---|---|---|
 | LEAGUE-MODEL-001 | League 승강등 경계 | Given rank 경계값, When promotion 계산, Then 승/강등 상태 정확 | 경계값 | /Users/hongtaeho/running/runtaeho_app/src/features/league/__tests__/LeagueModel.test.ts | PASS | 상/하위 경계 비교 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
-| LEAGUE-MODEL-002 | League 진행도 계산 | Given 참가자/거리, When progress 계산, Then 0~1 범위 정규화 | 상태전이 | /Users/hongtaeho/running/runtaeho_app/src/features/league/__tests__/LeagueModel.test.ts | PASS | 결과 범위 + single participant 경계 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
-| LEAGUE-MODEL-003 | League 결과 메시지 | Given 결과 enum, When message 변환, Then fallback 포함 정확 | UI 분기 | /Users/hongtaeho/running/runtaeho_app/src/features/league/__tests__/LeagueModel.test.ts | PASS | known/unknown enum 메시지 검증 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
+| LEAGUE-MODEL-002 | League 진행도 계산 | 순위와 참가자 수로 진행도를 계산하며 한 명일 때도 0을 반환한다 | 상태전이 | /Users/hongtaeho/running/runtaeho_app/src/features/league/__tests__/LeagueModel.test.ts | PASS | 1위·중간·마지막 순위와 1인 리그 경계 확인 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
+| LEAGUE-MODEL-003 | League 결과 메시지 | 시즌 결과에 따라 승격·유지·강등·재시작 안내를 구분한다 | UI 분기 | /Users/hongtaeho/running/runtaeho_app/src/features/league/__tests__/LeagueModel.test.ts | PASS | 결과 4종의 제목 또는 부제 확인 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
 | LEAGUE-QUERY-003 | 리그 결과 확인 | 참가자 ID 유무에 따라 결과를 확인한 뒤 현재 리그를 갱신한다 | 회귀(캐시) | src/features/league/__tests__/leagueResultNavigation.test.tsx | PASS | 확인 URL, 현재 리그 캐시 무효화, 다른 미확인 결과 보존 | PASS | PASS | 응답 뒤 실제 캐시 상태 확인 | 일반 확인과 참가자별 확인을 구분 |
 | LEAGUE-SCREEN-001 | LeagueScreen 탭 전환 | 리그 미가입 상태에서 친구 순위 탭을 열고 리그로 돌아온다 | UI 분기 | src/features/league/__tests__/LeagueView.test.tsx | PASS | 기본 선택 탭과 미가입 안내의 숨김·복귀 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
 | LEAGUE-SCREEN-002 | LeagueScreen 조회 실패 | 유효한 데이터 없이 조회가 실패하면 오류를 표시한다 | UI 분기 | src/features/league/__tests__/LeagueView.test.tsx | PASS | 오류 문구 표시와 미가입 안내 미노출 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
@@ -58,7 +58,7 @@
 | USER-CONN-002 | useAccountConnection cancel/already-connected | Given 취소 또는 이미 연결됨, When connect, Then API 미호출 | 오류 복구 | /Users/hongtaeho/running/runtaeho_app/src/features/user/__tests__/useAccountConnection.test.tsx | PASS | alert 분기 + API 미호출 부정 단정 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
 | USER-CONN-003 | useAccountConnection disconnect 가드 | Given 단일계정/다중계정, When disconnect, Then 차단 또는 확인 후 해제 | 상태전이 | /Users/hongtaeho/running/runtaeho_app/src/features/user/__tests__/useAccountConnection.test.tsx | PASS | Alert action 수동 실행 + disconnect/refresh 호출 검증 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
 | USER-SET-001 | SettingsView 로그아웃 | 로그아웃을 확인하면 화면에서 직접 이동하지 않고 인증 상태 전환에 맡긴다 | 인증 상태 | src/features/user/__tests__/SettingsView.test.tsx | PASS | logout 1회 호출과 router.replace 미호출 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
-| USER-SET-002 | SettingsView logout 실패/취소 | Given 실패 또는 cancel, When 처리, Then alert 또는 no-op | 오류 복구 | /Users/hongtaeho/running/runtaeho_app/src/features/user/__tests__/SettingsView.test.tsx | PASS | 실패 alert, cancel 시 API 미호출 부정 단정 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
+| USER-SET-002 | SettingsView logout 실패/취소 | 취소하면 로그아웃을 요청하지 않고, 다시 시도해 실패하면 오류를 알린다 | 오류 복구 | /Users/hongtaeho/running/runtaeho_app/src/features/user/__tests__/SettingsView.test.tsx | PASS | 실패 alert, cancel 시 API 미호출 부정 단정 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
 | USER-SET-003 | SettingsView 회원 탈퇴 | 탈퇴가 성공하면 해당 사용자의 ID를 전달해 로그아웃한다 | UI 분기 | src/features/user/__tests__/SettingsView.test.tsx | PASS | 탈퇴와 로그아웃 각 1회, withdrawnUserId 일치 | PASS | PASS | V1~V6 충족 | F1~F6 충족 |
 
 ## Point

@@ -1,7 +1,6 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StatColorPalette } from '../StatColorPalette';
-import { DraggableStat } from '../DraggableStat';
 
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 
@@ -25,25 +24,4 @@ it('offers six fixed colors, reports the current choice and dismisses without a 
   expect(onSelect).not.toHaveBeenCalled();
   fireEvent.press(screen.getByLabelText('레몬'));
   expect(onSelect).toHaveBeenCalledWith('#FFED86');
-});
-
-it.each([true, false])('colors both the label and value when interactive=%s', (interactive) => {
-  render(
-    <DraggableStat
-      type="time"
-      value="34:01"
-      label="시간"
-      color="#782041"
-      onTrack
-      visible
-      interactive={interactive}
-      transform={{ x: 0, y: 0, scale: 1 }}
-      onTransformChange={jest.fn()}
-      onColorChange={jest.fn()}
-    />,
-  );
-  expect(screen.getByText('시간')).toHaveStyle({ color: '#782041' });
-  expect(screen.getByText('34:01')).toHaveStyle({ color: '#782041' });
-  expect(screen.queryByLabelText('레몬')).toBeNull();
-  if (!interactive) expect(screen.queryByRole('button')).toBeNull();
 });

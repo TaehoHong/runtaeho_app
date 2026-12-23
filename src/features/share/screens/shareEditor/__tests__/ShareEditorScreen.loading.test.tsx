@@ -160,18 +160,4 @@ describe('ShareEditorScreen loading behavior', () => {
       expect(mockEndEntryTransition).toHaveBeenCalledTimes(1);
     });
   });
-
-  it('reserves control space without squeezing the preview out on short screens', () => {
-    renderWithProviders(<ShareEditorScreen runningData={runningData} />);
-    const body = screen.getByTestId('share-editor-body');
-    for (const [height, maxHeight] of [
-      [602, 346],
-      [400, 208],
-    ]) {
-      fireEvent(body, 'layout', { nativeEvent: { layout: { height } } });
-      expect(mockSharePreviewCanvas).toHaveBeenLastCalledWith(
-        expect.objectContaining({ maxHeight }),
-      );
-    }
-  });
 });

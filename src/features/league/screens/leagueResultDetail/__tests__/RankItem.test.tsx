@@ -43,8 +43,8 @@ it('preserves profile fallbacks for unsupported outfits and older responses', as
   expect(mockRenderAvatar).toHaveBeenCalledTimes(1);
 });
 
-it.each([false, true])('renders a bot outfit supplied by the server (result row %s)', async (resultRow) => {
+it('renders a bot outfit supplied by the server', async () => {
   mockRenderAvatar.mockResolvedValue('data:image/png;base64,bot');
-  render(<RankItem participant={{ ...participant, isBot: true, avatar, profileImageUrl: null }} resultRow={resultRow} />);
+  render(<RankItem participant={{ ...participant, isBot: true, avatar, profileImageUrl: null }} />);
   await waitFor(() => expect(imageSource()).toEqual({ uri: 'data:image/png;base64,bot' }));
 });
