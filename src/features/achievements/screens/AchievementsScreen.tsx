@@ -40,7 +40,7 @@ export function AchievementsScreen() {
   const { bottom } = useSafeAreaInsets();
   const session = useAchievementSession();
   const { data, isError, refetch } = useMyAchievements(session);
-  const news = useAchievementCheck(session);
+  const news = useAchievementCheck(session, 'cabinet');
   const [openCode, setOpenCode] = useState<string | null>(null);
   const categories = data?.categories ?? [];
   const opened = categories.find(({ code }) => code === openCode);
@@ -74,7 +74,7 @@ export function AchievementsScreen() {
         <ScrollView style={styles.cabinet} contentContainerStyle={{ paddingBottom: bottom }}>
           {news && (
             <View style={styles.news}>
-              <NewAchievementsBanner result={news} />
+              <NewAchievementsBanner result={news} session={session} />
             </View>
           )}
           {shelves.map((shelf) => (

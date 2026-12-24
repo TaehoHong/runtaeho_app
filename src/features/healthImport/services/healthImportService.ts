@@ -3,6 +3,7 @@ import { SessionSupersededError } from '~/utils/storage/errors';
 import { pointService } from '~/features/point/api/pointApi';
 import { Platform } from 'react-native';
 import { queryClient, queryKeys } from '~/services/queryClient';
+import { refreshRunProgress } from '~/services/runProgressQueries';
 import { apiClient } from '~/services/api/client';
 import { API_ENDPOINTS } from '~/services/api/config';
 import { userConfigurationService } from '~/features/user/api/userConfigurationApi';
@@ -237,6 +238,9 @@ const invalidateAfterImport = async (
   snapshot: SessionSnapshot,
 ) => {
   assertCurrentSession(snapshot);
+  if (response.createdCount + response.updatedCount + response.duplicateCount > 0) {
+    void refreshRunProgress(queryClient, snapshot);
+  }
   await queryClient.invalidateQueries({ queryKey: queryKeys.running.all });
   assertCurrentSession(snapshot);
   await queryClient.invalidateQueries({ queryKey: queryKeys.statistics.all });

@@ -1,49 +1,96 @@
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
+import { AppState } from 'react-native';
 import { isSessionCurrent } from '~/features/auth/stores/authStore';
 import { AuthRouteContext } from '~/providers/AuthProvider';
 import { useAppStore } from '~/stores/app/appStore';
-import { parseInviteLink, readInstallInvite } from './services/friendInvite';
+import { followApi } from './api/followApi';
+import {
+  nextInviteToken,
+  parseInviteLink,
+  rememberInvite,
+  saveInstallInvite,
+} from './services/friendInvite';
+import { useInvitationStore } from './stores/invitationStore';
 
-/** 화면이 준비되기 전에 연 초대를 기억했다가 로그인 후 한 번 연다. 이후 링크는 Expo Router가 연다. */
+function owner() {
+  return useAppStore.getState().authenticatedNavigationSession?.userId ?? null;
+}
+
 export function FriendInviteLinkHandler() {
   const route = useContext(AuthRouteContext);
   const session = useAppStore((state) => state.authenticatedNavigationSession);
-  const [code, setCode] = useState<string | null>(null);
-  const ready = useRef(false);
-
-  useEffect(() => {
-    ready.current = route === 'app';
-  }, [route]);
+  const { current, paused } = useInvitationStore();
+  const [revision, setRevision] = useState(0);
 
   useEffect(() => {
     let active = true;
+    const wake = () => {
+      if (!active) return;
+      useInvitationStore.setState({ paused: false });
+      setRevision((value) => value + 1);
+    };
+    const save = async (url: string | null) => {
+      const token = url && parseInviteLink(url);
+      if (token) await rememberInvite(token, owner());
+      else if (url === null) await saveInstallInvite(owner());
+    };
     const subscription = Linking.addEventListener('url', ({ url }) => {
-      const invite = parseInviteLink(url);
-      // 소셜 로그인도 링크로 앱에 돌아온다. 기다리는 초대를 지우지 않는다.
-      if (!invite) return;
-      active = false;
-      setCode(ready.current ? null : invite);
+      const token = parseInviteLink(url);
+      if (!token) return;
+      const showing = useInvitationStore.getState().current;
+      if (showing?.source === token && isSessionCurrent(showing.session)) return;
+      void rememberInvite(token, owner()).then(wake, () =>
+        console.warn('[Invite] Could not save incoming invitation'),
+      );
     });
-    void Linking.getInitialURL().then(
-      async (url) => {
-        const invite = url === null ? await readInstallInvite() : parseInviteLink(url);
-        if (active) setCode(invite);
-      },
-      () => undefined,
-    );
+    void Linking.getInitialURL().then(save).then(wake, wake);
     return () => {
       active = false;
       subscription.remove();
     };
   }, []);
 
+  const userId = session?.userId;
+  const generation = session?.generation;
   useEffect(() => {
-    if (!code || route !== 'app' || !session || !isSessionCurrent(session)) return;
-    setCode(null);
-    router.push({ pathname: '/user/friends', params: { invite: code } });
-  }, [code, route, session]);
+    useInvitationStore.setState({ current: null, paused: false });
+  }, [userId, generation]);
+
+  useEffect(() => {
+    if (
+      !revision ||
+      current ||
+      paused ||
+      route !== 'app' ||
+      !session ||
+      session.userId === null ||
+      !isSessionCurrent(session)
+    )
+      return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    let retry: ReturnType<typeof AppState.addEventListener> | undefined;
+    const restore = async (id: number) => {
+      const token = await nextInviteToken(id);
+      if (signal.aborted || !isSessionCurrent(session)) return;
+      const source = token ?? (await followApi.pendingInvitations(session, signal))[0];
+      if (!source || signal.aborted || !isSessionCurrent(session)) return;
+      router.navigate('/user/friends');
+      useInvitationStore.setState({ current: { session, source } });
+    };
+    void restore(session.userId).catch(() => {
+      if (signal.aborted) return;
+      retry = AppState.addEventListener('change', (status) => {
+        if (status === 'active') setRevision((value) => value + 1);
+      });
+    });
+    return () => {
+      controller.abort();
+      retry?.remove();
+    };
+  }, [current, paused, revision, route, session]);
 
   return null;
 }

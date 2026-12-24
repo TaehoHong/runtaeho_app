@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { useAuthStore } from '~/features/auth/stores/authStore';
 import { createUser } from '~/features/user/models/User';
+import { completeRunningRecord } from '~/features/running/services/runningCompletion';
 import { i18n } from '~/i18n';
 import { apiClient } from '~/services/api/client';
 import { useUserStore } from '~/stores/user/userStore';
@@ -82,6 +83,41 @@ it('keeps the sheet and the choice when saving fails', async () => {
   fireEvent.press(screen.getByRole('button', { name: '이만큼 달릴래요' }));
   expect(await screen.findByRole('alert')).toBeVisible();
   expect(screen.getByRole('radio', { name: '주 5일' })).toBeChecked();
+});
+
+it('replaces a slow initial read when a run completes on the open board', async () => {
+  let resolveOld!: (result: { data: WeeklyGoal }) => void;
+  jest
+    .mocked(apiClient.get)
+    .mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveOld = resolve;
+      }),
+    )
+    .mockResolvedValue({ data: { ...inProgress, runDays: 3 } });
+  const { queryClient } = renderBoard();
+  await act(async () => {
+    await completeRunningRecord(
+      {
+        id: 1,
+        distance: 1000,
+        durationSec: 300,
+        cadence: 0,
+        heartRate: 0,
+        calorie: 0,
+        point: 10,
+        acceptanceStatus: 'ACCEPTED',
+      },
+      { userId: 7, generation: 11 },
+      0,
+      queryClient,
+    );
+    resolveOld({ data: inProgress });
+  });
+  expect(
+    await screen.findByRole('button', { name: '목표 달성!, 목표 3일 중 3일, 4주 연속' }),
+  ).toBeVisible();
+  await waitFor(() => expect(mockStartFinishCelebration).toHaveBeenCalledTimes(1));
 });
 
 it('celebrates an achieved goal once per week', async () => {

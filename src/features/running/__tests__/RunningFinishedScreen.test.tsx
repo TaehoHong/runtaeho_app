@@ -15,6 +15,13 @@ const mockUseShoeList = jest.fn();
 const mockUpdateRunningRecord = jest.fn();
 const mockAddPendingShoePatch = jest.fn();
 const mockRetryPendingShoePatches = jest.fn();
+const mockCheckAchievements = jest.fn();
+jest.mock('~/features/achievements/api/achievementApi', () => ({
+  achievementApi: {
+    mine: async () => ({ achievedCount: 0, categories: [] }),
+    check: (...args: unknown[]) => mockCheckAchievements(...args),
+  },
+}));
 const mockSerializeReplay = jest.fn();
 const mockGetRunningRecordItems = jest.fn();
 const mockGetCurrentLeague = jest.fn();
@@ -156,6 +163,8 @@ jest.mock('~/features/notifications/services/pushOptIn', () => ({
 }));
 
 describe('RunningFinishedScreen', () => {
+  afterEach(() => queryClient.clear());
+
   beforeEach(() => {
     mockScreenFocused = true;
     jest.clearAllMocks();
@@ -225,8 +234,14 @@ describe('RunningFinishedScreen', () => {
 
     mockUpdateRunningRecord.mockResolvedValue(undefined);
     mockAddPendingShoePatch.mockResolvedValue(undefined);
-    mockRetryPendingShoePatches.mockResolvedValue(undefined);
-    mockSerializeReplay.mockImplementation((action: () => Promise<void>) => action());
+    mockRetryPendingShoePatches.mockResolvedValue(false);
+    mockSerializeReplay.mockImplementation((action: () => Promise<boolean>) => action());
+    mockCheckAchievements.mockResolvedValue({
+      achievements: [],
+      titles: [],
+      rewardPoint: 0,
+      totalPoint: 0,
+    });
     mockGetRunningRecordItems.mockResolvedValue([]);
     mockGetCurrentLeague.mockRejectedValue(new Error('skip league'));
   });
@@ -733,10 +748,10 @@ describe('RunningFinishedScreen', () => {
   });
 
   it('navigates after shoe selection is durable without waiting for replay', async () => {
-    let finishReplay!: () => void;
+    let finishReplay!: (saved: boolean) => void;
     mockRetryPendingShoePatches.mockImplementationOnce(
       () =>
-        new Promise<void>((resolve) => {
+        new Promise<boolean>((resolve) => {
           finishReplay = resolve;
         }),
     );
@@ -748,7 +763,9 @@ describe('RunningFinishedScreen', () => {
     expect(mockRouterReplace.mock.invocationCallOrder[0]).toBeGreaterThan(
       mockAddPendingShoePatch.mock.invocationCallOrder[0]!,
     );
-    await act(async () => finishReplay());
+    expect(mockCheckAchievements).not.toHaveBeenCalled();
+    await act(async () => finishReplay(true));
+    expect(mockCheckAchievements).toHaveBeenCalledWith(getSessionSnapshot());
   });
 
   it('keeps the finished screen and allows retry when durable shoe selection fails', async () => {

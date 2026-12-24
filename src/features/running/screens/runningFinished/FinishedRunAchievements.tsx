@@ -10,11 +10,15 @@ export function FinishedRunAchievements() {
   const { top } = useSafeAreaInsets();
   const { currentRecord } = useRunning();
   const session = useAchievementSession();
-  const result = useAchievementCheck(session, currentRecord?.acceptanceStatus === 'ACCEPTED');
+  const result = useAchievementCheck(
+    session,
+    'run',
+    currentRecord?.acceptanceStatus === 'ACCEPTED',
+  );
   if (!result) return null;
   return (
     <View style={[styles.scene, { top: top + 8 }]} pointerEvents="none">
-      <NewAchievementsBanner result={result} />
+      <NewAchievementsBanner result={result} session={session} />
     </View>
   );
 }

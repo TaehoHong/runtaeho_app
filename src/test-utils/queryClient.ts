@@ -9,6 +9,7 @@ export const createTestQueryClient = () =>
       },
       mutations: {
         retry: false,
+        gcTime: Infinity,
       },
     },
   });

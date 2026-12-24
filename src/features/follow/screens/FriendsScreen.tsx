@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useIsFocused } from 'expo-router/react-navigation';
 import { useEffect, useState, useRef } from 'react';
 import {
   ActivityIndicator,
@@ -27,7 +28,7 @@ import {
 import { InviteSheet } from '../components/InviteSheet';
 import type { FollowList, RunnerSummary } from '../models/Follow';
 import { invalidateFollowing, useFollowSession, useFriends } from '../queries/followQueries';
-import { toInviteCode } from '../services/friendInvite';
+import { useInvitationStore } from '../stores/invitationStore';
 import { FindRunnerScreen } from './FindRunnerScreen';
 
 export function FriendsScreen() {
@@ -45,7 +46,20 @@ function FriendsContent({ session }: { session: SessionSnapshot }) {
     params.tab === 'followers' ? 'followers' : 'following',
   );
   const [finding, setFinding] = useState(params.search === '1');
-  const invite = toInviteCode(params.invite);
+  const focused = useIsFocused();
+  const current = useInvitationStore((state) => state.current);
+  const invite =
+    focused &&
+    current &&
+    current.session.userId === session.userId &&
+    current.session.generation === session.generation
+      ? current.source
+      : null;
+  const finishInvite = (paused = false) => {
+    if (useInvitationStore.getState().current !== current) return;
+    useInvitationStore.setState({ current: null, paused });
+    if (params.invite) router.setParams({ invite: undefined });
+  };
   const [target, setTarget] = useState<RunnerSummary | null>(null);
   const [removing, setRemoving] = useState(false);
   const [removeError, setRemoveError] = useState(false);
@@ -223,14 +237,14 @@ function FriendsContent({ session }: { session: SessionSnapshot }) {
       )}
       {invite && (
         <InviteSheet
-          key={invite}
+          key={typeof invite === 'string' ? invite : invite.id}
           session={session}
-          code={invite}
-          onClose={() => router.setParams({ invite: undefined })}
+          source={invite}
+          onClose={finishInvite}
           onAccepted={(nickname) => {
             setNotice({ type: 'invite', nickname });
             setTab('following');
-            router.setParams({ invite: undefined });
+            finishInvite();
           }}
         />
       )}

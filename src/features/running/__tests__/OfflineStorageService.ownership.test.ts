@@ -64,11 +64,36 @@ it('keeps rejected legacy ownership unassigned and unsent', async () => {
 it('waits for end upload before applying a durable shoe selection', async () => {
   await offlineStorageService.addPendingUpload(10, createRunningRecord(10));
   await offlineStorageService.addPendingShoePatch(10, 20);
-  await offlineStorageService.retryPendingShoePatches(mockSession);
+  expect(await offlineStorageService.retryPendingShoePatches(mockSession)).toBe(false);
   expect(mockPatch).not.toHaveBeenCalled();
   await offlineStorageService.retryAllPendingUploads(async () => undefined);
+  expect(await offlineStorageService.retryPendingShoePatches(mockSession)).toBe(true);
+  expect(mockPatch).toHaveBeenCalledWith({ runningRecordId: 10, shoeId: 20, onlyIfUnlinked: true }, mockSession);
+});
+
+it('preserves the original PATCH contract for a choice saved by an older app', async () => {
+  await AsyncStorage.setItem('@pending_running_shoe_patches', JSON.stringify([
+    { id: 'legacy', ownerUserId: 1, runningRecordId: 10, shoeId: 20 },
+  ]));
   await offlineStorageService.retryPendingShoePatches(mockSession);
   expect(mockPatch).toHaveBeenCalledWith({ runningRecordId: 10, shoeId: 20 }, mockSession);
+});
+
+it('discards a duplicate run’s pending shoe only for the affected account and record', async () => {
+  await offlineStorageService.addPendingUpload(10, createRunningRecord(10));
+  await offlineStorageService.addPendingShoePatch(10, 20);
+  await offlineStorageService.addPendingShoePatch(11, 21);
+  mockSession = { userId: 2, generation: 2 };
+  await offlineStorageService.addPendingShoePatch(10, 22);
+  mockSession = { userId: 1, generation: 3 };
+  await offlineStorageService.retryAllPendingUploads(async () => ({
+    id: 10, distance: 1000, durationSec: 300, cadence: 0, heartRate: 0, calorie: 0,
+    point: 0, acceptanceStatus: 'DUPLICATE',
+  }));
+  await offlineStorageService.retryPendingShoePatches(mockSession);
+  mockSession = { userId: 2, generation: 4 };
+  await offlineStorageService.retryPendingShoePatches(mockSession);
+  expect(mockPatch.mock.calls.map(([params]) => params.shoeId)).toEqual([21, 22]);
 });
 
 it('does not remove a newer selection when an older PATCH completes', async () => {
@@ -78,7 +103,7 @@ it('does not remove a newer selection when an older PATCH completes', async () =
   });
   await offlineStorageService.retryPendingShoePatches(mockSession);
   await offlineStorageService.retryPendingShoePatches(mockSession);
-  expect(mockPatch).toHaveBeenLastCalledWith({ runningRecordId: 10, shoeId: 21 }, mockSession);
+  expect(mockPatch).toHaveBeenLastCalledWith({ runningRecordId: 10, shoeId: 21, onlyIfUnlinked: true }, mockSession);
 });
 
 it('stops replay without deleting data when the session changes during upload', async () => {
@@ -221,7 +246,7 @@ it('unblocks the accepted owner’s route and shoe only after a rejected end is 
   await offlineStorageService.retryAllPendingSegmentUploads(upload);
   await offlineStorageService.retryPendingShoePatches(mockSession);
   expect(upload).toHaveBeenCalledWith(10, [gpsSegment]);
-  expect(mockPatch).toHaveBeenCalledWith({ runningRecordId: 10, shoeId: 22 }, mockSession);
+  expect(mockPatch).toHaveBeenCalledWith({ runningRecordId: 10, shoeId: 22, onlyIfUnlinked: true }, mockSession);
   expect(await offlineStorageService.getFailedUploads()).toMatchObject([{ ownerUserId: 1, runningRecordId: 10 }]);
 });
 

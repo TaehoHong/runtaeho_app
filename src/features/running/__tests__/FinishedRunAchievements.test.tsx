@@ -1,4 +1,5 @@
 import '~/test-utils/mocks/native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, screen, waitFor } from '@testing-library/react-native';
 import { useAuthStore } from '~/features/auth/stores/authStore';
 import { createUser } from '~/features/user/models/User';
@@ -16,7 +17,8 @@ jest.mock('../contexts/RunningContext', () => ({
 jest.mock('~/services/api/client', () => ({ apiClient: { get: jest.fn(), post: jest.fn() } }));
 
 beforeEach(async () => {
-  jest.resetAllMocks();
+  await AsyncStorage.clear();
+  jest.mocked(apiClient.get).mockResolvedValue({ data: { achievedCount: 0, categories: [] } });
   await i18n.changeLanguage('ko');
   useAuthStore.setState({ sessionGeneration: 11 });
   useUserStore.setState({ currentUser: createUser({ id: 7, nickname: '나' }), totalPoint: 50 });

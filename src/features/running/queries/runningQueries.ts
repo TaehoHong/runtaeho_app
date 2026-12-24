@@ -18,7 +18,7 @@ import {
   type UpdateRunningRecordShoeParams,
 } from '../api/runningApi';
 import { pointService } from '~/features/point/api/pointApi';
-import { completeRunningRecord } from '../services/runningCompletion';
+import { completeRunningRecord, completeShoeUpdate } from '../services/runningCompletion';
 import { offlineStorageService } from '../services/OfflineStorageService';
 
 /**
@@ -99,9 +99,7 @@ export const useUpdateRunningRecordShoe = () => {
     onSuccess: (updatedRecord, { runningRecordId, session }) => {
       if (!isSessionCurrent(session)) return;
       queryClient.setQueryData(queryKeys.running.detail(runningRecordId), updatedRecord);
-
-      queryClient.invalidateQueries({ queryKey: queryKeys.running.all });
-      queryClient.invalidateQueries({ queryKey: queryKeys.shoe.all });
+      completeShoeUpdate(queryClient, session);
     },
   });
 };

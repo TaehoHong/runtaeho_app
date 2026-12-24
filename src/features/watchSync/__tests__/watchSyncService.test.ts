@@ -1,13 +1,14 @@
 import { syncWatchRecords, watchSyncBridge } from '../watchSyncService';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { apiClient } from '~/services/api/client';
+import { queryClient } from '~/services/queryClient';
 import { getSessionSnapshot, isSessionCurrent } from '~/features/auth/stores/authStore';
 import type { CompletedRunningRequest } from '../types';
 jest.mock('react-native', () => ({ NativeModules: { RNWatchSyncBridge: { getPendingRecords: jest.fn(), acknowledgeRecord: jest.fn(), setOwnerUserId: jest.fn() } } }));
 jest.mock('~/features/auth/stores/authStore', () => ({ getSessionSnapshot: jest.fn(), isSessionCurrent: jest.fn(), useAuthStore: { getState: () => ({ isLoggedIn: true, accessToken: 'available' }) } }));
 jest.mock('~/features/running/services/OfflineStorageService', () => ({ offlineStorageService: { serializeReplay: (work: () => Promise<void>) => work() } }));
 jest.mock('~/services/api/client', () => ({ apiClient: { get: jest.fn(), post: jest.fn() } }));
-jest.mock('~/services/queryClient', () => ({ queryClient: { invalidateQueries: jest.fn() }, queryKeys: { running: { all: ['running'] }, statistics: { all: ['stats'] }, league: { current: ['league'] }, point: { all: ['points'] }, user: { all: ['user'] } } }));
+jest.mock('~/services/queryClient', () => ({ queryClient: { invalidateQueries: jest.fn(), cancelQueries: jest.fn() }, queryKeys: { running: { all: ['running'] }, statistics: { all: ['stats'] }, league: { current: ['league'] }, point: { all: ['points'] }, user: { all: ['user'] } } }));
 const record: CompletedRunningRequest = { schemaVersion: 1, sessionId: 'e8dd6930-5915-4c6a-b57a-7538eab48b4b', ownerUserId: 7, source: 'APPLE_WATCH', startTimestamp: 10, endTimestamp: 20, distance: 12, durationSec: 10, cadence: 0, heartRate: 0, calorie: 0, gpsPoints: [] };
 const pending = watchSyncBridge!.getPendingRecords as jest.Mock;
 const ack = watchSyncBridge!.acknowledgeRecord as jest.Mock;
@@ -26,10 +27,13 @@ it('retains native input after response loss and retries the identical session b
   post.mockRejectedValueOnce(new Error('response lost'));
   await expect(syncWatchRecords()).rejects.toThrow('response lost');
   expect(ack).not.toHaveBeenCalled();
+  expect(queryClient.invalidateQueries).not.toHaveBeenCalled();
   post.mockResolvedValueOnce({ data: { sessionId: record.sessionId, runningRecordId: 99, status: 'DUPLICATE' } });
   await syncWatchRecords();
   expect(post.mock.calls[0][1]).toEqual(post.mock.calls[1][1]);
   expect(ack).toHaveBeenCalledWith(record.sessionId, 'APPLE_WATCH', '7', '99');
+  expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['weeklyGoal', 7, 1] });
+  expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['achievements', 7, 1, 'mine'] });
 });
 it('does not upload another owner records', async () => {
   pending.mockResolvedValue([{ ...record, ownerUserId: 8 }]);

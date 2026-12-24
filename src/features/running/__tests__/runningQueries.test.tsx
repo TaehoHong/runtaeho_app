@@ -10,7 +10,11 @@ import { useUserStore } from '~/stores/user/userStore';
 import { isSessionCurrent } from '~/features/auth/stores/authStore';
 import { queryKeys } from '~/services/queryClient';
 import { createTestQueryClient } from '~/test-utils/queryClient';
+import { achievementApi } from '~/features/achievements/api/achievementApi';
 
+jest.mock('~/features/achievements/api/achievementApi', () => ({
+  achievementApi: { check: jest.fn(), mine: async () => ({ achievedCount: 0, categories: [] }) },
+}));
 jest.mock('../api/runningApi', () => ({
   runningService: { endRunning: jest.fn(), updateRunningRecordShoe: jest.fn() },
 }));
@@ -23,6 +27,7 @@ beforeEach(async () => {
   jest.clearAllMocks();
   await AsyncStorage.clear();
   jest.mocked(isSessionCurrent).mockReturnValue(true);
+  jest.mocked(achievementApi.check).mockResolvedValue({ achievements: [], titles: [], rewardPoint: 0, totalPoint: 350 });
   useUserStore.setState({ totalPoint: 350 });
 });
 
@@ -52,7 +57,7 @@ it('waits for an in-flight replay and retains a selection queued after the detai
   patch.mockReturnValueOnce(new Promise(resolve => { finishReplay = resolve; }));
   await offlineStorageService.addPendingShoePatch(10, 20, session);
   const replay = offlineStorageService.retryPendingShoePatches(session);
-  await waitFor(() => expect(patch).toHaveBeenCalledWith({ runningRecordId: 10, shoeId: 20 }, session));
+  await waitFor(() => expect(patch).toHaveBeenCalledWith({ runningRecordId: 10, shoeId: 20, onlyIfUnlinked: true }, session));
 
   const detail = offlineStorageService.updateRunningRecordShoe({ runningRecordId: 10, shoeId: 21 }, session);
   await offlineStorageService.addPendingShoePatch(10, 22, session);
@@ -121,6 +126,8 @@ it('passes the supplied session and updates caches for the same session', async 
   jest.mocked(runningService.updateRunningRecordShoe).mockResolvedValueOnce(updatedRecord);
   const { client, result } = setupShoeMutation();
   client.setQueryData(queryKeys.shoe.all, []);
+  const mine = ['achievements', 7, 1, 'mine'];
+  client.setQueryData(mine, { achievedCount: 0, categories: [] });
 
   await act(async () => { await result.current.mutateAsync({ ...params, session }); });
 
@@ -128,6 +135,23 @@ it('passes the supplied session and updates caches for the same session', async 
   expect(client.getQueryData(queryKeys.running.detail(10))).toEqual(updatedRecord);
   expect(client.getQueryState(queryKeys.running.detail(10))?.isInvalidated).toBe(true);
   expect(client.getQueryState(queryKeys.shoe.all)?.isInvalidated).toBe(true);
+  expect(achievementApi.check).toHaveBeenCalledWith(session);
+  expect(client.getQueryState(mine)?.isInvalidated).toBe(true);
+});
+
+it('keeps a successful detail edit when the achievement check fails', async () => {
+  const session = { generation: 1, userId: 7 };
+  const updated = { ...createRunningRecord(10), shoeId: 20 };
+  jest.mocked(runningService.updateRunningRecordShoe).mockResolvedValueOnce(updated);
+  jest.mocked(achievementApi.check).mockRejectedValueOnce(new Error('offline'));
+  const { client, result } = setupShoeMutation();
+  client.setQueryData(['achievements', 7, 1, 'mine'], { achievedCount: 0, categories: [] });
+  await act(async () => {
+    await expect(result.current.mutateAsync({ runningRecordId: 10, shoeId: 20, session })).resolves.toEqual(updated);
+  });
+  expect(achievementApi.check).toHaveBeenCalledTimes(1);
+  expect(client.getQueryState(['achievements', 7, 1, 'mine'])?.isInvalidated).toBe(true);
+  expect(await offlineStorageService.retryPendingShoePatches(session)).toBe(false);
 });
 
 it('does not reinsert old running detail or invalidate new caches after logout and account switch', async () => {
@@ -153,6 +177,7 @@ it('does not reinsert old running detail or invalidate new caches after logout a
   await act(async () => { resolveUpdate(updatedRecord); await update; });
 
   expect(client.getQueryData(detailKey)).toBeUndefined();
+  expect(achievementApi.check).not.toHaveBeenCalled();
   expect(client.getQueryState(queryKeys.running.all)?.isInvalidated).toBe(false);
   expect(client.getQueryState(queryKeys.shoe.all)?.isInvalidated).toBe(false);
 });

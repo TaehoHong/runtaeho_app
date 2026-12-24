@@ -1,5 +1,4 @@
 import { enqueueRunningWrite, RUNNING_STORAGE_KEYS as STORAGE_KEYS } from './runningQueueStorage';
-import { queryClient, queryKeys } from '~/services/queryClient';
 import {
   getSessionSnapshot,
   isSessionCurrent,
@@ -49,11 +48,9 @@ interface PendingSegmentUpload {
   lastError?: string;
 }
 
-interface PendingShoePatch {
+interface PendingShoePatch extends UpdateRunningRecordShoeParams {
   id: string;
   ownerUserId?: number;
-  runningRecordId: number;
-  shoeId: number;
 }
 
 type OwnedUpload = { id: string; ownerUserId?: number; runningRecordId: number };
@@ -241,6 +238,13 @@ export class OfflineStorageService {
       const segments = upload.segments?.length ? upload.segments : failures.find(matches)?.segments;
       if (result?.acceptanceStatus === 'DUPLICATE') {
         await this.replaceQueuedSegments(upload.runningRecordId, null, session);
+        const key = STORAGE_KEYS.PENDING_SHOE_PATCHES;
+        const patches = await this.readQueue<PendingShoePatch>(key);
+        this.assertSession(session);
+        if (patches.some(matches)) {
+          await AsyncStorage.setItem(key, JSON.stringify(patches.filter((item) => !matches(item))));
+          this.assertSession(session);
+        }
       } else if (segments?.length) {
         await this.replaceQueuedSegments(upload.runningRecordId, segments, session);
       }
@@ -635,6 +639,8 @@ export class OfflineStorageService {
         ownerUserId: session.userId!,
         runningRecordId,
         shoeId,
+        // Older queued choices keep their original replacement semantics.
+        onlyIfUnlinked: true,
       },
       session,
     );
@@ -693,20 +699,21 @@ export class OfflineStorageService {
     });
   }
 
-  async retryPendingShoePatches(session: SessionSnapshot): Promise<void> {
+  async retryPendingShoePatches(session: SessionSnapshot): Promise<boolean> {
     const key = STORAGE_KEYS.PENDING_SHOE_PATCHES;
     const patches = await this.readQueue<PendingShoePatch>(key);
+    let savedAny = false;
     for (const patch of patches) {
       this.assertSession(session);
       if (patch.ownerUserId !== session.userId) continue;
       try {
-        const applied = await this.serializeShoePatch(patch.runningRecordId, async () => {
+        await this.serializeShoePatch(patch.runningRecordId, async () => {
           const pending = await this.readQueue<PendingUpload>(STORAGE_KEYS.PENDING_UPLOADS);
           const failed = await this.readQueue<PendingUpload>(STORAGE_KEYS.FAILED_UPLOADS);
           const current = await this.readQueue<PendingShoePatch>(key);
           this.assertSession(session);
           if (!current.some((item) => item.id === patch.id && item.ownerUserId === session.userId))
-            return false;
+            return;
           if (
             [...pending, ...failed].some(
               (item) =>
@@ -714,25 +721,25 @@ export class OfflineStorageService {
                 (item.ownerUserId === session.userId || item.ownerUserId === undefined),
             )
           )
-            return false;
+            return;
           await runningService.updateRunningRecordShoe(
-            { runningRecordId: patch.runningRecordId, shoeId: patch.shoeId },
+            {
+              runningRecordId: patch.runningRecordId,
+              shoeId: patch.shoeId,
+              ...(patch.onlyIfUnlinked && { onlyIfUnlinked: true }),
+            },
             session,
           );
           this.assertSession(session);
+          savedAny = true;
           await this.removeOwned(key, patch.id, session);
-          return true;
         });
-        if (!applied) continue;
-        this.assertSession(session);
-        await queryClient.invalidateQueries({ queryKey: queryKeys.shoe.all });
-        this.assertSession(session);
-        await queryClient.invalidateQueries({ queryKey: queryKeys.running.all });
       } catch {
         this.assertSession(session);
         console.warn('[OfflineStorage] Shoe update remains pending');
       }
     }
+    return savedAny;
   }
 
   /**

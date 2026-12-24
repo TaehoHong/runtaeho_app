@@ -5,6 +5,7 @@ import { useAppStore } from '~/stores/app/appStore';
 import { SessionSupersededError } from '~/utils/storage/errors';
 import type { RunningRecord } from '../models/RunningRecord';
 import { offlineStorageService } from './OfflineStorageService';
+import { completeShoeUpdate } from './runningCompletion';
 
 interface ConfirmFinishedRunOptions {
   record: RunningRecord | null;
@@ -56,6 +57,9 @@ export async function confirmFinishedRun({
   // Persist the choice before scheduling replay. Replay waits for any pending end request.
   void offlineStorageService
     .serializeReplay(() => offlineStorageService.retryPendingShoePatches(session))
+    .then((saved) => {
+      if (saved) completeShoeUpdate(queryClient, session);
+    })
     .catch(() => console.warn('[confirmFinishedRun] Shoe update remains pending'));
 
   const { leagueBeforeRunningEnd, setPreviousLeagueRank, setLeagueBeforeRunningEnd } =

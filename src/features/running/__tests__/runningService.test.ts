@@ -9,6 +9,7 @@ jest.mock('~/services/api/client', () => ({
     get: jest.fn(),
     post: jest.fn(),
     put: jest.fn(),
+    patch: jest.fn(),
     delete: jest.fn(),
   },
 }));
@@ -55,6 +56,17 @@ describe('runningService', () => {
       { sessionSnapshot: getSessionSnapshot() }
     );
     dateNowSpy.mockRestore();
+  });
+
+  it('only guards the initial shoe assignment, preserving the original detail PATCH body', async () => {
+    const sessionSnapshot = getSessionSnapshot();
+    mockApiClient.patch.mockResolvedValue({ data: sampleRecord });
+    await runningService.updateRunningRecordShoe({ runningRecordId: 77, shoeId: 1, onlyIfUnlinked: true }, sessionSnapshot);
+    await runningService.updateRunningRecordShoe({ runningRecordId: 77, shoeId: 2 }, sessionSnapshot);
+    expect(mockApiClient.patch.mock.calls).toStrictEqual([
+      ['/running/77/shoe', { shoeId: 1, onlyIfUnlinked: true }, { sessionSnapshot }],
+      ['/running/77/shoe', { shoeId: 2 }, { sessionSnapshot }],
+    ]);
   });
 
   it('maps getRunningRecords filters to API query params', async () => {

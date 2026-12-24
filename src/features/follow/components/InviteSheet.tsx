@@ -7,38 +7,41 @@ import { isSessionCurrent, type SessionSnapshot } from '~/features/auth/stores/a
 import { useAppTranslation } from '~/i18n';
 import { Text } from '~/shared/components/typography';
 import { GREY, PRIMARY, RED } from '~/shared/styles';
-import { followApi } from '../api/followApi';
-import type { RunnerLookup } from '../models/Follow';
+import { followApi, type Invitation } from '../api/followApi';
+import { forgetInvite } from '../services/friendInvite';
 import { invalidateFriends } from '../queries/followQueries';
 import { FollowAction, RunnerAvatar } from './FollowControls';
 
 type InviteState =
-  { type: 'loading' | 'self' | 'unavailable' | 'error' } | { type: 'ready'; inviter: RunnerLookup };
+  | { type: 'loading' | 'self' | 'unavailable' | 'error' }
+  | { type: 'ready'; invitation: Invitation };
 
 function toFailure(error: unknown): InviteState {
   const code = isAxiosError<{ code?: string }>(error) ? error.response?.data?.code : undefined;
   if (code === 'CANNOT_FOLLOW_SELF') return { type: 'self' };
-  return { type: code === 'FRIEND_CODE_NOT_FOUND' ? 'unavailable' : 'error' };
+  return { type: code === 'INVITATION_UNAVAILABLE' ? 'unavailable' : 'error' };
 }
 
 export function InviteSheet({
   session,
-  code,
+  source,
   onClose,
   onAccepted,
 }: {
   session: SessionSnapshot;
-  code: string;
-  onClose: () => void;
+  source: string | Invitation;
+  onClose: (paused?: boolean) => void;
   onAccepted: (nickname: string) => void;
 }) {
   const t = useAppTranslation();
   const { bottom } = useSafeAreaInsets();
   const client = useQueryClient();
-  const [state, setState] = useState<InviteState>({ type: 'loading' });
+  const [state, setState] = useState<InviteState>(
+    typeof source === 'string' ? { type: 'loading' } : { type: 'ready', invitation: source },
+  );
   const [attempt, setAttempt] = useState(0);
-  const [accepting, setAccepting] = useState(false);
-  const [acceptFailed, setAcceptFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<'accept' | 'dismiss' | null>(null);
   const inFlight = useRef(false);
   const mounted = useRef(false);
 
@@ -50,45 +53,70 @@ export function InviteSheet({
   }, []);
 
   useEffect(() => {
+    const userId = session.userId;
+    if (typeof source !== 'string' || userId === null) return;
     const controller = new AbortController();
-    followApi.lookup(session, code, controller.signal).then(
-      (inviter) => {
-        if (!controller.signal.aborted) setState({ type: 'ready', inviter });
-      },
-      (error: unknown) => {
-        if (!controller.signal.aborted) setState(toFailure(error));
-      },
-    );
+    const open = async () => {
+      let next: InviteState;
+      try {
+        const invitation = await followApi.openInvitation(session, source, controller.signal);
+        next = { type: 'ready', invitation };
+      } catch (error) {
+        next = toFailure(error);
+      }
+      if (controller.signal.aborted || !isSessionCurrent(session)) return;
+      // Once the server owns the receipt, a restart must restore it without reopening a dismissed link.
+      if (next.type !== 'error') {
+        try {
+          await forgetInvite(source, userId);
+        } catch {
+          next = { type: 'error' };
+        }
+      }
+      if (!controller.signal.aborted && isSessionCurrent(session)) setState(next);
+    };
+    void open();
     return () => controller.abort();
-  }, [session, code, attempt]);
+  }, [session, source, attempt]);
 
   const retry = () => {
     setState({ type: 'loading' });
     setAttempt((value) => value + 1);
   };
 
-  const close = () => {
-    if (!inFlight.current) onClose();
-  };
-
-  const accept = async () => {
+  const finish = async (action: 'accept' | 'dismiss') => {
     if (state.type !== 'ready' || inFlight.current) return;
     inFlight.current = true;
-    setAccepting(true);
-    setAcceptFailed(false);
+    setBusy(true);
+    setFailed(null);
     const isCurrent = () => mounted.current && isSessionCurrent(session);
     try {
-      await followApi.acceptInvitation(session, code);
-      await invalidateFriends(client, session);
-      if (isCurrent()) onAccepted(state.inviter.nickname);
+      if (action === 'accept') {
+        await followApi.acceptInvitation(session, state.invitation.id);
+        await invalidateFriends(client, session);
+        if (isCurrent()) onAccepted(state.invitation.inviter.nickname);
+      } else {
+        await followApi.dismissInvitation(session, state.invitation.id);
+        if (isCurrent()) onClose();
+      }
     } catch (error) {
       if (!isCurrent()) return;
       const failure = toFailure(error);
       if (failure.type === 'unavailable') setState(failure);
-      else setAcceptFailed(true);
+      else setFailed(action);
     } finally {
       inFlight.current = false;
-      if (mounted.current) setAccepting(false);
+      if (mounted.current) setBusy(false);
+    }
+  };
+
+  const close = () => {
+    if (inFlight.current) return;
+    if (state.type === 'ready') {
+      if (failed === 'dismiss') onClose(true);
+      else void finish('dismiss');
+    } else {
+      onClose(state.type === 'error' || state.type === 'loading');
     }
   };
 
@@ -109,7 +137,7 @@ export function InviteSheet({
           onPress={close}
           accessibilityRole="button"
           accessibilityLabel={t('닫기')}
-          disabled={accepting}
+          disabled={busy}
         />
         <View
           style={[styles.sheet, { paddingBottom: Math.max(bottom, 20) }]}
@@ -127,16 +155,18 @@ export function InviteSheet({
           )}
           {state.type === 'ready' && (
             <>
-              <RunnerAvatar runner={state.inviter} size={84} />
+              <RunnerAvatar runner={state.invitation.inviter} size={84} />
               <View style={styles.copy}>
                 <Text style={styles.title} accessibilityRole="header">
-                  {t('{{name}}님과 친구가 될까요?', { name: state.inviter.nickname })}
+                  {t('{{name}}님과 친구가 될까요?', { name: state.invitation.inviter.nickname })}
                 </Text>
                 <Text style={styles.detail}>{t('수락하면 서로 팔로우해요.')}</Text>
               </View>
-              {acceptFailed && (
+              {failed && (
                 <Text style={styles.error} accessibilityRole="alert">
-                  {t('수락하지 못했어요. 다시 시도해 주세요.')}
+                  {failed === 'accept'
+                    ? t('수락하지 못했어요. 다시 시도해 주세요.')
+                    : t('초대를 닫지 못했어요. 다시 시도해 주세요.')}
                 </Text>
               )}
             </>
@@ -146,9 +176,9 @@ export function InviteSheet({
               {state.type === 'ready' ? (
                 <FollowAction
                   tone="primary"
-                  label={t(accepting ? '처리 중...' : '수락')}
-                  onPress={() => void accept()}
-                  disabled={accepting}
+                  label={t(busy ? '처리 중...' : '수락')}
+                  onPress={() => void finish('accept')}
+                  disabled={busy}
                 />
               ) : (
                 <FollowAction
@@ -160,9 +190,9 @@ export function InviteSheet({
               {(state.type === 'ready' || state.type === 'error') && (
                 <FollowAction
                   tone="muted"
-                  label={t('나중에')}
-                  onPress={close}
-                  disabled={accepting}
+                  label={t(failed === 'dismiss' ? '다시 시도' : '나중에')}
+                  onPress={failed === 'dismiss' ? () => void finish('dismiss') : close}
+                  disabled={busy}
                 />
               )}
             </View>

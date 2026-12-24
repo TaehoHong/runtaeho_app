@@ -1,6 +1,7 @@
 import { routerMock } from '~/test-utils/mocks/native';
 import { AppState } from 'react-native';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { useInvitationStore } from '../stores/invitationStore';
 import FriendsRoute from '@/user/friends';
 import { useAuthStore } from '~/features/auth/stores/authStore';
 import { createUser } from '~/features/user/models/User';
@@ -10,6 +11,10 @@ import { useUserStore } from '~/stores/user/userStore';
 import { renderWithProviders } from '~/test-utils/renderWithProviders';
 
 let mockParams: { tab?: string; search?: string; invite?: string };
+jest.mock('expo-secure-store', () => ({
+  getItemAsync: jest.fn(async () => null),
+  setItemAsync: jest.fn(),
+}));
 jest.mock('expo-router/react-navigation', () => ({ useIsFocused: () => true }));
 jest.mock('expo-router', () => ({
   useRouter: () => require('~/test-utils/mocks/native').routerMock,
@@ -38,6 +43,7 @@ afterEach(() => jest.restoreAllMocks());
 beforeEach(async () => {
   jest.resetAllMocks();
   jest.spyOn(AppState, 'addEventListener').mockReturnValue({ remove: jest.fn() });
+  useInvitationStore.setState({ current: null });
   mockParams = {};
   removed = false;
   await i18n.changeLanguage('ko');
@@ -233,14 +239,15 @@ it('opens the search sheet over followers and returns to the outgoing tab after 
 });
 
 describe('invitation link', () => {
-  const lookup = { data: { ...follower, following: false } };
+  const token = '0123456789abcdef'.repeat(2);
+  const lookup = { data: { id: 31, inviter: follower } };
   const failure = (status: number, code: string) => ({
     isAxiosError: true,
     response: { status, data: { code } },
   });
 
   beforeEach(() => {
-    mockParams = { invite: 'h7t32py6wk' };
+    useInvitationStore.setState({ current: { session, source: token } });
     jest.mocked(routerMock.setParams).mockImplementation(() => {
       mockParams = {};
     });
@@ -265,8 +272,8 @@ describe('invitation link', () => {
     await act(async () => complete({ status: 200 }));
 
     expect(jest.mocked(apiClient.post).mock.calls).toEqual([
-      ['/friends/lookup', { code: 'h7t32py6wk' }, expect.anything()],
-      ['/friends/invitations/accept', { code: 'h7t32py6wk' }, { sessionSnapshot: session }],
+      ['/friends/invitations/open', { token }, expect.anything()],
+      ['/friends/invitations/accept', { invitationId: 31 }, { sessionSnapshot: session }],
     ]);
     expect(await screen.findByText('새벽러너님과 친구가 됐어요.')).toBeVisible();
     expect(screen.queryByRole('button', { name: '수락' })).toBeNull();
@@ -280,14 +287,14 @@ describe('invitation link', () => {
 
   it.each([
     [failure(400, 'CANNOT_FOLLOW_SELF'), '내가 보낸 초대 링크예요.'],
-    [failure(404, 'FRIEND_CODE_NOT_FOUND'), '더 이상 사용할 수 없는 초대예요.'],
+    [failure(404, 'INVITATION_UNAVAILABLE'), '더 이상 사용할 수 없는 초대예요.'],
   ])('explains an invitation that cannot be accepted', async (error, message) => {
     jest.mocked(apiClient.post).mockRejectedValueOnce(error);
     renderWithProviders(<FriendsRoute />);
     expect(await screen.findByText(message)).toBeVisible();
     expect(screen.queryByRole('button', { name: '수락' })).toBeNull();
     fireEvent.press(screen.getByRole('button', { name: '확인' }));
-    expect(routerMock.setParams).toHaveBeenCalledWith({ invite: undefined });
+    await waitFor(() => expect(useInvitationStore.getState().current).toBeNull());
   });
 
   it('recovers from a failed read and a failed acceptance without leaving the sheet', async () => {
@@ -296,7 +303,7 @@ describe('invitation link', () => {
       .mockRejectedValueOnce(new Error('offline'))
       .mockResolvedValueOnce(lookup)
       .mockRejectedValueOnce(new Error('offline'))
-      .mockRejectedValueOnce(failure(404, 'FRIEND_CODE_NOT_FOUND'));
+      .mockRejectedValueOnce(failure(404, 'INVITATION_UNAVAILABLE'));
     renderWithProviders(<FriendsRoute />);
     fireEvent.press(await screen.findByRole('button', { name: '다시 시도' }));
     fireEvent.press(await screen.findByRole('button', { name: '수락' }));
@@ -305,7 +312,28 @@ describe('invitation link', () => {
     expect(await screen.findByText('더 이상 사용할 수 없는 초대예요.')).toBeVisible();
   });
 
+  it('dismisses only the restored receipt without registering it again', async () => {
+    useInvitationStore.setState({ current: { session, source: lookup.data } });
+    jest.mocked(apiClient.post).mockResolvedValueOnce({ status: 200 });
+    renderWithProviders(<FriendsRoute />);
+    fireEvent.press(await screen.findByRole('button', { name: '나중에' }));
+    await waitFor(() => expect(useInvitationStore.getState().current).toBeNull());
+    expect(jest.mocked(apiClient.post).mock.calls).toEqual([
+      ['/friends/invitations/dismiss', { invitationId: 31 }, { sessionSnapshot: session }],
+    ]);
+  });
+
+  it('does not process a link attached to another account', async () => {
+    useInvitationStore.setState({
+      current: { session: { ...session, userId: 123 }, source: token },
+    });
+    renderWithProviders(<FriendsRoute />);
+    expect(await screen.findByText('한강러너')).toBeVisible();
+    expect(apiClient.post).not.toHaveBeenCalled();
+  });
+
   it('ignores a malformed code', async () => {
+    useInvitationStore.setState({ current: null });
     mockParams = { invite: 'H7T32PY6W' };
     renderWithProviders(<FriendsRoute />);
     expect(await screen.findByText('한강러너')).toBeVisible();

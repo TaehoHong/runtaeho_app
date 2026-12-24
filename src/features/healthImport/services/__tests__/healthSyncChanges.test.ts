@@ -13,7 +13,7 @@ jest.mock('~/features/auth/stores/authStore', () => ({
   getSessionSnapshot: jest.fn(), isSessionCurrent: jest.fn(),
 }));
 jest.mock('~/services/queryClient', () => ({
-  queryClient: { invalidateQueries: jest.fn().mockResolvedValue(undefined) },
+  queryClient: { invalidateQueries: jest.fn().mockResolvedValue(undefined), cancelQueries: jest.fn() },
   queryKeys: {
     running: { all: ['running'] }, statistics: { all: ['statistics'] },
     healthImport: { configuration: ['healthImport'] }, league: { current: ['league'] },
@@ -116,6 +116,8 @@ describe('Health change cursor synchronization', () => {
     expect(native.readRunningWorkouts).not.toHaveBeenCalled();
     expect(api.post.mock.calls[0]![1]).toEqual({ records: [expect.objectContaining({ externalId: 'late-history', endTimestamp: 200 })] });
     expect(disk.get(cursorKey)).toBe('next');
+    expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['weeklyGoal', 16, 1] });
+    expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['achievements', 16, 1, 'mine'] });
   });
 
   it('starts a first-install snapshot without copying server timestamps into the native cursor', async () => {

@@ -1,15 +1,42 @@
-import { StyleSheet, View } from 'react-native';
+import { useIsFocused } from 'expo-router/react-navigation';
+import { useEffect } from 'react';
+import { AppState, StyleSheet, View } from 'react-native';
+import { isSessionCurrent, type SessionSnapshot } from '~/features/auth/stores/authStore';
 import { useAppTranslation } from '~/i18n';
 import { NativeText as Text } from '~/shared/components/typography';
 import { getNewMedals, type AchievementCheck } from '../models/Achievement';
 import { CABINET } from '../models/cabinetColors';
+import { markNoticeShown } from '../services/achievementNotices';
 import { PixelMedal } from './PixelMedal';
 
 const MAX_MEDALS = 4;
 const PIXEL = 5;
 
-export function NewAchievementsBanner({ result }: { result: AchievementCheck }) {
+export function NewAchievementsBanner({
+  result,
+  session,
+}: {
+  result: AchievementCheck;
+  session: SessionSnapshot;
+}) {
   const t = useAppTranslation();
+  const focused = useIsFocused();
+  useEffect(() => {
+    if (!focused) return;
+    const acknowledge = () => {
+      if (!isSessionCurrent(session)) return;
+      void markNoticeShown(session, result).catch(() =>
+        console.warn('[Achievements] Notice not saved'),
+      );
+    };
+    if (AppState.currentState === 'active') return acknowledge();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return;
+      subscription.remove();
+      acknowledge();
+    });
+    return () => subscription.remove();
+  }, [focused, result, session]);
   const medals = getNewMedals(result.achievements);
   const points = `+${result.rewardPoint.toLocaleString('en-US')}P`;
   const titles = result.titles.map((title) => t(title)).join(', ');

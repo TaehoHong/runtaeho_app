@@ -1,4 +1,5 @@
 import { useUserStore } from '~/stores/user/userStore';
+import { queryClient } from '~/services/queryClient';
 import { getSessionSnapshot } from '~/features/auth/stores/authStore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, renderHook } from '@testing-library/react-native';
@@ -9,6 +10,14 @@ import { offlineStorageService } from '../services/OfflineStorageService';
 
 const mockSaveItems = jest.fn();
 const mockEndRunning = jest.fn();
+const mockPatch = jest.fn();
+const mockCheck = jest.fn();
+jest.mock('~/features/achievements/api/achievementApi', () => ({
+  achievementApi: {
+    mine: async () => ({ achievedCount: 0, categories: [] }),
+    check: (...args: unknown[]) => mockCheck(...args),
+  },
+}));
 
 // Execute the original hook with dynamic imports compiled for Jest's CommonJS runtime.
 jest.mock('../hooks/useOfflineSync', () => {
@@ -27,6 +36,7 @@ jest.mock('../api/runningApi', () => ({
   runningService: {
     saveRunningRecordItems: (...args: unknown[]) => mockSaveItems(...args),
     endRunning: (...args: unknown[]) => mockEndRunning(...args),
+    updateRunningRecordShoe: (...args: unknown[]) => mockPatch(...args),
   },
 }));
 
@@ -57,11 +67,28 @@ const segment: RunningRecordItem = {
 };
 
 describe('offline GPS segment synchronization', () => {
+  afterEach(() => queryClient.clear());
+
   beforeEach(async () => {
     await AsyncStorage.clear();
     useUserStore.setState({ currentUser: { id: 7, nickname: 'runner', userAccounts: [], level: 1, createdAt: new Date(0) } });
     mockSaveItems.mockReset().mockResolvedValue(undefined);
+    mockPatch.mockReset().mockResolvedValue({});
+    mockCheck.mockReset().mockResolvedValue({ achievements: [], titles: [], rewardPoint: 0, totalPoint: 0 });
     mockEndRunning.mockReset().mockResolvedValue({ id: 404, point: 0, acceptanceStatus: 'ACCEPTED' });
+  });
+
+  it('checks once per shoe-only batch after success and only retries the failed patch', async () => {
+    const { result } = renderHook(() => useOfflineSync());
+    for (const id of [10, 11, 12]) await offlineStorageService.addPendingShoePatch(id, 20);
+    mockPatch.mockRejectedValueOnce(new Error('offline'));
+    await act(async () => { await result.current.syncOfflineData(); });
+    expect(mockCheck).toHaveBeenCalledTimes(1);
+    expect(mockCheck.mock.invocationCallOrder[0]).toBeGreaterThan(mockPatch.mock.invocationCallOrder[2]!);
+    await act(async () => { await result.current.syncOfflineData(); });
+    await act(async () => { await result.current.syncOfflineData(); });
+    expect(mockPatch.mock.calls.map(([params]) => params.runningRecordId)).toEqual([10, 11, 12, 10]);
+    expect(mockCheck).toHaveBeenCalledTimes(2);
   });
 
   it('retains GPS without uploading it while its end request is still failing', async () => {
@@ -200,6 +227,10 @@ describe('offline GPS segment synchronization', () => {
   });
 
   it('preserves the original end timestamp when a summary is retried the next day', async () => {
+    const goal = ['weeklyGoal', 7, getSessionSnapshot().generation];
+    const medals = ['achievements', 7, getSessionSnapshot().generation, 'mine'];
+    queryClient.setQueryData(goal, {});
+    queryClient.setQueryData(medals, {});
     const record: RunningRecord = {
       id: 404, distance: 80, steps: null, cadence: null, heartRate: null,
       calorie: 15, durationSec: 1800, startTimestamp: 1736087400, endTimestamp: 1736091000,
@@ -215,12 +246,15 @@ describe('offline GPS segment synchronization', () => {
         expect((await result.current.syncOfflineData())?.records).toEqual({ success: 0, failed: 1 });
       });
       expect((await offlineStorageService.getPendingUploads())[0]?.data).toEqual(record);
+      expect(queryClient.getQueryState(goal)?.isInvalidated).toBe(false);
       expect(mockSaveItems).not.toHaveBeenCalled();
       await act(async () => {
         expect((await result.current.syncOfflineData())?.records).toEqual({ success: 1, failed: 0 });
       });
       expect(mockEndRunning).toHaveBeenNthCalledWith(1, record, getSessionSnapshot());
       expect(mockEndRunning).toHaveBeenNthCalledWith(2, record, getSessionSnapshot());
+      expect(queryClient.getQueryState(goal)?.isInvalidated).toBe(true);
+      expect(queryClient.getQueryState(medals)?.isInvalidated).toBe(true);
       expect(await offlineStorageService.getPendingCount()).toBe(0);
       expect(mockSaveItems).toHaveBeenCalledWith({
         runningRecordId: 404, items: [expect.objectContaining({ orderIndex: 0, distance: 80 })],

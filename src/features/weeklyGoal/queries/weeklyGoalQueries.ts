@@ -3,12 +3,10 @@ import { useIsFocused } from 'expo-router/react-navigation';
 import { useEffect, useMemo } from 'react';
 import { AppState } from 'react-native';
 import { useAuthStore, type SessionSnapshot } from '~/features/auth/stores/authStore';
+import { weeklyGoalKey } from '~/services/runProgressQueries';
 import { useUserStore } from '~/stores/user/userStore';
 import { weeklyGoalApi } from '../api/weeklyGoalApi';
 import type { WeeklyGoalType } from '../models/WeeklyGoal';
-
-const weeklyGoalKey = (session: SessionSnapshot) =>
-  ['weeklyGoal', session.userId, session.generation] as const;
 
 export function useWeeklyGoalSession(): SessionSnapshot {
   const generation = useAuthStore((state) => state.sessionGeneration);

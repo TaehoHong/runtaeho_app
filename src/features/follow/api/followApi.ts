@@ -10,6 +10,11 @@ import type {
   RunnerSummary,
 } from '../models/Follow';
 
+export interface Invitation {
+  id: number;
+  inviter: RunnerSummary;
+}
+
 const FRIENDS = '/friends';
 
 async function request<T>(
@@ -49,9 +54,30 @@ export const followApi = {
   follow: async (session: SessionSnapshot, code: string) => {
     await request(session, (config) => apiClient.put(`${FRIENDS}/following`, { code }, config));
   },
-  acceptInvitation: async (session: SessionSnapshot, code: string) => {
+  issueInvitation: (session: SessionSnapshot) =>
+    request(session, (config) =>
+      apiClient.post<{ token: string }>(`${FRIENDS}/invitations`, undefined, config),
+    ),
+  openInvitation: (session: SessionSnapshot, token: string, signal: AbortSignal) =>
+    request(
+      session,
+      (config) => apiClient.post<Invitation>(`${FRIENDS}/invitations/open`, { token }, config),
+      signal,
+    ),
+  pendingInvitations: (session: SessionSnapshot, signal: AbortSignal) =>
+    request(
+      session,
+      (config) => apiClient.get<Invitation[]>(`${FRIENDS}/invitations/pending`, config),
+      signal,
+    ),
+  acceptInvitation: async (session: SessionSnapshot, invitationId: number) => {
     await request(session, (config) =>
-      apiClient.post(`${FRIENDS}/invitations/accept`, { code }, config),
+      apiClient.post(`${FRIENDS}/invitations/accept`, { invitationId }, config),
+    );
+  },
+  dismissInvitation: async (session: SessionSnapshot, invitationId: number) => {
+    await request(session, (config) =>
+      apiClient.post(`${FRIENDS}/invitations/dismiss`, { invitationId }, config),
     );
   },
   unfollow: async (session: SessionSnapshot, targetId: number) => {

@@ -11,7 +11,7 @@ import { toSegmentPayload } from '../services/segmentPayload';
 import { useCallback } from 'react';
 import { pointService } from '~/features/point/api/pointApi';
 import { queryClient } from '~/services/queryClient';
-import { completeRunningRecord } from '../services/runningCompletion';
+import { completeRunningRecord, completeShoeUpdate } from '../services/runningCompletion';
 import type { EndRunningRecord } from '../models/EndRunningRecord';
 
 /**
@@ -39,6 +39,7 @@ export const useOfflineSync = () => {
     if (session.userId === null) return null;
     let completed: { record: EndRunningRecord; pointRevision: number } | undefined;
     let rewardChanged = false;
+    let shoeSaved = false;
     try {
       const { offlineStorageService } = await import('../services/OfflineStorageService');
       const { runningService } = await import('../api/runningApi');
@@ -118,7 +119,7 @@ export const useOfflineSync = () => {
           }
         }
 
-        await offlineStorageService.retryPendingShoePatches(session);
+        shoeSaved = await offlineStorageService.retryPendingShoePatches(session);
         return pendingCount === 0 &&
           pendingSegmentCount === 0 &&
           !result.records.success &&
@@ -140,6 +141,7 @@ export const useOfflineSync = () => {
           rewardChanged,
         );
       }
+      if (shoeSaved) completeShoeUpdate(queryClient, session);
     }
   }, []);
 

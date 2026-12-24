@@ -26,5 +26,5 @@ export const APP_INFO = {
   BUNDLE_ID: 'com.hongtaeho.app',
 } as const;
 
-/** 앱 설치 페이지. 뒤에 친구 코드를 붙이면 초대 페이지가 된다. 서버의 `runtaeho.public-url`과 맞춘다. */
+/** 앱 설치 페이지. 뒤에 초대 전용 토큰을 붙이면 초대 페이지가 된다. 서버의 `runtaeho.public-url`과 맞춘다. */
 export const APP_LINK = 'https://dev-api-run-taeho.com/i';

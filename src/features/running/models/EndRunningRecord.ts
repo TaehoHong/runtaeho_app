@@ -5,7 +5,7 @@
 export interface EndRunningRecord {
   acceptanceStatus?: 'ACCEPTED' | 'PERSONAL_ONLY' | 'DUPLICATE';
   id: number;
-  shoeId?: number;
+  shoeId?: number | null;
   distance: number;
   cadence: number;
   heartRate: number;

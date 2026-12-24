@@ -54,6 +54,7 @@ let leagueJoined = true;
 let resultPending = false;
 let following: number[];
 let sharing = false;
+let invitationStatus: 'PENDING' | 'ACCEPTED' | 'DISMISSED' | null = null;
 let hasNewAchievements = false;
 let mainTitleId: number | null = null;
 let weeklyGoal: { goalType: string | null; goalValue: number | null };
@@ -168,6 +169,7 @@ export function configureQaScenario(value: string): QaScenario {
   leagueJoined = scenario !== 'empty';
   following = scenario === 'empty' ? [] : [1, 2, 3, 4, 5, 6];
   sharing = false;
+  invitationStatus = null;
   hasNewAchievements = value !== 'empty';
   mainTitleId = value === 'empty' ? null : 3;
   weeklyGoal =
@@ -398,6 +400,33 @@ function resolve(
   }
   if (path.startsWith('/friends/')) {
     const followers = scenario === 'empty' ? [] : [0, 1, 3, 5];
+    if (path.startsWith('/friends/invitations')) {
+      const receipt = { id: 31, inviter: friend(0) };
+      if (method === 'get' && path === '/friends/invitations/pending') {
+        return invitationStatus === 'PENDING' ? [receipt] : [];
+      }
+      if (method === 'post' && path === '/friends/invitations') return { token: 'b'.repeat(32) };
+      if (method === 'post' && path === '/friends/invitations/open') {
+        if (body.token === 'b'.repeat(32)) throw new Error('CANNOT_FOLLOW_SELF');
+        if (body.token !== 'a'.repeat(32) || invitationStatus === 'ACCEPTED') {
+          throw new Error('INVITATION_UNAVAILABLE');
+        }
+        invitationStatus = 'PENDING';
+        return receipt;
+      }
+      if (method === 'post' && body.invitationId === receipt.id && invitationStatus) {
+        if (path === '/friends/invitations/dismiss') {
+          if (invitationStatus === 'PENDING') invitationStatus = 'DISMISSED';
+          return null;
+        }
+        if (path === '/friends/invitations/accept' && invitationStatus !== 'DISMISSED') {
+          if (invitationStatus === 'PENDING' && !following.includes(0)) following.unshift(0);
+          invitationStatus = 'ACCEPTED';
+          return null;
+        }
+      }
+      throw new Error('INVITATION_UNAVAILABLE');
+    }
     if (method === 'get' && path === '/friends/me') {
       return {
         code: myFriendCode,
@@ -414,7 +443,6 @@ function resolve(
     }
     if (
       (method === 'post' && path === '/friends/lookup') ||
-      (method === 'post' && path === '/friends/invitations/accept') ||
       (method === 'put' && path === '/friends/following')
     ) {
       const code = String(body.code).replace(/\s/g, '').toLowerCase();
@@ -597,7 +625,7 @@ function resolve(
               ]
             : [],
       };
-    if (path.endsWith('/shoe')) {
+    if (path.endsWith('/shoe') && (!body.onlyIfUnlinked || row.shoeId == null)) {
       row.shoeId = body.shoeId;
       row.connectedShoe = shoes.find((shoe) => shoe.id === body.shoeId) ?? null;
     }
@@ -785,7 +813,11 @@ export const qaAdapter: AxiosAdapter = async (config: InternalAxiosRequestConfig
   } catch (error) {
     const code = error instanceof Error ? error.message : '';
     const status =
-      code === 'CANNOT_FOLLOW_SELF' ? 400 : code === 'FRIEND_CODE_NOT_FOUND' ? 404 : 501;
+      code === 'CANNOT_FOLLOW_SELF'
+        ? 400
+        : code === 'FRIEND_CODE_NOT_FOUND' || code === 'INVITATION_UNAVAILABLE'
+          ? 404
+          : 501;
     throw new AxiosError(String(error), 'ERR_BAD_RESPONSE', config, undefined, {
       ...response,
       status,

@@ -32,7 +32,7 @@ Metro의 `__DEV__`, 선택된 앱 manifest의 `extra.env=develop`, `EXPO_PUBLIC_
 
 `populated`의 `RUN1234567`은 나를 팔로우한 가을러너의 코드다. 친구 찾기에서 팔로우하면 친구 순위에 추가되고 해제하면 팔로워에만 남는다. 달리미는 공유 기록이 없는 팔로잉이다. 내 정보 → 설정에서 주간 거리 공유를 바꿔도 내 순위는 유지되며, 시나리오를 다시 열면 공유가 꺼진다. 순위는 2026년 12월 14~20일의 고정 예시다.
 
-친구 초대는 `runtaeho-dev://user/friends?invite=run1234567`로 연다. `invite=th7r2k9m4q`는 내가 보낸 링크 안내를 보여준다. `guest`에서 먼저 열고 `populated`로 로그인하면 로그인 전 초대가 이어지는지 볼 수 있다.
+친구 초대는 `runtaeho-dev://user/friends?invite=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`로 연다. `invite=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb`는 내가 보낸 링크 안내를 보여준다. `guest`에서 먼저 열고 `populated`로 로그인하면 로그인 전 초대가 이어지는지 볼 수 있다.
 
 주간 목표는 `populated`에서 3일 중 2일과 4주 연속, `empty`에서 미설정으로 시작한다. 전광판을 눌러 저장한 목표는 시나리오를 다시 열 때까지 유지된다. 기간과 진행도는 고정 예시다.
 

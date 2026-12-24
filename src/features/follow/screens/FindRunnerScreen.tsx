@@ -54,6 +54,9 @@ export function FindRunnerScreen({
   const [lookup, setLookup] = useState<LookupState>({ type: 'idle' });
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
   const [pasteError, setPasteError] = useState<string>();
+  const [sharing, setSharing] = useState(false);
+  const [shareFailed, setShareFailed] = useState(false);
+  const shareInFlight = useRef(false);
   const [isFollowing, setIsFollowing] = useState(false);
   const [followError, setFollowError] = useState(false);
   const [avoidKeyboard, setAvoidKeyboard] = useState(Platform.OS !== 'android');
@@ -101,6 +104,23 @@ export function FindRunnerScreen({
   const currentAction = () => {
     const isFocused = captureLifetime();
     return () => active.current && isFocused() && isSessionCurrent(session);
+  };
+
+  const sendInvitation = async () => {
+    const current = currentAction();
+    if (!current() || shareInFlight.current) return;
+    shareInFlight.current = true;
+    setSharing(true);
+    setShareFailed(false);
+    try {
+      const { token } = await followApi.issueInvitation(session);
+      if (current()) await shareInvite(token);
+    } catch {
+      if (current()) setShareFailed(true);
+    } finally {
+      shareInFlight.current = false;
+      if (active.current) setSharing(false);
+    }
   };
 
   const paste = async () => {
@@ -233,9 +253,14 @@ export function FindRunnerScreen({
             <FollowAction
               tone="primary"
               label={t('초대 링크 보내기')}
-              onPress={() => myCode && void shareInvite(myCode).catch(() => undefined)}
-              disabled={!myCode}
+              onPress={() => void sendInvitation()}
+              disabled={sharing}
             />
+            {shareFailed && (
+              <Text style={styles.message} accessibilityRole="alert">
+                {t('초대 링크를 보내지 못했어요. 다시 시도해 주세요.')}
+              </Text>
+            )}
             <View
               style={[
                 styles.field,

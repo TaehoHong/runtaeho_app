@@ -48,6 +48,9 @@ export function MedalSheet({ category, onClose }: MedalSheetProps) {
               {Number(formatAchievementValue(code, value)).toLocaleString('en-US')}
               {unit}
             </Text>
+            {(code === 'RUNNING_COUNT' || code === 'SHOE') && (
+              <Text style={styles.minimumDistance}>{t('1Km 이상만 인정')}</Text>
+            )}
             {next ? (
               <View style={styles.progress}>
                 <View
@@ -113,6 +116,13 @@ const styles = StyleSheet.create({
   medal: { alignItems: 'center', paddingTop: 28 },
   name: { fontSize: 15, lineHeight: 22, color: GREY[700], textAlign: 'center', marginTop: 14 },
   value: { fontSize: 28, lineHeight: 36, fontWeight: '700', color: GREY[900], textAlign: 'center' },
+  minimumDistance: {
+    fontSize: 12,
+    lineHeight: 18,
+    color: GREY[600],
+    textAlign: 'center',
+    marginTop: 4,
+  },
   progress: { paddingHorizontal: 24, marginTop: 18, gap: 8 },
   bar: { height: 12, backgroundColor: GREY[100] },
   fill: { height: '100%', backgroundColor: PRIMARY[600] },

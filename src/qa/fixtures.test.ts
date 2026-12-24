@@ -30,6 +30,24 @@ it('keeps followers separate from the ranking when following and unfollowing in 
   expect((await request('/friends/followers')).data).toEqual(followers);
 });
 
+it('uses a dedicated invite token and only restores pending receipts in local QA', async () => {
+  const base = '/friends/invitations';
+  const token = 'a'.repeat(32);
+  await expect(request(base + '/open', 'post', { token: 'run1234567' }))
+    .rejects.toMatchObject({ response: { status: 404 } });
+  const { data: own } = await request(base, 'post');
+  await expect(request(base + '/open', 'post', own))
+    .rejects.toMatchObject({ response: { data: { code: 'CANNOT_FOLLOW_SELF' } } });
+  const { data: receipt } = await request(base + '/open', 'post', { token });
+  expect((await request(base + '/pending')).data).toEqual([receipt]);
+  await request(base + '/dismiss', 'post', { invitationId: receipt.id });
+  expect((await request(base + '/pending')).data).toEqual([]);
+  await request(base + '/open', 'post', { token });
+  await request(base + '/accept', 'post', { invitationId: receipt.id });
+  expect((await request(base + '/pending')).data).toEqual([]);
+  expect((await request('/friends/following')).data).toContainEqual(receipt.inviter);
+});
+
 it('resets local distance sharing when the QA scenario changes', async () => {
   await request('/friends/sharing', 'put', { sharing: true });
   expect((await request('/friends/me')).data.sharing).toBe(true);

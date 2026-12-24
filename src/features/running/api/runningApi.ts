@@ -53,6 +53,7 @@ interface RunningRecordItemsResponse {
 export interface UpdateRunningRecordShoeParams {
   runningRecordId: number;
   shoeId: number;
+  onlyIfUnlinked?: boolean;
 }
 
 /**
@@ -130,12 +131,12 @@ export const runningService = {
    * PATCH /api/v1/running/{id}/shoe
    */
   updateRunningRecordShoe: async (
-    { runningRecordId, shoeId }: UpdateRunningRecordShoeParams,
+    { runningRecordId, shoeId, onlyIfUnlinked }: UpdateRunningRecordShoeParams,
     sessionSnapshot: SessionSnapshot = getSessionSnapshot(),
   ): Promise<RunningRecord> => {
     const { data } = await apiClient.patch<RunningRecord>(
       API_ENDPOINTS.RUNNING.SHOE(runningRecordId),
-      { shoeId },
+      onlyIfUnlinked ? { shoeId, onlyIfUnlinked } : { shoeId },
       { sessionSnapshot },
     );
     return data;

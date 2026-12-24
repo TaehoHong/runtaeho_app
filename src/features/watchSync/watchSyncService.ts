@@ -10,6 +10,7 @@ import { offlineStorageService } from '~/features/running/services/OfflineStorag
 import { getRunningRejectionCode } from '~/features/running/services/runningRejection';
 import { apiClient } from '~/services/api/client';
 import { queryClient, queryKeys } from '~/services/queryClient';
+import { refreshRunProgress } from '~/services/runProgressQueries';
 import type { WatchSyncNativeBridge, WatchSyncAttempt, WatchSyncOutcome } from './types';
 import { watchRecordIdentity, watchRejectionStorage } from './watchRejectionStorage';
 
@@ -115,6 +116,7 @@ export const syncWatchRecords = async (
     });
   } finally {
     if (acknowledged && (await active())) {
+      void refreshRunProgress(queryClient, snapshot);
       // An accepted upload stays acknowledged even if its balance read fails.
       await pointService.refreshUserPoint(snapshot).catch(() => {
         console.warn('[WatchSync] Point balance refresh failed');

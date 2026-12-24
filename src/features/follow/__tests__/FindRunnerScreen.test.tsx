@@ -143,11 +143,18 @@ it.each(['input', 'session'] as const)(
   },
 );
 
-it('sends an invitation link that carries only the own code', () => {
+it('shares a separately issued token and never sends the friend code', async () => {
+  const token = '0123456789abcdef'.repeat(2);
+  jest.mocked(apiClient.post).mockResolvedValueOnce({ data: { token } });
   const share = jest.spyOn(Share, 'share').mockRejectedValue(new Error('unavailable'));
   renderSheet();
   fireEvent.press(screen.getByRole('button', { name: '초대 링크 보내기' }));
-  expect(share).toHaveBeenCalledWith({
-    message: '달려라 태호군에서 같이 달려요!\nhttps://dev-api-run-taeho.com/i/th7r2k9m4q',
+  expect(apiClient.post).toHaveBeenCalledWith('/friends/invitations', undefined, {
+    sessionSnapshot: session,
   });
+  await waitFor(() =>
+    expect(share).toHaveBeenCalledWith({
+      message: '달려라 태호군에서 같이 달려요!\nhttps://dev-api-run-taeho.com/i/' + token,
+    }),
+  );
 });
