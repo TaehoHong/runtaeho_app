@@ -101,10 +101,10 @@ OTA 업데이트는 EAS 환경 변수를 사용한다. 배포 전 EAS `developme
 휴대폰 OTA 스크립트는 iOS/Android 업데이트를 각각 발행한다.
 
 ```bash
-# 개발 배포
+# 개발 배포 (develop 브랜치)
 npm run update:develop "메시지"
 
-# 프로덕션 배포
+# 프로덕션 배포 (release/<버전> 브랜치)
 npm run update:prod "메시지"
 
 # 롤백

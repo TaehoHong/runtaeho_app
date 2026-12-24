@@ -33,9 +33,17 @@ function fixture(t) {
   fs.writeFileSync(path.join(root, 'android/app/build.gradle'), 'versionName "1.8.0"\nversionCode 68');
   fs.writeFileSync(path.join(root, 'android/app/src/main/AndroidManifest.xml'), 'expo.modules.updates.EXPO_RUNTIME_VERSION" android:value="1.7.0"');
   fs.writeFileSync(path.join(root, 'bin/npx'), '#!/bin/sh\nprintf "%s\\n" "$*" >> "$CALL_LOG"\n', { mode: 0o755 });
-  fs.writeFileSync(path.join(root, 'bin/git'), '#!/bin/sh\nif [ "$1" = rev-parse ]; then echo main; fi\n', { mode: 0o755 });
+  // 기본값은 GitHub와 같은 배포 브랜치다. STUB_*로 다른 상태를 만든다.
+  fs.writeFileSync(path.join(root, 'bin/git'), `#!/bin/sh
+case "$*" in
+  'symbolic-ref '*) echo "$STUB_BRANCH" ;;
+  'rev-parse HEAD') echo local-commit ;;
+  'rev-parse '*"refs/remotes/origin/$STUB_BRANCH") echo "\${STUB_REMOTE-local-commit}" ;;
+esac
+`, { mode: 0o755 });
   const log = path.join(root, 'calls');
-  const run = (command, args, env = {}) => spawnSync(command, args, { cwd: root, encoding: 'utf8', env: { ...process.env, PATH: `${root}/bin:${process.env.PATH}`, CALL_LOG: log, ...env } });
+  const run = (command, args, env = {}) => spawnSync(command, args, { cwd: root, encoding: 'utf8', env: { ...process.env, PATH: `${root}/bin:${process.env.PATH}`, CALL_LOG: log,
+    STUB_BRANCH: args.includes('develop') ? 'develop' : 'release/1.8.0', ...env } });
   return { root, run, calls: () => fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '' };
 }
 
@@ -89,6 +97,7 @@ exec /usr/bin/python3 "$@"
 function nativeFixture(t) {
   const f = fixture(t);
   stubSigning(f);
+  fs.writeFileSync(path.join(f.root, 'android/app/src/main/AndroidManifest.xml'), 'expo.modules.updates.EXPO_RUNTIME_VERSION" android:value="1.8.0"');
   fs.copyFileSync(path.join(__dirname, 'ExportOptions.plist'), path.join(f.root, 'scripts/ExportOptions.plist'));
   fs.mkdirSync(path.join(f.root, '../credentials'));
   fs.writeFileSync(path.join(f.root, '../credentials/android-development.properties'), 'test signing configuration');
@@ -142,7 +151,10 @@ for (const scenario of [
     const f = nativeFixture(t);
     const args = ['scripts/deploy-store.sh', '--profile', scenario.profile, '--platform', scenario.platform];
     if (scenario.profile === 'production' && scenario.platform === 'ios') args.push('--submit-review');
+    const sources = ['scripts/app-versions.json', 'ios/app.xcodeproj/project.pbxproj', 'android/app/build.gradle'];
+    const before = sources.map(file => fs.readFileSync(path.join(f.root, file), 'utf8'));
     const result = f.run('bash', args, f.env);
+    assert.deepEqual(sources.map(file => fs.readFileSync(path.join(f.root, file), 'utf8')), before);
     assert.equal(result.status, 0, result.stdout + result.stderr);
     assert.match(f.calls(), scenario.build);
     assert.match(f.calls(), scenario.upload);
@@ -154,7 +166,7 @@ for (const scenario of [
     assert.doesNotMatch(result.stdout + result.stderr + f.calls(), /test-only-token|test-only-private-key|test-only-password/);
     assert.equal(fs.existsSync(path.join(f.root, 'build/deploy.lock')), false);
     if (scenario.profile === 'develop') assert.doesNotMatch(f.calls(), /eas submit|deliver/);
-    if (scenario.profile === 'production' && scenario.platform === 'ios') assert.match(f.calls(), /deliver .*--build_number 2 .*--submit_for_review --automatic_release false/);
+    if (scenario.profile === 'production' && scenario.platform === 'ios') assert.match(f.calls(), /deliver .*--build_number 1 .*--submit_for_review --automatic_release false/);
   });
 }
 
@@ -294,7 +306,7 @@ test('develop OTA uses the development variable environment and rejects obsolete
   assert.doesNotMatch(f.calls(), /--branch production/);
 });
 
-test('OTA dirty source fails before bumping or contacting EAS', (t) => {
+test('OTA dirty source fails before contacting EAS', (t) => {
   const f = fixture(t);
   fs.writeFileSync(path.join(f.root, 'bin/git'), '#!/bin/sh\nif [ "$1" = status ]; then echo " M package.json"; fi\n', { mode: 0o755 });
   const result = f.run('bash', ['scripts/deploy-ota.sh', '-p', 'ios', '-m', 'audit']);
@@ -303,22 +315,81 @@ test('OTA dirty source fails before bumping or contacting EAS', (t) => {
   assert.equal(f.calls(), '');
 });
 
-test('OTA creates a clean version-only commit before publishing both platforms', (t) => {
+test('OTA publishes the pushed release commit without creating or changing anything in Git', (t) => {
   const f = fixture(t);
   stubOta(f);
   fs.rmSync(path.join(f.root, 'bin/git'));
   fs.writeFileSync(path.join(f.root, '.gitignore'), '/calls\n/build/\n');
-  for (const args of [['init', '-q'], ['config', 'user.name', 'Deployment Test'],
-    ['config', 'user.email', 'deploy@example.invalid'], ['add', '.'], ['commit', '-qm', 'fixture']]) {
+  const git = (...args) => {
     const result = f.run('git', args);
     assert.equal(result.status, 0, result.stderr);
-  }
-  const result = f.run('bash', ['scripts/deploy-ota.sh', '-m', 'mobile release']);
+    return result.stdout.trim();
+  };
+  const deploy = () => f.run('bash', ['scripts/deploy-ota.sh', '-m', 'mobile release']);
+  git('init', '-q', '-b', 'main');
+  git('config', 'user.name', 'Deployment Test');
+  git('config', 'user.email', 'deploy@example.invalid');
+  git('add', '.');
+  git('commit', '-qm', 'fixture');
+  assert.match(deploy().stderr, /release\/<버전>에서만 한다 \(현재 main\)/);
+
+  // main에서 버전을 올린 뒤 브랜치를 만드는 실제 순서다.
+  assert.equal(f.run('node', ['scripts/version.js', 'bump-ota']).status, 0);
+  git('commit', '-qam', 'chore: 1.8.1');
+  git('switch', '-qc', 'release/1.8.1');
+  assert.match(deploy().stderr, /GitHub와 다르다/);
+  git('init', '-q', '--bare', 'build/origin.git');
+  git('remote', 'add', 'origin', path.join(f.root, 'build/origin.git'));
+  git('push', '-q', 'origin', 'release/1.8.1');
+  assert.equal(f.calls(), '');
+
+  const head = git('rev-parse', 'HEAD');
+  const result = deploy();
   assert.equal(result.status, 0, result.stdout + result.stderr);
-  assert.equal(f.run('git', ['log', '-1', '--format=%s']).stdout.trim(), 'chore: bump OTA app version to ios 1.8.1, android 1.8.1');
-  assert.deepEqual(f.run('git', ['show', '--format=', '--name-only', 'HEAD']).stdout.trim().split('\n'), ['scripts/app-versions.json']);
-  assert.equal(f.run('git', ['status', '--porcelain']).stdout, '');
+  assert.equal(git('rev-parse', 'HEAD'), head);
+  assert.equal(git('status', '--porcelain'), '');
   assert.deepEqual([...f.calls().matchAll(/^app-version=(.+)$/gm)].map(match => match[1]), ['1.8.1', '1.8.1']);
+});
+
+for (const [name, args, env, message] of [
+  ['production from main', ['store', 'production', 'all'], { STUB_BRANCH: 'main' }, /release\/<버전>에서만/],
+  ['production from a work branch', ['ota', 'production', 'ios'], { STUB_BRANCH: 'release/next' }, /release\/<버전>에서만/],
+  ['production from another version', ['ota', 'production', 'ios'], { STUB_BRANCH: 'release/1.8.1' }, /ios version 1\.8\.0이 다르다/],
+  ['production with unpushed commits', ['store', 'production', 'ios'], { STUB_REMOTE: 'older-commit' }, /GitHub와 다르다/],
+  ['production without a remote branch', ['store', 'production', 'ios'], { STUB_REMOTE: '' }, /GitHub와 다르다/],
+  ['develop from main', ['store', 'develop', 'all'], { STUB_BRANCH: 'main' }, /develop에서만/],
+  ['develop from a release branch', ['ota', 'develop', 'all'], { STUB_BRANCH: 'release/1.8.0' }, /develop에서만/],
+]) {
+  test(`deployment branch gate rejects ${name}`, (t) => {
+    const result = fixture(t).run('node', ['scripts/release-branch.cjs', ...args], env);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, message);
+  });
+}
+
+test('a store release needs a native build and runtime of its own version', (t) => {
+  const f = nativeFixture(t);
+  const gate = (kind) => f.run('node', ['scripts/release-branch.cjs', kind, 'production', 'android'], { STUB_BRANCH: 'release/1.8.1' });
+  assert.equal(f.run('node', ['scripts/version.js', 'bump-ota']).status, 0);
+  assert.equal(gate('ota').status, 0);
+  assert.match(gate('store').stderr, /android nativeVersion 1\.8\.0이 다르다/);
+  assert.equal(f.run('node', ['scripts/version.js', 'prepare-store', '1.8.1']).status, 0);
+  assert.equal(gate('store').status, 0);
+});
+
+test('uploads stop on the wrong branch while a local build stays possible', (t) => {
+  const f = nativeFixture(t);
+  const deploy = (...args) => f.run('bash', ['scripts/deploy-store.sh', '--platform', 'android', ...args], { ...f.env, STUB_BRANCH: 'main' });
+  assert.match(deploy().stderr, /release\/<버전>에서만/);
+  assert.match(deploy('--allow-dirty').stderr, /--no-submit/);
+  assert.match(deploy('--version', '1.9.0').stderr, /알 수 없는 인자/);
+  assert.doesNotMatch(f.calls(), /gradle|eas submit/);
+  const built = deploy('--no-submit');
+  assert.equal(built.status, 0, built.stdout + built.stderr);
+  const artifact = path.join(f.root, 'build/release/android/app-1.8.0-68.aab');
+  const upload = f.run('bash', ['scripts/submit-store.sh', '--platform', 'android', '--path', artifact], { STUB_BRANCH: 'main' });
+  assert.match(upload.stderr, /release\/<버전>에서만/);
+  assert.doesNotMatch(f.calls(), /eas submit/);
 });
 
 test('iOS-only OTA validates only the selected platform', (t) => {
@@ -527,7 +598,7 @@ test('OTA all publishes each mobile platform without invoking a web export', (t)
   assert.equal(artifacts.length, 2);
   assert.notEqual(artifacts[0], artifacts[1]);
   assert.equal(calls.match(/sentry-expo-upload-sourcemaps/g)?.length, 2);
-  assert.deepEqual([...calls.matchAll(/^app-version=(.+)$/gm)].map(match => match[1]), ['1.8.1', '1.8.1']);
+  assert.deepEqual([...calls.matchAll(/^app-version=(.+)$/gm)].map(match => match[1]), ['1.8.0', '1.8.0']);
 });
 
 test('OTA all publishes divergent iOS and Android versions with their own runtimes', (t) => {
@@ -541,7 +612,7 @@ test('OTA all publishes divergent iOS and Android versions with their own runtim
   fs.writeFileSync(path.join(f.root, 'android/app/src/main/AndroidManifest.xml'), 'expo.modules.updates.EXPO_RUNTIME_VERSION" android:value="1.9.0"');
   const result = f.run('node', ['scripts/publish-ota.cjs', 'production', 'production', 'all', 'independent release']);
   assert.equal(result.status, 0, result.stdout + result.stderr);
-  assert.deepEqual([...f.calls().matchAll(/^app-version=(.+)$/gm)].map(match => match[1]), ['1.8.3', '1.9.1']);
+  assert.deepEqual([...f.calls().matchAll(/^app-version=(.+)$/gm)].map(match => match[1]), ['1.8.2', '1.9.0']);
   assert.deepEqual([...f.calls().matchAll(/^app-runtime=(.+)$/gm)].map(match => match[1]), ['1.8.0', '1.9.0']);
 });
 
@@ -555,7 +626,7 @@ test('iOS-only OTA publishes without changing the Android release', (t) => {
   const result = f.run('node', ['scripts/publish-ota.cjs', 'production', 'production', 'ios', 'ios release']);
   assert.equal(result.status, 0, result.stdout + result.stderr);
   assert.deepEqual(JSON.parse(fs.readFileSync(versionsFile)), {
-    ios: { version: '1.8.1', runtimeVersion: '1.8.0' },
+    ios: { version: '1.8.0', runtimeVersion: '1.8.0' },
     android: { version: '1.9.0', runtimeVersion: '1.9.0' },
   });
   assert.match(f.calls(), /eas update .*--platform ios /);
@@ -603,7 +674,7 @@ test('OTA missing remote config cannot fall back to local shell values', (t) => 
   assert.equal(JSON.parse(fs.readFileSync(path.join(f.root, 'package.json'))).version, '1.8.0');
 });
 
-test('failed native build resumes without bumping again or requiring an EAS login', (t) => {
+test('failed native build resumes from the same source without requiring an EAS login', (t) => {
   const f = fixture(t);
   stubSigning(f);
   fs.unlinkSync(path.join(f.root, 'bin/git'));
@@ -633,7 +704,7 @@ done
   assert.equal(fs.existsSync(path.join(f.root, 'build/deploy.lock')), false);
   const resumed = f.run('bash', ['scripts/deploy-store.sh', '--platform', 'ios', '--no-submit', '--resume'], { ...env, FAIL_BUILD: '0' });
   assert.equal(resumed.status, 0, resumed.stdout + resumed.stderr);
-  assert.match(fs.readFileSync(path.join(f.root, 'ios/app.xcodeproj/project.pbxproj'), 'utf8'), /CURRENT_PROJECT_VERSION = 2;/);
+  assert.match(fs.readFileSync(path.join(f.root, 'ios/app.xcodeproj/project.pbxproj'), 'utf8'), /CURRENT_PROJECT_VERSION = 1;/);
   assert.doesNotMatch(f.calls(), /eas whoami|eas submit|pilot upload/);
 });
 
@@ -737,13 +808,13 @@ test('an invalid native release target fails before writing any platform version
 });
 
 for (const target of ['ios', 'android']) {
-  test(`${target}-only store release scopes both version and runtime mutations`, (t) => {
+  test(`preparing a ${target}-only store release scopes both version and runtime mutations`, (t) => {
     const f = nativeFixture(t);
     const untouched = target === 'android'
       ? ['ios/app.xcodeproj/project.pbxproj', 'watchos/RunTaehoWatch.xcodeproj/project.pbxproj', 'ios/app/Supporting/Expo.plist']
       : ['android/app/build.gradle', 'android/app/src/main/AndroidManifest.xml'];
     const before = untouched.map(file => fs.readFileSync(path.join(f.root, file), 'utf8'));
-    const result = f.run('bash', ['scripts/deploy-store.sh', '--platform', target, '--version', '1.9.0', '--no-submit'], f.env);
+    const result = f.run('node', ['scripts/version.js', 'prepare-store', '1.9.0', target]);
     assert.equal(result.status, 0, result.stdout + result.stderr);
     assert.deepEqual(untouched.map(file => fs.readFileSync(path.join(f.root, file), 'utf8')), before);
     const versions = JSON.parse(fs.readFileSync(path.join(f.root, 'scripts/app-versions.json')));
@@ -754,10 +825,10 @@ for (const target of ['ios', 'android']) {
 
 test('a combined store build keeps platform versions in separate artifact names', (t) => {
   const f = nativeFixture(t);
-  assert.equal(f.run('node', ['scripts/version.js', 'set', '1.9.0', 'android']).status, 0);
+  assert.equal(f.run('node', ['scripts/version.js', 'prepare-store', '1.9.0', 'android']).status, 0);
   const result = f.run('bash', ['scripts/deploy-store.sh', '--platform', 'all', '--no-submit'], f.env);
   assert.equal(result.status, 0, result.stdout + result.stderr);
-  assert.match(result.stdout, /ios\/export-1\.8\.0-2\/app\.ipa/);
+  assert.match(result.stdout, /ios\/export-1\.8\.0-1\/app\.ipa/);
   assert.match(result.stdout, /android\/app-1\.9\.0-69\.aab/);
 });
 

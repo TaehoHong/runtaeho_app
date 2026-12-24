@@ -20,6 +20,7 @@
  *
  * Usage:
  *   node scripts/version.js status
+ *   node scripts/version.js prepare-store <x.y.z> [all|ios|android]  (set + sync-runtime + bump-build)
  *   node scripts/version.js set <x.y.z> [all|ios|android]
  *   node scripts/version.js bump-ota [all|ios|android]
  *   node scripts/version.js sync-runtime [all|ios|android]
@@ -317,6 +318,13 @@ function main() {
       if (!arg) throw new Error('사용법: node scripts/version.js set <x.y.z>');
       setVersion(arg, target);
       return 0;
+    // 릴리스 브랜치를 만들기 전에 실행한다. 배포 스크립트는 버전 파일을 바꾸지 않는다.
+    case 'prepare-store':
+      if (!arg) throw new Error('사용법: node scripts/version.js prepare-store <x.y.z> [all|ios|android]');
+      setVersion(arg, target);
+      syncRuntime(target);
+      bumpBuild(target);
+      return status(target);
     case 'bump-ota':
       bumpOta(arg);
       return 0;
@@ -339,7 +347,7 @@ function main() {
       return 0;
     }
     default:
-      console.error('사용법: node scripts/version.js <status|set|bump-ota|sync-runtime|bump-build|check-ota|get>');
+      console.error('사용법: node scripts/version.js <status|prepare-store|set|bump-ota|sync-runtime|bump-build|check-ota|get>');
       return 1;
   }
 }

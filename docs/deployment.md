@@ -53,7 +53,7 @@ Play 서명 지문은 Play Console 또는 Play가 생성한 APK로 확인하며 
 
 개발 산출물은 `build/develop/`에 저장되며 `--profile develop`로 배포한다.
 개발 빌드도 기본적으로 커밋 상태를 확인한다. 작업 중인 변경을 포함하려면
-`npm run build:dev:android -- --allow-dirty`처럼 명시한다.
+`npm run build:dev:android -- --allow-dirty`처럼 명시한다. 업로드하는 배포에는 사용할 수 없다.
 Android APK는 Firebase App Distribution, iOS IPA는 fastlane을 통해 TestFlight로 배포한다.
 Apple Developer에 `.dev` App ID와 필요한
 권한을 등록하고 App Store Connect 개발 앱을 먼저 만들어야 한다. 현재 폰 배포에는 Watch 앱을
@@ -94,7 +94,7 @@ iOS 27 SDK는 앱의 `UIScene` 구성을 요구한다. 출시 전에 운영 Rele
 
 ### 이 Mac에서 명령 하나로 빌드·배포
 
-GitHub Actions 없이 이 Mac에서 린트·배포 회귀 테스트 → 사전 검사 → 빌드번호 증가 →
+GitHub Actions 없이 이 Mac에서 린트·배포 회귀 테스트 → 사전 검사 → 버전 확인 →
 Xcode/Gradle 빌드·서명 → 업로드를 순서대로 실행한다. 개발·운영 서버 주소는 기존 설정을 유지한다.
 
 | 대상 | 명령 | 도착 지점 |
@@ -106,7 +106,8 @@ Xcode/Gradle 빌드·서명 → 업로드를 순서대로 실행한다. 개발·
 | iOS 운영 | `npm run deploy:prod:ios` | App Store Connect 업로드와 심사 제출, 승인 후 수동 출시 |
 | 운영 양쪽 | `npm run deploy:prod` | 위 두 경로 |
 
-`-- --version 1.9.0`, `-- --preflight-only`, `-- --resume` 옵션도 전달할 수 있다.
+`-- --preflight-only`, `-- --resume` 옵션도 전달할 수 있다.
+업로드하는 명령은 GitHub와 같은 커밋의 개발 `develop`, 운영 `release/<버전>`에서만 실행된다.
 `build:dev:*`, `build:prod:*`는 기존처럼 빌드만 수행한다. 이 명령은 현재 휴대폰 앱을 대상으로
 하며, watchOS·Wear OS 독립 앱 배포는 포함하지 않는다. 폰 타깃의 Watch 빌드 의존성과
 `Embed Watch Content` 단계도 제거되어 기본 iOS IPA에는 Watch 앱이 들어가지 않는다.
@@ -253,7 +254,7 @@ Wear OS의 `local`·`development`는 휴대폰과 동일한 개발 서명 설정
 |---|---|---|
 | 나가는 것 | JS 번들, 에셋 | 네이티브 바이너리 전체 |
 | 쓰는 때 | 화면/로직/문구 수정 | 네이티브 코드·의존성·권한·아이콘 변경, 버전 릴리스 |
-| 명령 | `npm run deploy:ota -- -m "메시지"` | `npm run deploy:store -- --version 1.9.0` |
+| 명령 | `npm run deploy:ota -- -m "메시지"` | `npm run deploy:store` |
 | 소요 | 1~2분 | iOS 아카이브 + Android 번들, 수십 분 |
 | 반영 | 앱 재실행 시 | 스토어 심사 후 |
 | 되돌리기 | `npx eas update:rollback --branch production` | 새 빌드 업로드 |
@@ -335,6 +336,16 @@ EAS 환경의 DSN·업로드 토큰을 함께 변경한다. 기존 설치 앱의
 
 ## 3. 앱푸시 (OTA)
 
+운영 OTA는 `main`에서 patch를 올리고 release 브랜치를 만들어 게시한다.
+
+```bash
+node scripts/version.js bump-ota all          # main에서. 한 플랫폼이면 ios 또는 android
+git commit -am "chore: release 2.1.4"
+git switch -c release/2.1.4 && git push -u origin release/2.1.4
+```
+
+iOS와 Android의 버전이 다르면 버전별로 release 브랜치를 만들고 `-p`로 한 플랫폼씩 게시한다.
+
 ```bash
 npm run deploy:ota -- -m "러닝 상세 화면 문구 수정" -p android
 npm run deploy:ota -- -m "러닝 상세 화면 문구 수정" -p ios
@@ -349,16 +360,13 @@ EAS의 구형 export 경로에서는 `all`에 웹도 포함되므로 그대로 �
 절차는 이렇게 돈다.
 
 1. 선택한 플랫폼의 로컬 네이티브 런타임과 OTA 런타임 정합 확인
-2. 커밋되지 않은 변경 확인
+2. 커밋되지 않은 변경, 배포 브랜치와 앱 버전, GitHub와 같은 커밋인지 확인
 3. `eas env:exec`로 원격 환경변수를 읽고 필수 설정·`SENTRY_AUTH_TOKEN` 검증 (공개 앱 설정의 누락을 로컬 `.env`/셸 값으로 보충하지 않음)
-4. `scripts/version.js bump-ota <플랫폼>`으로 `scripts/app-versions.json`에서 선택 플랫폼의 patch만 올리고 해당 파일만 버전 커밋으로 기록 (자동 push는 하지 않음)
-5. `build/ota-*`의 새 산출물 폴더를 선택해 `eas update --branch <브랜치> --environment <환경> --platform <플랫폼> --input-dir <폴더> --emit-metadata` 실행
-6. 게시 성공 후 각 JS/Hermes 번들의 소스맵·Debug ID를 확인하고 동일 폴더를 Sentry에 업로드
+4. `build/ota-*`의 새 산출물 폴더를 선택해 `eas update --branch <브랜치> --environment <환경> --platform <플랫폼> --input-dir <폴더> --emit-metadata` 실행
+5. 게시 성공 후 각 JS/Hermes 번들의 소스맵·Debug ID를 확인하고 동일 폴더를 Sentry에 업로드
 
-`-p all`은 같은 소스 커밋에서 두 플랫폼의 patch를 각각 올린다. 버전과 런타임이 달라도 된다.
-예를 들어 iOS `1.12.2 / runtime 1.12.0`, Android `1.13.0 / runtime 1.13.0`의 다음 공통 OTA는
-iOS `1.12.3 / runtime 1.12.0`, Android `1.13.1 / runtime 1.13.0`이다.
-`-p ios`는 Android 버전과 런타임을 변경하지 않는다. 네이티브 표시 버전·빌드번호도 유지한다.
+`bump-ota`는 선택한 플랫폼의 patch만 올린다. `bump-ota ios`는 Android 버전과 런타임을 변경하지 않으며
+네이티브 표시 버전·빌드번호도 유지한다. 운영에서 `-p all`은 두 플랫폼의 버전이 같을 때만 쓸 수 있다.
 발행 도구는 각 호출에 `RUNTAEHO_PLATFORM=ios|android`를 전달해 구형 EAS CLI의 공통 `expo.version`도
 선택 플랫폼에 맞춘다. 앱의 버전 화면·문의 정보·버전 검사는 같은 `SystemInfoManager.getAppVersion()`을
 통해 현재 OS의 manifest 버전을 읽고, 이전 manifest는 기존 공통 `version`으로 호환한다.
@@ -374,10 +382,9 @@ node scripts/publish-ota.cjs production production --upload-only /absolute/path/
 ```
 
 `update:prod`, `update:develop`, `release:ota`도 이 경로를 사용한다. `--dry-run`은 네트워크나
-파일·Git 변경 없이 로컬 검사와 실행 계획만 표시한다. 런타임·원격 환경·인증 검증 실패 시에도
-버전은 바뀌지 않는다. 게시 시도 이후 실패하면 생성한 버전 커밋과 산출물을 보존한다.
-새 게시 시도는 다음 patch를 사용하며, `--upload-only`는 버전을 바꾸거나 다시 게시하지 않는다.
-배포 뒤 생성된 버전 커밋도 원격 저장소에 push한다.
+파일·Git 변경 없이 로컬 검사와 실행 계획만 표시한다. 게시 도구는 버전과 커밋을 만들지 않는다.
+한 플랫폼이라도 게시된 뒤 실패하면 같은 release 브랜치에서 남은 플랫폼만 `-p`로 다시 게시한다.
+`--upload-only`는 다시 게시하지 않는다.
 런타임 검사는 로컬 소스 기준이므로 실제 설치된 스토어 바이너리의 값도 확인해야 한다.
 네이티브 코드를 변경한 경우, 값이 같다는 이유만으로 OTA로 배포하지 않는다.
 
@@ -386,8 +393,13 @@ node scripts/publish-ota.cjs production production --upload-only /absolute/path/
 ## 4. 스토어 배포
 
 ```bash
-# 버전 올려서 양쪽 다
-npm run deploy:store -- --version 1.9.0
+# main에서 버전·런타임·빌드번호를 한 번에 올리고 release 브랜치를 만든다
+node scripts/version.js prepare-store 2.2.0 all
+git commit -am "chore: release 2.2.0"
+git switch -c release/2.2.0 && git push -u origin release/2.2.0
+
+# 양쪽 다
+npm run deploy:store
 
 # 한쪽만
 npm run deploy:store -- --platform ios
@@ -399,7 +411,7 @@ npm run deploy:store -- --platform android --no-submit
 절차는 이렇게 돈다.
 
 1. 프리플라이트 — 소스 상태, 필수 환경변수, Sentry 인증, Android 서명 설정, iOS 프로파일·배포 개인 키. iOS는 API key와 앱/그룹 접근, Android 운영은 EAS 로그인을 확인
-2. 버전 반영 — 선택 플랫폼에만 `--version` 적용, 해당 네이티브 버전에 `runtimeVersion` 동기화, 빌드번호/versionCode 증가, 재시도용 소스 상태 기록
+2. 버전 확인 — 네이티브 버전과 런타임 정합 검사, 재시도용 소스 상태 기록. 업로드할 때는 앱·네이티브·런타임 버전이 release 브랜치와 같아야 한다
 3. iOS — 서명 없는 `xcodebuild archive` → `sign-ios.py`의 임시 키체인 서명·`-exportArchive`·IPA 검증
 4. Android — `./gradlew :app:bundleProductionRelease` → AAB 서명자 검사
 5. 업로드 — iOS는 `fastlane pilot`, Android 운영은 `eas submit`, Android 개발은 Firebase CLI로 제출
@@ -415,7 +427,7 @@ npm run deploy:store -- --platform android --no-submit
 ### 실패 후 재시도
 
 ```bash
-# 빌드 중 실패: 최초 실행과 같은 플랫폼, 버전 증가 없이 재시도
+# 빌드 중 실패: 최초 실행과 같은 소스·플랫폼으로 재시도
 npm run deploy:store -- --platform ios --resume
 
 # 업로드 실패: 성공한 산출물만 다시 전송 (빌드/버전 변경 없음)
@@ -444,7 +456,7 @@ App Store Connect API key JSON 경로를 지정한다 (`key_id`, `issuer_id`, `k
 iOS 업로드와 심사 제출이 같은 API key JSON을 공유한다.
 
 ```bash
-npm run deploy:store -- --version 1.9.0 --submit-review
+npm run deploy:store -- --submit-review
 ```
 
 기본적으로 기존 스토어 설명·스크린샷·개인정보/수출 규정 답변을 사용한다.
@@ -465,6 +477,7 @@ Android 단독 배포는 iOS·Watch 파일을 변경하지 않는다. `all`은 �
 
 ```bash
 npm run version:status                  # 플랫폼별 설정과 네이티브 정합 확인
+node scripts/version.js prepare-store 2.2.0 all  # 스토어 릴리스 준비 (아래 세 단계를 한 번에)
 node scripts/version.js set 1.14.0 android  # Android 버전만 설정 (스토어 릴리스 준비)
 npm run version:sync-runtime -- android # Android runtime을 네이티브 versionName에 맞춤
 npm run version:bump-build -- android   # Android versionCode만 증가
@@ -473,7 +486,7 @@ node scripts/version.js bump-ota ios    # iOS 표시 버전의 patch만 증가
 
 | 값 | 의미 | 언제 올리나 |
 |---|---|---|
-| `app-versions.json`의 플랫폼별 `version` | 앱 내부 표시 버전·OTA manifest 버전 | **선택 플랫폼의 OTA 게시마다 patch 증가**, 새 스토어 릴리스는 minor 증가·patch 0 |
+| `app-versions.json`의 플랫폼별 `version` | 앱 내부 표시 버전·OTA manifest 버전 | **OTA release 브랜치를 만들기 전에 patch 증가**, 새 스토어 릴리스는 minor 증가·patch 0 |
 | 네이티브 `MARKETING_VERSION` / `versionName` | 설치 바이너리·스토어 표시 버전 | **새 스토어 릴리스마다 minor 증가·patch는 0** (`1.8.x → 1.9.0`), OTA에서는 유지 |
 | `app-versions.json`의 플랫폼별 `runtimeVersion` | 네이티브 호환 경계 | **선택 플랫폼의 스토어 배포에서 해당 네이티브 버전과 동기화**, OTA에서는 유지 |
 | iOS `CURRENT_PROJECT_VERSION` | 빌드번호 | 업로드마다 (단조 증가) |
@@ -484,8 +497,7 @@ node scripts/version.js bump-ota ios    # iOS 표시 버전의 patch만 증가
 `version:status`는 플랫폼 간 버전·런타임 차이를 허용하고 각 플랫폼 안의 불일치만 실패로 보고한다.
 OTA를 위해 `version.js set`이나 `sync-runtime`을 실행하지 않는다.
 
-스토어 릴리스는 `npm run deploy:prod:android -- --version 1.14.0`처럼 대상 플랫폼과 새 minor 버전을
-명시한다. 기존 `version:patch/minor/major`는 npm 메타데이터만 바꾸므로 앱 배포에 사용하지 않는다.
+스토어 릴리스는 `prepare-store`에 새 minor 버전과 대상 플랫폼을 명시한다. 긴급 수정만 patch를 올린다. 기존 `version:patch/minor/major`는 npm 메타데이터만 바꾸므로 앱 배포에 사용하지 않는다.
 같은 릴리스의 실패 재시도는 minor를 다시 올리지 않고 위의 `--resume` 또는 산출물 재전송 절차를 따른다.
 
 2026-11-10 Android 단독 릴리스 뒤 iOS 소스가 공통 버전 도구에 의해 `1.13.0`으로 바뀐 것을 복구했다.

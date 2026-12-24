@@ -27,6 +27,7 @@ if [[ $PREFLIGHT_ONLY -eq 0 ]]; then
     *) die "배포 프로파일·플랫폼과 산출물 확장자가 다르다." ;;
   esac
   [[ -f "$ARTIFACT" ]] || die "산출물이 없다: $ARTIFACT"
+  node scripts/release-branch.cjs store "$PROFILE" "$PLATFORM"
 fi
 source "$ROOT/scripts/deployment-config.sh"
 

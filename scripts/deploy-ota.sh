@@ -17,7 +17,6 @@ BRANCH=""
 if [[ "${EXPO_PUBLIC_ENV:-}" != develop ]]; then BRANCH=production; fi
 PLATFORM="all"
 MESSAGE=""
-ALLOW_DIRTY=0
 DRY_RUN=0
 
 die() { echo "오류: $*" >&2; exit 1; }
@@ -29,8 +28,8 @@ usage() {
 
   -m, --message <text>   업데이트 메시지 (필수)
   -b, --branch <name>    production | develop  (기본: production)
+                         운영은 release/<버전>, 개발은 develop Git 브랜치에서 실행한다
   -p, --platform <name>  all | ios | android   (기본: all)
-      --allow-dirty      커밋되지 않은 변경이 있어도 진행
       --dry-run          실행할 명령만 출력
 EOF
 }
@@ -40,7 +39,6 @@ while [[ $# -gt 0 ]]; do
     -m|--message) MESSAGE="${2:-}"; shift 2 ;;
     -b|--branch) BRANCH="${2:-}"; shift 2 ;;
     -p|--platform) PLATFORM="${2:-}"; shift 2 ;;
-    --allow-dirty) ALLOW_DIRTY=1; shift ;;
     --dry-run) DRY_RUN=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) usage; die "알 수 없는 인자: $1" ;;
@@ -65,17 +63,18 @@ info "런타임 버전 확인"
 node scripts/version.js check-ota "$PLATFORM" || die "런타임이 어긋난 상태로는 퍼블리시하지 않는다."
 
 # 2. 작업 트리 상태. eas.json의 cli.requireCommit이 true라 EAS도 커밋을 요구한다.
-if [[ $ALLOW_DIRTY -eq 0 ]] && [[ -n "$(git status --porcelain)" ]]; then
+if [[ -n "$(git status --porcelain)" ]]; then
   git status --short
-  die "커밋되지 않은 변경이 있다. 커밋 후 다시 실행하거나 --allow-dirty를 준다."
+  die "커밋되지 않은 변경이 있다. main에서 커밋한 뒤 배포 브랜치를 준비한다."
 fi
+[[ $DRY_RUN -eq 1 ]] || node scripts/release-branch.cjs ota "$BRANCH" "$PLATFORM"
 
 echo ""
 info "브랜치      $BRANCH (environment: $ENVIRONMENT)"
 info "플랫폼      $PLATFORM"
 for target in ios android; do
   if [[ "$PLATFORM" == all || "$PLATFORM" == "$target" ]]; then
-    info "$target 버전 $(node scripts/version.js get "$target" version) (게시 전에 patch 1 증가)"
+    info "$target 버전 $(node scripts/version.js get "$target" version)"
     info "$target 런타임 $(node scripts/version.js get "$target" runtimeVersion) ← 이 런타임으로 설치된 빌드만 업데이트를 받는다"
   fi
 done
@@ -84,7 +83,7 @@ echo ""
 
 if [[ $DRY_RUN -eq 1 ]]; then
   info "실행 시 EAS $ENVIRONMENT 환경의 필수 변수와 SENTRY_AUTH_TOKEN을 검증한다."
-  info "dry-run: 검증 후 scripts/app-versions.json에서 선택 플랫폼의 patch만 올리고 버전 파일만 커밋한다."
+  info "dry-run: 배포 브랜치와 GitHub의 커밋이 같은지 확인한다. 버전 파일은 바꾸지 않는다."
   for target in ios android; do
     if [[ "$PLATFORM" == all || "$PLATFORM" == "$target" ]]; then
       info "dry-run: RUNTAEHO_PLATFORM=$target npx eas update --branch $BRANCH --environment $ENVIRONMENT --platform $target --message $MESSAGE --non-interactive"

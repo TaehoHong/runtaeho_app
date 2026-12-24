@@ -34,19 +34,8 @@ if (!execute) {
     throw new Error('OTA 게시 전에 SENTRY_AUTH_TOKEN을 배포 환경에 설정한다.');
   }
   if (!uploadOnly) {
-    const versionFiles = ['scripts/app-versions.json'];
+    // 버전은 배포 브랜치를 만들기 전에 main에서 올린다. 게시 중에는 소스를 바꾸지 않는다.
     if (runCommand('node', ['scripts/version.js', 'check-ota', platform]) !== 0) process.exit(1);
-    if (runCommand('git', ['diff', '--quiet', 'HEAD', '--', ...versionFiles]) !== 0) {
-      throw new Error('OTA 버전 파일을 먼저 커밋한다.');
-    }
-    if (runCommand('node', ['scripts/version.js', 'bump-ota', platform]) !== 0) process.exit(1);
-    const versions = JSON.parse(fs.readFileSync('scripts/app-versions.json', 'utf8'));
-    const version = (platform === 'all' ? ['ios', 'android'] : [platform])
-      .map(target => `${target} ${versions[target].version}`).join(', ');
-    // EAS requireCommit을 유지하고 다른 staged 파일은 버전 커밋에 포함하지 않는다.
-    if (runCommand('git', ['commit', '--only', '-m', `chore: bump OTA app version to ${version}`, '--', ...versionFiles]) !== 0) {
-      throw new Error('OTA 버전 커밋에 실패했다. 변경된 버전 파일을 확인한다.');
-    }
   }
   fs.mkdirSync('build', { recursive: true });
   // Legacy EAS export treats "all" as including web, so publish mobile targets explicitly.

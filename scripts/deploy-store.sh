@@ -4,7 +4,8 @@
 #
 # Android 운영 업로드는 EAS Submit, iOS는 API key 기반 fastlane을 사용한다.
 #
-#   bash scripts/deploy-store.sh --version 1.9.0
+# 버전과 빌드번호는 배포 브랜치를 만들기 전에 main에서 올린다. 이 스크립트는 소스를 바꾸지 않는다.
+#
 #   bash scripts/deploy-store.sh --platform ios
 #   bash scripts/deploy-store.sh --platform android --no-submit
 #
@@ -15,9 +16,6 @@ cd "$ROOT"
 
 PLATFORM="all"
 PROFILE="production"
-NEW_VERSION=""
-BUMP_BUILD=1
-SYNC_RUNTIME=1
 SUBMIT=1
 ALLOW_DIRTY=0
 RUN_PODS=0
@@ -52,16 +50,14 @@ usage() {
 
   --profile <name>      develop | production (기본: production)
   --platform <name>     all | ios | android      (기본: all)
-  --version <x.y.z>     앱 버전을 이 값으로 올린다 (생략하면 현재 버전 유지)
-  --no-bump             빌드번호/versionCode 증가를 건너뛴다
-  --no-sync-runtime     runtimeVersion을 앱 버전에 맞추지 않는다 (같은 버전 재업로드용)
   --no-submit           빌드만 하고 스토어 업로드는 하지 않는다
   --pods                빌드 전 pod install 실행
-  --allow-dirty         커밋되지 않은 변경이 있어도 진행
-  --preflight-only      사전 조건만 확인하고 종료 (버전/빌드 변경 없음)
-  --resume              실패한 빌드 재시도 (소스 동일 여부 확인, 버전 증가 없음)
+  --allow-dirty         커밋되지 않은 변경이 있어도 빌드 (--no-submit 전용)
+  --preflight-only      사전 조건만 확인하고 종료
+  --resume              실패한 빌드 재시도 (소스 동일 여부 확인)
   --submit-review       iOS 업로드 후 해당 버전/빌드를 심사에 제출 (승인 후 수동 출시)
 
+업로드는 운영 release/<버전>, 개발 develop 브랜치에서만 한다.
 사전 준비는 docs/deployment.md 참고.
 EOF
 }
@@ -70,14 +66,11 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --profile) PROFILE="${2:-}"; shift 2 ;;
     --platform) PLATFORM="${2:-}"; shift 2 ;;
-    --version) NEW_VERSION="${2:-}"; shift 2 ;;
-    --no-bump) BUMP_BUILD=0; shift ;;
-    --no-sync-runtime) SYNC_RUNTIME=0; shift ;;
     --no-submit) SUBMIT=0; shift ;;
     --pods) RUN_PODS=1; shift ;;
     --allow-dirty) ALLOW_DIRTY=1; shift ;;
     --preflight-only) PREFLIGHT_ONLY=1; shift ;;
-    --resume) RESUME=1; BUMP_BUILD=0; SYNC_RUNTIME=0; shift ;;
+    --resume) RESUME=1; shift ;;
     --submit-review) SUBMIT_REVIEW=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) usage; die "알 수 없는 인자: $1" ;;
@@ -102,7 +95,7 @@ IOS_SCHEME="$(node scripts/app-profile.cjs get "$PROFILE" iosScheme)"
 want_ios() { [[ "$PLATFORM" == "all" || "$PLATFORM" == "ios" ]]; }
 want_android() { [[ "$PLATFORM" == "all" || "$PLATFORM" == "android" ]]; }
 
-[[ $RESUME -eq 0 || -z "$NEW_VERSION" ]] || die "--resume과 --version은 함께 사용할 수 없다."
+[[ $SUBMIT -eq 0 || $ALLOW_DIRTY -eq 0 ]] || die "--allow-dirty는 업로드하지 않는 --no-submit 빌드에서만 사용한다."
 if [[ $SUBMIT_REVIEW -eq 1 ]]; then
   want_ios && [[ $SUBMIT -eq 1 ]] || die "--submit-review는 iOS 업로드와 함께 사용한다."
   command -v fastlane >/dev/null || die "설치된 fastlane이 필요하다."
@@ -122,8 +115,7 @@ has_gradle_property() {
 
 step "프리플라이트"
 
-BRANCH_NAME="$(git rev-parse --abbrev-ref HEAD)"
-[[ "$BRANCH_NAME" == "main" ]] || info "경고: 현재 브랜치가 $BRANCH_NAME 이다 (스토어 배포는 보통 main)"
+[[ $SUBMIT -eq 0 ]] || node scripts/release-branch.cjs store "$PROFILE" "$PLATFORM"
 
 if [[ $RESUME -eq 1 ]]; then
   node scripts/release-state.cjs check "$PLATFORM" "$PROFILE"
@@ -169,7 +161,7 @@ fi
 
 if [[ $PREFLIGHT_ONLY -eq 1 ]]; then
   echo ""
-  info "프리플라이트 통과 (버전/빌드는 건드리지 않았다)"
+  info "프리플라이트 통과"
   exit 0
 fi
 
@@ -179,25 +171,10 @@ LOCK_HELD=1
 
 # ---------------------------------------------------------------- 버전
 
-step "버전 반영"
+step "버전 확인"
 
-if [[ -n "$NEW_VERSION" ]]; then
-  node scripts/version.js set "$NEW_VERSION" "$PLATFORM"
-fi
-if [[ $SYNC_RUNTIME -eq 1 ]]; then
-  node scripts/version.js sync-runtime "$PLATFORM"
-else
-  info "runtimeVersion 동기화 건너뜀"
-fi
-if [[ $BUMP_BUILD -eq 1 ]]; then
-  node scripts/version.js bump-build "$PLATFORM"
-else
-  info "빌드번호 증가 건너뜀"
-fi
-
-echo ""
 node scripts/version.js status "$PLATFORM"
-# 버전 변경 후의 상태를 기록하여 실패 시 같은 소스로만 재시도한다.
+# 빌드한 소스 상태를 기록하여 실패 시 같은 소스로만 재시도한다.
 node scripts/release-state.cjs save "$PLATFORM" "$PROFILE"
 
 IOS_VERSION="$(node scripts/version.js get ios nativeVersion)"
@@ -312,7 +289,3 @@ elif [[ $SUBMIT -eq 1 ]]; then
     node -e 'const s=require("./eas.json").submit.production.android; console.log(`  - Android: ${s.track} / ${s.releaseStatus}. 실제 공개 시점은 Play 심사 및 게시 설정에 따른다.`)'
   fi
 fi
-
-echo ""
-echo "버전 변경이 커밋되지 않았다면 지금 커밋해 둔다:"
-echo "  git add scripts/app-versions.json ios android watchos && git commit -m \"chore: release $PLATFORM\""
