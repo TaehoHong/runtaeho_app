@@ -692,7 +692,7 @@
 				CODE_SIGN_ENTITLEMENTS = app/app.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 24;
+				CURRENT_PROJECT_VERSION = 25;
 				DEVELOPMENT_TEAM = 3F893P33SC;
 				ENABLE_BITCODE = NO;
 				GCC_PREPROCESSOR_DEFINITIONS = (
@@ -718,8 +718,8 @@
 				PRODUCT_NAME = RunTaeho;
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				RUNTAEHO_DEV_CLIENT_SCHEME = "exp+runtaeho-dev";
-				RUNTAEHO_GOOGLE_IOS_CLIENT_ID = "322350985432-8ncbik7vqu55b9k0elq2rnrf7utl42ka.apps.googleusercontent.com";
-				RUNTAEHO_GOOGLE_URL_SCHEME = "com.googleusercontent.apps.322350985432-8ncbik7vqu55b9k0elq2rnrf7utl42ka";
+				RUNTAEHO_GOOGLE_IOS_CLIENT_ID = "322350985432-72uv1bjsv498snrtvril9ef16ckfoscr.apps.googleusercontent.com";
+				RUNTAEHO_GOOGLE_URL_SCHEME = "com.googleusercontent.apps.322350985432-72uv1bjsv498snrtvril9ef16ckfoscr";
 				RUNTAEHO_URL_SCHEME = "runtaeho-dev";
 				SUPPORTED_PLATFORMS = iphonesimulator;
 				SUPPORTS_MACCATALYST = NO;
@@ -743,7 +743,7 @@
 				CODE_SIGN_ENTITLEMENTS = app/app.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 24;
+				CURRENT_PROJECT_VERSION = 25;
 				DEVELOPMENT_TEAM = 3F893P33SC;
 				INFOPLIST_FILE = app/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "$(APP_NAME)";
@@ -788,7 +788,7 @@
 				CODE_SIGN_ENTITLEMENTS = app/app.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 24;
+				CURRENT_PROJECT_VERSION = 25;
 				DEVELOPMENT_TEAM = 3F893P33SC;
 				INFOPLIST_FILE = app/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "$(APP_NAME)";
@@ -809,8 +809,8 @@
 				PRODUCT_NAME = RunTaeho;
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				RUNTAEHO_DEV_CLIENT_SCHEME = "exp+runtaeho-dev";
-				RUNTAEHO_GOOGLE_IOS_CLIENT_ID = "322350985432-8ncbik7vqu55b9k0elq2rnrf7utl42ka.apps.googleusercontent.com";
-				RUNTAEHO_GOOGLE_URL_SCHEME = "com.googleusercontent.apps.322350985432-8ncbik7vqu55b9k0elq2rnrf7utl42ka";
+				RUNTAEHO_GOOGLE_IOS_CLIENT_ID = "322350985432-72uv1bjsv498snrtvril9ef16ckfoscr.apps.googleusercontent.com";
+				RUNTAEHO_GOOGLE_URL_SCHEME = "com.googleusercontent.apps.322350985432-72uv1bjsv498snrtvril9ef16ckfoscr";
 				RUNTAEHO_URL_SCHEME = "runtaeho-dev";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
@@ -833,7 +833,7 @@
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = RunningLiveStatusWidget/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				CURRENT_PROJECT_VERSION = 24;
+				CURRENT_PROJECT_VERSION = 25;
 				MARKETING_VERSION = 2.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.runtaeho.runtaeho.RunningLiveStatusWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -855,7 +855,7 @@
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = RunningLiveStatusWidget/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				CURRENT_PROJECT_VERSION = 24;
+				CURRENT_PROJECT_VERSION = 25;
 				MARKETING_VERSION = 2.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.runtaeho.runtaeho.dev.RunningLiveStatusWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -876,7 +876,7 @@
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = RunningLiveStatusWidget/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				CURRENT_PROJECT_VERSION = 24;
+				CURRENT_PROJECT_VERSION = 25;
 				MARKETING_VERSION = 2.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.runtaeho.runtaeho.dev.RunningLiveStatusWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";

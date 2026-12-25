@@ -4,10 +4,10 @@
     "name": "[D]달려라 태호군",
     "channel": "develop",
     "scheme": "runtaeho-dev",
-    "iosClientId": "322350985432-8ncbik7vqu55b9k0elq2rnrf7utl42ka.apps.googleusercontent.com",
+    "iosClientId": "322350985432-72uv1bjsv498snrtvril9ef16ckfoscr.apps.googleusercontent.com",
     "iosConfiguration": "Development",
     "iosScheme": "Development",
-    "androidClientId": "322350985432-f8eaakdqciansfscj572kvfpj0o3sco3.apps.googleusercontent.com",
+    "androidClientId": "322350985432-u1a6o8fdrau9hfjmu51499eb707e11ni.apps.googleusercontent.com",
     "apiBaseUrl": "https://dev-api-run-taeho.com:12653/api/v1",
     "localName": "[L]달려라 태호군"
   },

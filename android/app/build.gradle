@@ -125,7 +125,7 @@ android {
         applicationId 'com.runtaeho.runtaeho'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 81
+        versionCode 82
         versionName "2.1.0"
         manifestPlaceholders = [
             GOOGLE_MAPS_ANDROID_API_KEY: mapsApiKey

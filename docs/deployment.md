@@ -32,7 +32,7 @@ npm run build:dev:android     # 개발 APK 빌드만
 `cd android && ./gradlew :app:verifyDevelopmentSigning`으로 실제 로컬·테스터 variant의 키가
 같은지 검사할 수 있으며, 두 variant의 빌드 전에도 자동 검사한다.
 Google Cloud의 개발 Android OAuth에는 이 키의 SHA-1 하나를 등록한다. iOS도 `.dev`용
-클라이언트 하나를 로컬·개발이 공유하며 Backend용 Web Client ID는 기존 값을 유지한다.
+클라이언트 하나를 로컬·개발이 공유하며 개발용 웹 클라이언트는 `RunTaeho-Backend-Dev`를 사용한다. `.env.develop`와 EAS `development`의 `EXPO_PUBLIC_GOOGLE_SERVER_CLIENT_ID`에 이 공개 ID만 넣는다. 비밀번호는 앱에 포함하지 않는다.
 
 `scripts/app-profile.cjs`는 로컬·개발에서 `.env.develop`, 운영에서 `.env.production`을
 읽는다. 개발 Release의 `NODE_ENV=production`과 서버 환경 선택을 구분한다. 호스트는 `dev-api-run-taeho.com`이며 개발 API는 `:12653/api/v1`, 운영은 `:12643/api/v1`으로 고정한다.

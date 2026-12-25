@@ -17,7 +17,9 @@ test('local and tester builds share the dev identity, never the production OAuth
   assert.equal(getProfile('production').channel, 'production');
   const env = profileEnvironment('develop', { EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID: 'stale-production-client' });
   assert.equal(env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID,
-    '322350985432-8ncbik7vqu55b9k0elq2rnrf7utl42ka.apps.googleusercontent.com');
+    '322350985432-72uv1bjsv498snrtvril9ef16ckfoscr.apps.googleusercontent.com');
+  assert.equal(env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID,
+    '322350985432-u1a6o8fdrau9hfjmu51499eb707e11ni.apps.googleusercontent.com');
   assert.equal(env.NODE_ENV, 'production');
   assert.equal(env.EXPO_PUBLIC_ENV, 'develop');
   assert.equal(env.EXPO_PUBLIC_ENABLE_DEBUG, 'false');
@@ -57,8 +59,8 @@ test('local Expo config disables OTA and uses the development Google callback', 
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(JSON.parse(result.stdout), {
     id: 'com.runtaeho.runtaeho.dev', androidId: 'com.runtaeho.runtaeho.dev', firebase: './android/app/google-services.json', ota: false,
-    client: '322350985432-8ncbik7vqu55b9k0elq2rnrf7utl42ka.apps.googleusercontent.com',
-    scheme: 'com.googleusercontent.apps.322350985432-8ncbik7vqu55b9k0elq2rnrf7utl42ka',
+    client: '322350985432-72uv1bjsv498snrtvril9ef16ckfoscr.apps.googleusercontent.com',
+    scheme: 'com.googleusercontent.apps.322350985432-72uv1bjsv498snrtvril9ef16ckfoscr',
   });
 });
 
