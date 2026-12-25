@@ -1,4 +1,5 @@
 import React from 'react';
+import { AppState, type AppStateStatus } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { renderWithProviders } from '~/test-utils/renderWithProviders';
 import { LeagueResultDetailScreen } from '../screens/leagueResultDetail/LeagueResultDetailScreen';
@@ -48,7 +49,7 @@ jest.mock('~/features/character/session/hooks', () => ({
   }),
 }));
 jest.mock('~/features/character/session/services/CharacterService', () => ({
-  characterService: {},
+  characterService: { runWhenReady: jest.fn() },
 }));
 jest.mock('~/features/running/contexts/RunningContext', () => ({
   RunningProvider: ({ children }: React.PropsWithChildren) => children,
@@ -79,6 +80,12 @@ const pending: LeagueResult = {
 let complete!: (value: LeagueResult | null) => void;
 let requestCount = 0;
 const originalAdapter = apiClient.defaults.adapter;
+const appStateListeners = new Set<(state: AppStateStatus) => void>();
+const emitAppStates = async (states: readonly AppStateStatus[]) => {
+  for (const state of states) {
+    await act(async () => appStateListeners.forEach((listener) => listener(state)));
+  }
+};
 function Screens({ focused }: { focused: 'running' | 'league' | 'other' | 'both' }) {
   return (
     <>
@@ -97,6 +104,11 @@ beforeEach(() => {
   useAuthStore.setState({ isLoggedIn: true, accessToken: 'test-token', tokensRevoked: false });
   useUserStore.setState({ currentUser: createUser({ id: 1, nickname: 'User 1' }) });
   requestCount = 0;
+  appStateListeners.clear();
+  jest.mocked(AppState.addEventListener).mockImplementation((_event, listener) => {
+    appStateListeners.add(listener);
+    return { remove: () => appStateListeners.delete(listener) };
+  });
   apiClient.defaults.adapter = async (config) => {
     requestCount += 1;
     const data = await new Promise<LeagueResult | null>((resolve) => {
@@ -188,6 +200,36 @@ it.each([RunningState.Running, RunningState.Paused, RunningState.Finished])(
     expect(useLeagueCheckStore.getState().pendingResult).toBeNull();
   },
 );
+
+it.each(['running', 'league'] as const)(
+  'shows a result settled in the background once after returning to the %s tab',
+  async (focused) => {
+    const view = render(<Screens focused="league" />);
+    await waitFor(() => expect(requestCount).toBe(1));
+    await act(async () => {
+      complete(null);
+    });
+    view.rerender(<Screens focused={focused} />);
+    await emitAppStates(['inactive', 'background', 'active']);
+    expect(requestCount).toBe(2);
+    await act(async () => {
+      complete(pending);
+    });
+    expect(routerMock.push).toHaveBeenCalledTimes(1);
+    expect(useLeagueCheckStore.getState().pendingResult).toBeNull();
+  },
+);
+
+it.each([
+  ['another tab is open', 'other', RunningState.Stopped, ['background', 'active']],
+  ['a run is in progress', 'running', RunningState.Running, ['background', 'active']],
+  ['the app was only interrupted', 'running', RunningState.Stopped, ['inactive', 'active']],
+] as const)('does not check on return when %s', async (_reason, focused, runningState, states) => {
+  useAppStore.getState().setRunningState(runningState);
+  render(<Screens focused={focused} />);
+  await emitAppStates(states);
+  expect(requestCount).toBe(0);
+});
 
 it('uses the viewed participation even when the automatic route has no explicit ID', async () => {
   const participant = {
