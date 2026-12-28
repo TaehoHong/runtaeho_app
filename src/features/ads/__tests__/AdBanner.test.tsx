@@ -1,5 +1,7 @@
 import React from 'react';
+import * as Sentry from '@sentry/react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import Constants from 'expo-constants';
 import { AppState, type AppStateStatus } from 'react-native';
 import { AdBanner } from '../AdBanner';
 
@@ -8,7 +10,11 @@ let mockReady = true;
 const mockBanner = jest.fn();
 const mockMount = jest.fn();
 const mockDrop = jest.fn();
-jest.mock('expo-router/react-navigation', () => ({ useIsFocused: () => mockFocused }));
+jest.mock('@sentry/react-native', () => ({ captureMessage: jest.fn() }));
+jest.mock('expo-router/react-navigation', () => ({
+  useIsFocused: () => mockFocused,
+  useRoute: () => ({ name: 'statistics', params: { id: 'private-record' } }),
+}));
 jest.mock('../AdsProvider', () => {
   const React = require('react');
   const { View } = require('react-native');
@@ -101,6 +107,58 @@ describe('AdBanner visibility', () => {
     mockReady = true;
     rerender(<AdBanner />);
     expect(mockMount).toHaveBeenCalledTimes(1);
+  });
+
+  describe('banner failure diagnostics', () => {
+    const originalDsn = process.env.EXPO_PUBLIC_SENTRY_DSN;
+    const originalEnv = process.env.EXPO_PUBLIC_ENV;
+    beforeAll(() => {
+      process.env.EXPO_PUBLIC_SENTRY_DSN = 'https://public@example.invalid/1';
+      process.env.EXPO_PUBLIC_ENV = 'develop';
+    });
+    afterAll(() => {
+      if (originalDsn === undefined) delete process.env.EXPO_PUBLIC_SENTRY_DSN;
+      else process.env.EXPO_PUBLIC_SENTRY_DSN = originalDsn;
+      if (originalEnv === undefined) delete process.env.EXPO_PUBLIC_ENV;
+      else process.env.EXPO_PUBLIC_ENV = originalEnv;
+    });
+
+    it.each([
+      ['googleMobileAds/no-fill', 'googleMobileAds/no-fill'],
+      ['googleMobileAds/error-code-network-error', 'googleMobileAds/error-code-network-error'],
+      [undefined, 'unknown'],
+      ['unexpected private text', 'unknown'],
+    ])('reports only the screen and safe SDK code in develop (%s)', (code, expected) => {
+      jest.replaceProperty(Constants, 'expoConfig', {
+        ...Constants.expoConfig!,
+        extra: { env: 'develop' },
+      });
+      render(<AdBanner />);
+      fireEvent(screen.getByTestId('native-banner'), 'adFailedToLoad', {
+        code,
+        message: 'private SDK message',
+      });
+      expect(Sentry.captureMessage).toHaveBeenCalledTimes(1);
+      expect(Sentry.captureMessage).toHaveBeenCalledWith(
+        `[Ads] Banner unavailable statistics ${expected}`,
+        'warning',
+      );
+    });
+
+    it.each([
+      { env: 'production', local: false },
+      { env: 'develop', local: true },
+    ])(
+      'does not send banner diagnostics for %j despite a develop environment variable',
+      (extra) => {
+        jest.replaceProperty(Constants, 'expoConfig', { ...Constants.expoConfig!, extra });
+        render(<AdBanner />);
+        fireEvent(screen.getByTestId('native-banner'), 'adFailedToLoad', {
+          code: 'googleMobileAds/no-fill',
+        });
+        expect(Sentry.captureMessage).not.toHaveBeenCalled();
+      },
+    );
   });
 
   it('keeps the reserved area after failure and retries only on the next active display', () => {

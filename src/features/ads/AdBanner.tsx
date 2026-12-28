@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
-import { useIsFocused } from 'expo-router/react-navigation';
+import { useIsFocused, useRoute } from 'expo-router/react-navigation';
+import { getSentryEnvironment, reportMessage } from '~/config/sentry';
 import { Text } from '~/shared/components/typography';
 import { GREY } from '~/shared/styles';
 import { useAppTranslation } from '~/i18n';
@@ -31,6 +32,7 @@ function ActiveBanner({
 }) {
   const t = useAppTranslation();
   const focused = useIsFocused();
+  const route = useRoute();
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
   const active = focused && foreground && visible;
   const [hasActivated, setHasActivated] = useState(active);
@@ -62,9 +64,20 @@ function ActiveBanner({
             unitId={bannerId}
             {...bannerSize}
             requestOptions={{ requestNonPersonalizedAdsOnly: true }}
-            onAdFailedToLoad={() => {
+            onAdFailedToLoad={(error) => {
               setFailed(true);
-              console.warn('[Ads] Banner unavailable');
+              if (getSentryEnvironment() === 'develop') {
+                const code = error && 'code' in error ? error.code : undefined;
+                const safeCode =
+                  typeof code === 'string' && /^googleMobileAds\/[a-z0-9-]{1,64}$/.test(code)
+                    ? code
+                    : 'unknown';
+                const message = `[Ads] Banner unavailable ${route.name} ${safeCode}`;
+                console.warn(message);
+                reportMessage(message, 'warning');
+              } else {
+                console.warn('[Ads] Banner unavailable');
+              }
             }}
           />
         </>

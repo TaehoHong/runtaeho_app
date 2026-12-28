@@ -6,7 +6,7 @@ let navigationIntegration: ReturnType<typeof Sentry.reactNavigationIntegration> 
 
 // The selected profile is authoritative; Metro can retain an older virtual env.
 const isLocal = () => Constants.expoConfig?.extra?.local === true;
-const getEnvironment = (): string =>
+export const getSentryEnvironment = (): string =>
   Constants.expoConfig?.extra?.env || process.env.EXPO_PUBLIC_ENV || 'production';
 
 const safeDiagnosticData = (data?: Record<string, unknown>) =>
@@ -34,7 +34,7 @@ export const registerSentryNavigationContainer = (ref: unknown) => {
  * Sentry 초기화 설정
  */
 export const initializeSentry = () => {
-  const environment = getEnvironment();
+  const environment = getSentryEnvironment();
 
   // local 환경에서는 Sentry 비활성화
   if (isLocal()) {
