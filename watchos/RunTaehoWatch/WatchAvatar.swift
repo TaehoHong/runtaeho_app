@@ -7,15 +7,16 @@ struct WatchAvatar {
 
     func frame(at date: Date) -> Int {
       let time = max(0, date.timeIntervalSinceReferenceDate)
+      // Wrap frame numbers before converting to Int, which is 32-bit on arm64_32.
       switch self {
       case .move:
         // 8 evenly spaced strides in the existing 12-cell block.
-        let stride = Int(time / 0.08) % 8
+        let stride = Int((time / 0.08).truncatingRemainder(dividingBy: 8))
         return 12 + (stride * 12 + 7) / 8
       case .completed(let start) where date.timeIntervalSince(start) < 1.28:
         return 24 + Int(max(0, date.timeIntervalSince(start)) * 12 / 1.28)
       default:
-        return Int(time * 12 / 2.56) % 12
+        return Int((time * 12 / 2.56).truncatingRemainder(dividingBy: 12))
       }
     }
   }

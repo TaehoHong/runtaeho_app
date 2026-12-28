@@ -37,6 +37,11 @@ struct WatchAvatarTests {
     assert(completion.frame(at: start) == 24)
     assert(completion.frame(at: start.addingTimeInterval(1.27)) == 35)
     assert(completion.frame(at: start.addingTimeInterval(1.281)) < 12)
+
+    // Use a date that also overflows an unwrapped frame number on 64-bit hosts.
+    let lateDate = Date(timeIntervalSinceReferenceDate: Double(Int64.max))
+    assert((0..<12).contains(WatchAvatar.Motion.idle.frame(at: lateDate)))
+    assert((12..<24).contains(WatchAvatar.Motion.move.frame(at: lateDate)))
     print("Watch avatar frame order and playback passed")
   }
 }

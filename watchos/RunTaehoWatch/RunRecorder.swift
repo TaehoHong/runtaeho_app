@@ -287,7 +287,7 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
       completedAt = nil
       avatar = png.flatMap(WatchAvatar.init)
     }
-    owner = nextOwner
+    if owner != nextOwner { owner = nextOwner }
     var cached: [String: Any] = ["ownerUserId": value]
     cached["avatarPNG"] = png
     defaults.set(cached, forKey: "watchOwnerContext")
