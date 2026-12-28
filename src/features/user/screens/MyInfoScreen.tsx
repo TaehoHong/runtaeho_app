@@ -12,7 +12,6 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { PixelMedal } from '~/features/achievements/components/PixelMedal';
 import { TitleSheet } from '~/features/achievements/components/TitleSheet';
 import { CABINET } from '~/features/achievements/models/cabinetColors';
 import {
@@ -247,7 +246,7 @@ const MainMenuCard: React.FC<MainMenuCardProps> = ({
         accessibilityLabel={hasNewAchievements ? t('업적, 새 메달 있음') : t('업적')}
         testID="myinfo-achievements"
       >
-        <PixelMedal code="ACHIEVEMENT_META" stage={3} dot={1.5} />
+        <Icon name="achievements_menu" size={24} />
         <Text style={styles.menuItemLabel} lineBreakStrategyIOS="standard">
           {t('업적')}
         </Text>
