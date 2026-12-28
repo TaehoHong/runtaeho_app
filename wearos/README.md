@@ -81,7 +81,11 @@ Profile IDs and app names come directly from `../scripts/app-profiles.json`:
 
 Each flavor supports `Debug` and `Release`. Local and development builds replace
 each other because they deliberately share an ID and signing certificate;
-production has a separate ID. VersionCode 68 and versionName 1.8.0 are unchanged.
+production has a separate ID. For development distribution, [deploy-store.sh](../scripts/deploy-store.sh)
+passes the phone version and code. The Wear APK uses the suffix `-wear` and
+the phone code plus 10000 to distinguish it in Firebase. Install it separately
+on the watch as described in [deployment](../docs/deployment.md).
+Direct builds without those properties retain the standalone defaults.
 Data Layer requires the exact same ID and signing certificate as the corresponding
 phone environment. This project never evaluates or reads the phone Gradle build.
 

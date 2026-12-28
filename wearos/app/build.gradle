@@ -62,6 +62,10 @@ android {
         development {
             dimension 'environment'
             signingConfig signingConfigs.development
+            if (project.hasProperty('phoneCode')) {
+                versionCode = 10000 + project.property('phoneCode').toInteger()
+                versionName "${project.property('phoneVersion')}-wear"
+            }
         }
         production {
             dimension 'environment'

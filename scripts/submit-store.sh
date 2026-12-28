@@ -44,8 +44,13 @@ if [[ "$PROFILE" == develop && "$PLATFORM" == android ]]; then
       app.appId === process.argv[1] && app.packageName === process.argv[2])) process.exit(1);
   ' "$FIREBASE_ANDROID_APP_ID" "$APP_IDENTIFIER" >/dev/null 2>&1 || die "Firebase App ID가 선택한 프로젝트의 .dev Android 앱과 일치하지 않는다."
   [[ $PREFLIGHT_ONLY -eq 0 ]] || exit 0
+  if [[ "${ARTIFACT##*/}" == wear-*.apk ]]; then
+    NOTES="Wear OS 전용 · 워치에만 설치하세요. 휴대폰은 별도 휴대폰 APK를 사용하세요."
+  else
+    NOTES="Android 휴대폰용 · 워치에는 별도 Wear OS APK를 설치하세요."
+  fi
   firebase appdistribution:distribute "$ARTIFACT" --project "$FIREBASE_PROJECT_ID" \
-    --app "$FIREBASE_ANDROID_APP_ID" --groups "$FIREBASE_TESTER_GROUPS"
+    --app "$FIREBASE_ANDROID_APP_ID" --groups "$FIREBASE_TESTER_GROUPS" --release-notes "$NOTES"
 elif [[ "$PLATFORM" == ios ]]; then
   command -v fastlane >/dev/null || die "설치된 fastlane이 필요하다."
   check_asc_api_key || exit 1

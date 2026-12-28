@@ -109,3 +109,34 @@ with tempfile.TemporaryDirectory() as directory:
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /버전·빌드번호가 휴대폰 앱과 다릅니다/);
 });
+
+test('only development ships the matching Watch app and requires it', () => {
+  const result = python(`
+import tempfile, plistlib
+with tempfile.TemporaryDirectory() as directory:
+    app=pathlib.Path(directory)
+    watch=app/'Watch/RunTaehoWatch.app'
+    version={'CFBundleShortVersionString':'2.2.0','CFBundleVersion':'29'}
+    def verify(profile, valid, **changes):
+        bundle=json.loads((m.ROOT/'scripts/app-profiles.json').read_text())[profile]['applicationId']
+        (app/'Info.plist').write_bytes(plistlib.dumps(dict(version, CFBundleIdentifier=bundle)))
+        if watch.exists():
+            info=dict(version, CFBundleIdentifier=bundle+'.watchkitapp', WKCompanionAppBundleIdentifier=bundle)
+            (watch/'Info.plist').write_bytes(plistlib.dumps({**info, **changes}))
+        try:
+            m.check_app(app, bundle)
+        except ValueError:
+            assert not valid, 'matching package rejected'
+        else:
+            assert valid, 'invalid package accepted'
+    verify('production', True)
+    verify('develop', False)
+    watch.mkdir(parents=True)
+    verify('develop', True)
+    verify('develop', False, WKCompanionAppBundleIdentifier='other')
+    verify('develop', False, CFBundleVersion='28')
+    verify('develop', False, CFBundleIdentifier='other')
+    verify('production', False)
+`);
+  assert.equal(result.status, 0, result.stderr);
+});

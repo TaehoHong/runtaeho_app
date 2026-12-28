@@ -133,8 +133,10 @@ Paired-device recording and delivery still need hardware validation.
 ## Companion integration
 
 `../ios/app.xcodeproj` retains this external project reference for navigation.
-Watch distribution is deferred: the phone target has no Watch build dependency
-or `Embed Watch Content` phase, and the phone IPA excludes the Watch app.
+The phone target has no Watch dependency or embed phase. For development
+distribution only, [deploy-store.sh](../scripts/deploy-store.sh) archives
+WatchDevelopment separately and embeds it before signing the IPA.
+Production IPAs exclude Watch. See [signing](../docs/deployment.md).
 Build this independent project using the schemes above. The phone project keeps
 its existing CocoaPods setup and direct Xcode build requirements; do not run
 `expo prebuild --clean` or EAS Build for that phone project.

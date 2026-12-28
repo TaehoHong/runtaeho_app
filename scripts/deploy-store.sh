@@ -214,6 +214,16 @@ if want_ios; then
     CODE_SIGNING_ALLOWED=NO \
     archive
 
+  if [[ "$PROFILE" == develop ]]; then
+    WATCH_ARCHIVE="$OUT_DIR/ios/watch-$IOS_VERSION-$IOS_BUILD.xcarchive"
+    xcodebuild -project watchos/RunTaehoWatch.xcodeproj -scheme WatchDevelopment \
+      -configuration Development -destination 'generic/platform=watchOS' -archivePath "$WATCH_ARCHIVE" \
+      SKIP_INSTALL=NO CODE_SIGNING_ALLOWED=NO archive
+    ditto "$WATCH_ARCHIVE/Products/Applications/RunTaehoWatch.app" \
+      "$ARCHIVE_PATH/Products/Applications/RunTaeho.app/Watch/RunTaehoWatch.app"
+    ditto "$WATCH_ARCHIVE/dSYMs" "$ARCHIVE_PATH/dSYMs"
+  fi
+
   info "IPA 내보내기"
   python3 scripts/sign-ios.py export "$PROFILE" "$ARCHIVE_PATH" "$EXPORT_PATH"
 
@@ -225,6 +235,7 @@ fi
 # ---------------------------------------------------------------- Android
 
 ANDROID_PATH=""
+WEAR_PATH=""
 if want_android; then
   export RUNTAEHO_PLATFORM=android
   step "Android 빌드 ($ANDROID_VERSION versionCode $ANDROID_CODE)"
@@ -233,6 +244,10 @@ if want_android; then
     (cd android && ./gradlew :app:assembleDevelopmentRelease)
     BUILT_ANDROID="$ROOT/android/app/build/outputs/apk/development/release/app-development-release.apk"
     ANDROID_PATH="$OUT_DIR/android/app-$ANDROID_VERSION-$ANDROID_CODE.apk"
+    (cd wearos && ./gradlew :app:assembleDevelopmentRelease -PphoneVersion="$ANDROID_VERSION" -PphoneCode="$ANDROID_CODE")
+    WEAR_PATH="$OUT_DIR/android/wear-$ANDROID_VERSION-$ANDROID_CODE.apk"
+    cp "$ROOT/wearos/app/build/outputs/apk/development/release/app-development-release.apk" "$WEAR_PATH"
+    info "Wear OS  $WEAR_PATH"
   else
     (cd android && ./gradlew :app:bundleProductionRelease)
     BUILT_ANDROID="$ROOT/android/app/build/outputs/bundle/productionRelease/app-production-release.aab"
@@ -254,6 +269,9 @@ if [[ $SUBMIT -eq 1 ]]; then
 
   if [[ -n "$ANDROID_PATH" ]]; then
     if [[ "$PROFILE" == develop ]]; then step "Firebase App Distribution 업로드"; else step "Google Play 업로드"; fi
+    if [[ -n "$WEAR_PATH" ]]; then
+      bash scripts/submit-store.sh --profile develop --platform android --path "$WEAR_PATH"
+    fi
     bash scripts/submit-store.sh --profile "$PROFILE" --platform android --path "$ANDROID_PATH"
   fi
   if [[ -n "$IPA_PATH" && $SUBMIT_REVIEW -eq 1 ]]; then

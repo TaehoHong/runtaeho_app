@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export phone App Store IPAs with their Live Activity extension."""
+"""Export phone IPAs with Live Activity and a development-only Watch app."""
 import contextlib
 import hashlib
 import json
@@ -17,6 +17,8 @@ from datetime import datetime, timezone
 
 ROOT = Path(__file__).resolve().parent.parent
 CREDENTIALS = ROOT.parent / "credentials"
+PROFILES = json.loads((ROOT / "scripts/app-profiles.json").read_text())
+WATCH_APP = Path("Watch/RunTaehoWatch.app")
 
 
 def command(args):
@@ -68,7 +70,6 @@ def load_profile(path, bundle, source):
 
 
 def credentials(profile):
-    profiles = json.loads((ROOT / "scripts/app-profiles.json").read_text())
     if profile not in ["develop", "production"]:
         raise ValueError("서명 프로파일은 develop 또는 production이어야 합니다.")
     p12 = CREDENTIALS / "ios-production-signing.p12"
@@ -79,7 +80,7 @@ def credentials(profile):
     password = json.loads(config.read_text()).get("certificatePassword")
     if not password:
         raise ValueError("ios-production-signing.json의 certificatePassword가 필요합니다.")
-    bundle = profiles[profile]["applicationId"]
+    bundle = PROFILES[profile]["applicationId"]
     signing_profile = "development" if profile == "develop" else "production"
     source = plistlib.loads((ROOT / "ios/app/app.entitlements").read_bytes())
     phone = load_profile(CREDENTIALS / f"ios-{signing_profile}-phone.mobileprovision", bundle, source)
@@ -88,10 +89,16 @@ def credentials(profile):
         f"{bundle}.RunningLiveStatusWidget",
         {},
     )
-    certificates = set(phone.data["DeveloperCertificates"]) & set(widget.data["DeveloperCertificates"])
+    profiles = [phone, widget]
+    if profile == "develop":
+        profiles.append(load_profile(
+            CREDENTIALS / "ios-development-watch.mobileprovision", f"{bundle}.watchkitapp",
+            plistlib.loads((ROOT / "watchos/RunTaehoWatch/RunTaehoWatch.entitlements").read_bytes()),
+        ))
+    certificates = set.intersection(*(set(p.data["DeveloperCertificates"]) for p in profiles))
     if not certificates:
-        raise ValueError("휴대폰과 Live Activity 위젯에 공통인 배포 인증서가 없습니다.")
-    return p12, password, phone, widget, certificates
+        raise ValueError("모든 앱과 확장에 공통인 배포 인증서가 없습니다.")
+    return p12, password, profiles, certificates
 
 @contextlib.contextmanager
 def signing_keychain(p12, password, certificates):
@@ -129,8 +136,17 @@ def check_app(app, bundle):
     info = plistlib.loads((app / "Info.plist").read_bytes())
     if info["CFBundleIdentifier"] != bundle:
         raise ValueError(f"아카이브/IPA 앱 ID가 선택한 프로파일과 다릅니다 (필요: {bundle}).")
-    if (app / "Watch").exists() or any(app.rglob("*.app")):
-        raise ValueError("현재 배포 범위에 없는 Watch/중첩 앱이 포함되어 있습니다.")
+    if bundle == PROFILES["develop"]["applicationId"]:
+        if list(app.rglob("*.app")) != [app / WATCH_APP]:
+            raise ValueError("개발 IPA에는 RunTaehoWatch 앱 하나가 필요합니다.")
+        watch = plistlib.loads((app / WATCH_APP / "Info.plist").read_bytes())
+        expected = {"CFBundleIdentifier": bundle + ".watchkitapp", "WKCompanionAppBundleIdentifier": bundle,
+                    "CFBundleShortVersionString": info["CFBundleShortVersionString"], "CFBundleVersion": info["CFBundleVersion"]}
+        for key, value in expected.items():
+            if watch.get(key) != value:
+                raise ValueError(f"개발 Watch 앱의 {key} 값이 휴대폰과 일치하지 않습니다.")
+    elif (app / "Watch").exists() or any(app.rglob("*.app")):
+        raise ValueError("운영 IPA에 Watch/중첩 앱이 포함되어 있습니다.")
     ads = json.loads((ROOT / "app.json").read_text())["ads"]
     if not ads["enabled"] and "NSUserTrackingUsageDescription" in info:
         raise ValueError("광고가 비활성화됐지만 추적 권한 문구가 남아 있습니다. 새 아카이브가 필요합니다.")
@@ -160,7 +176,8 @@ def sign_bundle(bundle, profile, identity, keychain, temporary):
 
 
 def export_archive(profile, archive, destination):
-    p12, password, phone, widget, certificates = credentials(profile)
+    p12, password, profiles, certificates = credentials(profile)
+    phone, widget, *watch = profiles
     apps = list((archive / "Products/Applications").glob("*.app"))
     if len(apps) != 1:
         raise ValueError("아카이브에 휴대폰 앱이 하나 있어야 합니다.")
@@ -172,6 +189,8 @@ def export_archive(profile, archive, destination):
         for item in sorted(nested, key=lambda p: len(p.parts), reverse=True):
             command(["codesign", "--force", "--sign", identity[0], "--keychain", keychain, str(item)])
         sign_bundle(extension, widget, identity[0], keychain, temporary)
+        if watch:
+            sign_bundle(app / WATCH_APP, watch[0], identity[0], keychain, temporary)
         sign_bundle(app, phone, identity[0], keychain, temporary)
         command(["codesign", "--verify", "--deep", "--strict", str(app)])
         archive_info = plistlib.loads((archive / "Info.plist").read_bytes())
@@ -179,13 +198,13 @@ def export_archive(profile, archive, destination):
         (archive / "Info.plist").write_bytes(plistlib.dumps(archive_info))
         options = plistlib.loads((ROOT / "scripts/ExportOptions.plist").read_bytes())
         options.update(signingStyle="manual", signingCertificate=identity[0],
-                       provisioningProfiles={p.bundle: p.data["UUID"] for p in (phone, widget)})
+                       provisioningProfiles={p.bundle: p.data["UUID"] for p in profiles})
         options_file = temporary / "ExportOptions.plist"
         options_file.write_bytes(plistlib.dumps(options))
         profiles_dir = Path.home() / "Library/Developer/Xcode/UserData/Provisioning Profiles"
         profiles_dir.mkdir(parents=True, exist_ok=True)
         with contextlib.ExitStack() as installed_profiles:
-            for provisioning in (phone, widget):
+            for provisioning in profiles:
                 installed = profiles_dir / (provisioning.data["UUID"] + ".mobileprovision")
                 if not installed.exists():
                     installed_profiles.callback(installed.unlink, missing_ok=True)
@@ -211,7 +230,7 @@ if __name__ == "__main__":
     try:
         action, profile = sys.argv[1:3]
         if action == "preflight" and len(sys.argv) == 3:
-            p12, password, _, _, certificates = credentials(profile)
+            p12, password, _, certificates = credentials(profile)
             with signing_keychain(p12, password, certificates):
                 pass
             print(f"iOS {profile} 서명 사전 확인 완료")

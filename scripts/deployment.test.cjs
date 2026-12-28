@@ -128,6 +128,9 @@ mkdir -p app/build/outputs/apk/development/release app/build/outputs/bundle/prod
 touch app/build/outputs/apk/development/release/app-development-release.apk app/build/outputs/bundle/productionRelease/app-production-release.aab
 `, { mode: 0o755 });
   fs.writeFileSync(path.join(f.root, 'bin/jarsigner'), '#!/bin/sh\necho "CN=Release Upload"\necho "jar verified."\n', { mode: 0o755 });
+  fs.mkdirSync(path.join(f.root, 'wearos'));
+  fs.copyFileSync(path.join(f.root, 'android/gradlew'), path.join(f.root, 'wearos/gradlew'));
+  fs.writeFileSync(path.join(f.root, 'bin/ditto'), '#!/bin/sh\nprintf "ditto %s\\n" "$*" >> "$CALL_LOG"\n', { mode: 0o755 });
   const env = {
     EXPO_NO_DOTENV: '1', EXPO_PUBLIC_API_BASE_URL: 'https://dev-api-run-taeho.com:12643/api/v1',
     EXPO_PUBLIC_S3_BUCKET_URL: 'https://example.invalid/assets', EXPO_PUBLIC_GOOGLE_SERVER_CLIENT_ID: 'web-client',
@@ -158,6 +161,17 @@ for (const scenario of [
     assert.equal(result.status, 0, result.stdout + result.stderr);
     assert.match(f.calls(), scenario.build);
     assert.match(f.calls(), scenario.upload);
+    if (scenario.profile === 'production') {
+      assert.doesNotMatch(f.calls(), /WatchDevelopment|wear-|Watch\//);
+    } else if (scenario.platform === 'ios') {
+      assert.match(f.calls(), /-scheme WatchDevelopment .*generic\/platform=watchOS/);
+      assert.match(f.calls(), /ditto .*RunTaehoWatch.app .*\/Watch\/RunTaehoWatch.app/);
+    } else {
+      const uploads = f.calls().split('\n').filter(line => line.startsWith('firebase appdistribution:distribute'));
+      assert.equal(uploads.length, 2);
+      assert.match(uploads[0], /wear-1\.8\.0-68.apk .*Wear OS/);
+      assert.match(uploads[1], /app-1\.8\.0-68.apk .*휴대폰/);
+    }
     if (scenario.platform === 'ios') {
       assert.match(f.calls(), /CODE_SIGNING_ALLOWED=NO archive/);
       assert.match(f.calls(), new RegExp(`ios-signing scripts/sign-ios.py export ${scenario.profile} `));

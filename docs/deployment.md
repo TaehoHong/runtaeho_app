@@ -56,8 +56,7 @@ Play 서명 지문은 Play Console 또는 Play가 생성한 APK로 확인하며 
 `npm run build:dev:android -- --allow-dirty`처럼 명시한다. 업로드하는 배포에는 사용할 수 없다.
 Android APK는 Firebase App Distribution, iOS IPA는 fastlane을 통해 TestFlight로 배포한다.
 Apple Developer에 `.dev` App ID와 필요한
-권한을 등록하고 App Store Connect 개발 앱을 먼저 만들어야 한다. 현재 폰 배포에는 Watch 앱을
-포함하지 않는다. 독립 Watch 프로젝트의 앱 ID는 개발 `.dev.watchkitapp`, 운영 `.watchkitapp`이다.
+권한을 등록하고 App Store Connect 개발 앱을 먼저 만들어야 한다. 개발용 IPA에만 Apple Watch 앱을 포함한다. 독립 Watch 프로젝트의 앱 ID는 개발 `.dev.watchkitapp`, 운영 `.watchkitapp`이다.
 Apple 로그인은 공유 백엔드의
 개발 client ID 처리도 별도로 확인한다. iOS Configuration 추가 후 `cd ios && pod install`이 필요하다.
 
@@ -108,9 +107,12 @@ Xcode/Gradle 빌드·서명 → 업로드를 순서대로 실행한다. 개발·
 
 `-- --preflight-only`, `-- --resume` 옵션도 전달할 수 있다.
 업로드하는 명령은 GitHub와 같은 커밋의 개발 `develop`, 운영 `release/<버전>`에서만 실행된다.
-`build:dev:*`, `build:prod:*`는 기존처럼 빌드만 수행한다. 이 명령은 현재 휴대폰 앱을 대상으로
-하며, watchOS·Wear OS 독립 앱 배포는 포함하지 않는다. 폰 타깃의 Watch 빌드 의존성과
-`Embed Watch Content` 단계도 제거되어 기본 iOS IPA에는 Watch 앱이 들어가지 않는다.
+`build:dev:*`, `build:prod:*`는 기존처럼 빌드만 수행한다. 개발 빌드에서만 워치를 함께 만든다.
+iOS는 `WatchDevelopment`로 별도 아카이브를 만든 뒤 서명 전에 폰 앱의 `Watch/`에 포함한다.
+Android는 `wear-<버전>-<폰 코드>.apk`와 폰 APK를 같은 Firebase 그룹에 순서대로 배포한다.
+릴리스 노트와 버전의 `-wear`로 구분한다. Wear OS APK는 PC에서 내려받아 연결한 워치에
+`adb -s <워치 기기 ID> install -r <Wear APK 경로>`로 설치한다. 폰에는 휴대폰용 APK만 설치한다.
+운영 배포와 기본 Xcode 폰 타깃에는 워치를 포함하지 않는다.
 
 **최초 1회 설정**
 
@@ -146,8 +148,9 @@ Live Activity 위젯은 각 앱 ID 뒤에 `.RunningLiveStatusWidget`을 붙인 �
 동일 배포 인증서로 App Store 프로파일을 발급해 `ios-production-running-live-status.mobileprovision` 또는
 `ios-development-running-live-status.mobileprovision`으로 저장한다. TestFlight용 개발 앱도 App Store
 배포 프로파일이 필요하며, 휴대폰의 `.dev` 앱 ID와 HealthKit·Apple 로그인·푸시 권한이 일치해야 한다.
-`scripts/sign-ios.py`는 빌드번호 증가 전에 인증서·개인 키와 두 프로파일을 검사하고, IPA에서 위젯의
-앱 ID·버전·빌드번호와 서명을 확인한다.
+개발용 Watch App ID에는 HealthKit을 활성화하고 같은 인증서로 발급한 App Store 프로파일을
+`ios-development-watch.mobileprovision`으로 저장한다. `scripts/sign-ios.py`는 빌드 전 서명 자산과
+내보낸 IPA의 앱 ID·버전·빌드번호·서명, 개발 워치의 컴패니언 ID와 운영 워치 제외를 검사한다.
 아카이브는 자동 서명 없이 만들고, 임시 키체인에서 서명·내보내기·IPA 검증을 수행한다.
 기존 키체인 검색 목록은 성공·실패 시 모두 복원하고 임시 키체인을 삭제한다. Xcode에 필요한
 프로파일도 이미 설치된 파일은 보존하고 이번 내보내기에서 추가한 파일만 정리한다.
@@ -190,7 +193,7 @@ SDK의 사용 목적은 [Google 공식 데이터 공개 안내](https://develope
 `user_tracking_usage_description`을 넣지 않는다. 이 값은 SDK 빌드 단계에서 실제 IPA의
 `NSUserTrackingUsageDescription`으로 주입되어 추적하지 않는 개인정보 신고와 충돌한다.
 광고·추적을 활성화할 때 실제 데이터 사용과 동의 흐름, App Store 개인정보 신고를 함께 검토한다.
-추후 Watch를 다시 포함하면 폰의 처리된 Info.plist가 Watch 메타데이터에 의존한다.
+폰 타깃에서 Watch를 직접 포함하면 폰의 처리된 Info.plist가 Watch 메타데이터에 의존한다.
 이 경우 Watch 포함 단계를 그 plist를 읽는 광고 설정 단계보다 앞에 둔다.
 반대 순서는 Xcode 아카이브 의존성 순환을 만든다.
 실제 스토어 검토·약관·개인정보·수출 규정 답변은 이 명령으로 우회하지 않는다.
