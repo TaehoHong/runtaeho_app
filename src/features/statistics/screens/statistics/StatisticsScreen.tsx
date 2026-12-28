@@ -12,6 +12,7 @@ import {
 import { Period, PeriodDirection } from '../../models/types';
 import { calculateNextReferenceDate } from '../../models/dateHelpers';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AdBanner } from '~/features/ads/AdBanner';
 import { useStatisticsViewModel } from './useStatisticsViewModel';
 import { DateFilterTabs } from './components/DateFilterTabs';
 import { SwipeablePeriodChart } from './components/SwipeablePeriodChart';
@@ -130,6 +131,8 @@ export function StatisticsScreen() {
           nextReferenceDate={nextReferenceDate}
           nextIsEmpty={nextIsEmpty}
         />
+
+        <AdBanner inline visible={hasValidData} />
 
         {/* Empty State 또는 러닝 기록 리스트 */}
         <RunningRecordList

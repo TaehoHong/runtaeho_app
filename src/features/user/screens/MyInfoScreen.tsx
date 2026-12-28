@@ -3,8 +3,15 @@ import { AdBanner } from '~/features/ads/AdBanner';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
-import { Modal, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  Modal,
+  ScrollView,
+  StyleSheet,
+  TouchableOpacity,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PixelMedal } from '~/features/achievements/components/PixelMedal';
 import { TitleSheet } from '~/features/achievements/components/TitleSheet';
 import { CABINET } from '~/features/achievements/models/cabinetColors';
@@ -21,6 +28,7 @@ import { ShoesListScreen } from '~/features/shoes/screens/shoesList/ShoesListScr
 import { Text } from '~/shared/components/typography';
 import { Icon } from '~/shared/components/ui';
 import { GREY, RED } from '~/shared/styles';
+import { getMainTabBarScrollContentPaddingBottom } from '~/shared/utils/safeAreaPolicy';
 import { useProfileImageSource } from '../hooks/useProfileImageSource';
 import type { User } from '../models/User';
 
@@ -34,6 +42,9 @@ export const MyInfoScreen: React.FC = () => {
   // useAuth Hook 사용 (현업 표준 패턴)
   const { user: currentUser, totalPoint } = useAuth();
   const router = useRouter();
+  const { bottom } = useSafeAreaInsets();
+  const { fontScale } = useWindowDimensions();
+  const paddingBottom = getMainTabBarScrollContentPaddingBottom(bottom, fontScale) - bottom;
   const followSession = useFollowSession();
   const profile = useFollowProfile(followSession);
   const followProfile = profile.isError || profile.isPaused ? undefined : profile.data;
@@ -48,7 +59,7 @@ export const MyInfoScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={styles.container}>
-      <ScrollView style={styles.scrollView}>
+      <ScrollView style={styles.scrollView} contentContainerStyle={{ paddingBottom }}>
         {/* 프로필 카드 */}
         <ProfileCard
           user={currentUser}
@@ -69,6 +80,8 @@ export const MyInfoScreen: React.FC = () => {
           onAvatarPress={() => router.push('/user/avatar')}
         />
 
+        <AdBanner visible={!showPointModal && !showShoesModal} />
+
         {/* 메뉴 설정 카드 */}
         <View style={styles.menuSettingsSection}>
           <MenuItem
@@ -78,7 +91,6 @@ export const MyInfoScreen: React.FC = () => {
           />
         </View>
         <MenuSettingsCard />
-        <AdBanner visible={!showPointModal && !showShoesModal} />
       </ScrollView>
 
       {titles && showTitles && (

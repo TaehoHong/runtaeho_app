@@ -41,6 +41,21 @@ beforeEach(() => {
 });
 
 it.each([allowed, denied])(
+  'uses SDK permission after initial consent gathering fails: $canRequestAds',
+  async (consent) => {
+    mockGatherConsent.mockRejectedValue(new Error('consent update failed'));
+    mockGetConsentInfo.mockResolvedValue(consent);
+    const { result } = renderHook(useAds, { wrapper });
+
+    await waitFor(() => {
+      expect(result.current.ready).toBe(consent.canRequestAds);
+      expect(result.current.privacyRequired).toBe(true);
+    });
+    expect(mockInitialize).toHaveBeenCalledTimes(consent.canRequestAds ? 1 : 0);
+  },
+);
+
+it.each([allowed, denied])(
   'checks current permission after a failed form: $canRequestAds',
   async (consent) => {
     const failure = new Error('form unavailable');

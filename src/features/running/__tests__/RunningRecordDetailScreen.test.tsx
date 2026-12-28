@@ -51,6 +51,13 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => require('react').useContext(mockRouteParamsContext),
 }));
 
+jest.mock('~/features/ads/AdBanner', () => ({
+  AdBanner: ({ visible = true }) => {
+    const { View } = require('react-native');
+    return visible ? <View testID="ad-banner" /> : null;
+  },
+}));
+
 jest.mock('react-native-maps', () => {
   const React = require('react');
   const { View } = require('react-native');
@@ -202,6 +209,15 @@ describe('RunningRecordDetailScreen', () => {
       warn.mockRestore();
       error.mockRestore();
     }
+  });
+
+  it('hides the detail banner while the shoe picker is open', () => {
+    renderWithProviders(<RunningRecordDetailScreen />);
+    expect(screen.getByTestId('ad-banner')).toBeVisible();
+    fireEvent.press(screen.getByText('신발 선택'));
+    expect(screen.queryByTestId('ad-banner', { includeHiddenElements: true })).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: '닫기' }));
+    expect(screen.getByTestId('ad-banner')).toBeVisible();
   });
 
   it('keeps the shoe sheet open on failure and closes it after a successful retry', async () => {

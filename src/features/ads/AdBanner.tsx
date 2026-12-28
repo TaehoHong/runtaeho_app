@@ -6,20 +6,28 @@ import { GREY } from '~/shared/styles';
 import { useAppTranslation } from '~/i18n';
 import { useAds } from './AdsProvider';
 
-export function AdBanner({ visible = true }: { visible?: boolean }) {
+export function AdBanner({
+  visible = true,
+  inline = false,
+}: {
+  visible?: boolean;
+  inline?: boolean;
+}) {
   const { sdk, ready, bannerId } = useAds();
   if (!sdk || !ready) return null;
-  return <ActiveBanner sdk={sdk} bannerId={bannerId} visible={visible} />;
+  return <ActiveBanner sdk={sdk} bannerId={bannerId} visible={visible} inline={inline} />;
 }
 
 function ActiveBanner({
   sdk,
   bannerId,
   visible,
+  inline,
 }: {
   sdk: NonNullable<ReturnType<typeof useAds>['sdk']>;
   bannerId: string;
   visible: boolean;
+  inline: boolean;
 }) {
   const t = useAppTranslation();
   const focused = useIsFocused();
@@ -41,6 +49,9 @@ function ActiveBanner({
   }, [active]);
   if (!hasActivated) return null;
   const Banner = sdk.BannerAd;
+  const bannerSize = inline
+    ? { size: sdk.BannerAdSize.INLINE_ADAPTIVE_BANNER, maxHeight: 100 }
+    : { size: sdk.BannerAdSize.ANCHORED_ADAPTIVE_BANNER };
   // Visibility changes preserve the loaded native ad; consent readiness owns disposal.
   return (
     <View style={[styles.container, !active && styles.hidden]} testID="ad-banner">
@@ -49,7 +60,7 @@ function ActiveBanner({
           <Text style={styles.label}>{t('광고')}</Text>
           <Banner
             unitId={bannerId}
-            size={sdk.BannerAdSize.ANCHORED_ADAPTIVE_BANNER}
+            {...bannerSize}
             requestOptions={{ requestNonPersonalizedAdsOnly: true }}
             onAdFailedToLoad={() => {
               setFailed(true);

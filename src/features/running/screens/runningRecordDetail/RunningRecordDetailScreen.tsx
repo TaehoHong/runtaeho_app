@@ -2,7 +2,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AdBanner } from '~/features/ads/AdBanner';
 import { getSessionSnapshot, isSessionCurrent } from '~/features/auth/stores/authStore';
 import { useShareEntryTransitionStore } from '~/features/share/stores/shareEntryTransitionStore';
 import { useShareStore } from '~/features/share/stores/shareStore';
@@ -249,7 +250,7 @@ function RunningRecordDetailContent({ recordId }: { recordId: number }) {
   );
 
   return (
-    <View style={styles.screen}>
+    <SafeAreaView style={styles.screen} edges={['bottom']}>
       <Header
         title={t('러닝 기록')}
         topInset={insets.top}
@@ -271,6 +272,7 @@ function RunningRecordDetailContent({ recordId }: { recordId: number }) {
           recordContent
         )}
       </ScrollView>
+      <AdBanner visible={!isShoeSheetVisible} />
       <ShoeChangeBottomSheet
         visible={isShoeSheetVisible}
         currentShoeId={currentShoeId}
@@ -288,7 +290,7 @@ function RunningRecordDetailContent({ recordId }: { recordId: number }) {
           void retry();
         }}
       />
-    </View>
+    </SafeAreaView>
   );
 }
 

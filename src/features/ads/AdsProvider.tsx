@@ -92,6 +92,10 @@ export function AdsProvider({ children }: { children: React.ReactNode }) {
     const operation = ++operationId.current;
     const isCurrent = () => operationId.current === operation && isSessionCurrent(session);
     void sdk.AdsConsent.gatherConsent()
+      .catch((error) => {
+        if (!isCurrent()) throw error;
+        return sdk.AdsConsent.getConsentInfo();
+      })
       .then((info) => applyConsent(info, session, isCurrent))
       .catch(() => {
         if (isCurrent()) console.warn('[Ads] Consent or initialization unavailable');

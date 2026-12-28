@@ -13,7 +13,7 @@ jest.mock('../AdsProvider', () => {
   const React = require('react');
   const { View } = require('react-native');
   const sdk = {
-    BannerAdSize: { ANCHORED_ADAPTIVE_BANNER: 'adaptive' },
+    BannerAdSize: { ANCHORED_ADAPTIVE_BANNER: 'adaptive', INLINE_ADAPTIVE_BANNER: 'inline' },
     BannerAd: (props: { onAdFailedToLoad: () => void }) => {
       React.useEffect(() => {
         mockMount();
@@ -53,11 +53,23 @@ describe('AdBanner visibility', () => {
     expect(mockBanner).not.toHaveBeenCalled();
   });
 
+  it('limits inline adaptive banners so they do not fill the scrolling screen', () => {
+    render(<AdBanner inline />);
+    expect(screen.getByTestId('native-banner').props).toMatchObject({
+      size: 'inline',
+      maxHeight: 100,
+    });
+  });
+
   it('keeps one hidden banner across navigation, modals and background transitions', () => {
     const { rerender, unmount } = render(<AdBanner />);
-    expect(mockBanner).toHaveBeenCalledWith(expect.objectContaining({
-      unitId: 'test-banner', requestOptions: { requestNonPersonalizedAdsOnly: true },
-    }));
+    expect(mockBanner).toHaveBeenCalledWith(
+      expect.objectContaining({
+        unitId: 'test-banner',
+        size: 'adaptive',
+        requestOptions: { requestNonPersonalizedAdsOnly: true },
+      }),
+    );
     mockFocused = false;
     rerender(<AdBanner />);
     expect(screen.getByTestId('native-banner', { includeHiddenElements: true })).not.toBeVisible();
