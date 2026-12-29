@@ -22,6 +22,11 @@ it('keeps the same surface on padded and edge-to-edge cards', () => {
   expect(screen.getByTestId('inner')).not.toHaveStyle({ padding: 16 });
 });
 
+it('keeps the shared radius and shadow on a notification preview inside a white sheet', () => {
+  render(<Card testID="preview" subtle />);
+  expect(screen.getByTestId('preview')).toHaveStyle({ ...surface, backgroundColor: '#FAFAFA' });
+});
+
 it('keeps the shared surface and passes button interactions through to the caller', () => {
   const onPress = jest.fn();
   render(

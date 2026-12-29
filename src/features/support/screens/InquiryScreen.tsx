@@ -4,19 +4,13 @@ import { t as translateNow, useAppTranslation } from '~/i18n';
 import { useRouter } from 'expo-router';
 import type { Href } from 'expo-router';
 import React, { useRef, useState } from 'react';
-import {
-  Alert,
-  type LayoutChangeEvent,
-  type ScrollView,
-  StyleSheet,
-  type TextInput as NativeInput,
-} from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 import { Text } from '~/shared/components/typography';
 import { CONTACT } from '~/shared/constants';
 import { GREY, UI } from '~/shared/styles';
 import { useScreenLifetime } from '~/shared/hooks/useScreenLifetime';
 import { getSessionSnapshot, isSessionCurrent } from '~/features/auth/stores/authStore';
-import { validateInquiry, type InquiryValidationError } from '../models/Inquiry';
+import { useInquiryValidation } from '../hooks/useInquiryValidation';
 import { inquiryService } from '../api/inquiryApi';
 
 export const InquiryScreen: React.FC = () => {
@@ -26,46 +20,18 @@ export const InquiryScreen: React.FC = () => {
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [replyEmail, setReplyEmail] = useState('');
-  const [error, setError] = useState<InquiryValidationError | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
-  const scrollRef = useRef<ScrollView>(null);
-  const fields = {
-    title: useRef<NativeInput>(null),
-    content: useRef<NativeInput>(null),
-    replyEmail: useRef<NativeInput>(null),
-  };
-  const fieldTops = useRef({ title: 0, content: 0, replyEmail: 0 });
-
-  function fieldProps(field: InquiryValidationError['field']) {
-    return {
-      ref: fields[field],
-      error: error?.field === field ? t(error.message) : '',
-      onLayout: (event: LayoutChangeEvent) => {
-        fieldTops.current[field] = event.nativeEvent.layout.y;
-      },
-    };
-  }
+  const { fieldProps, scrollRef, validate } = useInquiryValidation(submittingRef);
 
   const submit = async () => {
-    if (submittingRef.current) return;
-    const issue = validateInquiry(content, replyEmail, title);
-    if (issue) {
-      setError(issue);
-      fields[issue.field].current?.focus();
-      scrollRef.current?.scrollTo({
-        y: fieldTops.current[issue.field],
-        animated: true,
-      });
-      return;
-    }
+    if (submittingRef.current || !validate(content, replyEmail, title)) return;
 
     const isScreenCurrent = captureLifetime();
     const session = getSessionSnapshot();
     const isCurrent = () => isScreenCurrent() && isSessionCurrent(session);
     if (!isCurrent()) return;
     submittingRef.current = true;
-    setError(null);
     setSubmitting(true);
     try {
       const result = await inquiryService.submit(
@@ -107,12 +73,7 @@ export const InquiryScreen: React.FC = () => {
       <InquiryField
         label={t('제목')}
         value={title}
-        {...fieldProps('title')}
-        onChangeText={(value) => {
-          if (submittingRef.current) return;
-          setTitle(value);
-          if (error?.field === 'title') setError(null);
-        }}
+        {...fieldProps('title', setTitle)}
         editable={!submitting}
         placeholder={t('문의 제목을 입력해주세요.')}
         returnKeyType="next"
@@ -120,24 +81,14 @@ export const InquiryScreen: React.FC = () => {
       <InquiryField
         label={t('문의 내용')}
         value={content}
-        {...fieldProps('content')}
-        onChangeText={(value) => {
-          if (submittingRef.current) return;
-          setContent(value);
-          if (error?.field === 'content') setError(null);
-        }}
+        {...fieldProps('content', setContent)}
         editable={!submitting}
         placeholder={t('궁금한 점을 자세히 적어주세요.')}
         multiline
       />
       <InquiryEmailField
         value={replyEmail}
-        {...fieldProps('replyEmail')}
-        onChangeText={(value) => {
-          if (submittingRef.current) return;
-          setReplyEmail(value);
-          if (error?.field === 'replyEmail') setError(null);
-        }}
+        {...fieldProps('replyEmail', setReplyEmail)}
         editable={!submitting}
       />
     </InquiryForm>

@@ -8,6 +8,7 @@ import { i18n } from '~/i18n';
 import { apiClient } from '~/services/api/client';
 import { useUserStore } from '~/stores/user/userStore';
 import { renderWithProviders } from '~/test-utils/renderWithProviders';
+import { GoalScoreboard } from '../components/GoalScoreboard';
 import { WeeklyGoalBoard } from '../components/WeeklyGoalBoard';
 import type { WeeklyGoal } from '../models/WeeklyGoal';
 
@@ -153,4 +154,24 @@ it('celebrates an achieved goal once per week', async () => {
   await screen.findByRole('button', { name: '목표 달성!, 목표 3일 중 3일, 4주 연속' });
   await act(async () => {});
   expect(mockStartFinishCelebration).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  ['다시 시도', 1],
+  ['목표\n정하기', 2],
+  ['目標を\n決める', 2],
+] as const)('fits the scoreboard instruction %s without an extra line', (content, lines) => {
+  renderWithProviders(
+    <GoalScoreboard
+      scale={3}
+      sceneWidth={393}
+      content={content}
+      streakWeeks={0}
+      accessibilityLabel={content}
+      onPress={jest.fn()}
+    />,
+  );
+  const instruction = screen.getByText(content, { normalizer: (text) => text });
+  expect(instruction).toHaveProp('numberOfLines', lines);
+  expect(instruction).toHaveProp('adjustsFontSizeToFit', true);
 });

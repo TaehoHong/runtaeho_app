@@ -85,7 +85,7 @@ export function GoalScoreboard({
           // Part of a fixed picture; the button label carries the text for large font sizes.
           <Text
             style={[styles.instruction, { fontSize: scale * 5.4, lineHeight: scale * 7 }]}
-            numberOfLines={2}
+            numberOfLines={content.includes('\n') ? 2 : 1}
             adjustsFontSizeToFit
             minimumFontScale={0.5}
             allowFontScaling={false}

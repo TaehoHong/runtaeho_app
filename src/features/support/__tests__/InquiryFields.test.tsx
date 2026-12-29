@@ -1,6 +1,7 @@
 import { fireEvent, screen } from '@testing-library/react-native';
 import { ScrollView, TextInput } from 'react-native';
 import { renderWithProviders } from '~/test-utils/renderWithProviders';
+import { ErrorInquiryScreen } from '../screens/ErrorInquiryScreen';
 import { InquiryScreen } from '../screens/InquiryScreen';
 
 it('returns from the email field to the first invalid input, including a repeated submit', () => {
@@ -43,5 +44,30 @@ it('associates each error with its input and clears the corrected field', () => 
   fireEvent.press(submit);
   expect(email).toHaveProp('accessibilityHint', '답변 받을 이메일을 확인해주세요.');
   fireEvent.changeText(email, 'test@example.com');
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+it('focuses the invalid error-inquiry field and clears its inline alert only when edited', () => {
+  renderWithProviders(<ErrorInquiryScreen />);
+  const submit = screen.getByRole('button', { name: '오류 문의 보내기' });
+  const content = screen.getByLabelText('어떤 문제가 있었나요?');
+  const email = screen.getByLabelText('답변 받을 이메일');
+  const scroll = screen.UNSAFE_getByType(ScrollView).instance;
+  const emailInput = screen.UNSAFE_getAllByType(TextInput)[1]!;
+  const focusEmail = (emailInput.instance.focus = jest.fn());
+
+  fireEvent.press(submit);
+  expect(content).toHaveProp('accessibilityHint', '문의 내용을 입력해주세요.');
+  fireEvent.changeText(email, 'runner@');
+  expect(screen.getByRole('alert')).toHaveTextContent('문의 내용을 입력해주세요.');
+  fireEvent.changeText(content, '운동 기록이 보이지 않아요.');
+  expect(screen.queryByRole('alert')).toBeNull();
+
+  fireEvent(email, 'layout', { nativeEvent: { layout: { y: 184 } } });
+  fireEvent.press(submit);
+  expect(focusEmail).toHaveBeenCalledTimes(1);
+  expect(scroll.scrollTo).toHaveBeenLastCalledWith({ y: 184, animated: true });
+  expect(email).toHaveProp('accessibilityHint', '답변 받을 이메일을 확인해주세요.');
+  fireEvent.changeText(email, 'runner@example.com');
   expect(screen.queryByRole('alert')).toBeNull();
 });

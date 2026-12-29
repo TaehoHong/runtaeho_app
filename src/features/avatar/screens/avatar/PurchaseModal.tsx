@@ -103,7 +103,8 @@ export const PurchaseModal: React.FC<Props> = ({
             <View style={styles.pointRow}>
               <Text style={styles.pointLabel}>{t('총 구매 금액')}</Text>
               <Text style={[styles.pointValue, styles.pointDecrease]}>
-                -{totalPrice.toLocaleString()} P
+                {totalPrice > 0 ? '-' : ''}
+                {totalPrice.toLocaleString()} P
               </Text>
             </View>
 

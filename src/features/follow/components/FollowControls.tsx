@@ -1,8 +1,6 @@
-import { Image } from 'expo-image';
 import type { ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { listAvatarStyle } from '~/features/character/components/listAvatarStyle';
-import { useAvatarThumbnail } from '~/features/character/skia/useAvatarThumbnail';
+import { ListAvatarImage } from '~/features/character/components/ListAvatarImage';
 import { useAppTranslation } from '~/i18n';
 import { Text } from '~/shared/components/typography';
 import { DialogActions } from '~/shared/components/ui/DialogActions';
@@ -51,17 +49,9 @@ export function FollowTabs<T extends string>({
 }
 
 export function RunnerAvatar({ runner, size = 50 }: { runner: RunnerSummary; size?: number }) {
-  const uri = useAvatarThumbnail(runner.avatar);
   return (
     <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2 }]}>
-      <Image
-        accessible={false}
-        source={uri ? { uri } : require('assets/images/default-profile-image.png')}
-        recyclingKey={String(runner.id)}
-        style={[{ width: size, height: size }, uri && size === 50 && listAvatarStyle]}
-        contentFit="cover"
-        cachePolicy="memory-disk"
-      />
+      <ListAvatarImage runner={runner} framed={size === 50} style={{ width: size, height: size }} />
     </View>
   );
 }
@@ -122,7 +112,12 @@ export function FollowConfirmation({
             </Text>
             <Text style={styles.dialogBody}>{message}</Text>
             {error && (
-              <Text accessibilityRole="alert" style={styles.dialogBody}>
+              <Text
+                accessibilityRole="alert"
+                style={styles.dialogBody}
+                lineBreakStrategyIOS="hangul-word"
+                textBreakStrategy="balanced"
+              >
                 {error}
               </Text>
             )}

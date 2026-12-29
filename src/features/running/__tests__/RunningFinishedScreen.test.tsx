@@ -233,7 +233,7 @@ describe('RunningFinishedScreen', () => {
     const confirm = screen.getByRole('button', { name: '확인' });
     expect(share).toBeEnabled();
     expect(confirm).toBeEnabled();
-    expect(share).toHaveStyle({ minHeight: 48, flex: 1 });
+    expect(share).toHaveStyle({ minHeight: 48, flex: 1, minWidth: 0, paddingHorizontal: 0 });
     expect(confirm).toHaveStyle({ minHeight: 48 });
   });
 

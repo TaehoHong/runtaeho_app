@@ -1,4 +1,4 @@
-import { InquiryEmailField, InquiryError, InquiryField } from '../components/InquiryField';
+import { InquiryEmailField, InquiryField } from '../components/InquiryField';
 import { InquiryForm } from '../components/InquiryForm';
 import { t as translateNow, useAppTranslation } from '~/i18n';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,7 +12,8 @@ import { GREY, UI } from '~/shared/styles';
 import { useScreenLifetime } from '~/shared/hooks/useScreenLifetime';
 import { getSessionSnapshot, isSessionCurrent } from '~/features/auth/stores/authStore';
 import { inquiryService } from '../api/inquiryApi';
-import { validateInquiry, type InquiryRequest } from '../models/Inquiry';
+import { useInquiryValidation } from '../hooks/useInquiryValidation';
+import type { InquiryRequest } from '../models/Inquiry';
 
 export const ErrorInquiryScreen: React.FC = () => {
   const t = useAppTranslation();
@@ -25,24 +26,18 @@ export const ErrorInquiryScreen: React.FC = () => {
   const [content, setContent] = useState('');
   const [replyEmail, setReplyEmail] = useState('');
   const [sendInfo, setSendInfo] = useState(false);
-  const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
+  const { fieldProps, scrollRef, validate } = useInquiryValidation(submittingRef);
 
   const submit = async () => {
-    if (submittingRef.current) return;
-    const issue = validateInquiry(content, replyEmail);
-    if (issue) {
-      setError(issue.message);
-      return;
-    }
+    if (submittingRef.current || !validate(content, replyEmail)) return;
 
     const isScreenCurrent = captureLifetime();
     const session = getSessionSnapshot();
     const isCurrent = () => isScreenCurrent() && isSessionCurrent(session);
     if (!isCurrent()) return;
     submittingRef.current = true;
-    setError('');
     setSubmitting(true);
     try {
       const result = await inquiryService.submit(
@@ -79,23 +74,19 @@ export const ErrorInquiryScreen: React.FC = () => {
       submitLabel={t('오류 문의 보내기')}
       onSubmit={submit}
       submitting={submitting}
-      belowCard={error ? <InquiryError message={t(error)} /> : null}
+      scrollRef={scrollRef}
     >
       <InquiryField
         label={t('어떤 문제가 있었나요?')}
         value={content}
-        onChangeText={(value) => {
-          if (!submittingRef.current) setContent(value);
-        }}
+        {...fieldProps('content', setContent)}
         editable={!submitting}
         placeholder={t('문제가 발생한 상황을 적어주세요.')}
         multiline
       />
       <InquiryEmailField
         value={replyEmail}
-        onChangeText={(value) => {
-          if (!submittingRef.current) setReplyEmail(value);
-        }}
+        {...fieldProps('replyEmail', setReplyEmail)}
         editable={!submitting}
       />
       <TouchableOpacity

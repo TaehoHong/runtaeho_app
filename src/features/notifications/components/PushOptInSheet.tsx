@@ -67,7 +67,7 @@ export function PushOptInSheet({ session, onClose }: PushOptInSheetProps) {
           >
             {t('리그 결과가 나오면\n바로 알려드릴게요')}
           </Text>
-          <Card style={styles.preview} accessible>
+          <Card style={styles.preview} subtle accessible>
             <Image source={require('assets/images/icon.png')} style={styles.icon} />
             <View style={styles.previewText}>
               <Text style={styles.previewTitle}>{t('리그 결과가 나왔어요')}</Text>
@@ -107,7 +107,6 @@ const styles = StyleSheet.create({
     gap: UI.space,
     paddingVertical: 15,
     marginTop: 15,
-    backgroundColor: UI.background,
   },
   icon: { width: 42, height: 42, borderRadius: 10 },
   previewText: { flex: 1 },

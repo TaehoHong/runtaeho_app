@@ -34,7 +34,11 @@ export function InquiryField({ label, error, onLayout, multiline, ...input }: In
         textAlignVertical={multiline ? 'top' : undefined}
         {...input}
       />
-      {!!error && <InquiryError message={error} inline />}
+      {!!error && (
+        <Text accessibilityRole="alert" style={styles.error}>
+          {error}
+        </Text>
+      )}
     </View>
   );
 }
@@ -49,14 +53,6 @@ export function InquiryEmailField(props: Omit<InquiryFieldProps, 'label' | 'plac
       autoCapitalize="none"
       {...props}
     />
-  );
-}
-
-export function InquiryError({ message, inline }: { message: string; inline?: boolean }) {
-  return (
-    <Text accessibilityRole="alert" style={[styles.error, inline && styles.inlineError]}>
-      {message}
-    </Text>
   );
 }
 
@@ -77,10 +73,10 @@ const styles = StyleSheet.create({
   },
   contentInput: { minHeight: 132, lineHeight: 20 },
   error: {
-    marginTop: 12,
+    marginTop: 8,
+    lineHeight: 16,
     fontSize: UI.label,
     fontWeight: '500',
     color: RED.DEFAULT,
   },
-  inlineError: { marginTop: 8, lineHeight: 16 },
 });

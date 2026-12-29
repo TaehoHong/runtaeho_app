@@ -327,7 +327,11 @@ export const SettingsScreen: React.FC = () => {
               )}
             </TouchableOpacity>
           ))}
-          {saveLanguage.isPending && <Text accessibilityRole="alert">{t('저장 중...')}</Text>}
+          {saveLanguage.isPending && (
+            <Text accessibilityRole="alert" style={styles.languageStatus}>
+              {t('저장 중...')}
+            </Text>
+          )}
           <ActionButton
             label={t('취소')}
             variant="neutral"
@@ -517,10 +521,15 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
   },
   languageOption: {
-    paddingHorizontal: 8,
+    paddingHorizontal: UI.space,
     minHeight: UI.height,
     paddingVertical: 12,
     borderRadius: UI.radius,
+  },
+  languageStatus: {
+    ...menuLabelStyle,
+    paddingHorizontal: UI.space,
+    marginBottom: UI.space,
   },
   selectedLanguageOption: {
     backgroundColor: PRIMARY[50],

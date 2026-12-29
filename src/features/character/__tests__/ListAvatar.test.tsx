@@ -41,3 +41,17 @@ it('leaves profile photos and placeholder images unscaled', () => {
   render(<RunnerAvatar runner={runner} />);
   expect(transform()).toBeUndefined();
 });
+
+it.each(['friend', 'ranking'])('isolates the %s thumbnail from late placeholder loads', (row) => {
+  const renderRow = () =>
+    row === 'friend' ? <RunnerAvatar runner={runner} /> : <RankItem participant={participant} />;
+  jest.mocked(useAvatarThumbnail).mockReturnValue(null);
+  const view = render(renderRow());
+  const initial = screen.UNSAFE_getByType(Image);
+
+  jest.mocked(useAvatarThumbnail).mockReturnValue('outfit-a');
+  view.rerender(renderRow());
+  const loaded = screen.UNSAFE_getByType(Image);
+  expect(loaded).not.toBe(initial);
+  expect(loaded.props.source).toEqual({ uri: 'outfit-a' });
+});

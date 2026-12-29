@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { RUNNING_STORAGE_KEYS } from '~/features/running/services/runningQueueStorage';
 import { Alert } from 'react-native';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { UI, menuLabelStyle } from '~/shared/styles';
 import { SettingsScreen } from '~/features/user/screens/SettingsScreen';
 import { renderWithProviders } from '~/test-utils/renderWithProviders';
 import { i18n } from '~/i18n';
@@ -17,6 +18,7 @@ const mockLogout = jest.fn();
 const mockWithdraw = jest.fn();
 const mockPrivacyOptions = jest.fn();
 const mockSaveLanguage = jest.fn();
+let mockLanguagePending = false;
 let mockFocused = true;
 const mockSnapshot = { generation: 1, userId: 7 };
 jest.mock('expo-router/react-navigation', () => ({ useIsFocused: () => mockFocused }));
@@ -39,7 +41,7 @@ jest.mock('~/features/auth/hooks/useAuth', () => ({
 }));
 
 jest.mock('../hooks/useLanguageSettings', () => ({
-  useLanguageSettings: () => ({ isPending: false, mutateAsync: mockSaveLanguage }),
+  useLanguageSettings: () => ({ isPending: mockLanguagePending, mutateAsync: mockSaveLanguage }),
 }));
 
 jest.mock('~/features/ads/AdsProvider', () => ({
@@ -58,6 +60,7 @@ describe('SettingsView', () => {
   beforeEach(async () => {
     await i18n.changeLanguage('ko');
     jest.clearAllMocks();
+    mockLanguagePending = false;
     mockFocused = true;
     mockSnapshot.generation = 1;
     mockSnapshot.userId = 7;
@@ -246,6 +249,19 @@ describe('SettingsView', () => {
       expect(alertSpy).not.toHaveBeenCalled();
     },
   );
+
+  it('aligns the saving message with language options and separates it from cancel', () => {
+    mockLanguagePending = true;
+    renderWithProviders(<SettingsScreen />);
+    fireEvent.press(screen.getByTestId('settings-language-menu'));
+    expect(screen.getByTestId('settings-language-ja')).toHaveStyle({ paddingHorizontal: UI.space });
+    expect(screen.getByRole('alert')).toHaveStyle({
+      fontSize: menuLabelStyle.fontSize,
+      color: menuLabelStyle.color,
+      paddingHorizontal: UI.space,
+      marginBottom: UI.space,
+    });
+  });
 
   it('exposes the language radio selection and ignores a prior session failure', async () => {
     let fail!: (error: Error) => void;

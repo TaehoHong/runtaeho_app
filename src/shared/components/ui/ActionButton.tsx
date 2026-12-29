@@ -131,8 +131,8 @@ const styles = StyleSheet.create({
     color: GREY[900],
     textAlign: 'center',
   },
-  // 비율이 다른 열에도 같은 안쪽 여백을 주도록 패딩은 내용에 둔다.
-  column: { paddingHorizontal: 0, paddingVertical: 0 },
+  // 열의 최소 너비와 패딩이 1:2 배분에 더해지지 않도록 여백은 내용에만 둔다.
+  column: { minWidth: 0, paddingHorizontal: 0, paddingVertical: 0 },
   iconContent: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: UI.space, gap: 6 },
   iconLabel: { flexShrink: 1 },
   surface: { backgroundColor: GREY.WHITE },

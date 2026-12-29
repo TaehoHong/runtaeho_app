@@ -154,7 +154,12 @@ export function InviteSheet({
             <ActivityIndicator style={styles.loading} color={UI.accent} />
           )}
           {message && (
-            <Text style={[dialogTitleStyle, styles.unavailable]} accessibilityRole="alert">
+            <Text
+              style={[dialogTitleStyle, styles.unavailable]}
+              accessibilityRole="alert"
+              lineBreakStrategyIOS="hangul-word"
+              textBreakStrategy="balanced"
+            >
               {message}
             </Text>
           )}

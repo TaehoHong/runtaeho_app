@@ -6,9 +6,7 @@ import { useAppTranslation } from '~/i18n';
 
 import { StyleSheet, View } from 'react-native';
 import { NativeText as Text } from '~/shared/components/typography';
-import { Image } from 'expo-image';
-import { listAvatarStyle } from '~/features/character/components/listAvatarStyle';
-import { useAvatarThumbnail } from '~/features/character/skia/useAvatarThumbnail';
+import { ListAvatarImage } from '~/features/character/components/ListAvatarImage';
 import { UI, PRIMARY, GREY } from '~/shared/styles';
 import { formatDistance, type LeagueParticipant } from '../../models/League';
 import { buildFullImageUrl } from '~/features/user/models/UserDataDto';
@@ -37,9 +35,6 @@ export const RankItem = ({
   const isMe = participant.isMe;
   const displayName = isMe ? t('나') : (participant.nickname ?? t('익명'));
   const distanceFormatted = formatDistance(participant.distance);
-  const thumbnail = useAvatarThumbnail(participant.avatar);
-  const uri = thumbnail ?? buildFullImageUrl(participant.profileImageUrl);
-  const imageSource = uri ? { uri } : require('assets/images/default-profile-image.png');
 
   const identity = (
     <>
@@ -52,12 +47,10 @@ export const RankItem = ({
 
       {/* 프로필 이미지 */}
       <View style={[styles.avatarContainer, isMe && styles.avatarContainerMe]}>
-        <Image
-          source={imageSource}
-          recyclingKey={String(participant.id)}
-          style={[styles.avatarImage, thumbnail && listAvatarStyle]}
-          contentFit="cover"
-          cachePolicy="memory-disk"
+        <ListAvatarImage
+          runner={participant}
+          photoUri={buildFullImageUrl(participant.profileImageUrl)}
+          style={styles.avatarImage}
         />
       </View>
 

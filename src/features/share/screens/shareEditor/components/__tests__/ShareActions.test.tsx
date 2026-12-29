@@ -11,7 +11,7 @@ it('keeps padding inside the 1:2 action columns and blocks repeat taps while sha
   expect(cancel).toHaveStyle({ flex: 1 });
   expect(share).toHaveStyle({ flex: 2 });
   for (const button of [cancel, share]) {
-    expect(button).not.toHaveStyle({ paddingHorizontal: 8 });
+    expect(button).toHaveStyle({ minWidth: 0, paddingHorizontal: 0 });
     fireEvent.press(button);
   }
   expect(actions.onCancel).toHaveBeenCalledTimes(1);
