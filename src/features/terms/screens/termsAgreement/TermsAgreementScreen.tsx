@@ -1,3 +1,4 @@
+import { TouchableCard } from '~/shared/components/ui/Card';
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
 import {
@@ -12,7 +13,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useAuthStore } from '~/features/auth/stores/authStore';
 import { useAppTranslation } from '~/i18n';
 import { ActionButton } from '~/shared/components/ui/ActionButton';
-import { Colors, UI, cardStyle } from '~/shared/styles';
+import { Colors, UI } from '~/shared/styles';
 import { useTermsAgreement } from '../../hooks/useTermsAgreement';
 import { hasRequiredAgreements, termTitles } from '../../models/termDocuments';
 import { TermType, type AssignedTerms, type TermItem } from '../../models/types';
@@ -39,9 +40,10 @@ export const TermsAgreementScreen: React.FC = () => {
     fetchTermsContent,
   } = useTermsStore();
   const { isSubmitting, submitAgreement } = useTermsAgreement(termsData);
-  const [selected, setSelected] = useState<{ term: TermItem; documents: AssignedTerms } | null>(
-    null,
-  );
+  const [selected, setSelected] = useState<{
+    term: TermItem;
+    documents: AssignedTerms;
+  } | null>(null);
 
   useEffect(() => {
     if (!useTermsStore.getState().hasSavedAgreement) void fetchTermsContent();
@@ -102,7 +104,7 @@ export const TermsAgreementScreen: React.FC = () => {
             </Text>
           </View>
 
-          <TouchableOpacity
+          <TouchableCard
             style={styles.allAgreeButton}
             accessibilityRole="checkbox"
             accessibilityLabel={t('전체 동의')}
@@ -124,7 +126,7 @@ export const TermsAgreementScreen: React.FC = () => {
               </View>
               <Text style={styles.allAgreeText}>{t('전체 동의')}</Text>
             </View>
-          </TouchableOpacity>
+          </TouchableCard>
 
           <View style={styles.divider} />
 
@@ -234,7 +236,6 @@ const styles = StyleSheet.create({
     color: Colors.GREY[500],
   },
   allAgreeButton: {
-    ...cardStyle,
     marginBottom: UI.gap,
   },
   divider: {

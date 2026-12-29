@@ -19,7 +19,8 @@ import { useAppTranslation } from '~/i18n';
 import { Text, TextInput } from '~/shared/components/typography';
 import { ActionButton } from '~/shared/components/ui/ActionButton';
 import { useScreenLifetime } from '~/shared/hooks/useScreenLifetime';
-import { GREY, RED, sheetHandleStyle, sheetStyle, UI } from '~/shared/styles';
+import { BottomSheetPanel } from '~/shared/components/ui/BottomSheetPanel';
+import { GREY, RED, UI } from '~/shared/styles';
 import { followApi } from '../api/followApi';
 import { RunnerAvatar } from '../components/FollowControls';
 import type { RunnerLookup } from '../models/Follow';
@@ -237,12 +238,13 @@ export function FindRunnerScreen({
           accessibilityLabel={t('닫기')}
           disabled={isFollowing}
         />
-        <View
-          style={[styles.sheet, { paddingBottom: Math.max(bottom, UI.margin) + UI.space }]}
+        <BottomSheetPanel
+          maxHeight="88%"
+          minHeight={250}
+          bottomInset={bottom}
           accessibilityViewIsModal
           onAccessibilityEscape={close}
         >
-          <View style={sheetHandleStyle} />
           <Text style={styles.title} accessibilityRole="header">
             {t('친구 찾기')}
           </Text>
@@ -354,7 +356,7 @@ export function FindRunnerScreen({
               )}
             </View>
           </ScrollView>
-        </View>
+        </BottomSheetPanel>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -363,7 +365,6 @@ export function FindRunnerScreen({
 const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'flex-end' },
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: UI.backdrop },
-  sheet: { ...sheetStyle, maxHeight: '88%', minHeight: 250 },
   content: { paddingHorizontal: UI.margin, gap: UI.gap },
   title: {
     fontSize: 18,
@@ -399,7 +400,12 @@ const styles = StyleSheet.create({
   },
   codeLabel: { minWidth: 45, color: GREY[700], fontSize: UI.label },
   caption: { color: GREY[700], fontSize: UI.body },
-  myCode: { flexGrow: 1, color: GREY[900], fontSize: UI.body, fontWeight: '700' },
+  myCode: {
+    flexGrow: 1,
+    color: GREY[900],
+    fontSize: UI.body,
+    fontWeight: '700',
+  },
   message: { color: RED.DEFAULT, fontSize: UI.body, lineHeight: 20 },
   result: { gap: UI.space },
   runner: { flexDirection: 'row', alignItems: 'center', gap: UI.space },

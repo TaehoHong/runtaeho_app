@@ -1,3 +1,4 @@
+import { Card } from '~/shared/components/ui/Card';
 import { useAppLanguage, useAppTranslation } from '~/i18n';
 import { Ionicons } from '@expo/vector-icons';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -17,16 +18,17 @@ import { TopScreenSafeAreaView } from '~/shared/components';
 import { Text } from '~/shared/components/typography';
 import { Icon } from '~/shared/components/ui';
 import { ActionButton } from '~/shared/components/ui/ActionButton';
-import { cardStyle, headerTitleStyle, UI, GREY, PRIMARY, RED } from '~/shared/styles';
+import { ScreenHeader } from '~/shared/components/ui/ScreenHeader';
+import { cardStyle, UI, GREY, PRIMARY, RED } from '~/shared/styles';
 import { RunningStatusFormat } from '~/shared/utils/formatters';
 import type { ShoeViewModel } from '../../models/Shoe';
+import { ShoeActionDialog, type OwnedShoeConfirmation } from '../../components/ShoeActionDialog';
 import { ShoeListFooter } from '../../components/ShoeListFooter';
 import { useShoeActionConfirmation } from '../../hooks/useShoeActionConfirmation';
 import { useShoeViewModel } from '../../hooks/useShoeViewModel';
 import { AddShoeScreen } from '../addShoe/AddShoeScreen';
 import { EditShoeScreen } from '../EditShoeScreen';
 import { StoredShoesListScreen } from '../storedShoesList/StoredShoesListScreen';
-import { OwnedShoeActionDialog, type OwnedShoeConfirmation } from './OwnedShoeActionDialog';
 
 /**
  * 신발 목록 화면
@@ -38,7 +40,7 @@ interface ShoesListViewProps {
 }
 
 export const ShoesListScreen: React.FC<ShoesListViewProps> = ({ onClose }) => {
-  useAppLanguage();
+  const t = useAppTranslation();
   const {
     mainShoeViewModel,
     shoeViewModels,
@@ -118,7 +120,22 @@ export const ShoesListScreen: React.FC<ShoesListViewProps> = ({ onClose }) => {
     <SafeAreaProvider>
       <TopScreenSafeAreaView style={styles.container}>
         {/* 헤더 */}
-        <Header onClose={onClose} onAddPress={() => setShowAddShoeView(true)} />
+        <ScreenHeader
+          title={t('내 신발')}
+          onBack={onClose}
+          backLabel={t('뒤로 가기')}
+          right={
+            <TouchableOpacity
+              onPress={() => setShowAddShoeView(true)}
+              style={styles.addButton}
+              hitSlop={2}
+              accessibilityRole="button"
+              accessibilityLabel={t('신발 추가')}
+            >
+              <Ionicons name="add-circle-outline" size={24} color={GREY[900]} />
+            </TouchableOpacity>
+          }
+        />
 
         {/* 메인 컨텐츠 */}
         {isLoading ? (
@@ -177,7 +194,7 @@ export const ShoesListScreen: React.FC<ShoesListViewProps> = ({ onClose }) => {
           />
         )}
 
-        <OwnedShoeActionDialog
+        <ShoeActionDialog
           confirmation={dialog?.confirmation ?? null}
           visible={dialog !== null && dialog.status !== 'hidden'}
           isConfirming={dialog?.status === 'confirming'}
@@ -239,46 +256,6 @@ export const ShoesListScreen: React.FC<ShoesListViewProps> = ({ onClose }) => {
 // ========== 내부 컴포넌트들 ==========
 
 /**
- * 헤더 컴포넌트
- * Figma: 뒤로가기 + "내 신발" + 추가 버튼
- */
-interface HeaderProps {
-  onClose?: (() => void) | undefined;
-  onAddPress: () => void;
-}
-
-const Header: React.FC<HeaderProps> = ({ onClose, onAddPress }) => {
-  const t = useAppTranslation();
-  return (
-    <View style={styles.header}>
-      {onClose ? (
-        <TouchableOpacity
-          onPress={onClose}
-          style={styles.backButton}
-          hitSlop={10}
-          accessibilityRole="button"
-          accessibilityLabel={t('뒤로 가기')}
-        >
-          <Ionicons name="chevron-back" size={24} color={GREY[900]} />
-        </TouchableOpacity>
-      ) : (
-        <View style={styles.backButton} />
-      )}
-      <Text style={styles.headerTitle}>{t('내 신발')}</Text>
-      <TouchableOpacity
-        onPress={onAddPress}
-        style={styles.addButton}
-        hitSlop={10}
-        accessibilityRole="button"
-        accessibilityLabel={t('신발 추가')}
-      >
-        <Ionicons name="add-circle-outline" size={24} color={GREY[900]} />
-      </TouchableOpacity>
-    </View>
-  );
-};
-
-/**
  * 대표 신발 카드
  * Figma: 상단 큰 카드 (이미지 + 브랜드/모델 + 누적 거리)
  */
@@ -289,7 +266,7 @@ interface MainShoeCardProps {
 const MainShoeCard: React.FC<MainShoeCardProps> = ({ shoe }) => {
   const t = useAppTranslation();
   return (
-    <View style={styles.mainShoeCard}>
+    <Card style={styles.mainShoeCard}>
       {/* 이미지 영역 */}
       <View style={styles.mainShoeImageContainer}>
         <Icon name="shoe" size={41} />
@@ -302,11 +279,13 @@ const MainShoeCard: React.FC<MainShoeCardProps> = ({ shoe }) => {
         <View style={styles.mainShoeDistance}>
           <Text style={styles.mainShoeDistanceText}>{t('누적 거리')}</Text>
           <Text style={styles.mainShoeDistanceText}>
-            {RunningStatusFormat.distance(shoe.totalDistance, { fractionDigits: 1 })}
+            {RunningStatusFormat.distance(shoe.totalDistance, {
+              fractionDigits: 1,
+            })}
           </Text>
         </View>
       </View>
-    </View>
+    </Card>
   );
 };
 
@@ -390,7 +369,9 @@ const ShoeCard: React.FC<ShoeCardProps> = ({ shoe, onPress, isOpen, swipeAnimate
               adjustsFontSizeToFit
               minimumFontScale={0.5}
             >
-              {RunningStatusFormat.distance(shoe.totalDistance, { fractionDigits: 1 })}
+              {RunningStatusFormat.distance(shoe.totalDistance, {
+                fractionDigits: 1,
+              })}
             </Text>
           </View>
         </View>
@@ -498,31 +479,15 @@ const styles = StyleSheet.create({
   },
 
   // ===== 헤더 =====
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    minHeight: UI.headerHeight,
-  },
-  backButton: {
-    width: 24,
-    height: 24,
-    justifyContent: 'center',
-    alignItems: 'flex-start',
-  },
-  headerTitle: { ...headerTitleStyle, flex: 1 },
   addButton: {
-    width: 24,
-    height: 24,
+    width: 44,
+    minHeight: 44,
     justifyContent: 'center',
     alignItems: 'flex-end',
   },
 
   // ===== 대표 신발 카드 =====
   mainShoeCard: {
-    ...cardStyle,
     flexDirection: 'row',
     marginHorizontal: UI.margin,
     marginTop: UI.gap,

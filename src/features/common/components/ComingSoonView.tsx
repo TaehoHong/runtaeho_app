@@ -1,3 +1,5 @@
+import { ScreenHeader } from '~/shared/components/ui/ScreenHeader';
+import { Card } from '~/shared/components/ui/Card';
 import { t, useAppTranslation } from '~/i18n';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -7,7 +9,7 @@ import { TopScreenSafeAreaView } from '~/shared/components';
 import { Text } from '~/shared/components/typography';
 import { ActionButton } from '~/shared/components/ui/ActionButton';
 import { CONTACT } from '~/shared/constants';
-import { cardStyle, GREY, headerTitleStyle, PRIMARY, UI } from '~/shared/styles';
+import { GREY, PRIMARY, UI } from '~/shared/styles';
 
 interface ComingSoonViewProps {
   /** 헤더 타이틀 */
@@ -33,18 +35,12 @@ export const ComingSoonView: React.FC<ComingSoonViewProps> = ({ title = t('설�
   return (
     <TopScreenSafeAreaView style={styles.container}>
       {/* 헤더 */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={handleBack} style={styles.backButton}>
-          <Ionicons name="chevron-back" size={24} color={GREY[900]} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>{title}</Text>
-        <View style={styles.headerRight} />
-      </View>
+      <ScreenHeader title={title} onBack={handleBack} backLabel={t('뒤로 가기')} />
 
       {/* 메인 컨텐츠 */}
       <View style={styles.content}>
         {/* 준비중 카드 */}
-        <View style={styles.mainCard}>
+        <Card style={styles.mainCard}>
           {/* 아이콘 */}
           <View style={styles.iconContainer}>
             <Ionicons name="notifications-outline" size={40} color={UI.accent} />
@@ -64,7 +60,7 @@ export const ComingSoonView: React.FC<ComingSoonViewProps> = ({ title = t('설�
           <View style={styles.goBackButton}>
             <ActionButton label={t('돌아가기')} onPress={handleBack} />
           </View>
-        </View>
+        </Card>
 
         <TouchableOpacity
           accessibilityRole="link"
@@ -84,24 +80,6 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: UI.background,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    minHeight: UI.headerHeight,
-  },
-  backButton: {
-    minWidth: 32,
-    minHeight: 44,
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    ...headerTitleStyle,
-  },
-  headerRight: {
-    width: 32,
-  },
   content: {
     flex: 1,
     paddingTop: UI.gap,
@@ -109,7 +87,6 @@ const styles = StyleSheet.create({
     gap: UI.gap,
   },
   mainCard: {
-    ...cardStyle,
     alignItems: 'center',
   },
   iconContainer: {

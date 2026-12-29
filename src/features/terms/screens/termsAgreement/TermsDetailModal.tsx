@@ -1,10 +1,10 @@
+import { ScreenHeader } from '~/shared/components/ui/ScreenHeader';
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import { Modal, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Modal, StyleSheet, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAppTranslation } from '~/i18n';
-import { Text } from '~/shared/components/typography';
-import { GREY, UI, headerTitleStyle } from '~/shared/styles';
+import { GREY, UI } from '~/shared/styles';
 import { TermsWebContent } from '../../components/TermsWebContent';
 
 interface TermsDetailModalProps {
@@ -18,20 +18,20 @@ export const TermsDetailModal: React.FC<TermsDetailModalProps> = ({ url, title, 
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <SafeAreaView style={styles.container}>
-        <View style={styles.header}>
-          <View style={styles.headerButton} />
-          <Text style={styles.headerTitle} numberOfLines={1}>
-            {title}
-          </Text>
-          <TouchableOpacity
-            onPress={onClose}
-            style={styles.headerButton}
-            accessibilityRole="button"
-            accessibilityLabel={t('닫기')}
-          >
-            <Ionicons name="close" size={24} color={GREY[900]} />
-          </TouchableOpacity>
-        </View>
+        <ScreenHeader
+          title={title}
+          titleProps={{ numberOfLines: 1 }}
+          right={
+            <TouchableOpacity
+              onPress={onClose}
+              style={styles.headerButton}
+              accessibilityRole="button"
+              accessibilityLabel={t('닫기')}
+            >
+              <Ionicons name="close" size={24} color={GREY[900]} />
+            </TouchableOpacity>
+          }
+        />
         <TermsWebContent key={url} url={url} />
       </SafeAreaView>
     </Modal>
@@ -43,22 +43,10 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: UI.background,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: UI.padding,
-    minHeight: UI.headerHeight,
-    backgroundColor: UI.background,
-  },
   headerButton: {
     width: 44,
     minHeight: 44,
     justifyContent: 'center',
     alignItems: 'flex-start',
-  },
-  headerTitle: {
-    ...headerTitleStyle,
-    flexShrink: 1,
   },
 });

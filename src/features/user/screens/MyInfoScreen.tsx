@@ -1,3 +1,4 @@
+import { Card, TouchableCard } from '~/shared/components/ui/Card';
 import { useAppLanguage, useAppTranslation } from '~/i18n';
 import { AdBanner } from '~/features/ads/AdBanner';
 import { Image } from 'expo-image';
@@ -26,7 +27,7 @@ import { PointHistoryScreen } from '~/features/point/screens/PointHistoryScreen'
 import { ShoesListScreen } from '~/features/shoes/screens/shoesList/ShoesListScreen';
 import { Text } from '~/shared/components/typography';
 import { Icon } from '~/shared/components/ui';
-import { GREY, RED, UI, cardStyle } from '~/shared/styles';
+import { GREY, RED, UI } from '~/shared/styles';
 import { getMainTabBarScrollContentPaddingBottom } from '~/shared/utils/safeAreaPolicy';
 import { useProfileImageSource } from '../hooks/useProfileImageSource';
 import type { User } from '../models/User';
@@ -82,13 +83,13 @@ export const MyInfoScreen: React.FC = () => {
         <AdBanner visible={!showPointModal && !showShoesModal} />
 
         {/* 메뉴 설정 카드 */}
-        <View style={styles.menuSettingsSection}>
+        <Card flush style={styles.menuSettingsSection}>
           <MenuItem
             title={t('알림함')}
             onPress={() => router.push('/user/notifications')}
             testID="myinfo-notifications"
           />
-        </View>
+        </Card>
         <MenuSettingsCard />
       </ScrollView>
 
@@ -141,7 +142,7 @@ const ProfileCard: React.FC<ProfileCardProps> = ({
   };
 
   return (
-    <View style={[styles.profileCard]}>
+    <Card style={[styles.profileCard]}>
       <View style={[styles.profileHeader, styles.rowCentered]}>
         <TouchableOpacity onPress={handleEditProfile} accessible={false}>
           <Image style={styles.profileImage} source={imageSource} contentFit="cover" />
@@ -179,7 +180,12 @@ const ProfileCard: React.FC<ProfileCardProps> = ({
                     accessibilityRole="button"
                     accessibilityLabel={count === undefined ? label : `${label} ${count}`}
                     style={styles.relation}
-                    onPress={() => router.push({ pathname: '/user/friends', params: { tab } })}
+                    onPress={() =>
+                      router.push({
+                        pathname: '/user/friends',
+                        params: { tab },
+                      })
+                    }
                   >
                     {tab === 'followers' && <View style={styles.relationDivider} />}
                     <Text style={styles.relationLabel}>{label}</Text>
@@ -214,7 +220,7 @@ const ProfileCard: React.FC<ProfileCardProps> = ({
           <Icon style={styles.chevronIcon} name="chevron" size={16} />
         </View>
       </TouchableOpacity>
-    </View>
+    </Card>
   );
 };
 
@@ -238,7 +244,7 @@ const MainMenuCard: React.FC<MainMenuCardProps> = ({
   const t = useAppTranslation();
   return (
     <View style={[styles.mainMenuCard, styles.rowCentered]}>
-      <TouchableOpacity
+      <TouchableCard
         style={[styles.menuItemButton, styles.rowCentered]}
         onPress={onAchievementsPress}
         accessibilityRole="button"
@@ -250,21 +256,21 @@ const MainMenuCard: React.FC<MainMenuCardProps> = ({
           {t('업적')}
         </Text>
         {hasNewAchievements && <View style={styles.newDot} />}
-      </TouchableOpacity>
+      </TouchableCard>
 
-      <TouchableOpacity style={[styles.menuItemButton, styles.rowCentered]} onPress={onShoesPress}>
+      <TouchableCard style={[styles.menuItemButton, styles.rowCentered]} onPress={onShoesPress}>
         <Icon name="pixel_shoes" size={24} />
         <Text style={styles.menuItemLabel} lineBreakStrategyIOS="standard">
           {t('내 신발')}
         </Text>
-      </TouchableOpacity>
+      </TouchableCard>
 
-      <TouchableOpacity style={[styles.menuItemButton, styles.rowCentered]} onPress={onAvatarPress}>
+      <TouchableCard style={[styles.menuItemButton, styles.rowCentered]} onPress={onAvatarPress}>
         <Icon name="avatar_menu" size={24} />
         <Text style={styles.menuItemLabel} lineBreakStrategyIOS="standard">
           {t('아바타')}
         </Text>
-      </TouchableOpacity>
+      </TouchableCard>
     </View>
   );
 };
@@ -311,13 +317,19 @@ const MenuSettingsCard: React.FC<MenuSettingsCardProps> = ({ items }) => {
   const router = useRouter();
 
   const defaultMenuItems: MenuItemProps[] = [
-    { title: t('연결 계정 관리'), onPress: () => router.push('/user/account-connection') },
+    {
+      title: t('연결 계정 관리'),
+      onPress: () => router.push('/user/account-connection'),
+    },
     {
       title: t('운동 기록 연동'),
       onPress: () => router.push('/user/activity-connection'),
       testID: 'myinfo-menu-activity-connection',
     },
-    { title: t('약관 및 정책'), onPress: () => router.push('/user/terms-list') },
+    {
+      title: t('약관 및 정책'),
+      onPress: () => router.push('/user/terms-list'),
+    },
     {
       title: t('설정'),
       onPress: () => router.push('/user/settings'),
@@ -328,12 +340,12 @@ const MenuSettingsCard: React.FC<MenuSettingsCardProps> = ({ items }) => {
   const menuItems = items || defaultMenuItems;
 
   return (
-    <View style={styles.menuSettingsSection}>
+    <Card flush style={styles.menuSettingsSection}>
       <Text style={styles.sectionTitle}>{t('서비스')}</Text>
       {menuItems.map((item, index) => (
         <MenuItem key={index} {...item} />
       ))}
-    </View>
+    </Card>
   );
 };
 
@@ -385,7 +397,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: UI.margin,
   },
   menuItemButton: {
-    ...cardStyle,
     flex: 1,
     minHeight: UI.height,
     justifyContent: 'center',
@@ -402,7 +413,11 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: RED.DEFAULT,
   },
-  titleButton: { minHeight: 20, alignSelf: 'flex-start', justifyContent: 'flex-end' },
+  titleButton: {
+    minHeight: 20,
+    alignSelf: 'flex-start',
+    justifyContent: 'flex-end',
+  },
   titleChip: {
     overflow: 'hidden',
     paddingHorizontal: 9,
@@ -423,8 +438,6 @@ const styles = StyleSheet.create({
     textAlign: 'left',
   },
   menuSettingsSection: {
-    ...cardStyle,
-    padding: 0,
     marginHorizontal: UI.margin,
     marginBottom: UI.gap,
   },
@@ -464,7 +477,6 @@ const styles = StyleSheet.create({
     fontFamily: 'Pretendard',
   },
   profileCard: {
-    ...cardStyle,
     paddingBottom: 0,
     marginTop: UI.gap,
     marginBottom: UI.gap,
@@ -496,7 +508,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: UI.space,
   },
-  relationDivider: { width: 1, height: 12, backgroundColor: GREY[200], marginRight: UI.space },
+  relationDivider: {
+    width: 1,
+    height: 12,
+    backgroundColor: GREY[200],
+    marginRight: UI.space,
+  },
   relationLabel: { color: GREY[700], fontSize: UI.body },
   relationCount: { color: GREY[900], fontSize: UI.body, fontWeight: '700' },
   username: {

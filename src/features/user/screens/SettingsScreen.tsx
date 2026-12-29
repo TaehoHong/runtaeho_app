@@ -1,3 +1,6 @@
+import { MenuRow } from '~/shared/components/ui/MenuRow';
+import { Card } from '~/shared/components/ui/Card';
+import { ScreenHeader } from '~/shared/components/ui/ScreenHeader';
 import { t as translateNow, useAppTranslation } from '~/i18n';
 import { Ionicons } from '@expo/vector-icons';
 import { isAxiosError } from 'axios';
@@ -25,17 +28,9 @@ import { useAuth } from '~/features/auth/hooks/useAuth';
 import { Text } from '~/shared/components/typography';
 import { ActionButton } from '~/shared/components/ui/ActionButton';
 import { AppSwitch } from '~/shared/components/ui/AppSwitch';
+import { DialogPanel } from '~/shared/components/ui/DialogPanel';
 import { DialogActions } from '~/shared/components/ui/DialogActions';
-import {
-  GREY,
-  PRIMARY,
-  RED,
-  UI,
-  cardStyle,
-  dialogStyle,
-  dialogTitleStyle,
-  headerTitleStyle,
-} from '~/shared/styles';
+import { GREY, PRIMARY, UI, menuRowStyle, menuLabelStyle, dialogTitleStyle } from '~/shared/styles';
 import { userService } from '../api/userApi';
 import { useLanguageSettings } from '../hooks/useLanguageSettings';
 import { useUserStore } from '~/stores/user/userStore';
@@ -212,61 +207,37 @@ export const SettingsScreen: React.FC = () => {
   return (
     <TopScreenSafeAreaView style={styles.container} testID="settings-screen">
       {/* 헤더 */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          onPress={handleBack}
-          style={styles.backButton}
-          accessibilityRole="button"
-          accessibilityLabel={t('뒤로 가기')}
-        >
-          <Ionicons name="chevron-back" size={24} color={GREY[900]} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>{t('설정')}</Text>
-        <View style={styles.headerRight} />
-      </View>
+      <ScreenHeader title={t('설정')} onBack={handleBack} backLabel={t('뒤로 가기')} />
 
       {/* 설정 메뉴 */}
       <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.section}>
+        <Card style={styles.section}>
           <Text accessibilityRole="header" style={styles.sectionTitle}>
             {t('일반 설정')}
           </Text>
-          <TouchableOpacity
-            style={[styles.menuItem, styles.menuItemBorder]}
-            accessibilityRole="button"
+          <MenuRow
+            label={t('알림 설정')}
             onPress={() => router.push('/user/notification-settings')}
-          >
-            <Text style={styles.menuItemText}>{t('알림 설정')}</Text>
-            <Ionicons name="chevron-forward" size={20} color={GREY[300]} />
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.menuItem}
+            divider="bottom"
+          />
+          <MenuRow
+            label={t('언어')}
             onPress={() => setShowLanguagePicker(true)}
-            accessibilityRole="button"
             testID="settings-language-menu"
-          >
-            <Text style={styles.menuItemText}>{t('언어')}</Text>
-            <View style={styles.languageValue}>
-              <Text style={styles.languageLabel}>
-                {languageOptions.find((option) => option.value === language)?.label}
-              </Text>
-              <Ionicons name="chevron-forward" size={20} color={GREY[300]} />
-            </View>
-          </TouchableOpacity>
-        </View>
+            value={languageOptions.find((option) => option.value === language)?.label}
+          />
+        </Card>
 
-        <View style={styles.section}>
+        <Card style={styles.section}>
           <Text accessibilityRole="header" style={styles.sectionTitle}>
             {t('권한 및 공유')}
           </Text>
-          <TouchableOpacity
-            style={[styles.menuItem, styles.menuItemBorder]}
+          <MenuRow
+            label={t('권한 설정')}
             onPress={handlePermissionSettings}
             activeOpacity={0.7}
-          >
-            <Text style={styles.menuItemText}>{t('권한 설정')}</Text>
-            <Ionicons name="chevron-forward" size={20} color={GREY[300]} />
-          </TouchableOpacity>
+            divider="bottom"
+          />
 
           <FriendSharingSetting
             key={`${followSession.userId}:${followSession.generation}`}
@@ -274,65 +245,48 @@ export const SettingsScreen: React.FC = () => {
           />
 
           {privacyRequired && (
-            <TouchableOpacity
-              style={[styles.menuItem, styles.privacyBorder]}
+            <MenuRow
+              label={t('광고 개인정보 설정')}
               onPress={handleAdPrivacy}
               disabled={isOpeningPrivacy}
-              accessibilityRole="button"
               testID="settings-ad-privacy"
-            >
-              <Text style={styles.menuItemText}>{t('광고 개인정보 설정')}</Text>
-              <Ionicons name="chevron-forward" size={20} color={GREY[300]} />
-            </TouchableOpacity>
+              divider="top"
+            />
           )}
-        </View>
+        </Card>
 
-        <View style={styles.section}>
+        <Card style={styles.section}>
           <Text accessibilityRole="header" style={styles.sectionTitle}>
             {t('지원 및 정보')}
           </Text>
-          <TouchableOpacity
-            style={[styles.menuItem, styles.menuItemBorder]}
+          <MenuRow
+            label={t('고객센터')}
             onPress={handleCustomerService}
             activeOpacity={0.7}
-          >
-            <Text style={styles.menuItemText}>{t('고객센터')}</Text>
-            <Ionicons name="chevron-forward" size={20} color={GREY[300]} />
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.menuItem}
-            accessibilityRole="button"
-            accessibilityLabel={t('앱 정보')}
-            onPress={() => router.push('/user/app-info')}
-          >
-            <Text style={styles.menuItemText}>{t('앱 정보')}</Text>
-            <Ionicons name="chevron-forward" size={20} color={GREY[300]} />
-          </TouchableOpacity>
-        </View>
+            divider="bottom"
+          />
+          <MenuRow label={t('앱 정보')} onPress={() => router.push('/user/app-info')} />
+        </Card>
 
-        <View style={styles.section}>
+        <Card style={styles.section}>
           <Text accessibilityRole="header" style={styles.sectionTitle}>
             {t('계정')}
           </Text>
-          <TouchableOpacity
-            style={[styles.menuItem, styles.menuItemBorder]}
+          <MenuRow
+            label={t('로그아웃')}
             onPress={() => setShowLogoutAlert(true)}
             activeOpacity={0.7}
             testID="settings-logout-menu"
-          >
-            <Text style={styles.menuItemText}>{t('로그아웃')}</Text>
-            <Ionicons name="chevron-forward" size={20} color={GREY[300]} />
-          </TouchableOpacity>
+            divider="bottom"
+          />
 
-          <TouchableOpacity
-            style={styles.menuItem}
+          <MenuRow
+            label={t('회원 탈퇴')}
             onPress={() => setShowWithdrawAlert(true)}
             activeOpacity={0.7}
-          >
-            <Text style={[styles.menuItemText, styles.dangerText]}>{t('회원 탈퇴')}</Text>
-            <Ionicons name="chevron-forward" size={20} color={GREY[300]} />
-          </TouchableOpacity>
-        </View>
+            danger
+          />
+        </Card>
       </ScrollView>
 
       <Modal
@@ -343,49 +297,44 @@ export const SettingsScreen: React.FC = () => {
           if (!saveLanguage.isPending) setShowLanguagePicker(false);
         }}
       >
-        <View style={styles.alertOverlay}>
-          <View style={styles.alertContainer}>
-            <Text style={styles.alertTitle}>{t('언어')}</Text>
-            {languageOptions.map((option) => (
-              <TouchableOpacity
-                key={option.value}
-                style={[
-                  styles.menuItem,
-                  styles.languageOption,
-                  option.value === language && styles.selectedLanguageOption,
-                ]}
-                onPress={() => void handleLanguageChange(option.value)}
-                disabled={saveLanguage.isPending}
-                accessibilityRole="radio"
-                accessibilityState={{
-                  selected: option.value === language,
-                  checked: option.value === language,
-                  disabled: saveLanguage.isPending,
-                }}
-                testID={`settings-language-${option.value}`}
-              >
-                <Text
-                  style={[
-                    styles.menuItemText,
-                    option.value === language && styles.selectedLanguage,
-                  ]}
-                >
-                  {option.label}
-                </Text>
-                {option.value === language && (
-                  <Ionicons name="checkmark" size={20} color={PRIMARY[950]} />
-                )}
-              </TouchableOpacity>
-            ))}
-            {saveLanguage.isPending && <Text accessibilityRole="alert">{t('저장 중...')}</Text>}
-            <ActionButton
-              label={t('취소')}
-              variant="neutral"
-              onPress={() => setShowLanguagePicker(false)}
+        <DialogPanel radius={16}>
+          <Text style={styles.alertTitle}>{t('언어')}</Text>
+          {languageOptions.map((option) => (
+            <TouchableOpacity
+              key={option.value}
+              style={[
+                styles.menuItem,
+                styles.languageOption,
+                option.value === language && styles.selectedLanguageOption,
+              ]}
+              onPress={() => void handleLanguageChange(option.value)}
               disabled={saveLanguage.isPending}
-            />
-          </View>
-        </View>
+              accessibilityRole="radio"
+              accessibilityState={{
+                selected: option.value === language,
+                checked: option.value === language,
+                disabled: saveLanguage.isPending,
+              }}
+              testID={`settings-language-${option.value}`}
+            >
+              <Text
+                style={[styles.menuItemText, option.value === language && styles.selectedLanguage]}
+              >
+                {option.label}
+              </Text>
+              {option.value === language && (
+                <Ionicons name="checkmark" size={20} color={PRIMARY[950]} />
+              )}
+            </TouchableOpacity>
+          ))}
+          {saveLanguage.isPending && <Text accessibilityRole="alert">{t('저장 중...')}</Text>}
+          <ActionButton
+            label={t('취소')}
+            variant="neutral"
+            onPress={() => setShowLanguagePicker(false)}
+            disabled={saveLanguage.isPending}
+          />
+        </DialogPanel>
       </Modal>
 
       {/* 로그아웃 알림 */}
@@ -395,21 +344,22 @@ export const SettingsScreen: React.FC = () => {
         animationType="fade"
         onRequestClose={() => setShowLogoutAlert(false)}
       >
-        <View style={styles.alertOverlay}>
-          <View style={styles.alertContainer}>
-            <Text style={styles.alertTitle}>{t('로그아웃')}</Text>
-            <Text style={styles.alertMessage}>{t('정말로 로그아웃하시겠습니까?')}</Text>
-            <DialogActions
-              cancel={{ label: t('취소'), onPress: () => setShowLogoutAlert(false) }}
-              confirm={{
-                label: isLoggingOut ? t('로그아웃 중...') : t('로그아웃'),
-                onPress: handleLogout,
-                busy: isLoggingOut,
-                testID: 'settings-logout-confirm',
-              }}
-            />
-          </View>
-        </View>
+        <DialogPanel radius={16}>
+          <Text style={styles.alertTitle}>{t('로그아웃')}</Text>
+          <Text style={styles.alertMessage}>{t('정말로 로그아웃하시겠습니까?')}</Text>
+          <DialogActions
+            cancel={{
+              label: t('취소'),
+              onPress: () => setShowLogoutAlert(false),
+            }}
+            confirm={{
+              label: isLoggingOut ? t('로그아웃 중...') : t('로그아웃'),
+              onPress: handleLogout,
+              busy: isLoggingOut,
+              testID: 'settings-logout-confirm',
+            }}
+          />
+        </DialogPanel>
       </Modal>
 
       {/* 회원 탈퇴 알림 */}
@@ -419,27 +369,26 @@ export const SettingsScreen: React.FC = () => {
         animationType="fade"
         onRequestClose={() => setShowWithdrawAlert(false)}
       >
-        <View style={styles.alertOverlay}>
-          <View style={styles.alertContainer}>
-            <Text style={styles.alertTitle}>{t('회원 탈퇴')}</Text>
-            <Text style={styles.alertMessage}>
-              {t('정말로 탈퇴하시겠습니까?')}
-              {'\n'}
-              <Text style={styles.withdrawWarning}>
-                {t('탈퇴 후에는 계정 복구가 불가능합니다.')}
-              </Text>
-            </Text>
-            <DialogActions
-              variant="danger"
-              cancel={{ label: t('취소'), onPress: () => setShowWithdrawAlert(false) }}
-              confirm={{
-                label: isWithdrawing ? t('처리 중...') : t('탈퇴하기'),
-                onPress: handleWithdraw,
-                busy: isWithdrawing,
-              }}
-            />
-          </View>
-        </View>
+        <DialogPanel radius={16}>
+          <Text style={styles.alertTitle}>{t('회원 탈퇴')}</Text>
+          <Text style={styles.alertMessage}>
+            {t('정말로 탈퇴하시겠습니까?')}
+            {'\n'}
+            <Text style={styles.withdrawWarning}>{t('탈퇴 후에는 계정 복구가 불가능합니다.')}</Text>
+          </Text>
+          <DialogActions
+            variant="danger"
+            cancel={{
+              label: t('취소'),
+              onPress: () => setShowWithdrawAlert(false),
+            }}
+            confirm={{
+              label: isWithdrawing ? t('처리 중...') : t('탈퇴하기'),
+              onPress: handleWithdraw,
+              busy: isWithdrawing,
+            }}
+          />
+        </DialogPanel>
       </Modal>
     </TopScreenSafeAreaView>
   );
@@ -538,25 +487,6 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: GREY[50],
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: UI.padding,
-    minHeight: UI.headerHeight,
-    backgroundColor: UI.background,
-  },
-  backButton: {
-    width: 44,
-    minHeight: 44,
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    ...headerTitleStyle,
-  },
-  headerRight: {
-    width: 44,
-  },
   content: {
     flexGrow: 1,
     paddingTop: 16,
@@ -565,7 +495,6 @@ const styles = StyleSheet.create({
     gap: UI.gap,
   },
   section: {
-    ...cardStyle,
     paddingVertical: UI.space,
   },
   sectionTitle: {
@@ -575,27 +504,8 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: GREY[600],
   },
-  privacyBorder: {
-    borderTopWidth: 1,
-    borderTopColor: GREY[100],
-  },
-  menuItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: UI.height,
-    paddingVertical: UI.space,
-  },
-  menuItemBorder: {
-    borderBottomWidth: 1,
-    borderBottomColor: GREY[100],
-  },
-  menuItemText: {
-    fontSize: UI.body,
-    fontWeight: '500',
-    fontFamily: 'Pretendard',
-    color: GREY[900],
-  },
+  menuItem: menuRowStyle,
+  menuItemText: { ...menuLabelStyle, color: GREY[900] },
   sharingRow: {
     gap: 12,
   },
@@ -605,22 +515,6 @@ const styles = StyleSheet.create({
   sharingError: {
     color: GREY[700],
     paddingBottom: 12,
-  },
-  dangerText: {
-    color: RED[600],
-  },
-  languageValue: {
-    flexShrink: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginLeft: 8,
-  },
-  languageLabel: {
-    flexShrink: 1,
-    fontSize: UI.label,
-    color: GREY[700],
-    textAlign: 'right',
   },
   languageOption: {
     paddingHorizontal: 8,
@@ -634,17 +528,6 @@ const styles = StyleSheet.create({
   selectedLanguage: {
     fontWeight: '600',
     color: PRIMARY[950],
-  },
-  alertOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    paddingHorizontal: UI.margin,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  alertContainer: {
-    ...dialogStyle,
-    borderRadius: 16,
   },
   alertTitle: {
     ...dialogTitleStyle,

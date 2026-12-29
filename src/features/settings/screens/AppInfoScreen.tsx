@@ -1,3 +1,5 @@
+import { Card } from '~/shared/components/ui/Card';
+import { ScreenHeader } from '~/shared/components/ui/ScreenHeader';
 import { t as translateNow, useAppTranslation } from '~/i18n';
 import { Ionicons } from '@expo/vector-icons';
 import * as Application from 'expo-application';
@@ -10,7 +12,7 @@ import { Alert, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text } from '~/shared/components/typography';
 import { Icon } from '~/shared/components/ui';
-import { GREY, PRIMARY, UI, headerTitleStyle, cardStyle } from '~/shared/styles';
+import { GREY, PRIMARY, UI, menuRowStyle, menuLabelStyle } from '~/shared/styles';
 import { getSessionSnapshot, isSessionCurrent } from '~/features/auth/stores/authStore';
 import { useScreenLifetime } from '~/shared/hooks/useScreenLifetime';
 import { systemInfoManager } from '~/shared/utils/SystemInfoManager';
@@ -119,18 +121,11 @@ export const AppInfoScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.container}>
       {/* 헤더 */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          onPress={handleBack}
-          style={styles.headerButton}
-          accessibilityRole="button"
-          accessibilityLabel={translate('뒤로 가기')}
-        >
-          <Ionicons name="chevron-back" size={24} color={GREY[900]} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>{translate('앱 정보')}</Text>
-        <View style={styles.headerButton} />
-      </View>
+      <ScreenHeader
+        title={translate('앱 정보')}
+        onBack={handleBack}
+        backLabel={translate('뒤로 가기')}
+      />
 
       <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer}>
         {/* 앱 로고 및 버전 */}
@@ -146,7 +141,7 @@ export const AppInfoScreen: React.FC = () => {
         </View>
 
         {/* 메뉴 카드 */}
-        <View style={styles.menuCard}>
+        <Card style={styles.menuCard}>
           {/* 문의하기 */}
           <TouchableOpacity
             style={styles.menuItem}
@@ -162,7 +157,7 @@ export const AppInfoScreen: React.FC = () => {
               <Icon name="chevron" size={16} tintColor={GREY[600]} />
             </View>
           </TouchableOpacity>
-        </View>
+        </Card>
 
         {/* 저작권 */}
         <Text style={styles.copyright}>
@@ -177,24 +172,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: GREY[50],
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: UI.padding,
-    minHeight: UI.headerHeight,
-    backgroundColor: UI.background,
-  },
-  headerButton: {
-    width: 44,
-    minHeight: 44,
-    justifyContent: 'center',
-    alignItems: 'flex-start',
-  },
-  headerTitle: {
-    ...headerTitleStyle,
-    flexShrink: 1,
   },
   content: {
     flex: 1,
@@ -234,17 +211,10 @@ const styles = StyleSheet.create({
     color: GREY[700],
   },
   menuCard: {
-    ...cardStyle,
     paddingVertical: 0,
     marginHorizontal: UI.margin,
   },
-  menuItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: UI.height,
-    paddingVertical: UI.space,
-  },
+  menuItem: menuRowStyle,
   menuItemLeft: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -256,12 +226,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: UI.space,
   },
-  menuItemText: {
-    fontSize: UI.body,
-    fontWeight: '500',
-    fontFamily: 'Pretendard',
-    color: GREY[800],
-  },
+  menuItemText: menuLabelStyle,
   menuItemSubtext: {
     flexShrink: 1,
     fontSize: UI.label,

@@ -1,3 +1,4 @@
+import { Card } from '~/shared/components/ui/Card';
 import { t, useAppTranslation } from '~/i18n';
 /**
  * ShareEditorScreen
@@ -22,7 +23,7 @@ import { NativeText as Text } from '~/shared/components/typography';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaView, SafeAreaProvider } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { cardStyle, GREY, UI } from '~/shared/styles';
+import { GREY, UI } from '~/shared/styles';
 import { getSessionSnapshot, isSessionCurrent } from '~/features/auth/stores/authStore';
 import { useScreenLifetime } from '~/shared/hooks/useScreenLifetime';
 import type { ShareResult, ShareRunningData } from '../../models/types';
@@ -158,7 +159,10 @@ const ShareEditorContent: React.FC<ShareEditorScreenProps> = ({ runningData }) =
       } catch (error) {
         if (isCurrent()) {
           console.warn('[ShareEditorScreen] Share preparation failed:', error);
-          result = { success: false, message: t('캡처 및 공유에 실패했습니다.') };
+          result = {
+            success: false,
+            message: t('캡처 및 공유에 실패했습니다.'),
+          };
         }
       } finally {
         if (operationRef.current === isCurrent) await restorePreviewSurface();
@@ -232,7 +236,10 @@ const ShareEditorContent: React.FC<ShareEditorScreenProps> = ({ runningData }) =
                 testID="share-editor-close-button"
                 accessibilityRole="button"
                 accessibilityLabel={translate('닫기')}
-                accessibilityState={{ disabled: operation !== null, busy: operation === 'close' }}
+                accessibilityState={{
+                  disabled: operation !== null,
+                  busy: operation === 'close',
+                }}
                 disabled={operation !== null}
               >
                 <Ionicons name="close" size={24} color={GREY[600]} />
@@ -245,7 +252,10 @@ const ShareEditorContent: React.FC<ShareEditorScreenProps> = ({ runningData }) =
                   onPress={handleReset}
                   style={styles.resetButton}
                   accessibilityRole="button"
-                  accessibilityState={{ disabled: operation !== null, busy: operation === 'reset' }}
+                  accessibilityState={{
+                    disabled: operation !== null,
+                    busy: operation === 'reset',
+                  }}
                   disabled={operation !== null}
                 >
                   <Ionicons name="refresh" size={14} color={GREY[700]} accessible={false} />
@@ -299,7 +309,7 @@ const ShareEditorContent: React.FC<ShareEditorScreenProps> = ({ runningData }) =
               {!isLoading && (
                 <>
                   {/* 포즈 선택 + 타임라인 슬라이더 */}
-                  <View style={styles.controlCard}>
+                  <Card style={styles.controlCard}>
                     <PoseSelector
                       selectedPose={selectedPose}
                       onSelect={setSelectedPose}
@@ -307,25 +317,25 @@ const ShareEditorContent: React.FC<ShareEditorScreenProps> = ({ runningData }) =
                       sliderValue={animationTime}
                       onSliderChange={setAnimationTime}
                     />
-                  </View>
+                  </Card>
 
                   {/* 기록 항목 표시/숨김 토글 */}
-                  <View style={styles.controlCard}>
+                  <Card style={styles.controlCard}>
                     <StatVisibilityToggle
                       statElements={statElements}
                       onToggle={toggleStatVisibility}
                       avatarVisible={avatarVisible}
                       onAvatarToggle={toggleAvatarVisibility}
                     />
-                  </View>
+                  </Card>
 
                   {/* 배경 선택 */}
-                  <View style={styles.controlCard}>
+                  <Card style={styles.controlCard}>
                     <BackgroundSelector
                       selectedBackground={selectedBackground}
                       onSelect={setSelectedBackground}
                     />
-                  </View>
+                  </Card>
                 </>
               )}
             </ScrollView>
@@ -459,7 +469,6 @@ const styles = StyleSheet.create({
     gap: UI.gap,
   },
   controlCard: {
-    ...cardStyle,
     borderWidth: 1,
     borderColor: '#F3F4F6',
   },

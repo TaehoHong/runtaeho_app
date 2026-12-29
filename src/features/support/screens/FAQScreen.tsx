@@ -1,3 +1,4 @@
+import { Card } from '~/shared/components/ui/Card';
 import { SupportHeader } from '../components/SupportHeader';
 import { useAppLanguage, useAppTranslation } from '~/i18n';
 import { Ionicons } from '@expo/vector-icons';
@@ -7,7 +8,7 @@ import { Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-
 import { TopScreenSafeAreaView } from '~/shared/components';
 import { Text } from '~/shared/components/typography';
 import { ActionButton } from '~/shared/components/ui/ActionButton';
-import { UI, cardStyle, GREY, PRIMARY } from '~/shared/styles';
+import { UI, GREY, PRIMARY } from '~/shared/styles';
 
 export const FAQScreen: React.FC = () => {
   const t = useAppTranslation();
@@ -20,7 +21,7 @@ export const FAQScreen: React.FC = () => {
       <SupportHeader title={t('자주 묻는 질문')} onBack={() => router.back()} />
 
       <ScrollView style={styles.flex} contentContainerStyle={styles.content}>
-        <View style={styles.card}>
+        <Card>
           <Text style={styles.question}>{t('운동했는데 기록이 안 들어와요.')}</Text>
           <Text style={styles.answer}>
             {t('운동 기록을 가져오려면 앱과 기기 Health 권한이 모두 필요해요.')}
@@ -105,7 +106,7 @@ export const FAQScreen: React.FC = () => {
             label={t('1:1 문의하기')}
             onPress={() => router.push('/user/inquiry')}
           />
-        </View>
+        </Card>
       </ScrollView>
     </TopScreenSafeAreaView>
   );
@@ -154,7 +155,7 @@ const styles = StyleSheet.create({
     paddingBottom: 24,
     gap: UI.gap,
   },
-  card: cardStyle,
+
   question: {
     fontSize: UI.title,
     fontWeight: '600',

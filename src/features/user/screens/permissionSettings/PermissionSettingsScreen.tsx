@@ -1,3 +1,5 @@
+import { Card } from '~/shared/components/ui/Card';
+import { ScreenHeader } from '~/shared/components/ui/ScreenHeader';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React from 'react';
@@ -20,16 +22,9 @@ import { motionPermissionLabel, permissionManager } from '~/services/PermissionM
 import { TopScreenSafeAreaView } from '~/shared/components';
 import { Text } from '~/shared/components/typography';
 import { AppSwitch } from '~/shared/components/ui/AppSwitch';
+import { DialogPanel } from '~/shared/components/ui/DialogPanel';
 import { DialogActions } from '~/shared/components/ui/DialogActions';
-import {
-  GREY,
-  PRIMARY,
-  UI,
-  cardStyle,
-  dialogStyle,
-  dialogTitleStyle,
-  headerTitleStyle,
-} from '~/shared/styles';
+import { GREY, PRIMARY, UI, dialogTitleStyle, headerTitleStyle } from '~/shared/styles';
 import { useUserStore } from '~/stores/user/userStore';
 import { usePermissionSettings, type PermissionReadState } from './usePermissionSettings';
 
@@ -96,7 +91,10 @@ function PermissionSettingsContent() {
     key: 'location' | 'motion',
   ): Pick<PermissionRowProps, 'statusLabel' | 'statusVariant'> {
     if (runningPermissions === 'loading')
-      return { statusLabel: t('연결 상태 불러오는 중'), statusVariant: 'disabled' };
+      return {
+        statusLabel: t('연결 상태 불러오는 중'),
+        statusVariant: 'disabled',
+      };
     if (runningPermissions === 'error')
       return { statusLabel: t('조회 실패'), statusVariant: 'warning' };
     if (key === 'location' && runningPermissions.needsPreciseLocation) {
@@ -113,28 +111,23 @@ function PermissionSettingsContent() {
 
   return (
     <TopScreenSafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity
-          onPress={() => router.back()}
-          style={styles.backButton}
-          accessibilityRole="button"
-          accessibilityLabel={t('뒤로 가기')}
-        >
-          <Ionicons name="chevron-back" size={24} color={GREY[900]} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>{t('권한 설정')}</Text>
-        <View style={styles.headerRight} />
-      </View>
+      <ScreenHeader
+        title={t('권한 설정')}
+        onBack={() => router.back()}
+        backLabel={t('뒤로 가기')}
+      />
 
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={[
           styles.content,
-          { paddingBottom: Platform.OS === 'ios' ? Math.max(insets.bottom, 16) : 16 },
+          {
+            paddingBottom: Platform.OS === 'ios' ? Math.max(insets.bottom, 16) : 16,
+          },
         ]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.section}>
+        <Card style={styles.section}>
           <PermissionRow
             title={t('위치 권한')}
             {...runningStatus('location')}
@@ -168,7 +161,7 @@ function PermissionSettingsContent() {
               <Text style={styles.healthSubTitle}>{t('다시 시도')}</Text>
             </TouchableOpacity>
           )}
-        </View>
+        </Card>
       </ScrollView>
       {Platform.OS === 'ios' ? (
         <Modal
@@ -178,15 +171,11 @@ function PermissionSettingsContent() {
           onRequestClose={cancelHealthImport}
           onDismiss={onConfirmationDismiss}
         >
-          <ScrollView
-            style={styles.confirmationOverlay}
-            contentContainerStyle={[
-              styles.confirmationContent,
-              { paddingTop: insets.top, paddingBottom: insets.bottom },
-            ]}
-            bounces={false}
-          >
-            <View
+          <ScrollView contentContainerStyle={styles.confirmationScroll} bounces={false}>
+            <DialogPanel
+              radius={20}
+              insets={insets}
+              overlayStyle={styles.confirmationOverlay}
               style={styles.confirmation}
               accessibilityViewIsModal
               onAccessibilityEscape={cancelHealthImport}
@@ -203,7 +192,7 @@ function PermissionSettingsContent() {
                   busy: isUpdating,
                 }}
               />
-            </View>
+            </DialogPanel>
           </ScrollView>
         </Modal>
       ) : (
@@ -349,25 +338,6 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: GREY[50],
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: UI.padding,
-    minHeight: UI.headerHeight,
-    backgroundColor: UI.background,
-  },
-  backButton: {
-    width: 44,
-    minHeight: 44,
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    ...headerTitleStyle,
-  },
-  headerRight: {
-    width: 44,
-  },
   scroll: {
     flex: 1,
   },
@@ -378,7 +348,6 @@ const styles = StyleSheet.create({
     gap: UI.gap,
   },
   section: {
-    ...cardStyle,
     paddingVertical: 0,
   },
   permissionRow: {
@@ -423,21 +392,9 @@ const styles = StyleSheet.create({
     paddingTop: UI.padding,
     gap: 0,
   },
-  confirmationOverlay: {
-    flex: 1,
-    backgroundColor: UI.backdrop,
-  },
-  confirmationContent: {
-    flexGrow: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: UI.margin,
-  },
-  confirmation: {
-    ...dialogStyle,
-    gap: 20,
-    borderRadius: 20,
-  },
+  confirmationScroll: { flexGrow: 1 },
+  confirmationOverlay: { flexGrow: 1, flexShrink: 0, flexBasis: 'auto' },
+  confirmation: { gap: 20 },
   confirmationTitle: {
     ...dialogTitleStyle,
     lineHeight: 22,

@@ -1,3 +1,4 @@
+import { Card } from '~/shared/components/ui/Card';
 import { useAppTranslation } from '~/i18n';
 /**
  * Period Chart Component
@@ -18,7 +19,7 @@ import {
   getLastDayOfPeriod,
   parseChartDate,
 } from '../../../models/dateHelpers';
-import { cardShadow, GREY, UI } from '~/shared/styles';
+import { GREY, UI } from '~/shared/styles';
 import { RunningStatusFormat } from '~/shared/utils/formatters';
 import { getNumberFontStyle } from '~/shared/components/typography/fontUtils';
 import { buildCumulativeTrend, getMonthDayRatio, getPeriodDateRatio } from './periodChartGeometry';
@@ -287,17 +288,18 @@ const PeriodChartComponent: React.FC<PeriodChartProps> = ({
 
   if (showEmptyPeriod && isEmpty && !hasTrendData) {
     return (
-      <View
+      <Card
+        flush
         style={[styles.container, styles.emptyPeriod, period === Period.YEAR && styles.emptyYear]}
       >
         {heading}
         <Text style={styles.emptyMessage}>{t('선택한 기간에 러닝 기록이 없어요.')}</Text>
-      </View>
+      </Card>
     );
   }
 
   return (
-    <View style={styles.container}>
+    <Card flush style={styles.container}>
       {heading}
       <Svg width={chartWidth} height={CHART_HEIGHT}>
         {/* Y축 라벨 */}
@@ -310,7 +312,10 @@ const PeriodChartComponent: React.FC<PeriodChartProps> = ({
             {...getNumberFontStyle('500')}
             fill={GREY[300]}
           >
-            {RunningStatusFormat.distance(label * 1000, { fractionDigits: 1, includeUnit: false })}
+            {RunningStatusFormat.distance(label * 1000, {
+              fractionDigits: 1,
+              includeUnit: false,
+            })}
           </SvgText>
         ))}
 
@@ -422,7 +427,7 @@ const PeriodChartComponent: React.FC<PeriodChartProps> = ({
           );
         })}
       </Svg>
-    </View>
+    </Card>
   );
 };
 
@@ -501,11 +506,9 @@ const styles = StyleSheet.create({
     color: GREY[700],
   },
   container: {
-    ...cardShadow,
     marginHorizontal: UI.margin,
     marginVertical: UI.gap,
-    backgroundColor: GREY.WHITE,
-    borderRadius: UI.radius,
+
     overflow: 'hidden',
   },
 });

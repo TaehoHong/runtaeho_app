@@ -1,4 +1,5 @@
-import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { ActivityIndicator, Pressable, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Text } from '~/shared/components/typography';
 import { GREY, PRIMARY, RED, UI } from '~/shared/styles';
 
@@ -58,6 +59,61 @@ export function ActionButton({
   );
 }
 
+interface IconActionButtonProps extends Pick<
+  ActionButtonProps,
+  'label' | 'onPress' | 'disabled' | 'busy'
+> {
+  icon: keyof typeof Ionicons.glyphMap;
+  variant: 'primary' | 'neutral' | 'surface';
+  flex?: 1 | 2;
+}
+
+export function IconActionButton({
+  label,
+  icon,
+  variant,
+  onPress,
+  disabled,
+  busy = false,
+  flex = 1,
+}: IconActionButtonProps) {
+  const inactive = disabled || busy;
+  const surface = variant === 'surface';
+  const color = surface
+    ? inactive
+      ? GREY[400]
+      : PRIMARY[950]
+    : inactive || variant === 'neutral'
+      ? GREY[700]
+      : GREY[900];
+  return (
+    <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: inactive, busy }}
+      onPress={onPress}
+      disabled={inactive}
+      activeOpacity={0.8}
+      style={[
+        styles.button,
+        styles.column,
+        { flex },
+        styles[variant],
+        inactive && (surface ? styles.faded : styles.disabled),
+      ]}
+    >
+      {busy ? (
+        <ActivityIndicator color={color} />
+      ) : (
+        <View style={styles.iconContent}>
+          <Ionicons accessible={false} name={icon} size={surface ? 18 : 20} color={color} />
+          <Text style={[styles.label, styles.iconLabel, { color }]}>{label}</Text>
+        </View>
+      )}
+    </TouchableOpacity>
+  );
+}
+
 const styles = StyleSheet.create({
   button: {
     minWidth: 44,
@@ -75,6 +131,12 @@ const styles = StyleSheet.create({
     color: GREY[900],
     textAlign: 'center',
   },
+  // 비율이 다른 열에도 같은 안쪽 여백을 주도록 패딩은 내용에 둔다.
+  column: { paddingHorizontal: 0, paddingVertical: 0 },
+  iconContent: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: UI.space, gap: 6 },
+  iconLabel: { flexShrink: 1 },
+  surface: { backgroundColor: GREY.WHITE },
+  faded: { opacity: 0.5 },
   primary: { backgroundColor: UI.accent },
   neutral: { backgroundColor: GREY[100] },
   dark: { backgroundColor: GREY[900] },

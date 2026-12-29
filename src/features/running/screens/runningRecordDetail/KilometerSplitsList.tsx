@@ -1,9 +1,10 @@
+import { Card } from '~/shared/components/ui/Card';
 import { Ionicons } from '@expo/vector-icons';
 import { ActivityIndicator, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useAppTranslation } from '~/i18n';
 import { Text } from '~/shared/components/typography';
-import { cardStyle, GREY, UI } from '~/shared/styles';
+import { GREY, UI } from '~/shared/styles';
 import { RunningStatusFormat } from '~/shared/utils/formatters';
 import type { KilometerSplit } from '../../models/kilometerSplits';
 
@@ -32,13 +33,13 @@ export function KilometerSplitsList({ splits, isLoading, isError }: KilometerSpl
       )}
 
       {isLoading ? (
-        <View style={styles.splitStateCard}>
+        <Card style={styles.splitStateCard}>
           <ActivityIndicator size="small" color={UI.accent} />
-        </View>
+        </Card>
       ) : splits.length === 0 ? (
-        <View style={styles.splitStateCard}>
+        <Card style={styles.splitStateCard}>
           <Text style={styles.splitStateText}>{stateText}</Text>
-        </View>
+        </Card>
       ) : (
         <View style={styles.splitRows}>
           {splits.map((split) => (
@@ -61,7 +62,7 @@ function KilometerSplitRow({ split }: KilometerSplitRowProps) {
   const distance = formatSplitLabel(split);
 
   return (
-    <View
+    <Card
       style={[styles.splitRow, expanded && styles.splitRowExpanded]}
       accessible
       accessibilityLabel={`${distance}, ${t('평균 페이스')} ${RunningStatusFormat.paceFromSecondsPerKm(split.paceSecPerKm)}, ${t('평균 심박')} ${RunningStatusFormat.heartRate(split.heartRate)}, ${t('케이던스')} ${RunningStatusFormat.cadence(split.cadence)}`}
@@ -93,7 +94,9 @@ function KilometerSplitRow({ split }: KilometerSplitRowProps) {
       >
         <Ionicons name="heart-outline" size={14} color="#657067" accessible={false} />
         <Text style={styles.splitSensor}>
-          {RunningStatusFormat.heartRate(split.heartRate, { includeUnit: false })}
+          {RunningStatusFormat.heartRate(split.heartRate, {
+            includeUnit: false,
+          })}
         </Text>
       </View>
       <View
@@ -104,12 +107,14 @@ function KilometerSplitRow({ split }: KilometerSplitRowProps) {
           {RunningStatusFormat.cadence(split.cadence, { includeUnit: false })}
         </Text>
       </View>
-    </View>
+    </Card>
   );
 }
 
 const formatSplitPace = (paceSecPerKm: number): string => {
-  return RunningStatusFormat.paceFromSecondsPerKm(paceSecPerKm, { includeUnit: false });
+  return RunningStatusFormat.paceFromSecondsPerKm(paceSecPerKm, {
+    includeUnit: false,
+  });
 };
 
 const formatSplitLabel = (split: KilometerSplit): string => {
@@ -149,7 +154,7 @@ const styles = StyleSheet.create({
   },
   splitRow: {
     minHeight: 40,
-    ...cardStyle,
+
     borderWidth: 1,
     borderColor: GREY[200],
     paddingVertical: 8,
@@ -202,7 +207,7 @@ const styles = StyleSheet.create({
   },
   splitStateCard: {
     minHeight: 64,
-    ...cardStyle,
+
     borderWidth: 1,
     borderColor: GREY[200],
     alignItems: 'center',

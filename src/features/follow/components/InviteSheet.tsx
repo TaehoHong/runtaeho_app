@@ -7,7 +7,8 @@ import { isSessionCurrent, type SessionSnapshot } from '~/features/auth/stores/a
 import { useAppTranslation } from '~/i18n';
 import { Text } from '~/shared/components/typography';
 import { ActionButton } from '~/shared/components/ui/ActionButton';
-import { dialogTitleStyle, GREY, RED, sheetHandleStyle, sheetStyle, UI } from '~/shared/styles';
+import { BottomSheetPanel } from '~/shared/components/ui/BottomSheetPanel';
+import { dialogTitleStyle, GREY, RED, UI } from '~/shared/styles';
 import { followApi, type Invitation } from '../api/followApi';
 import { forgetInvite } from '../services/friendInvite';
 import { invalidateFriends } from '../queries/followQueries';
@@ -140,12 +141,15 @@ export function InviteSheet({
           accessibilityLabel={t('닫기')}
           disabled={busy}
         />
-        <View
-          style={[styles.sheet, { paddingBottom: Math.max(bottom, UI.margin) + UI.space }]}
+        <BottomSheetPanel
+          minHeight={250}
+          bottomInset={bottom}
+          padded
+          centered
+          spaciousHandle={state.type === 'ready'}
           accessibilityViewIsModal
           onAccessibilityEscape={close}
         >
-          <View style={[sheetHandleStyle, state.type === 'ready' && styles.readyHandle]} />
           {state.type === 'loading' && (
             <ActivityIndicator style={styles.loading} color={UI.accent} />
           )}
@@ -159,7 +163,9 @@ export function InviteSheet({
               <RunnerAvatar runner={state.invitation.inviter} size={84} />
               <View style={styles.copy}>
                 <Text style={dialogTitleStyle} accessibilityRole="header">
-                  {t('{{name}}님과 친구가 될까요?', { name: state.invitation.inviter.nickname })}
+                  {t('{{name}}님과 친구가 될까요?', {
+                    name: state.invitation.inviter.nickname,
+                  })}
                 </Text>
                 <Text style={styles.detail}>{t('수락하면 서로 팔로우해요.')}</Text>
               </View>
@@ -196,7 +202,7 @@ export function InviteSheet({
               )}
             </View>
           )}
-        </View>
+        </BottomSheetPanel>
       </View>
     </Modal>
   );
@@ -205,17 +211,20 @@ export function InviteSheet({
 const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'flex-end' },
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: UI.backdrop },
-  sheet: {
-    ...sheetStyle,
-    minHeight: 250,
-    alignItems: 'center',
-    paddingHorizontal: UI.margin,
-  },
-  readyHandle: { marginBottom: UI.margin },
   loading: { flex: 1 },
   unavailable: { marginVertical: 'auto', paddingVertical: UI.gap },
   copy: { alignItems: 'center', gap: 5, marginTop: UI.gap },
-  detail: { color: GREY[700], fontSize: UI.body, lineHeight: 22, textAlign: 'center' },
-  error: { color: RED.DEFAULT, fontSize: UI.body, textAlign: 'center', marginTop: UI.space },
+  detail: {
+    color: GREY[700],
+    fontSize: UI.body,
+    lineHeight: 22,
+    textAlign: 'center',
+  },
+  error: {
+    color: RED.DEFAULT,
+    fontSize: UI.body,
+    textAlign: 'center',
+    marginTop: UI.space,
+  },
   actions: { alignSelf: 'stretch', marginTop: UI.margin, gap: UI.space },
 });

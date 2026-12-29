@@ -1,3 +1,4 @@
+import { DialogPanel } from '~/shared/components/ui/DialogPanel';
 import { DialogActions } from '~/shared/components/ui/DialogActions';
 import { useAppTranslation } from '~/i18n';
 import React from 'react';
@@ -5,7 +6,7 @@ import { View, StyleSheet, Modal, ActivityIndicator } from 'react-native';
 import { useUpdateStore } from '../stores/updateStore';
 import { useUpdateDownload } from '../hooks/useUpdateDownload';
 import { Text } from '~/shared/components/typography';
-import { dialogStyle, dialogTitleStyle, UI, GREY } from '~/shared/styles';
+import { dialogTitleStyle, UI, GREY } from '~/shared/styles';
 import { getNumberFontStyle } from '~/shared/components/typography/fontUtils';
 
 interface UpdateModalProps {
@@ -106,24 +107,16 @@ export function UpdateModal({ visible, onClose, mandatory = false }: UpdateModal
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={handleClose}>
-      <View style={styles.overlay}>
-        <View style={styles.container}>{renderContent()}</View>
-      </View>
+      <DialogPanel radius={16} overlayStyle={styles.overlay} style={styles.container}>
+        {renderContent()}
+      </DialogPanel>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: UI.backdrop,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: UI.margin,
-  },
+  overlay: { paddingVertical: UI.margin },
   container: {
-    ...dialogStyle,
-    borderRadius: 16,
     alignItems: 'center',
   },
   title: {

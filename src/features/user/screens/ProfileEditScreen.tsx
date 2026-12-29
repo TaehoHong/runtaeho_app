@@ -1,3 +1,4 @@
+import { ScreenHeader } from '~/shared/components/ui/ScreenHeader';
 import { t, useAppLanguage } from '~/i18n';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
@@ -22,7 +23,7 @@ import { useAuth } from '~/features/auth/hooks/useAuth';
 import { Text, NativeTextInput as TextInput } from '~/shared/components/typography';
 import { getPlatformFontStyle } from '~/shared/components/typography/fontUtils';
 import { useMediaPicker } from '~/shared/hooks';
-import { GREY, PRIMARY, RED, UI, headerTitleStyle } from '~/shared/styles';
+import { GREY, PRIMARY, RED, UI } from '~/shared/styles';
 import { useUserStore } from '~/stores/user/userStore';
 import { useProfileImageSource } from '../hooks/useProfileImageSource';
 import { buildFullImageUrl } from '../models/UserDataDto';
@@ -180,18 +181,6 @@ export const ProfileEditScreen: React.FC = () => {
     }
   };
 
-  const title = (
-    <Text
-      style={styles.headerTitle}
-      numberOfLines={2}
-      adjustsFontSizeToFit
-      minimumFontScale={0.7}
-      lineBreakStrategyIOS="standard"
-    >
-      {t('프로필 편집')}
-    </Text>
-  );
-
   return (
     <SafeAreaView style={styles.container}>
       <KeyboardAvoidingView
@@ -199,22 +188,34 @@ export const ProfileEditScreen: React.FC = () => {
         style={styles.keyboardView}
       >
         {/* 헤더 */}
-        <View style={styles.header}>
-          <View style={styles.headerActions}>
-            <TouchableOpacity onPress={handleBack} style={styles.headerButton}>
-              <Ionicons name="close" size={24} color={GREY[900]} />
-            </TouchableOpacity>
-            {!isLargeText && title}
-            <TouchableOpacity onPress={handleSave} style={styles.headerButton} disabled={isLoading}>
+        <ScreenHeader
+          title={t('프로필 편집')}
+          onBack={handleBack}
+          backLabel={t('닫기')}
+          backIcon="close"
+          titleBelowActions={isLargeText}
+          titleProps={{
+            numberOfLines: 2,
+            adjustsFontSizeToFit: true,
+            minimumFontScale: 0.7,
+            lineBreakStrategyIOS: 'standard',
+          }}
+          right={
+            <TouchableOpacity
+              onPress={handleSave}
+              style={styles.saveButton}
+              disabled={isLoading}
+              accessibilityRole="button"
+              accessibilityLabel={t('저장')}
+            >
               {isLoading ? (
                 <ActivityIndicator size="small" color={PRIMARY[500]} />
               ) : (
                 <Text style={styles.saveButtonText}>{t('저장')}</Text>
               )}
             </TouchableOpacity>
-          </View>
-          {isLargeText && title}
-        </View>
+          }
+        />
 
         <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer}>
           {/* 프로필 이미지 */}
@@ -273,28 +274,12 @@ const styles = StyleSheet.create({
   keyboardView: {
     flex: 1,
   },
-  header: {
-    minHeight: UI.headerHeight,
-    justifyContent: 'center',
-    gap: UI.space,
-    paddingHorizontal: UI.padding,
-  },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: UI.space,
-  },
-  headerButton: {
+  saveButton: {
     padding: 4,
     minWidth: 44,
     minHeight: 44,
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  headerTitle: {
-    ...headerTitleStyle,
-    flexShrink: 1,
   },
   saveButtonText: {
     fontSize: 16,

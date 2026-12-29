@@ -1,8 +1,9 @@
+import { Card } from '~/shared/components/ui/Card';
 import { StyleSheet, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useAppTranslation } from '~/i18n';
 import { Text } from '~/shared/components/typography';
-import { cardStyle, GREY, PRIMARY, UI } from '~/shared/styles';
+import { GREY, PRIMARY, UI } from '~/shared/styles';
 import { Icon } from '~/shared/components/ui';
 import { RunningStatusFormat } from '~/shared/utils/formatters';
 import type { RunningRecord } from '../../models/RunningRecord';
@@ -19,7 +20,7 @@ export function ConnectedShoeCard({ record, onPress }: ConnectedShoeCardProps) {
   const isConnected = connectedShoe !== null;
 
   return (
-    <View style={[styles.connectedShoeCard, fontScale > 1.3 && styles.connectedShoeCardStacked]}>
+    <Card style={[styles.connectedShoeCard, fontScale > 1.3 && styles.connectedShoeCardStacked]}>
       <View style={styles.connectedShoeIconBox}>
         {isConnected ? (
           <Svg
@@ -55,7 +56,9 @@ export function ConnectedShoeCard({ record, onPress }: ConnectedShoeCardProps) {
             </Text>
             <Text style={styles.connectedShoeDistance}>
               {t('누적 거리 ')}
-              {RunningStatusFormat.distance(connectedShoe.totalDistance, { fractionDigits: 1 })}
+              {RunningStatusFormat.distance(connectedShoe.totalDistance, {
+                fractionDigits: 1,
+              })}
             </Text>
           </>
         ) : (
@@ -76,13 +79,12 @@ export function ConnectedShoeCard({ record, onPress }: ConnectedShoeCardProps) {
           {isConnected ? t('변경') : t('신발 선택')}
         </Text>
       </TouchableOpacity>
-    </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
   connectedShoeCard: {
-    ...cardStyle,
     marginHorizontal: UI.margin,
     marginTop: UI.margin,
     minHeight: 112,

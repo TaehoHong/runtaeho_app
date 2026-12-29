@@ -1,5 +1,6 @@
+import { Card } from '~/shared/components/ui/Card';
+import { ScreenHeader } from '~/shared/components/ui/ScreenHeader';
 import { useAppTranslation } from '~/i18n';
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
@@ -7,7 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text } from '~/shared/components/typography';
 import { ActionButton } from '~/shared/components/ui/ActionButton';
 import { Icon } from '~/shared/components/ui';
-import { GREY, UI, headerTitleStyle, cardStyle } from '~/shared/styles';
+import { GREY, UI, menuRowStyle, menuLabelStyle } from '~/shared/styles';
 import { termTitles } from '../models/termDocuments';
 import type { TermItem } from '../models/types';
 import { useTermCatalog } from '../queries/useTermCatalog';
@@ -43,18 +44,7 @@ export const TermsListScreen: React.FC<TermsListViewProps> = ({ onClose }) => {
   return (
     <SafeAreaView style={styles.container}>
       {/* 헤더 */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          onPress={handleBack}
-          style={styles.headerButton}
-          accessibilityRole="button"
-          accessibilityLabel={t('뒤로 가기')}
-        >
-          <Ionicons name="chevron-back" size={24} color={GREY[900]} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>{t('약관 및 정책')}</Text>
-        <View style={styles.headerButton} />
-      </View>
+      <ScreenHeader title={t('약관 및 정책')} onBack={handleBack} backLabel={t('뒤로 가기')} />
 
       {isPending ? (
         <View style={styles.loadingContainer}>
@@ -67,7 +57,7 @@ export const TermsListScreen: React.FC<TermsListViewProps> = ({ onClose }) => {
         </View>
       ) : (
         <ScrollView style={styles.content}>
-          <View style={styles.termsCard}>
+          <Card style={styles.termsCard}>
             {terms.map((term, index) => (
               <React.Fragment key={term.id}>
                 <TouchableOpacity
@@ -82,7 +72,7 @@ export const TermsListScreen: React.FC<TermsListViewProps> = ({ onClose }) => {
                 {index < terms.length - 1 && <View style={styles.divider} />}
               </React.Fragment>
             ))}
-          </View>
+          </Card>
         </ScrollView>
       )}
     </SafeAreaView>
@@ -93,24 +83,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: GREY[50],
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: UI.padding,
-    minHeight: UI.headerHeight,
-    backgroundColor: UI.background,
-  },
-  headerButton: {
-    width: 44,
-    minHeight: 44,
-    justifyContent: 'center',
-    alignItems: 'flex-start',
-  },
-  headerTitle: {
-    ...headerTitleStyle,
-    flexShrink: 1,
   },
   content: {
     flex: 1,
@@ -135,24 +107,11 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   termsCard: {
-    ...cardStyle,
     paddingVertical: 0,
     marginHorizontal: UI.margin,
   },
-  termItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    minHeight: UI.height,
-    paddingVertical: UI.space,
-  },
-  termLabel: {
-    flex: 1,
-    fontSize: UI.body,
-    fontWeight: '500',
-    fontFamily: 'Pretendard',
-    color: GREY[800],
-  },
+  termItem: { ...menuRowStyle, gap: 12 },
+  termLabel: { ...menuLabelStyle, flex: 1 },
   requiredBadge: {
     fontSize: UI.label,
     fontWeight: '400',

@@ -1,5 +1,6 @@
+import { TouchableCard } from '~/shared/components/ui/Card';
 import { useCallback } from 'react';
-import { ActivityIndicator, FlatList, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, FlatList, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { TopScreenSafeAreaView } from '~/shared/components';
@@ -65,11 +66,14 @@ export function NotificationInboxScreen({ type }: { type?: 'NOTICE' }) {
             if (!query.isFetchNextPageError) loadNext();
           }}
           renderItem={({ item }) => (
-            <TouchableOpacity
+            <TouchableCard
               accessibilityRole="button"
               style={styles.item}
               onPress={() =>
-                router.push({ pathname: '/user/notification', params: { id: String(item.id) } })
+                router.push({
+                  pathname: '/user/notification',
+                  params: { id: String(item.id) },
+                })
               }
             >
               <View style={styles.row}>
@@ -86,7 +90,7 @@ export function NotificationInboxScreen({ type }: { type?: 'NOTICE' }) {
               <Text style={styles.date}>
                 {new Date(item.createdDatetime).toLocaleString(language)}
               </Text>
-            </TouchableOpacity>
+            </TouchableCard>
           )}
           ListEmptyComponent={
             query.isPaused ? null : (

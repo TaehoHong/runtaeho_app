@@ -12,15 +12,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTranslation } from '~/i18n';
 import { ActionButton } from '~/shared/components/ui/ActionButton';
-import {
-  dialogStyle,
-  dialogTitleStyle,
-  GREY,
-  PRIMARY,
-  sheetHandleStyle,
-  sheetStyle,
-  UI,
-} from '~/shared/styles';
+import { BottomSheetPanel } from '~/shared/components/ui/BottomSheetPanel';
+import { dialogStyle, dialogTitleStyle, GREY, PRIMARY, UI } from '~/shared/styles';
 import {
   defaultItemListFilter,
   directionNames,
@@ -90,15 +83,7 @@ export function CatalogSheet({
           accessibilityLabel={t('닫기')}
           onPress={close}
         />
-        <View
-          style={
-            detail
-              ? s.popup
-              : [s.sheet, { paddingBottom: Math.max(UI.margin, insets.bottom) + UI.space }]
-          }
-          accessibilityViewIsModal
-        >
-          {!detail && <View style={sheetHandleStyle} />}
+        <CatalogPanel detail={!!detail} bottomInset={insets.bottom}>
           <View style={s.header}>
             <Text style={s.title}>{title}</Text>
             <Pressable
@@ -149,13 +134,20 @@ export function CatalogSheet({
                     <Pressable
                       key={value}
                       accessibilityRole="button"
-                      accessibilityState={{ selected: value === draftOrder.direction }}
+                      accessibilityState={{
+                        selected: value === draftOrder.direction,
+                      }}
                       style={[
                         s.chip,
                         !book && s.evenChip,
                         value === draftOrder.direction && s.selected,
                       ]}
-                      onPress={() => setDraftOrder((current) => ({ ...current, direction: value }))}
+                      onPress={() =>
+                        setDraftOrder((current) => ({
+                          ...current,
+                          direction: value,
+                        }))
+                      }
                     >
                       <Text
                         style={[s.text, !book && value === draftOrder.direction && s.checkedChip]}
@@ -205,7 +197,12 @@ export function CatalogSheet({
                           accessibilityRole="button"
                           accessibilityState={{ selected }}
                           style={[s.chip, !book && s.evenChip, selected && s.selected]}
-                          onPress={() => setDraft((current) => ({ ...current, ownership: value }))}
+                          onPress={() =>
+                            setDraft((current) => ({
+                              ...current,
+                              ownership: value,
+                            }))
+                          }
                         >
                           <Text style={[s.text, !book && selected && s.checkedChip]}>
                             {t(ownershipNames[value])}
@@ -290,24 +287,49 @@ export function CatalogSheet({
               </View>
             </View>
           )}
-        </View>
+        </CatalogPanel>
       </View>
     </Modal>
   );
 }
+
+function CatalogPanel({
+  detail,
+  bottomInset,
+  children,
+}: {
+  detail: boolean;
+  bottomInset: number;
+  children: React.ReactNode;
+}) {
+  return detail ? (
+    <View style={s.popup} accessibilityViewIsModal>
+      {children}
+    </View>
+  ) : (
+    <BottomSheetPanel maxHeight="80%" bottomInset={bottomInset} accessibilityViewIsModal>
+      {children}
+    </BottomSheetPanel>
+  );
+}
+
 const s = StyleSheet.create({
-  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' },
-  centered: { justifyContent: 'center', alignItems: 'center', paddingHorizontal: UI.margin },
+  overlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(0,0,0,0.5)',
+  },
+  centered: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: UI.margin,
+  },
   popup: {
     ...dialogStyle,
     maxHeight: '80%',
     borderRadius: 16,
     padding: 0,
     paddingTop: UI.margin,
-  },
-  sheet: {
-    ...sheetStyle,
-    maxHeight: '80%',
   },
   header: {
     flexDirection: 'row',
@@ -317,12 +339,22 @@ const s = StyleSheet.create({
     gap: UI.space,
   },
   title: { ...dialogTitleStyle, flex: 1, textAlign: 'left' },
-  close: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
+  close: {
+    width: 24,
+    height: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   content: { paddingHorizontal: UI.margin, paddingBottom: 10, gap: UI.space },
   filters: { gap: UI.gap, paddingBottom: 18 },
   group: { gap: UI.space },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: UI.space },
-  label: { fontSize: UI.body, lineHeight: 20, fontWeight: '600', color: GREY[900] },
+  label: {
+    fontSize: UI.body,
+    lineHeight: 20,
+    fontWeight: '600',
+    color: GREY[900],
+  },
   text: { fontSize: UI.body, color: GREY[900], flexShrink: 1 },
   checkedSort: { fontWeight: '600' },
   checkedChip: { fontWeight: '600' },

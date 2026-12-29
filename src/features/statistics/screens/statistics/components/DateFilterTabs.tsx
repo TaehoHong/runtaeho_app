@@ -1,3 +1,4 @@
+import { Card } from '~/shared/components/ui/Card';
 import { t, useAppLanguage } from '~/i18n';
 /**
  * Date Filter Tabs Component
@@ -8,9 +9,9 @@ import { t, useAppLanguage } from '~/i18n';
  */
 
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Animated } from 'react-native';
+import { Text, TouchableOpacity, StyleSheet, Animated } from 'react-native';
 import { Period } from '../../../models/types';
-import { cardShadow, GREY, UI } from '~/shared/styles';
+import { GREY, UI } from '~/shared/styles';
 
 interface DateFilterTabsProps {
   selected: Period;
@@ -48,7 +49,7 @@ export const DateFilterTabs: React.FC<DateFilterTabsProps> = ({ selected, onSele
   });
 
   return (
-    <View style={styles.container}>
+    <Card flush style={styles.container}>
       {/* 슬라이딩 배경 */}
       <Animated.View
         style={[
@@ -76,7 +77,7 @@ export const DateFilterTabs: React.FC<DateFilterTabsProps> = ({ selected, onSele
           </TouchableOpacity>
         );
       })}
-    </View>
+    </Card>
   );
 };
 
@@ -84,10 +85,9 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignSelf: 'center',
-    ...cardShadow,
+
     marginVertical: UI.gap,
-    borderRadius: UI.radius,
-    backgroundColor: GREY.WHITE,
+
     position: 'relative',
   },
   slidingBackground: {

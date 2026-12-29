@@ -1,3 +1,5 @@
+import { ScreenHeader } from '~/shared/components/ui/ScreenHeader';
+import { Card } from '~/shared/components/ui/Card';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
@@ -12,7 +14,7 @@ import { useAppTranslation } from '~/i18n';
 import { ActionButton } from '~/shared/components/ui/ActionButton';
 import { Text } from '~/shared/components/typography';
 import { useScreenLifetime } from '~/shared/hooks/useScreenLifetime';
-import { cardStyle, GREY, headerTitleStyle, UI } from '~/shared/styles';
+import { GREY, UI } from '~/shared/styles';
 import { formatRecordDate } from '~/shared/utils/dateUtils';
 import { RunningStatusFormat } from '~/shared/utils/formatters';
 import { calculateAveragePace } from '../../models/RunningRecord';
@@ -52,8 +54,12 @@ function RunningRecordDetailContent({ recordId }: { recordId: number }) {
   }, []);
   useFocusEffect(useCallback(() => cancelShare, [cancelShare]));
 
-  const recordQuery = useGetRunningRecord(recordId, { enabled: isValidRecordId });
-  const itemsQuery = useGetRunningRecordItems(recordId, { enabled: isValidRecordId });
+  const recordQuery = useGetRunningRecord(recordId, {
+    enabled: isValidRecordId,
+  });
+  const itemsQuery = useGetRunningRecordItems(recordId, {
+    enabled: isValidRecordId,
+  });
   const { shoes, isLoadingShoes, hasError: hasShoeError, retry } = useActiveShoeChoices();
   const {
     mutateAsync: updateRunningRecordShoe,
@@ -216,12 +222,12 @@ function RunningRecordDetailContent({ recordId }: { recordId: number }) {
     return (
       <View style={styles.screen}>
         <Header title={t('러닝 기록')} topInset={insets.top} onBack={() => router.back()} />
-        <View style={styles.failureCard}>
+        <Card style={styles.failureCard}>
           <View style={styles.failureIcon}>
             <Text style={styles.failureIconText}>!</Text>
           </View>
           <Text style={styles.failureTitle}>{t('기록을 불러오지 못했어요')}</Text>
-        </View>
+        </Card>
         <View style={[styles.failureButton, { bottom: insets.bottom + 12 }]}>
           <ActionButton label={t('이전 화면으로')} onPress={() => router.back()} />
         </View>
@@ -298,43 +304,35 @@ interface HeaderProps {
 function Header({ title, topInset, onBack, onShare, isWaitingForRoute = false }: HeaderProps) {
   const t = useAppTranslation();
   return (
-    <View style={[styles.header, { minHeight: topInset + UI.headerHeight, paddingTop: topInset }]}>
-      <TouchableOpacity
-        onPress={onBack}
-        style={[styles.headerButton, styles.backButton]}
-        activeOpacity={0.7}
-        accessibilityRole="button"
-        accessibilityLabel={t('이전 화면으로')}
-      >
-        <Ionicons name="chevron-back" size={24} color={GREY[900]} />
-      </TouchableOpacity>
-      <Text
-        style={styles.headerTitle}
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.7}
-      >
-        {title}
-      </Text>
-      {onShare ? (
-        <TouchableOpacity
-          onPress={onShare}
-          disabled={isWaitingForRoute}
-          accessibilityState={{ busy: isWaitingForRoute, disabled: isWaitingForRoute }}
-          style={styles.headerButton}
-          activeOpacity={0.7}
-          accessibilityRole="button"
-          accessibilityLabel={t('공유')}
-        >
-          {isWaitingForRoute ? (
-            <ActivityIndicator size="small" color={GREY[900]} />
-          ) : (
-            <Ionicons name="share-social-outline" size={24} color={GREY[900]} />
-          )}
-        </TouchableOpacity>
-      ) : (
-        <View style={styles.headerButton} />
-      )}
+    <View style={{ paddingTop: topInset }}>
+      <ScreenHeader
+        title={title}
+        onBack={onBack}
+        backLabel={t('이전 화면으로')}
+        titleProps={{ numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.7 }}
+        right={
+          onShare && (
+            <TouchableOpacity
+              onPress={onShare}
+              disabled={isWaitingForRoute}
+              accessibilityState={{
+                busy: isWaitingForRoute,
+                disabled: isWaitingForRoute,
+              }}
+              style={styles.headerButton}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={t('공유')}
+            >
+              {isWaitingForRoute ? (
+                <ActivityIndicator size="small" color={GREY[900]} />
+              ) : (
+                <Ionicons name="share-social-outline" size={24} color={GREY[900]} />
+              )}
+            </TouchableOpacity>
+          )
+        }
+      />
     </View>
   );
 }
@@ -344,21 +342,12 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: UI.background,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: UI.padding,
-    backgroundColor: UI.background,
-  },
   headerButton: {
     width: 44,
     height: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  backButton: { alignItems: 'flex-start' },
-  headerTitle: { ...headerTitleStyle, flexShrink: 1 },
   scrollView: {
     flex: 1,
   },
@@ -379,7 +368,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: UI.margin,
   },
   failureCard: {
-    ...cardStyle,
     minHeight: 95,
     marginHorizontal: UI.margin,
     marginTop: UI.gap,

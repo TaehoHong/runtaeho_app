@@ -1,3 +1,4 @@
+import { TouchableCard } from '~/shared/components/ui/Card';
 import { useAppTranslation } from '~/i18n';
 /**
  * Running Record Card Component
@@ -6,13 +7,13 @@ import { useAppTranslation } from '~/i18n';
 
 import React, { memo } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { View, Text, StyleSheet, TouchableOpacity, useWindowDimensions } from 'react-native';
+import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import type { RunningRecord } from '../../../../running/models';
 import { formatDuration, calculateAveragePace } from '../../../../running/models';
 import { formatRecordDate } from '~/shared/utils/dateUtils';
 import { RunningStatusFormat } from '~/shared/utils/formatters';
-import { cardStyle, GREY, UI } from '~/shared/styles';
+import { GREY, UI } from '~/shared/styles';
 import { getNumberFontStyle } from '~/shared/components/typography/fontUtils';
 import {
   getRunningRecordSourceLabel,
@@ -36,7 +37,7 @@ const RunningRecordCardComponent: React.FC<RunningRecordCardProps> = ({ record }
 
   // 배율 복귀 시 Android에 이전 글자 측정값이 남지 않도록 표시 루트를 갱신한다.
   return (
-    <TouchableOpacity
+    <TouchableCard
       key={fontScale}
       style={styles.card}
       activeOpacity={0.8}
@@ -76,7 +77,7 @@ const RunningRecordCardComponent: React.FC<RunningRecordCardProps> = ({ record }
         </View>
       </View>
       {stacked && <RunningRecordSource record={record} />}
-    </TouchableOpacity>
+    </TouchableCard>
   );
 };
 
@@ -84,7 +85,6 @@ export const RunningRecordCard = memo(RunningRecordCardComponent);
 
 const styles = StyleSheet.create({
   card: {
-    ...cardStyle,
     marginBottom: UI.gap,
   },
   cardHeader: {

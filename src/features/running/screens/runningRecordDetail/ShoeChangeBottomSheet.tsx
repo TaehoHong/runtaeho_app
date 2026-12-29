@@ -4,7 +4,8 @@ import type { Shoe } from '~/features/shoes/models';
 import { useAppTranslation } from '~/i18n';
 import { ActionButton } from '~/shared/components/ui/ActionButton';
 import { Text } from '~/shared/components/typography';
-import { GREY, sheetHandleStyle, sheetStyle, UI } from '~/shared/styles';
+import { BottomSheetPanel } from '~/shared/components/ui/BottomSheetPanel';
+import { GREY, UI } from '~/shared/styles';
 import { ShoeSnapCarousel } from '../../components/ShoeSnapCarousel';
 
 interface ShoeChangeBottomSheetProps {
@@ -61,13 +62,7 @@ export function ShoeChangeBottomSheet({
           disabled={isSaving}
           onPress={onClose}
         />
-        <View
-          style={[
-            styles.sheetContainer,
-            { paddingBottom: Math.max(bottomInset, UI.margin) + UI.space },
-          ]}
-        >
-          <View style={sheetHandleStyle} />
+        <BottomSheetPanel maxHeight="82%" bottomInset={bottomInset}>
           <View style={styles.sheetHeader}>
             <Text style={styles.sheetTitle}>{t('연결 신발 변경')}</Text>
             <TouchableOpacity
@@ -120,7 +115,7 @@ export function ShoeChangeBottomSheet({
               spinner={Boolean(isSaving)}
             />
           </View>
-        </View>
+        </BottomSheetPanel>
       </View>
     </Modal>
   );
@@ -134,10 +129,6 @@ const styles = StyleSheet.create({
   sheetBackdrop: {
     ...StyleSheet.absoluteFill,
     backgroundColor: UI.backdrop,
-  },
-  sheetContainer: {
-    maxHeight: '82%',
-    ...sheetStyle,
   },
   sheetHeader: {
     flexDirection: 'row',

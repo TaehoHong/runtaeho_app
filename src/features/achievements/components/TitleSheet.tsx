@@ -6,15 +6,8 @@ import { isSessionCurrent, type SessionSnapshot } from '~/features/auth/stores/a
 import { useAppTranslation } from '~/i18n';
 import { Text } from '~/shared/components/typography';
 import { ActionButton } from '~/shared/components/ui/ActionButton';
-import {
-  dialogTitleStyle,
-  GREY,
-  PRIMARY,
-  RED,
-  sheetHandleStyle,
-  sheetStyle,
-  UI,
-} from '~/shared/styles';
+import { BottomSheetPanel, sheetBottomPadding } from '~/shared/components/ui/BottomSheetPanel';
+import { dialogTitleStyle, GREY, PRIMARY, RED, UI } from '~/shared/styles';
 import type { RunnerTitle } from '../models/Achievement';
 import { CABINET } from '../models/cabinetColors';
 import { saveMainTitle } from '../queries/achievementQueries';
@@ -66,8 +59,7 @@ export function TitleSheet({ titles, session, onClose }: TitleSheetProps) {
           accessibilityRole="button"
           accessibilityLabel={t('닫기')}
         />
-        <View style={styles.sheet} accessibilityViewIsModal onAccessibilityEscape={onClose}>
-          <View style={sheetHandleStyle} />
+        <BottomSheetPanel maxHeight="80%" accessibilityViewIsModal onAccessibilityEscape={onClose}>
           <Text style={dialogTitleStyle} accessibilityRole="header">
             {t('칭호')}
           </Text>
@@ -77,10 +69,7 @@ export function TitleSheet({ titles, session, onClose }: TitleSheetProps) {
             </Text>
           )}
           <ScrollView
-            contentContainerStyle={[
-              styles.list,
-              { paddingBottom: Math.max(bottom, UI.margin) + UI.space },
-            ]}
+            contentContainerStyle={[styles.list, { paddingBottom: sheetBottomPadding(bottom) }]}
             accessibilityRole="radiogroup"
           >
             {ordered.map((title) => (
@@ -89,7 +78,10 @@ export function TitleSheet({ titles, session, onClose }: TitleSheetProps) {
                 style={[styles.row, title.isMain && styles.rowSelected]}
                 accessibilityRole="radio"
                 accessibilityLabel={`${t(title.name)}, ${t(title.description)}`}
-                accessibilityState={{ checked: title.isMain, disabled: !title.isAcquired }}
+                accessibilityState={{
+                  checked: title.isMain,
+                  disabled: !title.isAcquired,
+                }}
                 disabled={!title.isAcquired}
                 onPress={() => void choose(title.id)}
               >
@@ -110,7 +102,7 @@ export function TitleSheet({ titles, session, onClose }: TitleSheetProps) {
               />
             )}
           </ScrollView>
-        </View>
+        </BottomSheetPanel>
       </View>
     </Modal>
   );
@@ -119,8 +111,12 @@ export function TitleSheet({ titles, session, onClose }: TitleSheetProps) {
 const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'flex-end' },
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: UI.backdrop },
-  sheet: { ...sheetStyle, maxHeight: '80%' },
-  error: { fontSize: UI.body, color: RED.DEFAULT, textAlign: 'center', marginTop: 8 },
+  error: {
+    fontSize: UI.body,
+    color: RED.DEFAULT,
+    textAlign: 'center',
+    marginTop: 8,
+  },
   list: { paddingHorizontal: UI.margin, paddingTop: 13, gap: UI.space },
   row: {
     minHeight: 63,

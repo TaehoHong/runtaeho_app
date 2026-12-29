@@ -1,7 +1,8 @@
+import { Card } from '~/shared/components/ui/Card';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useAppLanguage, useAppTranslation } from '~/i18n';
 import { Text } from '~/shared/components/typography';
-import { cardStyle, UI } from '~/shared/styles';
+import { UI } from '~/shared/styles';
 import { RunningStatusFormat } from '~/shared/utils/formatters';
 import { calculateAveragePace, type RunningRecord } from '../../models/RunningRecord';
 import { RunningRecordSource } from '../../components/RunningRecordSource';
@@ -89,9 +90,15 @@ function StatsGrid({ record }: RunningRecordSummaryProps) {
   const t = useAppTranslation();
   const { fontScale } = useWindowDimensions();
   const isLargeText = fontScale > 1.3;
-  const heartRate = RunningStatusFormat.heartRate(record.heartRate, { includeUnit: false });
-  const cadence = RunningStatusFormat.cadence(record.cadence, { includeUnit: false });
-  const calories = RunningStatusFormat.calories(record.calorie, { includeUnit: false });
+  const heartRate = RunningStatusFormat.heartRate(record.heartRate, {
+    includeUnit: false,
+  });
+  const cadence = RunningStatusFormat.cadence(record.cadence, {
+    includeUnit: false,
+  });
+  const calories = RunningStatusFormat.calories(record.calorie, {
+    includeUnit: false,
+  });
 
   return (
     <View style={styles.statsGrid}>
@@ -129,7 +136,7 @@ function MetricCard({ stacked, label, value, unit }: MetricCardProps) {
   const displayUnit = value === '--' ? undefined : unit;
 
   return (
-    <View
+    <Card
       style={[styles.metricCard, stacked && styles.metricCardStacked]}
       accessible
       accessibilityLabel={`${label} ${value}${displayUnit ? ` ${displayUnit}` : ''}`}
@@ -146,7 +153,7 @@ function MetricCard({ stacked, label, value, unit }: MetricCardProps) {
         </Text>
         {displayUnit ? <Text style={styles.metricUnit}>{displayUnit}</Text> : null}
       </View>
-    </View>
+    </Card>
   );
 }
 
@@ -228,7 +235,7 @@ const styles = StyleSheet.create({
   metricCard: {
     flexGrow: 1,
     width: 0,
-    ...cardStyle,
+
     padding: UI.space,
     justifyContent: 'center',
   },

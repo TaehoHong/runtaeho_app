@@ -1,3 +1,5 @@
+import { MenuRow } from '~/shared/components/ui/MenuRow';
+import { Card } from '~/shared/components/ui/Card';
 import { SupportHeader } from '../components/SupportHeader';
 import { useAppTranslation } from '~/i18n';
 import { Ionicons } from '@expo/vector-icons';
@@ -7,7 +9,7 @@ import { Linking, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-n
 import { TopScreenSafeAreaView } from '~/shared/components';
 import { Text } from '~/shared/components/typography';
 import { CONTACT } from '~/shared/constants';
-import { UI, cardStyle, GREY, PRIMARY } from '~/shared/styles';
+import { UI, GREY, PRIMARY } from '~/shared/styles';
 
 /**
  * 메뉴 아이템 타입
@@ -77,39 +79,32 @@ export const CustomerServiceScreen: React.FC = () => {
       {/* 메인 컨텐츠 */}
       <ScrollView contentContainerStyle={styles.content}>
         {/* 메뉴 리스트 */}
-        <View style={styles.menuSection}>
+        <Card>
           {menuItems.map((item, index) => (
-            <TouchableOpacity
+            <MenuRow
               key={item.id}
-              style={[styles.menuItem, index < menuItems.length - 1 && styles.menuItemBorder]}
+              label={item.title}
               onPress={item.onPress}
               activeOpacity={0.7}
-            >
-              {/* 아이콘 */}
-              <View style={[styles.iconContainer, { backgroundColor: item.iconBackgroundColor }]}>
-                <Ionicons name={item.icon} size={20} color={PRIMARY[950]} />
-              </View>
-
-              {/* 텍스트 */}
-              <View style={styles.menuTextContainer}>
-                <View style={styles.menuTitleRow}>
-                  <Text style={styles.menuTitle}>{item.title}</Text>
-                  {item.showNewBadge && (
-                    <View style={styles.newBadge}>
-                      <Text style={styles.newBadgeText}>NEW</Text>
-                    </View>
-                  )}
+              divider={index < menuItems.length - 1 ? 'bottom' : undefined}
+              leading={
+                <View style={[styles.iconContainer, { backgroundColor: item.iconBackgroundColor }]}>
+                  <Ionicons name={item.icon} size={20} color={PRIMARY[950]} />
                 </View>
-              </View>
-
-              {/* 화살표 */}
-              <Ionicons name="chevron-forward" size={20} color={GREY[300]} />
-            </TouchableOpacity>
+              }
+              badge={
+                item.showNewBadge && (
+                  <View style={styles.newBadge}>
+                    <Text style={styles.newBadgeText}>NEW</Text>
+                  </View>
+                )
+              }
+            />
           ))}
-        </View>
+        </Card>
 
         {/* 연락처 섹션 */}
-        <View style={styles.contactSection}>
+        <Card style={styles.contactSection}>
           <Text style={styles.contactSectionTitle}>{t('연락처')}</Text>
           <TouchableOpacity
             style={styles.contactItem}
@@ -124,7 +119,7 @@ export const CustomerServiceScreen: React.FC = () => {
             </View>
             <Ionicons name="chevron-forward" size={20} color={GREY[300]} />
           </TouchableOpacity>
-        </View>
+        </Card>
 
         {/* 운영 시간 안내 */}
         <Text style={styles.operatingHoursText}>{CONTACT.OPERATING_HOURS}</Text>
@@ -143,17 +138,7 @@ const styles = StyleSheet.create({
     paddingBottom: 24,
     paddingHorizontal: UI.margin,
   },
-  menuSection: cardStyle,
-  menuItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: UI.height,
-    paddingVertical: 3,
-  },
-  menuItemBorder: {
-    borderBottomWidth: 1,
-    borderBottomColor: GREY[100],
-  },
+
   iconContainer: {
     width: 40,
     height: 40,
@@ -161,20 +146,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: UI.space,
-  },
-  menuTextContainer: {
-    flex: 1,
-  },
-  menuTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: UI.space,
-  },
-  menuTitle: {
-    fontSize: UI.body,
-    fontWeight: '600',
-    fontFamily: 'Pretendard',
-    color: GREY[900],
   },
   newBadge: {
     backgroundColor: UI.accent,
@@ -189,7 +160,7 @@ const styles = StyleSheet.create({
     color: GREY.WHITE,
     letterSpacing: 0.4,
   },
-  contactSection: { ...cardStyle, marginTop: UI.gap },
+  contactSection: { marginTop: UI.gap },
   contactSectionTitle: {
     fontSize: UI.title,
     fontWeight: '600',

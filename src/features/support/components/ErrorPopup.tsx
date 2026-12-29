@@ -1,10 +1,11 @@
+import { DialogPanel } from '~/shared/components/ui/DialogPanel';
 import { useAppTranslation } from '~/i18n';
 import React from 'react';
 import { Modal, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from '~/shared/components/typography';
 import { ActionButton } from '~/shared/components/ui/ActionButton';
-import { GREY, UI, RED, dialogStyle, dialogTitleStyle } from '~/shared/styles';
+import { GREY, UI, RED, dialogTitleStyle } from '~/shared/styles';
 
 interface ErrorPopupProps {
   visible: boolean;
@@ -22,36 +23,25 @@ export const ErrorPopup: React.FC<ErrorPopupProps> = ({ visible, onClose, onInqu
       statusBarTranslucent
       onRequestClose={onClose}
     >
-      <View style={styles.overlay}>
-        <View style={styles.card}>
-          <View style={styles.iconBox}>
-            <Ionicons name="alert-outline" size={22} color={RED[500]} />
-          </View>
-          <Text style={styles.title}>{t('앱에 문제가 발생했어요')}</Text>
-          <Text style={styles.description}>{t('문제가 계속되면 오류 문의를 남겨주세요.')}</Text>
-          <View style={styles.actions}>
-            <ActionButton label={t('오류 문의하기')} onPress={onInquiry} />
-            <ActionButton variant="muted" label={t('닫기')} onPress={onClose} />
-          </View>
+      <DialogPanel radius={20} style={styles.card}>
+        <View style={styles.iconBox}>
+          <Ionicons name="alert-outline" size={22} color={RED[500]} />
         </View>
-      </View>
+        <Text style={styles.title}>{t('앱에 문제가 발생했어요')}</Text>
+        <Text style={styles.description}>{t('문제가 계속되면 오류 문의를 남겨주세요.')}</Text>
+        <View style={styles.actions}>
+          <ActionButton label={t('오류 문의하기')} onPress={onInquiry} />
+          <ActionButton variant="muted" label={t('닫기')} onPress={onClose} />
+        </View>
+      </DialogPanel>
     </Modal>
   );
 };
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: UI.margin,
-    backgroundColor: UI.backdrop,
-  },
   card: {
-    ...dialogStyle,
     paddingTop: 24,
     paddingBottom: UI.space,
-    borderRadius: 20,
     alignItems: 'center',
   },
   iconBox: {

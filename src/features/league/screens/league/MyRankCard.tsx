@@ -1,3 +1,4 @@
+import { Card } from '~/shared/components/ui/Card';
 import { useAppTranslation } from '~/i18n';
 /**
  * MyRankCard Component
@@ -6,7 +7,7 @@ import { useAppTranslation } from '~/i18n';
 
 import { StyleSheet, View } from 'react-native';
 import { NativeText as Text } from '~/shared/components/typography';
-import { UI, cardStyle, GREY, RED } from '~/shared/styles';
+import { UI, GREY, RED } from '~/shared/styles';
 import type { PromotionStatus } from '../../models/League';
 
 interface MyRankCardProps {
@@ -41,7 +42,7 @@ export const MyRankCard = ({
   const markerPosition = progressPosition * 100;
 
   return (
-    <View style={styles.container}>
+    <Card style={styles.container}>
       {/* 내 순위 */}
       <View style={[styles.row, expanded && styles.rowExpanded]}>
         <View style={[styles.rankSection, expanded && styles.rankSectionExpanded]}>
@@ -90,13 +91,12 @@ export const MyRankCard = ({
           {!hasNoRelegation && <Text style={styles.legendLabel}>{t('강등 (하위 20%)')}</Text>}
         </View>
       </View>
-    </View>
+    </Card>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
-    ...cardStyle,
     marginHorizontal: UI.margin,
     marginTop: UI.gap,
     minHeight: 128,

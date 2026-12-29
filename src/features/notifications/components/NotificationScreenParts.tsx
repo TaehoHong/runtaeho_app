@@ -1,3 +1,4 @@
+import { ScreenHeader } from '~/shared/components/ui/ScreenHeader';
 import { TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -10,29 +11,23 @@ import { styles } from './notificationStyles';
 export function Header({ title, settings = false }: { title: string; settings?: boolean }) {
   const translate = useAppTranslation();
   return (
-    <View style={styles.header}>
-      <TouchableOpacity
-        accessibilityLabel={translate('뒤로')}
-        accessibilityRole="button"
-        onPress={() => router.back()}
-        style={styles.icon}
-      >
-        <Ionicons name="chevron-back" size={24} color={GREY[900]} />
-      </TouchableOpacity>
-      <Text style={styles.headerTitle}>{title}</Text>
-      {settings ? (
-        <TouchableOpacity
-          accessibilityLabel={translate('알림 설정')}
-          accessibilityRole="button"
-          style={[styles.icon, styles.settingsIcon]}
-          onPress={() => router.push('/user/notification-settings')}
-        >
-          <Ionicons name="settings-outline" size={22} color={GREY[900]} />
-        </TouchableOpacity>
-      ) : (
-        <View style={styles.icon} />
-      )}
-    </View>
+    <ScreenHeader
+      title={title}
+      onBack={() => router.back()}
+      backLabel={translate('뒤로')}
+      right={
+        settings && (
+          <TouchableOpacity
+            accessibilityLabel={translate('알림 설정')}
+            accessibilityRole="button"
+            style={styles.settingsIcon}
+            onPress={() => router.push('/user/notification-settings')}
+          >
+            <Ionicons name="settings-outline" size={22} color={GREY[900]} />
+          </TouchableOpacity>
+        )
+      }
+    />
   );
 }
 

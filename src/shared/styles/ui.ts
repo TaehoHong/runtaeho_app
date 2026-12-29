@@ -19,12 +19,18 @@ export const UI = {
   backdrop: 'rgba(0, 0, 0, 0.5)',
 } as const;
 
-export const cardShadow = { boxShadow: `0px 2px 0px ${GREY[100]}` } satisfies ViewStyle;
+export const cardShadow = {
+  boxShadow: `0px 2px 0px ${GREY[100]}`,
+} satisfies ViewStyle;
 
-export const cardStyle = {
+export const cardSurface = {
   ...cardShadow,
   backgroundColor: GREY.WHITE,
   borderRadius: UI.radius,
+} satisfies ViewStyle;
+
+export const cardStyle = {
+  ...cardSurface,
   padding: UI.padding,
 } satisfies ViewStyle;
 
@@ -67,4 +73,19 @@ export const headerTitleStyle = {
   fontWeight: '600',
   color: GREY[900],
   textAlign: 'center',
+} satisfies TextStyle;
+
+export const menuRowStyle = {
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  minHeight: UI.height,
+  paddingVertical: UI.space,
+} satisfies ViewStyle;
+
+export const menuLabelStyle = {
+  fontSize: UI.body,
+  fontWeight: '500',
+  fontFamily: 'Pretendard',
+  color: GREY[800],
 } satisfies TextStyle;

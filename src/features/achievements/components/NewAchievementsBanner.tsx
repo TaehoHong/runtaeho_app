@@ -1,10 +1,11 @@
+import { Card } from '~/shared/components/ui/Card';
 import { useIsFocused } from 'expo-router/react-navigation';
 import { useEffect } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import { isSessionCurrent, type SessionSnapshot } from '~/features/auth/stores/authStore';
 import { useAppTranslation } from '~/i18n';
 import { Text } from '~/shared/components/typography';
-import { cardStyle, GREY, PRIMARY, UI } from '~/shared/styles';
+import { GREY, PRIMARY, UI } from '~/shared/styles';
 import { getNewMedals, type AchievementCheck } from '../models/Achievement';
 import { MEDAL_SIZE } from '../models/medalArt';
 import { markNoticeShown } from '../services/achievementNotices';
@@ -41,9 +42,11 @@ export function NewAchievementsBanner({
   const medals = getNewMedals(result.achievements).slice(0, MAX_MEDALS);
   const points = result.rewardPoint.toLocaleString('en-US');
   const titles = result.titles.map((title) => t(title)).join(', ');
-  const label = t('업적 {{count}}개 달성', { count: result.achievements.length });
+  const label = t('업적 {{count}}개 달성', {
+    count: result.achievements.length,
+  });
   return (
-    <View
+    <Card
       style={styles.banner}
       accessible
       accessibilityLiveRegion="polite"
@@ -81,13 +84,12 @@ export function NewAchievementsBanner({
       >
         {`+${points} P`}
       </Text>
-    </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
   banner: {
-    ...cardStyle,
     flexDirection: 'row',
     alignItems: 'center',
     minHeight: 72,
@@ -97,8 +99,18 @@ const styles = StyleSheet.create({
   medals: { flexDirection: 'row', maxWidth: '36%', marginRight: UI.gap },
   overlap: { width: 24, flexShrink: 1 },
   details: { flex: 1, marginRight: UI.space },
-  count: { fontSize: UI.label, lineHeight: 20, fontWeight: '500', color: GREY[700] },
-  title: { fontSize: UI.title, lineHeight: 26, fontWeight: '700', color: GREY[900] },
+  count: {
+    fontSize: UI.label,
+    lineHeight: 20,
+    fontWeight: '500',
+    color: GREY[700],
+  },
+  title: {
+    fontSize: UI.title,
+    lineHeight: 26,
+    fontWeight: '700',
+    color: GREY[900],
+  },
   points: {
     maxWidth: '32%',
     fontSize: 18,

@@ -1,10 +1,11 @@
+import { Card } from '~/shared/components/ui/Card';
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTranslation } from '~/i18n';
 import { NativeText as Text } from '~/shared/components/typography';
-import { cardShadow, GREY, UI } from '~/shared/styles';
+import { GREY, UI } from '~/shared/styles';
 
 const BUTTON_SIZE = 44;
 
@@ -47,7 +48,8 @@ export function RankingRulesButton() {
             accessibilityRole="button"
             accessibilityLabel={t('닫기')}
           />
-          <View
+          <Card
+            flush
             onAccessibilityEscape={close}
             style={[
               styles.popover,
@@ -66,7 +68,7 @@ export function RankingRulesButton() {
                 )}
               </Text>
             </ScrollView>
-          </View>
+          </Card>
         </Modal>
       )}
     </>
@@ -81,10 +83,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   popover: {
-    ...cardShadow,
     position: 'absolute',
-    backgroundColor: GREY.WHITE,
-    borderRadius: UI.radius,
   },
   content: { padding: 16 },
   description: {

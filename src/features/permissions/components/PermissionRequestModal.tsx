@@ -10,7 +10,8 @@ import {
   type PermissionCheckResult,
 } from '~/services/PermissionManager';
 import { useScreenLifetime } from '~/shared/hooks/useScreenLifetime';
-import { sheetStyle, sheetHandleStyle, PRIMARY, GREY, UI } from '~/shared/styles';
+import { BottomSheetPanel } from '~/shared/components/ui/BottomSheetPanel';
+import { PRIMARY, GREY, UI } from '~/shared/styles';
 import { Text } from '~/shared/components/typography';
 import { Icon } from '~/shared/components/ui';
 import { ActionButton } from '~/shared/components/ui/ActionButton';
@@ -91,15 +92,7 @@ export function PermissionRequestModal({ visible, onClose }: PermissionRequestMo
           accessible={false}
         />
         {/* 모달 컨텐츠 */}
-        <View
-          style={[
-            styles.modalContainer,
-            { paddingBottom: Math.max(insets.bottom, UI.margin) + UI.space },
-          ]}
-        >
-          {/* 드래그 핸들 */}
-          <View style={styles.dragHandle} />
-
+        <BottomSheetPanel maxHeight="90%" padded bottomInset={insets.bottom}>
           <ScrollView testID="permission-request-body" style={styles.scrollBody} bounces={false}>
             {/* 헤더 */}
             <View style={styles.header}>
@@ -154,7 +147,7 @@ export function PermissionRequestModal({ visible, onClose }: PermissionRequestMo
             <ActionButton label={action} onPress={handlePress} />
             <ActionButton label={t('나중에 하기')} onPress={onClose} variant="muted" />
           </View>
-        </View>
+        </BottomSheetPanel>
       </View>
     </Modal>
   );
@@ -166,15 +159,9 @@ const styles = StyleSheet.create({
     backgroundColor: UI.backdrop,
     justifyContent: 'flex-end',
   },
-  modalContainer: {
-    ...sheetStyle,
-    paddingHorizontal: UI.margin,
-    maxHeight: '90%',
-  },
   scrollBody: {
     flexShrink: 1,
   },
-  dragHandle: sheetHandleStyle,
   header: {
     marginBottom: 13,
     gap: UI.space,

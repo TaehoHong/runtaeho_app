@@ -1,9 +1,10 @@
+import { DialogPanel } from '~/shared/components/ui/DialogPanel';
 import { DialogActions } from '~/shared/components/ui/DialogActions';
 import { t, useAppLanguage } from '~/i18n';
 import React, { useState, useEffect } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { Text } from '~/shared/components/typography';
-import { dialogStyle, dialogTitleStyle, GREY, PRIMARY, RED, UI } from '~/shared/styles';
+import { dialogTitleStyle, GREY, PRIMARY, RED, UI } from '~/shared/styles';
 
 /**
  * UpdateOverlay에서 사용하는 상태 (업데이트 진행 중인 상태만)
@@ -60,7 +61,9 @@ export function UpdateOverlay({
       case 'checking':
         return t('업데이트 확인중{{value0}}', { value0: '.'.repeat(dots) });
       case 'downloading':
-        return t('다운로드 중... {{value0}}%', { value0: Math.round(progress) });
+        return t('다운로드 중... {{value0}}%', {
+          value0: Math.round(progress),
+        });
       case 'applying':
         return t('업데이트 완료 앱을 재실행합니다.');
       case 'error':
@@ -73,28 +76,28 @@ export function UpdateOverlay({
   // 에러 상태 UI (기존 카드 모달 유지)
   if (status === 'error') {
     return (
-      <View style={styles.errorOverlay}>
-        <View style={styles.errorContentContainer}>
-          <View style={styles.errorIcon}>
-            <Text style={styles.errorIconText}>!</Text>
-          </View>
-
-          <Text style={styles.errorStatusText}>{getStatusMessage()}</Text>
-
-          {error && (
-            <Text style={styles.errorMessage} numberOfLines={2}>
-              {error.message}
-            </Text>
-          )}
-
-          <DialogActions
-            cancel={
-              retryCount >= maxRetries ? { label: t('건너뛰기'), onPress: onSkip } : undefined
-            }
-            confirm={{ label: t('다시 시도'), onPress: onRetry }}
-          />
+      <DialogPanel
+        radius={16}
+        overlayStyle={styles.errorOverlay}
+        style={styles.errorContentContainer}
+      >
+        <View style={styles.errorIcon}>
+          <Text style={styles.errorIconText}>!</Text>
         </View>
-      </View>
+
+        <Text style={styles.errorStatusText}>{getStatusMessage()}</Text>
+
+        {error && (
+          <Text style={styles.errorMessage} numberOfLines={2}>
+            {error.message}
+          </Text>
+        )}
+
+        <DialogActions
+          cancel={retryCount >= maxRetries ? { label: t('건너뛰기'), onPress: onSkip } : undefined}
+          confirm={{ label: t('다시 시도'), onPress: onRetry }}
+        />
+      </DialogPanel>
     );
   }
 
@@ -179,15 +182,10 @@ const styles = StyleSheet.create({
 
   errorOverlay: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: UI.backdrop,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: UI.margin,
+    paddingVertical: UI.margin,
     zIndex: 9999,
   },
   errorContentContainer: {
-    ...dialogStyle,
-    borderRadius: 16,
     alignItems: 'center',
   },
   errorStatusText: {

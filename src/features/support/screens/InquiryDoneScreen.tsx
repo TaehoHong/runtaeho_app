@@ -1,3 +1,4 @@
+import { Card } from '~/shared/components/ui/Card';
 import { SupportHeader } from '../components/SupportHeader';
 import { useAppTranslation } from '~/i18n';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,7 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text } from '~/shared/components/typography';
 import { ActionButton } from '~/shared/components/ui/ActionButton';
 import { CONTACT } from '~/shared/constants';
-import { UI, cardStyle, GREY, PRIMARY } from '~/shared/styles';
+import { UI, GREY, PRIMARY } from '~/shared/styles';
 
 export const InquiryDoneScreen: React.FC = () => {
   const t = useAppTranslation();
@@ -21,7 +22,7 @@ export const InquiryDoneScreen: React.FC = () => {
       <SupportHeader title={t('문의 완료')} />
 
       <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.card}>
+        <Card>
           <View style={styles.confirmation}>
             <View style={styles.iconBox}>
               <Ionicons name="checkmark" size={24} color={PRIMARY[950]} />
@@ -37,7 +38,7 @@ export const InquiryDoneScreen: React.FC = () => {
             <Text style={styles.noLabel}>{t('접수번호')}</Text>
             <Text style={styles.noValue}>{trackingNo ?? '-'}</Text>
           </View>
-        </View>
+        </Card>
       </ScrollView>
 
       <View style={styles.footer}>
@@ -59,7 +60,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: UI.margin,
     paddingTop: 16,
   },
-  card: cardStyle,
+
   confirmation: { flexDirection: 'row', gap: UI.gap },
   message: { flex: 1 },
   iconBox: {

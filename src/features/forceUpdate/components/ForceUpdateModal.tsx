@@ -1,9 +1,10 @@
+import { DialogPanel } from '~/shared/components/ui/DialogPanel';
 import { ActionButton } from '~/shared/components/ui/ActionButton';
 import { useAppTranslation } from '~/i18n';
 import React from 'react';
 import { View, StyleSheet, Modal, ActivityIndicator, Linking } from 'react-native';
 import { Text } from '~/shared/components/typography';
-import { dialogStyle, dialogTitleStyle, UI, GREY, RED } from '~/shared/styles';
+import { dialogTitleStyle, UI, GREY, RED } from '~/shared/styles';
 import { ForceUpdateStatus } from '../models/ForceUpdateState';
 import { getStoreUrl } from '../constants';
 
@@ -127,24 +128,16 @@ export function ForceUpdateModal({
         // 강제 업데이트이므로 모달을 닫을 수 없음
       }}
     >
-      <View style={styles.overlay}>
-        <View style={styles.container}>{renderContent()}</View>
-      </View>
+      <DialogPanel radius={20} overlayStyle={styles.overlay} style={styles.container}>
+        {renderContent()}
+      </DialogPanel>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: UI.backdrop,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: UI.margin,
-  },
+  overlay: { paddingVertical: UI.margin },
   container: {
-    ...dialogStyle,
-    borderRadius: 20,
     alignItems: 'center',
   },
   title: {

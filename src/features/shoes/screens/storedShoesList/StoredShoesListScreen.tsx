@@ -1,5 +1,4 @@
 import { useAppLanguage, useAppTranslation } from '~/i18n';
-import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -14,13 +13,14 @@ import { SwipeListView } from 'react-native-swipe-list-view';
 import { TopScreenSafeAreaView } from '~/shared/components';
 import { Text } from '~/shared/components/typography';
 import { Icon } from '~/shared/components/ui';
-import { cardStyle, headerTitleStyle, UI, GREY, RED } from '~/shared/styles';
+import { ScreenHeader } from '~/shared/components/ui/ScreenHeader';
+import { cardStyle, UI, GREY, RED } from '~/shared/styles';
 import { RunningStatusFormat } from '~/shared/utils/formatters';
 import type { ShoeViewModel } from '../../models/Shoe';
+import { ShoeActionDialog, type StoredShoeConfirmation } from '../../components/ShoeActionDialog';
 import { ShoeListFooter } from '../../components/ShoeListFooter';
 import { useShoeActionConfirmation } from '../../hooks/useShoeActionConfirmation';
 import { useShoeViewModel } from '../../hooks/useShoeViewModel';
-import { StoredShoeActionDialog, type StoredShoeConfirmation } from './StoredShoeActionDialog';
 
 const SWIPE_ACTIONS_WIDTH = 2 * (57 + UI.space);
 
@@ -32,7 +32,7 @@ interface StoredShoesListViewProps {
 }
 
 export const StoredShoesListScreen: React.FC<StoredShoesListViewProps> = ({ onClose }) => {
-  useAppLanguage();
+  const t = useAppTranslation();
   const {
     shoeViewModels,
     isLoading,
@@ -71,7 +71,7 @@ export const StoredShoesListScreen: React.FC<StoredShoesListViewProps> = ({ onCl
     <SafeAreaProvider>
       <TopScreenSafeAreaView style={styles.container}>
         {/* 헤더 */}
-        <Header onClose={onClose} />
+        <ScreenHeader title={t('신발 보관함')} onBack={onClose} backLabel={t('뒤로 가기')} />
 
         {/* 메인 컨텐츠 */}
         {isLoading ? (
@@ -113,7 +113,7 @@ export const StoredShoesListScreen: React.FC<StoredShoesListViewProps> = ({ onCl
           />
         )}
 
-        <StoredShoeActionDialog
+        <ShoeActionDialog
           confirmation={dialog?.confirmation ?? null}
           visible={dialog !== null && dialog.status !== 'hidden'}
           isConfirming={dialog?.status === 'confirming'}
@@ -126,37 +126,6 @@ export const StoredShoesListScreen: React.FC<StoredShoesListViewProps> = ({ onCl
 };
 
 // ========== 내부 컴포넌트들 ==========
-
-/**
- * 헤더 컴포넌트
- * Figma: 뒤로가기 + "신발 보관함"
- */
-interface HeaderProps {
-  onClose?: (() => void) | undefined;
-}
-
-const Header: React.FC<HeaderProps> = ({ onClose }) => {
-  const t = useAppTranslation();
-  return (
-    <View style={styles.header}>
-      {onClose ? (
-        <TouchableOpacity
-          onPress={onClose}
-          style={styles.backButton}
-          hitSlop={10}
-          accessibilityRole="button"
-          accessibilityLabel={t('뒤로 가기')}
-        >
-          <Ionicons name="chevron-back" size={24} color={GREY[900]} />
-        </TouchableOpacity>
-      ) : (
-        <View style={styles.backButton} />
-      )}
-      <Text style={styles.headerTitle}>{t('신발 보관함')}</Text>
-      <View style={styles.placeholder} />
-    </View>
-  );
-};
 
 /**
  * 신발 카드 컴포넌트 (보이는 부분)
@@ -193,7 +162,9 @@ const ShoeCard: React.FC<ShoeCardProps> = ({ shoe, isOpen, swipeAnimatedValue })
           <View style={styles.shoeItemDistance}>
             <Text style={styles.shoeItemDistanceText}>{t('누적 거리')}</Text>
             <Text style={styles.shoeItemDistanceText}>
-              {RunningStatusFormat.distance(shoe.totalDistance, { fractionDigits: 1 })}
+              {RunningStatusFormat.distance(shoe.totalDistance, {
+                fractionDigits: 1,
+              })}
             </Text>
           </View>
         </View>
@@ -270,27 +241,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: GREY[50],
-  },
-
-  // ===== 헤더 =====
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    minHeight: UI.headerHeight,
-  },
-  backButton: {
-    width: 24,
-    height: 24,
-    justifyContent: 'center',
-    alignItems: 'flex-start',
-  },
-  headerTitle: { ...headerTitleStyle, flex: 1 },
-  placeholder: {
-    width: 24,
-    height: 24,
   },
 
   // ===== 신발 리스트 아이템 =====

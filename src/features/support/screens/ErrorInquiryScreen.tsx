@@ -1,23 +1,14 @@
-import { SupportHeader } from '../components/SupportHeader';
+import { InquiryEmailField, InquiryError, InquiryField } from '../components/InquiryField';
+import { InquiryForm } from '../components/InquiryForm';
 import { t as translateNow, useAppTranslation } from '~/i18n';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { Href } from 'expo-router';
 import React, { useRef, useState } from 'react';
-import {
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Text, TextInput } from '~/shared/components/typography';
-import { ActionButton } from '~/shared/components/ui/ActionButton';
+import { Alert, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Text } from '~/shared/components/typography';
 import { SystemInfoManager } from '~/shared/utils/SystemInfoManager';
-import { UI, cardStyle, GREY, RED } from '~/shared/styles';
+import { GREY, UI } from '~/shared/styles';
 import { useScreenLifetime } from '~/shared/hooks/useScreenLifetime';
 import { getSessionSnapshot, isSessionCurrent } from '~/features/auth/stores/authStore';
 import { inquiryService } from '../api/inquiryApi';
@@ -82,80 +73,56 @@ export const ErrorInquiryScreen: React.FC = () => {
   };
 
   return (
-    <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={styles.container}>
-      <SupportHeader title={t('오류 문의')} onBack={() => router.back()} />
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    <InquiryForm
+      title={t('오류 문의')}
+      onBack={() => router.back()}
+      submitLabel={t('오류 문의 보내기')}
+      onSubmit={submit}
+      submitting={submitting}
+      belowCard={error ? <InquiryError message={t(error)} /> : null}
+    >
+      <InquiryField
+        label={t('어떤 문제가 있었나요?')}
+        value={content}
+        onChangeText={(value) => {
+          if (!submittingRef.current) setContent(value);
+        }}
+        editable={!submitting}
+        placeholder={t('문제가 발생한 상황을 적어주세요.')}
+        multiline
+      />
+      <InquiryEmailField
+        value={replyEmail}
+        onChangeText={(value) => {
+          if (!submittingRef.current) setReplyEmail(value);
+        }}
+        editable={!submitting}
+      />
+      <TouchableOpacity
+        style={styles.checkRow}
+        onPress={() => {
+          if (!submittingRef.current) setSendInfo((value) => !value);
+        }}
+        disabled={submitting}
+        activeOpacity={0.8}
+        testID="diagnostics-toggle"
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: sendInfo, disabled: submitting }}
       >
-        <ScrollView
-          style={styles.flex}
-          contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled"
-        >
-          <View style={styles.card}>
-            <Field
-              label={t('어떤 문제가 있었나요?')}
-              value={content}
-              onChangeText={(value) => {
-                if (!submittingRef.current) setContent(value);
-              }}
-              editable={!submitting}
-              placeholder={t('문제가 발생한 상황을 적어주세요.')}
-              multiline
-              inputStyle={styles.contentInput}
-              textAlignVertical="top"
-            />
-            <View style={styles.line} />
-            <Field
-              label={t('답변 받을 이메일')}
-              value={replyEmail}
-              onChangeText={(value) => {
-                if (!submittingRef.current) setReplyEmail(value);
-              }}
-              editable={!submitting}
-              placeholder="email@example.com"
-              keyboardType="email-address"
-              autoCapitalize="none"
-            />
-            <View style={styles.line} />
-            <TouchableOpacity
-              style={styles.checkRow}
-              onPress={() => {
-                if (!submittingRef.current) setSendInfo((value) => !value);
-              }}
-              disabled={submitting}
-              activeOpacity={0.8}
-              testID="diagnostics-toggle"
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: sendInfo, disabled: submitting }}
-            >
-              <View style={[styles.checkbox, sendInfo && styles.checkboxOn]}>
-                {sendInfo && <Ionicons name="checkmark" size={15} color={GREY[900]} />}
-              </View>
-              <View style={styles.checkText}>
-                <Text style={styles.checkTitle}>{t('진단 정보 함께 보내기')}</Text>
-                <Text style={styles.checkDesc}>
-                  {t('앱 버전, 기기 정보, 오류 코드, 발생 화면만 포함돼요.')}
-                </Text>
-                <Text style={styles.checkDesc}>
-                  {t('위치 기록, 운동 기록, 개인정보는 보내지 않아요.')}
-                </Text>
-              </View>
-            </TouchableOpacity>
-          </View>
-
-          {error ? (
-            <Text accessibilityRole="alert" style={styles.error}>
-              {t(error)}
-            </Text>
-          ) : null}
-        </ScrollView>
-        <View style={styles.footer}>
-          <ActionButton label={t('오류 문의 보내기')} onPress={submit} busy={submitting} spinner />
+        <View style={[styles.checkbox, sendInfo && styles.checkboxOn]}>
+          {sendInfo && <Ionicons name="checkmark" size={15} color={GREY[900]} />}
         </View>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+        <View style={styles.checkText}>
+          <Text style={styles.checkTitle}>{t('진단 정보 함께 보내기')}</Text>
+          <Text style={styles.checkDesc}>
+            {t('앱 버전, 기기 정보, 오류 코드, 발생 화면만 포함돼요.')}
+          </Text>
+          <Text style={styles.checkDesc}>
+            {t('위치 기록, 운동 기록, 개인정보는 보내지 않아요.')}
+          </Text>
+        </View>
+      </TouchableOpacity>
+    </InquiryForm>
   );
 };
 
@@ -189,69 +156,7 @@ const first = (value?: string | string[]): string | undefined => {
   return Array.isArray(value) ? value[0] : value;
 };
 
-interface FieldProps {
-  label: string;
-  value: string;
-  onChangeText: (value: string) => void;
-  placeholder: string;
-  inputStyle?: object;
-  editable?: boolean;
-  multiline?: boolean;
-  keyboardType?: 'default' | 'email-address';
-  autoCapitalize?: 'none' | 'sentences';
-  textAlignVertical?: 'top';
-}
-
-const Field: React.FC<FieldProps> = ({ label, inputStyle, ...props }) => (
-  <View style={styles.field}>
-    <Text style={styles.label}>{label}</Text>
-    <TextInput
-      style={[styles.input, inputStyle]}
-      accessibilityLabel={label}
-      placeholderTextColor={GREY[600]}
-      {...props}
-    />
-  </View>
-);
-
 const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
-  container: {
-    flex: 1,
-    backgroundColor: GREY[50],
-  },
-  content: {
-    paddingHorizontal: UI.margin,
-    paddingTop: 16,
-    paddingBottom: 24,
-  },
-  card: { ...cardStyle, paddingVertical: 0 },
-  field: {
-    paddingVertical: 14,
-  },
-  label: {
-    fontSize: UI.label,
-    fontWeight: '600',
-    color: GREY[700],
-    marginBottom: 8,
-  },
-  input: {
-    minHeight: 24,
-    padding: 0,
-    fontSize: UI.body,
-    fontWeight: '400',
-    color: GREY[900],
-  },
-  contentInput: {
-    minHeight: 132,
-    lineHeight: 20,
-  },
-  line: {
-    height: 1,
-    backgroundColor: GREY[100],
-  },
   checkRow: {
     flexDirection: 'row',
     paddingVertical: 16,
@@ -286,11 +191,4 @@ const styles = StyleSheet.create({
     color: GREY[700],
     lineHeight: 18,
   },
-  error: {
-    marginTop: 12,
-    fontSize: UI.label,
-    fontWeight: '500',
-    color: RED.DEFAULT,
-  },
-  footer: { paddingHorizontal: UI.margin, paddingVertical: 12 },
 });

@@ -1,3 +1,5 @@
+import { ScreenHeader } from '~/shared/components/ui/ScreenHeader';
+import { Card } from '~/shared/components/ui/Card';
 import { Ionicons } from '@expo/vector-icons';
 import { Redirect, useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -11,7 +13,7 @@ import { useAppTranslation } from '~/i18n';
 import { TopScreenSafeAreaView } from '~/shared/components';
 import { Text, TextInput } from '~/shared/components/typography';
 import { ActionButton } from '~/shared/components/ui/ActionButton';
-import { cardStyle, GREY, headerTitleStyle, RED, UI } from '~/shared/styles';
+import { GREY, RED, UI } from '~/shared/styles';
 import { useUserStore } from '~/stores/user/userStore';
 import { isMcpPairingCode, type McpConnection } from '../api/mcpConnectionApi';
 import { useMcpConsent } from '../hooks/useMcpConsent';
@@ -87,23 +89,15 @@ function McpConnectionContent({
 
   return (
     <TopScreenSafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('뒤로 가기')}
-          style={styles.iconButton}
-          onPress={() => {
-            if (router.canGoBack()) router.back();
-            else router.replace('/user/settings');
-          }}
-        >
-          <Ionicons name="chevron-back" size={24} color={GREY[900]} />
-        </Pressable>
-        <Text accessibilityRole="header" style={styles.headerTitle}>
-          {t('AI 서비스 연결')}
-        </Text>
-        <View style={styles.iconButton} />
-      </View>
+      <ScreenHeader
+        title={t('AI 서비스 연결')}
+        titleProps={{ accessibilityRole: 'header' }}
+        backLabel={t('뒤로 가기')}
+        onBack={() => {
+          if (router.canGoBack()) router.back();
+          else router.replace('/user/settings');
+        }}
+      />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <ConsentPanel
           consent={consent}
@@ -111,7 +105,7 @@ function McpConnectionContent({
           onApproved={management.refresh}
         />
         {canManage && consent.state.kind !== 'preview' && (
-          <View style={styles.card}>
+          <Card style={styles.card}>
             <View style={styles.connection}>
               <Text accessibilityRole="header" style={[styles.title, styles.connectionName]}>
                 {t('연결된 AI 서비스')}
@@ -161,7 +155,7 @@ function McpConnectionContent({
                 {t('연결 해제 상태를 확인하지 못했어요. 다시 시도해 주세요.')}
               </Text>
             )}
-          </View>
+          </Card>
         )}
       </ScrollView>
     </TopScreenSafeAreaView>
@@ -181,7 +175,7 @@ function ConsentPanel({
   const { code, state, busy, updateCode, preview, decide } = consent;
   if (state.kind === 'done') {
     return (
-      <View style={styles.card} accessibilityLiveRegion="polite">
+      <Card style={styles.card} accessibilityLiveRegion="polite">
         <Text style={styles.title}>
           {t(state.decision === 'approve' ? '연결을 승인했어요.' : '연결을 거절했어요.')}
         </Text>
@@ -195,13 +189,13 @@ function ConsentPanel({
             onPress={() => updateCode('')}
           />
         )}
-      </View>
+      </Card>
     );
   }
 
   if (state.kind === 'preview') {
     return (
-      <View style={styles.card}>
+      <Card style={styles.card}>
         <Text accessibilityRole="header" style={styles.title}>
           {state.data.clientName}
         </Text>
@@ -227,7 +221,7 @@ function ConsentPanel({
           disabled={busy}
           onPress={() => void decide('deny', onApproved)}
         />
-      </View>
+      </Card>
     );
   }
 
@@ -235,7 +229,7 @@ function ConsentPanel({
     isMcpPairingCode(code) && !busy && (allowManualEntry || state.issue !== 'expired');
   const issues = allowManualEntry ? previewIssues : qrPreviewIssues;
   return (
-    <View style={styles.card}>
+    <Card style={styles.card}>
       <Text accessibilityRole="header" style={styles.title}>
         {t('PC 연결 코드')}
       </Text>
@@ -271,22 +265,18 @@ function ConsentPanel({
         busy={busy}
         onPress={() => void preview()}
       />
-    </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: UI.background },
-  header: {
-    minHeight: UI.headerHeight,
-    paddingHorizontal: 4,
-    flexDirection: 'row',
+  iconButton: {
+    width: 48,
+    height: 48,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: UI.background,
+    justifyContent: 'center',
   },
-  iconButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { ...headerTitleStyle, flexShrink: 1 },
   content: {
     width: '100%',
     maxWidth: 640,
@@ -295,7 +285,7 @@ const styles = StyleSheet.create({
     paddingVertical: UI.gap,
     gap: UI.gap,
   },
-  card: { ...cardStyle, gap: 12 },
+  card: { gap: 12 },
   title: { fontSize: UI.title, fontWeight: '600', color: GREY[900] },
   body: { fontSize: UI.body, lineHeight: 22, color: GREY[700] },
   code: { fontSize: 26, letterSpacing: 3, fontWeight: '700', color: GREY[900] },
@@ -310,7 +300,17 @@ const styles = StyleSheet.create({
     letterSpacing: 2,
   },
   error: { fontSize: UI.body, lineHeight: 22, color: RED.DEFAULT },
-  connection: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: UI.space },
-  connectionName: { flex: 1, minWidth: 104, fontSize: UI.title, color: GREY[900] },
+  connection: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: UI.space,
+  },
+  connectionName: {
+    flex: 1,
+    minWidth: 104,
+    fontSize: UI.title,
+    color: GREY[900],
+  },
   pressed: { opacity: 0.7 },
 });

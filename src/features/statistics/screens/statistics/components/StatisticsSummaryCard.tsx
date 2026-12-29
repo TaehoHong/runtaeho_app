@@ -1,3 +1,4 @@
+import { Card } from '~/shared/components/ui/Card';
 import { useAppTranslation } from '~/i18n';
 /**
  * Statistics Summary Card Component
@@ -11,7 +12,7 @@ import { useAppTranslation } from '~/i18n';
 
 import React from 'react';
 import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
-import { cardStyle, GREY, UI } from '~/shared/styles';
+import { GREY, UI } from '~/shared/styles';
 import { RunningStatusFormat } from '~/shared/utils/formatters';
 import { getNumberFontStyle } from '~/shared/components/typography/fontUtils';
 
@@ -35,7 +36,7 @@ export const StatisticsSummaryCard: React.FC<StatisticsSummaryCardProps> = ({
   const pace = RunningStatusFormat.pace(averagePace);
 
   return (
-    <View style={[styles.container, !distanceOnly && styles.summary]}>
+    <Card style={[styles.container, !distanceOnly && styles.summary]}>
       {!distanceOnly && <View style={styles.accent} />}
       <Text style={styles.label}>{t('총 거리')}</Text>
       <View style={styles.distanceRow} accessible accessibilityLabel={distance.text}>
@@ -66,13 +67,12 @@ export const StatisticsSummaryCard: React.FC<StatisticsSummaryCardProps> = ({
           </View>
         </View>
       )}
-    </View>
+    </Card>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
-    ...cardStyle,
     minHeight: 116,
     marginHorizontal: UI.margin,
   },

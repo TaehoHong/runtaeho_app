@@ -1,3 +1,5 @@
+import { Card } from '~/shared/components/ui/Card';
+import { ScreenHeader } from '~/shared/components/ui/ScreenHeader';
 import { useAppTranslation } from '~/i18n';
 /**
  * 연결 계정 관리 화면
@@ -16,11 +18,10 @@ import {
 import { useRouter } from 'expo-router';
 import { TopScreenSafeAreaView } from '~/shared/components';
 import { Text } from '~/shared/components/typography';
-import { GREY, UI, cardStyle, headerTitleStyle } from '~/shared/styles';
+import { GREY, UI } from '~/shared/styles';
 import { AuthProviderType, getAuthProviderInfo, supportsSignIn } from '~/features/auth/models';
 import { useAccountConnection } from '../hooks/useAccountConnection';
 import { getConnectionButtonColor, AccountConnectionStatus } from '../models/UserAccount';
-import { Ionicons } from '@expo/vector-icons';
 
 /**
  * 연결 계정 관리 화면
@@ -43,17 +44,12 @@ export const AccountConnectionScreen: React.FC = () => {
   return (
     <TopScreenSafeAreaView style={styles.container}>
       {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => router.back()}
-          disabled={isConnecting || isDisconnecting}
-        >
-          <Ionicons name="chevron-back" size={24} color={GREY[900]} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>{t('연결 계정 관리')}</Text>
-        <View style={styles.headerRight} />
-      </View>
+      <ScreenHeader
+        title={t('연결 계정 관리')}
+        onBack={() => router.back()}
+        backLabel={t('뒤로 가기')}
+        backDisabled={isConnecting || isDisconnecting}
+      />
 
       <ScrollView style={styles.content}>
         {/* 연결 계정 목록 섹션 */}
@@ -119,7 +115,7 @@ const AccountItem: React.FC<AccountItemProps> = ({
   const actionLabel = isConnected ? t('연결 해제') : t('연결하기');
 
   return (
-    <View style={styles.accountItem}>
+    <Card style={styles.accountItem}>
       <View style={styles.accountInfo}>
         <Text style={styles.accountProvider}>{providerName}</Text>
         {email && <Text style={styles.accountEmail}>{email}</Text>}
@@ -135,7 +131,9 @@ const AccountItem: React.FC<AccountItemProps> = ({
         <View
           style={[
             styles.buttonFace,
-            { backgroundColor: locked || unavailable || isLoading ? GREY[100] : buttonColor },
+            {
+              backgroundColor: locked || unavailable || isLoading ? GREY[100] : buttonColor,
+            },
           ]}
         >
           {isLoading ? (
@@ -147,7 +145,7 @@ const AccountItem: React.FC<AccountItemProps> = ({
           )}
         </View>
       </TouchableOpacity>
-    </View>
+    </Card>
   );
 };
 
@@ -155,26 +153,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: GREY[50],
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: UI.padding,
-    minHeight: UI.headerHeight,
-    backgroundColor: UI.background,
-  },
-  backButton: {
-    width: 44,
-    height: 44,
-    justifyContent: 'center',
-    alignItems: 'flex-start',
-  },
-  headerTitle: {
-    ...headerTitleStyle,
-  },
-  headerRight: {
-    width: 44,
   },
   content: {
     flex: 1,
@@ -187,7 +165,6 @@ const styles = StyleSheet.create({
     gap: UI.gap,
   },
   accountItem: {
-    ...cardStyle,
     gap: UI.space,
     flexDirection: 'row',
     alignItems: 'center',

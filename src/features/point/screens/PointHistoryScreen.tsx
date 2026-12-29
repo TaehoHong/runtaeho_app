@@ -1,5 +1,6 @@
+import { Card } from '~/shared/components/ui/Card';
+import { ScreenHeader } from '~/shared/components/ui/ScreenHeader';
 import { useAppLanguage, useAppTranslation } from '~/i18n';
-import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import {
   ActivityIndicator,
@@ -13,7 +14,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { TopScreenSafeAreaView } from '~/shared/components';
 import { Text } from '~/shared/components/typography';
 import { Icon } from '~/shared/components/ui';
-import { cardStyle, GREY, headerTitleStyle, RED, UI } from '~/shared/styles';
+import { GREY, RED, UI } from '~/shared/styles';
 import { PointFilter, PointFilterConfig, type PointHistoryViewModel } from '../models/Point';
 import { usePointViewModel, type PointHistoryIssue } from '../hooks/usePointViewModel';
 
@@ -64,13 +65,18 @@ export const PointHistoryScreen: React.FC<PointHistoryViewProps> = ({ onClose })
     <SafeAreaProvider>
       <TopScreenSafeAreaView style={styles.container} testID="point-history-screen">
         {/* 헤더 */}
-        <Header onClose={onClose} />
+        <ScreenHeader
+          title={t('포인트')}
+          onBack={onClose}
+          backLabel={t('뒤로 가기')}
+          backTestID="point-history-close"
+        />
 
         {/* 현재 보유 포인트 */}
         <CurrentPointCard points={currentPoints} />
 
         {/* 포인트 내역 섹션 */}
-        <View style={styles.historySection}>
+        <Card style={styles.historySection}>
           {/* 타이틀 + 필터 탭 */}
           <View style={styles.historySectionHeader}>
             <Text style={styles.historyTitle}>{t('포인트 내역')}</Text>
@@ -106,40 +112,13 @@ export const PointHistoryScreen: React.FC<PointHistoryViewProps> = ({ onClose })
               showsVerticalScrollIndicator={false}
             />
           )}
-        </View>
+        </Card>
       </TopScreenSafeAreaView>
     </SafeAreaProvider>
   );
 };
 
 // ========== 내부 컴포넌트들 ==========
-
-/**
- * 헤더 컴포넌트
- * Figma: 뒤로가기 버튼 + "포인트" 타이틀
- */
-interface HeaderProps {
-  onClose: () => void;
-}
-
-const Header: React.FC<HeaderProps> = ({ onClose }) => {
-  const t = useAppTranslation();
-  return (
-    <View style={styles.header}>
-      <TouchableOpacity
-        onPress={onClose}
-        style={styles.backButton}
-        testID="point-history-close"
-        accessibilityRole="button"
-        accessibilityLabel={t('뒤로 가기')}
-      >
-        <Ionicons name="chevron-back" size={24} color={GREY[900]} />
-      </TouchableOpacity>
-      <Text style={styles.headerTitle}>{t('포인트')}</Text>
-      <View style={styles.headerSpacer} />
-    </View>
-  );
-};
 
 /**
  * 현재 보유 포인트 카드
@@ -280,23 +259,6 @@ const styles = StyleSheet.create({
   },
 
   // ===== 헤더 =====
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    minHeight: UI.headerHeight,
-  },
-  backButton: {
-    width: 44,
-    height: 44,
-    justifyContent: 'center',
-    alignItems: 'flex-start',
-  },
-  headerTitle: headerTitleStyle,
-  headerSpacer: {
-    width: 44, // 뒤로가기 버튼과 대칭
-  },
 
   // ===== 현재 보유 포인트 카드 =====
   pointCard: {
@@ -327,7 +289,6 @@ const styles = StyleSheet.create({
 
   // ===== 포인트 내역 섹션 =====
   historySection: {
-    ...cardStyle,
     flexShrink: 1,
     marginHorizontal: UI.margin,
     marginBottom: UI.margin,

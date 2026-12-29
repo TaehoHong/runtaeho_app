@@ -1,3 +1,4 @@
+import { ScreenHeader } from '~/shared/components/ui/ScreenHeader';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -15,7 +16,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { t, useAppTranslation } from '~/i18n';
 import { TopScreenSafeAreaView } from '~/shared/components';
 import { Text } from '~/shared/components/typography';
-import { cardStyle, GREY, headerTitleStyle, UI } from '~/shared/styles';
+import { cardStyle, GREY, UI } from '~/shared/styles';
 import {
   getSessionSnapshot,
   isSessionCurrent,
@@ -41,18 +42,11 @@ function ActivityConnectionContent({ snapshot }: { snapshot: SessionSnapshot }) 
   const router = useRouter();
   return (
     <TopScreenSafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('뒤로 가기')}
-          style={({ pressed }) => [styles.back, pressed && styles.pressed]}
-          onPress={() => router.back()}
-        >
-          <Ionicons name="chevron-back" size={24} color={GREY[900]} />
-        </Pressable>
-        <Text style={styles.headerTitle}>{t('운동 기록 연동')}</Text>
-        <View style={styles.back} />
-      </View>
+      <ScreenHeader
+        title={t('운동 기록 연동')}
+        onBack={() => router.back()}
+        backLabel={t('뒤로 가기')}
+      />
       <ScrollView contentContainerStyle={styles.content}>
         {activityConnectionProviders.map((provider) => (
           <ActivityConnectionRow key={provider.id} provider={provider} snapshot={snapshot} />
@@ -179,7 +173,10 @@ function ActivityConnectionRow({
         accessibilityValue={{
           text: query.isPending ? t('연결 상태 불러오는 중') : (status ?? t('연결 안 됨')),
         }}
-        accessibilityState={{ disabled, busy: busy || query.isPending || disconnecting }}
+        accessibilityState={{
+          disabled,
+          busy: busy || query.isPending || disconnecting,
+        }}
         disabled={disabled}
         style={({ pressed }) => [styles.appRow, pressed && styles.pressed]}
         onPress={
@@ -248,15 +245,6 @@ function ActivityConnectionRow({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: GREY[50] },
-  header: {
-    minHeight: UI.headerHeight,
-    paddingHorizontal: 4,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  back: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { ...headerTitleStyle, flexShrink: 1 },
   content: {
     width: '100%',
     maxWidth: 640,
@@ -274,8 +262,18 @@ const styles = StyleSheet.create({
   },
   appIcon: { width: 44, height: 44 },
   appLabels: { flex: 1, gap: 2 },
-  appName: { fontSize: UI.title, lineHeight: 22, fontWeight: '600', color: GREY[900] },
-  status: { fontSize: UI.body, lineHeight: 22, fontWeight: '500', color: GREY[600] },
+  appName: {
+    fontSize: UI.title,
+    lineHeight: 22,
+    fontWeight: '600',
+    color: GREY[900],
+  },
+  status: {
+    fontSize: UI.body,
+    lineHeight: 22,
+    fontWeight: '500',
+    color: GREY[600],
+  },
   feedback: { gap: 4 },
   textButton: {
     minHeight: UI.height,

@@ -1,10 +1,11 @@
+import { TouchableCard } from '~/shared/components/ui/Card';
 import { useAppTranslation } from '~/i18n';
 import React from 'react';
-import { View, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
 import { Text } from '~/shared/components/typography';
 import { Ionicons } from '@expo/vector-icons';
-import { cardShadow, UI, GREY } from '~/shared/styles';
+import { UI, GREY } from '~/shared/styles';
 
 export const AddShoeCard: React.FC = () => {
   const t = useAppTranslation();
@@ -13,7 +14,8 @@ export const AddShoeCard: React.FC = () => {
   };
 
   return (
-    <TouchableOpacity
+    <TouchableCard
+      flush
       style={styles.card}
       onPress={handlePress}
       activeOpacity={0.8}
@@ -24,7 +26,7 @@ export const AddShoeCard: React.FC = () => {
         <Ionicons name="add" size={18} color={GREY.WHITE} accessible={false} />
       </View>
       <Text style={styles.title}>{t('신발 추가하기')}</Text>
-    </TouchableOpacity>
+    </TouchableCard>
   );
 };
 
@@ -33,15 +35,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    ...cardShadow,
+
     minHeight: UI.height,
     marginBottom: 4,
     paddingVertical: 8,
     marginHorizontal: 4,
     marginTop: 'auto',
     gap: UI.space,
-    backgroundColor: GREY.WHITE,
-    borderRadius: UI.radius,
   },
   iconContainer: {
     width: 22,

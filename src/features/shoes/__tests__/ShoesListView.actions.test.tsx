@@ -1,8 +1,7 @@
 import React from 'react';
 import { Dimensions, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { OwnedShoeActionDialog } from '../screens/shoesList/OwnedShoeActionDialog';
-import { StoredShoeActionDialog } from '../screens/storedShoesList/StoredShoeActionDialog';
+import { ShoeActionDialog } from '../components/ShoeActionDialog';
 import { ShoesListScreen } from '../screens/shoesList/ShoesListScreen';
 import { StoredShoesListScreen } from '../screens/storedShoesList/StoredShoesListScreen';
 
@@ -236,21 +235,12 @@ it.each([
 );
 
 it.each([
-  [
-    ShoesListScreen,
-    () => screen.UNSAFE_getByType(OwnedShoeActionDialog).props,
-    'Adidas Second',
-    'Adidas Second 보관',
-  ],
-  [
-    StoredShoesListScreen,
-    () => screen.UNSAFE_getByType(StoredShoeActionDialog).props,
-    'Brooks Stored',
-    'Brooks Stored 보관함에서 꺼내기',
-  ],
+  [ShoesListScreen, 'Adidas Second', 'Adidas Second 보관'],
+  [StoredShoesListScreen, 'Brooks Stored', 'Brooks Stored 보관함에서 꺼내기'],
 ] as const)(
   'keeps the dismissed deletion text until a new action replaces it',
-  async (List, getDialogProps, shoeName, nextAction) => {
+  async (List, shoeName, nextAction) => {
+    const getDialogProps = () => screen.UNSAFE_getByType(ShoeActionDialog).props;
     render(<List />);
     fireEvent.press(screen.getByRole('button', { name: `${shoeName} 삭제` }));
     expect(screen.getByText('해당 신발을 영구 삭제 하시겠어요?')).toBeOnTheScreen();

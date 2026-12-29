@@ -1,13 +1,13 @@
+import { ScreenHeader } from '~/shared/components/ui/ScreenHeader';
 import { useAppTranslation } from '~/i18n';
-import { Ionicons } from '@expo/vector-icons';
 import * as Application from 'expo-application';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import React from 'react';
-import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { TopScreenSafeAreaView } from '~/shared/components';
 import { Text } from '~/shared/components/typography';
-import { GREY, UI, headerTitleStyle } from '~/shared/styles';
+import { GREY, UI } from '~/shared/styles';
 import { systemInfoManager } from '~/shared/utils/SystemInfoManager';
 
 // 앱 아이콘 이미지
@@ -35,18 +35,7 @@ export const AppVersionScreen: React.FC = () => {
   return (
     <TopScreenSafeAreaView style={styles.container}>
       {/* 헤더 */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          onPress={handleBack}
-          style={styles.headerButton}
-          accessibilityRole="button"
-          accessibilityLabel={t('뒤로 가기')}
-        >
-          <Ionicons name="chevron-back" size={24} color={GREY[900]} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>{t('버전 정보')}</Text>
-        <View style={styles.headerButton} />
-      </View>
+      <ScreenHeader title={t('버전 정보')} onBack={handleBack} backLabel={t('뒤로 가기')} />
 
       {/* 컨텐츠 */}
       <ScrollView contentContainerStyle={styles.content}>
@@ -84,24 +73,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: GREY[50],
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: UI.padding,
-    minHeight: UI.headerHeight,
-    backgroundColor: UI.background,
-  },
-  headerButton: {
-    width: 44,
-    minHeight: 44,
-    justifyContent: 'center',
-    alignItems: 'flex-start',
-  },
-  headerTitle: {
-    ...headerTitleStyle,
-    flexShrink: 1,
   },
   content: {
     flexGrow: 1,
