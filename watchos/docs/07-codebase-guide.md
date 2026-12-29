@@ -37,7 +37,7 @@
 
 `RunRecorder`는 유효한 GPS 표본을 다시 받거나 운동을 저장하면 GPS 수신 안내를 지운다. GPS 상태 변화는 별도의 저장·전송 오류를 지우지 않는다.
 
-화면 원본은 [공통 디자인 원본](../../../docs/04-design-rules.md)에서 해당 워치 프레임을 선택하고 현재 SwiftUI 화면과 대조한다.
+[페이스 강조형 원본](../../../docs/04-design-rules.md)과 대조할 때 `RunView`의 하단 조작은 스크롤 밖에 둔다. `WatchMetricGrid`와 설정 미리보기는 저장된 `top`을 크게, `middle`·`bottomLeft`·`bottomRight`를 그 아래 왼쪽부터 표시한다.
 
 ## Verification Map
 
@@ -47,6 +47,7 @@
 | --- | --- | --- |
 | 독립 빌드·프로필 | [README — Build and open](../README.md#build-and-open) / [프로필 확인 스크립트](../Tests/verify-built-profile.py) | scheme·SDK·산출물 Info.plist와 공통 프로필 대응 |
 | Swift 호스트 프로그램 | [README — Host regressions](../README.md#host-regressions) | RunCheckpoint·WatchDisplaySettings 동작과 아바타 프레임 순서·재생 시간 |
+| 러닝 화면 | 40mm 시뮬레이터에서 홈·러닝 중·일시정지·복구 안내 확인 | 시작과 종료가 해당 상태의 첫 화면에 44pt 높이로 온전히 보이고 긴 운동 시간이 하단 버튼과 겹치지 않는다. |
 | 폰 참조·버전 연계 | [README — Companion integration](../README.md#companion-integration) | 폰 프로젝트 참조·버전 설정 |
 
 ## 생성물과 환경 경로

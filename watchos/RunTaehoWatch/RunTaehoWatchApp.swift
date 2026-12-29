@@ -15,6 +15,7 @@ enum WatchPalette {
   static let background = Color(red: 32 / 255, green: 32 / 255, blue: 32 / 255)
   static let text = Color(red: 248 / 255, green: 248 / 255, blue: 248 / 255)
   static let secondary = Color(red: 180 / 255, green: 180 / 255, blue: 180 / 255)
+  static let control = Color(red: 65 / 255, green: 65 / 255, blue: 67 / 255)
 }
 
 struct RunView: View {
@@ -23,55 +24,87 @@ struct RunView: View {
   @State private var highlighted: WatchMetricSlot?
   var body: some View {
     NavigationStack {
-      ScrollView {
-        VStack(spacing: 6) {
+      VStack(spacing: 0) {
+        HStack(spacing: 4) {
           if let record = recorder.record {
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-              WatchMetricGrid(settings: settings, values: recorder.metricValues(at: context.date), now: context.date,
-                highlighted: highlighted, avatar: record.ownerUserId == recorder.owner ? recorder.avatar : nil,
-                motion: record.activeSince == nil ? .idle : .move) { slot in
-                settings.cycle(slot)
-                WKInterfaceDevice.current().play(.click)
-                highlighted = slot
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { if highlighted == slot { highlighted = nil } }
-              }
-            }
-            HStack(spacing: 6) {
-              Button(record.activeSince == nil ? "계속 달리기" : "일시정지") { recorder.togglePause() }
-                .tint(WatchPalette.primary)
-                .disabled(!recorder.hasLiveSession || recorder.finishing)
-              Button("종료") { recorder.finish() }.disabled(recorder.finishing)
-            }.font(.system(size: 12, weight: .semibold)).frame(minHeight: 44)
-            settingsLink
-          } else {
-            HStack(spacing: 6) {
-              if let avatar = recorder.avatar {
-                AnimatedAvatar(avatar: avatar, motion: recorder.completedAt.map(WatchAvatar.Motion.completed) ?? .idle)
-                  .frame(width: 54, height: 54)
-              }
-              Text("야외 러닝").font(.system(size: 18, weight: .semibold)).padding(.vertical, 14)
-            }
-            Button { recorder.start() } label: {
-              Label("시작", systemImage: "play.fill").font(.system(size: 16, weight: .bold)).frame(maxWidth: .infinity, minHeight: 44)
-            }.tint(WatchPalette.primary).disabled(!recorder.canStart)
-            settingsLink
-            if recorder.owner == nil { Text("휴대폰에서 로그인하여 연결하세요.").font(.caption) }
-            if recorder.lastServerSaved || recorder.hasPendingRecords {
-              Text(recorder.lastServerSaved ? "서버 저장 완료" : "서버 저장 대기 중")
-                .font(.caption2).foregroundStyle(WatchPalette.secondary)
-            }
+            let paused = record.activeSince == nil
+            Circle().fill(paused ? Color.orange : WatchPalette.primary).frame(width: 6, height: 6)
+            Text(paused ? "일시정지" : settings.active(for: .top).label)
+              .font(.system(size: 11, weight: .medium)).foregroundStyle(paused ? .orange : WatchPalette.text)
           }
-          if let error = recorder.errorMessage { Text(error).font(.caption2).foregroundStyle(.orange) }
-        }.padding(.horizontal, 2)
+        }.frame(maxWidth: .infinity, minHeight: 27, alignment: .leading).padding(.leading, 16)
+        GeometryReader { space in
+          ScrollView {
+            VStack(spacing: 0) {
+              if let error = recorder.errorMessage {
+                Text(error).font(.system(size: 10.5)).foregroundStyle(.orange).multilineTextAlignment(.center)
+              }
+              if let record = recorder.record {
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                  WatchMetricGrid(settings: settings, values: recorder.metricValues(at: context.date), now: context.date,
+                    highlighted: highlighted, avatar: record.ownerUserId == recorder.owner ? recorder.avatar : nil,
+                    motion: record.activeSince == nil ? .idle : .move) { slot in
+                    settings.cycle(slot)
+                    WKInterfaceDevice.current().play(.click)
+                    highlighted = slot
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { if highlighted == slot { highlighted = nil } }
+                  }
+                }
+              } else {
+                home
+              }
+            }.frame(maxWidth: .infinity, minHeight: space.size.height)
+            if recorder.record != nil { settingsLink }
+          }
+        }.padding(.horizontal, 6)
+        HStack(spacing: 7) {
+          if let record = recorder.record {
+            let paused = record.activeSince == nil
+            Button { recorder.togglePause() } label: {
+              Image(systemName: paused ? "play.fill" : "pause.fill").font(.system(size: 19, weight: .bold))
+                .frame(maxWidth: .infinity, minHeight: 44).foregroundStyle(WatchPalette.background)
+                .background(WatchPalette.primary, in: Capsule())
+            }.accessibilityLabel(paused ? "계속 달리기" : "일시정지")
+              .disabled(!recorder.hasLiveSession || recorder.finishing)
+            Button { recorder.finish() } label: {
+              Text("종료").font(.system(size: 14, weight: .bold)).frame(width: 63, height: 44)
+                .background(WatchPalette.control, in: Capsule())
+            }.disabled(recorder.finishing)
+          } else {
+            Button { recorder.start() } label: {
+              HStack(spacing: 3) { Image(systemName: "play.fill"); Text("시작") }
+                .font(.system(size: 16, weight: .bold)).frame(maxWidth: .infinity, minHeight: 44)
+                .foregroundStyle(WatchPalette.background).background(WatchPalette.primary, in: Capsule())
+            }.disabled(!recorder.canStart)
+            settingsLink
+          }
+        }.padding(.horizontal, 10).padding(.bottom, 16)
       }
-      // The finish button is below the metrics. Return to the top to show the completion motion.
+      .buttonStyle(.plain).foregroundStyle(WatchPalette.text)
+      .background(WatchPalette.background).ignoresSafeArea()
       .id(recorder.record?.sessionId)
-      .foregroundStyle(WatchPalette.text).background(WatchPalette.background)
     }.onChange(of: settings) { value in value.save() }
+  }
+  private var home: some View {
+    let showSaveStatus = recorder.lastServerSaved || recorder.hasPendingRecords
+    let size: CGFloat = showSaveStatus || recorder.errorMessage != nil ? 46 : 68
+    return VStack(spacing: 4) {
+      if let avatar = recorder.avatar {
+        AnimatedAvatar(avatar: avatar, motion: recorder.completedAt.map(WatchAvatar.Motion.completed) ?? .idle)
+          .frame(width: size, height: size)
+      }
+      Text("야외 러닝").font(.system(size: 18, weight: .bold))
+      if recorder.owner == nil { Text("휴대폰에서 로그인하여 연결하세요.").font(.caption).multilineTextAlignment(.center) }
+      if showSaveStatus {
+        Text(recorder.lastServerSaved ? "서버 저장 완료" : "서버 저장 대기 중")
+          .font(.caption2).foregroundStyle(WatchPalette.secondary)
+      }
+    }
   }
   private var settingsLink: some View {
     NavigationLink { WatchSettingsView(settings: $settings) } label: {
-      Image(systemName: "gearshape.fill").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+      Image(systemName: "gearshape.fill").font(.system(size: 19)).frame(width: 44, height: 44)
+        .background(WatchPalette.control, in: Circle())
     }.buttonStyle(.plain).accessibilityLabel("설정")
   }
 }
@@ -103,32 +136,46 @@ struct WatchMetricGrid: View {
   var motion: WatchAvatar.Motion = .idle
   let tapped: (WatchMetricSlot) -> Void
   var body: some View {
-    VStack(spacing: 3) {
-      HStack(spacing: 3) {
-        if let avatar {
-          AnimatedAvatar(avatar: avatar, motion: motion).frame(width: 48, height: 48)
-        }
-        cell(.top, size: preview ? 28 : 38)
+    VStack(spacing: 0) {
+      cell(.top, size: preview ? 28 : 36)
+      HStack(spacing: 0) {
+        cell(.middle, size: 16)
+        Divider().frame(height: 26)
+        cell(.bottomLeft, size: 18)
+        Divider().frame(height: 26)
+        cell(.bottomRight, size: 18)
       }
-      cell(.middle, size: preview ? 24 : 26)
-      HStack(spacing: 3) { cell(.bottomLeft, size: 20); cell(.bottomRight, size: 20) }
     }
   }
   private func cell(_ slot: WatchMetricSlot, size: CGFloat) -> some View {
     let metric = settings.active(for: slot)
     let display = values.display(metric, unit: settings.unit, now: now)
     let selected = highlighted == slot
+    let pace = metric == .currentPace || metric == .averagePace
+    let unit = pace ? "/" + settings.unit.distance : display.unit
+    let value = pace ? display.value.replacingOccurrences(of: "'", with: "′").replacingOccurrences(of: "\"", with: "″") : display.value
     return Button { tapped(slot) } label: {
-      VStack(spacing: 1) {
-        if slot == .top || metric == .currentPace || metric == .averagePace {
-          Text(metric.label).font(.system(size: 11)).foregroundStyle(WatchPalette.secondary)
+      VStack(spacing: 2) {
+        if slot != .top || preview {
+          HStack(spacing: 2) {
+            if metric == .heartRate { Image(systemName: "heart.fill").font(.system(size: 8)).foregroundStyle(.pink) }
+            Text(metric.label + (slot != .top && (metric == .distance || metric == .speed) ? " " + unit : ""))
+              .font(.system(size: 10.5)).foregroundStyle(WatchPalette.secondary).lineLimit(1).minimumScaleFactor(0.7)
+          }
         }
-        HStack(alignment: .firstTextBaseline, spacing: 2) {
-          Text(display.value).font(.system(size: size, weight: .semibold, design: .rounded)).monospacedDigit()
-            .minimumScaleFactor(0.55).lineLimit(1)
-          if !display.unit.isEmpty { Text(display.unit).font(.system(size: 10)).lineLimit(1).minimumScaleFactor(0.7) }
+        HStack(spacing: 0) {
+          if slot == .top, let avatar {
+            AnimatedAvatar(avatar: avatar, motion: motion).frame(width: 45, height: 45)
+          }
+          HStack(alignment: .firstTextBaseline, spacing: 1) {
+            Text(value).font(.system(size: size, weight: .bold, design: .rounded)).monospacedDigit()
+              .minimumScaleFactor(0.45).lineLimit(1)
+            if slot == .top && !unit.isEmpty {
+              Text(unit).font(.system(size: 11)).foregroundStyle(WatchPalette.secondary).fixedSize()
+            }
+          }
         }.foregroundStyle(selected ? WatchPalette.primary : WatchPalette.text)
-      }.frame(maxWidth: .infinity, minHeight: 44).padding(.vertical, 2)
+      }.frame(maxWidth: .infinity, minHeight: 44)
         .background(selected ? WatchPalette.primary.opacity(0.12) : Color.clear)
         .contentShape(Rectangle())
         .clipShape(RoundedRectangle(cornerRadius: 8))
@@ -228,8 +275,7 @@ struct WatchSlotMap: View {
   var body: some View {
     VStack(spacing: 2) {
       block(.top)
-      block(.middle)
-      HStack(spacing: 2) { block(.bottomLeft); block(.bottomRight) }
+      HStack(spacing: 2) { block(.middle); block(.bottomLeft); block(.bottomRight) }
     }
   }
   private func block(_ slot: WatchMetricSlot) -> some View {

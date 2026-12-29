@@ -178,7 +178,8 @@ permission, server schema or completed-record field was added for these screens.
 The standalone host harness additionally checks slot independence, deterministic
 cycles and selection bounds, persisted settings recovery, unit math without
 canonical mutations, live-versus-average pace, rounding, missing/paused/stale/zero
-values and sensor-cache boundaries. Android Views render on actual watch sizes
-with 48dp targets and fallback scrolling. No Android emulator or paired hardware
-was available for a screenshot, haptic or physical sensor test; visual fit and
-screen-off sensor freshness remain device validation gates.
+values and sensor-cache boundaries. On round 180dp and 192dp emulators, check
+the large first metric above the three remaining slots in both the run view
+and the settings preview. The 48dp controls stay below the scrollable content
+so start and end are visible without scrolling. Verify haptics and screen-off
+sensor freshness on paired hardware.

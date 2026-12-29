@@ -41,6 +41,7 @@ class RunActivity : Activity() {
     private val white = Color.rgb(248, 248, 248)
     private val muted = Color.rgb(180, 180, 180)
     private val surface = Color.argb(24, 248, 248, 248)
+    private val control = Color.rgb(65, 65, 67)
     private val scale get() = (resources.configuration.screenWidthDp / 240f).coerceIn(.8f, 1.3f)
     private val refresh = object : Runnable {
         override fun run() { refreshRecord(); handler.postDelayed(this, 1000) }
@@ -92,18 +93,40 @@ class RunActivity : Activity() {
         avatar = null
         avatarHost = null
         page = next; tiles.clear(); primary = null; end = null
+        val round = resources.configuration.isScreenRound
+        val main = next == Page.HOME || next == Page.RUN
         content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
-            val round = resources.configuration.isScreenRound
-            setPadding(dp(if (round) 30f * scale else 16f), dp(if (next == Page.RUN) 8f else if (round) 24f * scale else 12f),
-                dp(if (round) 30f * scale else 16f), dp(if (next == Page.RUN) 24f else if (round) 28f * scale else 16f))
+            orientation = LinearLayout.VERTICAL
+            if (main || next == Page.LAYOUT) {
+                gravity = Gravity.CENTER
+                val side = dp(20f * scale)
+                setPadding(side, 0, side, if (!main && round) dp(24f) else 0)
+            } else {
+                gravity = Gravity.CENTER_HORIZONTAL
+                val side = dp(if (round) 30f * scale else 16f)
+                setPadding(side, dp(if (round) 24f * scale else 12f), side, dp(if (round) 28f * scale else 16f))
+            }
         }
         val scroll = ScrollView(this).apply { setBackgroundColor(dark); isFillViewport = true; addView(content) }
-        setContentView(scroll)
-        status = text("", 11f, muted).apply { gravity = Gravity.CENTER; visibility = View.GONE }
+        status = text("", 11f, muted).apply { visibility = View.GONE }
         when (next) {
-            Page.HOME -> home()
-            Page.RUN -> running()
+            Page.HOME, Page.RUN -> {
+                val isHome = next == Page.HOME
+                val width = resources.configuration.screenWidthDp
+                val compact = round && width < 192
+                val controls = LinearLayout(this).apply { gravity = Gravity.CENTER }
+                if (isHome) home(controls) else running(controls)
+                setContentView(LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    setBackgroundColor(dark)
+                    val inset = if (compact) 14f else if (round) width * .1f else 10f
+                    setPadding(0, dp(if (compact) 5f else 8f), 0, dp(inset))
+                    addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+                    val fraction = if (!round) .86f else if (isHome) .68f else .62f
+                    addView(controls, LinearLayout.LayoutParams(dp((width * fraction).coerceAtLeast(108f)), dp(48f)))
+                })
+            }
             Page.SETTINGS -> {
                 header("설정") { show(if (displayedRun == null) Page.HOME else Page.RUN) }
                 row("단위", preferences.unit) { show(Page.UNITS) }
@@ -120,56 +143,53 @@ class RunActivity : Activity() {
             }
             Page.PICKER -> picker()
         }
-        if (next == Page.RUN) content.addView(status)
+        if (!main) setContentView(scroll)
         renderMetrics()
         if (next == Page.RUN || next == Page.LAYOUT) content.post { renderMetrics() }
         updateAvatar()
     }
-    private fun home() {
-        content.gravity = Gravity.CENTER
-        avatarHost = text("야외 러닝", 18f, white)
-        content.addView(avatarHost, params(48))
-        primary = button("▶ 시작", true) { requestStart() }.also {
-            content.addView(it, params(48).apply { topMargin = dp(8f) })
-        }
+    private fun home(controls: LinearLayout) {
+        avatarHost = text("야외 러닝", 18f, white).apply { typeface = Typeface.DEFAULT_BOLD }
+        content.addView(avatarHost)
         content.addView(status)
-        content.addView(ImageButton(this).apply {
-            setImageResource(android.R.drawable.ic_menu_preferences)
-            imageTintList = android.content.res.ColorStateList.valueOf(white)
-            background = rounded(surface); setPadding(dp(12f), dp(12f), dp(12f), dp(12f))
-            contentDescription = "설정"; setOnClickListener { show(Page.SETTINGS) }
-        },
-            LinearLayout.LayoutParams(dp(48f), dp(48f)).apply { topMargin = dp(4f) })
+        primary = button("▶ 시작", true) { requestStart() }.apply {
+            background = capsule(accent); fitControlLabel(16); contentDescription = "시작"
+        }
+        controls.addView(primary, LinearLayout.LayoutParams(0, dp(48f), 1f).apply { marginEnd = dp(8f) })
+        controls.addView(button("⚙︎", false) { show(Page.SETTINGS) }.apply {
+            background = capsule(control); textSize = 23f; contentDescription = "설정"
+        }, LinearLayout.LayoutParams(dp(48f), dp(48f)))
     }
-    private fun running() {
+    private fun running(controls: LinearLayout) {
+        content.addView(status, params(17))
         metricTiles(false)
-        val controls = LinearLayout(this).apply { gravity = Gravity.CENTER }
         primary = button("Ⅱ", true) {
             when (displayedRun?.optString("state")) {
                 "ACTIVE" -> send("PAUSE")
                 "PAUSED" -> send("RESUME")
                 else -> send("RECOVER")
             }
-        }.apply { textSize = 22f }
-        avatarHost = tiles[1]
-        end = button("종료", false) { send("END") }.apply { textSize = 12f }
+        }.apply { background = capsule(accent); textSize = 22f; typeface = Typeface.DEFAULT_BOLD }
+        avatarHost = tiles[0]
+        end = button("종료", false) { send("END") }.apply { background = capsule(control); fitControlLabel(14) }
         controls.addView(primary, LinearLayout.LayoutParams(0, dp(48f), 1f).apply { marginEnd = dp(8f) })
         controls.addView(end, LinearLayout.LayoutParams(dp(52f), dp(48f)))
-        content.addView(controls, params(48).apply {
-            topMargin = dp(4f)
-            if (resources.configuration.isScreenRound) width = dp((resources.configuration.screenWidthDp - 60f * scale) * .8f)
-        })
     }
     private fun metricTiles(editing: Boolean) {
-        for (slot in 0..1) content.addView(metricTile(slot, editing), params(if (slot == 0) (60 * scale).toInt().coerceAtLeast(48) else (48 * scale).toInt().coerceAtLeast(48)))
+        val height = (48f * scale).coerceAtLeast(48f)
+        content.addView(metricTile(0, editing), params(if (editing) 52 else (60 * scale).toInt().coerceAtLeast(48)))
         val bottom = LinearLayout(this).apply { gravity = Gravity.CENTER }
-        bottom.addView(metricTile(2, editing), LinearLayout.LayoutParams(0, dp((48f * scale).coerceAtLeast(48f)), 1f))
-        bottom.addView(metricTile(3, editing), LinearLayout.LayoutParams(0, dp((48f * scale).coerceAtLeast(48f)), 1f))
+        for (slot in 1..3) {
+            if (slot > 1) bottom.addView(View(this).apply { setBackgroundColor(control) },
+                LinearLayout.LayoutParams(dp(1f), dp(26f)))
+            bottom.addView(metricTile(slot, editing), LinearLayout.LayoutParams(0, dp(height), 1f))
+        }
         content.addView(bottom)
     }
     private fun metricTile(slot: Int, editing: Boolean): TextView = text("", 20f, white).apply {
         gravity = Gravity.CENTER; isClickable = true; isFocusable = true
         minHeight = dp(48f)
+        typeface = Typeface.DEFAULT_BOLD
         if (editing) background = rounded(surface, muted)
         setOnClickListener {
             if (editing) { selectedSlot = slot; show(Page.PICKER) }
@@ -259,9 +279,11 @@ class RunActivity : Activity() {
         if (avatar?.sheet !== sheet) {
             avatar?.stop()
             avatar = sheet?.let { RunAvatarDrawable(it) }
-            val size = dp(48f)
+            val home = page == Page.HOME
+            val size = dp(if (home) 63f else 46f)
             avatar?.setBounds(0, 0, size, size)
-            host.setCompoundDrawables(avatar, null, null, null)
+            if (home) host.setCompoundDrawables(null, avatar, null, null)
+            else host.setCompoundDrawables(avatar, null, null, null)
         }
         if (!resumed || !hasWindowFocus() || !getSystemService(PowerManager::class.java).isInteractive) {
             avatar?.stop()
@@ -281,27 +303,49 @@ class RunActivity : Activity() {
             tiles.forEachIndexed { slot, view ->
                 val metric = preferences.active(slot)
                 val value = RunMetricDisplay.value(metric, record, preferences.unit, now)
-                val label = if (slot == 0 || metric == "currentPace" || metric == "averagePace") value.label + "\n" else ""
-                val preferredSize = when (slot) { 0 -> 38f; 1 -> 26f; else -> 20f } * scale
-                val unitText = if (value.unit.isEmpty()) "" else " ${value.unit}"
+                val pace = metric == "currentPace" || metric == "averagePace"
+                val number = if (pace && value.number.count { it == ':' } == 1)
+                    value.number.replace(":", "′") + "″" else value.number
+                val label = when {
+                    slot == 0 && page == Page.RUN -> ""
+                    metric == "heartRate" -> "♥ ${value.label}\n"
+                    slot != 0 && (metric == "distance" || metric == "speed") -> "${value.label} ${value.unit}\n"
+                    else -> value.label + "\n"
+                }
+                val preferredSize = when (slot) {
+                    0 -> if (page == Page.LAYOUT) 26f else 35f * scale.coerceAtLeast(1f)
+                    1 -> 16f * scale.coerceAtLeast(1f)
+                    else -> 18f * scale.coerceAtLeast(1f)
+                }
+                val unitText = when {
+                    slot != 0 || value.unit.isEmpty() -> ""
+                    pace -> " " + value.unit.removePrefix("min")
+                    else -> " ${value.unit}"
+                }
                 val measuringPaint = Paint(view.paint)
                 measuringPaint.textSize = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, preferredSize, resources.displayMetrics)
-                val numberWidth = measuringPaint.measureText(value.number)
+                val numberWidth = measuringPaint.measureText(number)
                 measuringPaint.textSize = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 10f, resources.displayMetrics)
                 val unitWidth = measuringPaint.measureText(unitText)
-                val estimatedWidth = resources.configuration.screenWidthDp - if (resources.configuration.isScreenRound) 60f * scale else 32f
-                val tileWidth = view.width.takeIf { it > 0 } ?: dp(estimatedWidth / if (slot >= 2) 2 else 1)
+                val estimatedWidth = resources.displayMetrics.widthPixels - content.paddingLeft - content.paddingRight
+                val tileWidth = view.width.takeIf { it > 0 } ?: estimatedWidth / if (slot == 0) 1 else 3
                 val available = tileWidth - view.compoundPaddingLeft - view.compoundPaddingRight - dp(2f)
                 val fit = MetricLineFit.scale(numberWidth, unitWidth, available.toFloat())
                 val numberSize = (preferredSize * fit).toInt().coerceAtLeast(1)
                 val unitSize = (10f * fit).toInt().coerceAtLeast(1)
-                val display = SpannableStringBuilder(label + value.number + unitText)
+                val display = SpannableStringBuilder(label + number + unitText)
                 if (label.isNotEmpty()) {
-                    display.setSpan(textSpan(10f), 0, label.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    val labelFit = MetricLineFit.scale(measuringPaint.measureText(label.trim()), 0f, available.toFloat())
+                    display.setSpan(textSpan(10f * labelFit), 0, label.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                     display.setSpan(ForegroundColorSpan(muted), 0, label.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    if (metric == "heartRate") display.setSpan(ForegroundColorSpan(Color.rgb(255, 105, 111)), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 }
-                display.setSpan(textSpan(numberSize.toFloat()), label.length, label.length + value.number.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                if (value.unit.isNotEmpty()) display.setSpan(textSpan(unitSize.toFloat()), label.length + value.number.length, display.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                val numberEnd = label.length + number.length
+                display.setSpan(textSpan(numberSize.toFloat()), label.length, numberEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                if (unitText.isNotEmpty()) {
+                    display.setSpan(textSpan(unitSize.toFloat()), numberEnd, display.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    display.setSpan(ForegroundColorSpan(muted), numberEnd, display.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
                 view.maxLines = if (label.isEmpty()) 1 else 2
                 view.text = display
                 view.contentDescription = "${value.label} ${value.number} ${value.unit}" + if (page == Page.LAYOUT) " 설정" else " 다음 지표로 전환"
@@ -316,8 +360,17 @@ class RunActivity : Activity() {
                 isEnabled = !busy && state != "STARTING" && state != "TRANSITION"
             }
             end?.isEnabled = !busy && (state == "ACTIVE" || state == "PAUSED")
-            status.text = when (state) { "PAUSED" -> "일시 정지됨"; "ACTIVE" -> if (displayedRun?.optBoolean("gpsEnabled") == false) "GPS 없음" else ""; else -> "운동 상태 확인 중" }
-            status.visibility = if (status.text.isEmpty()) View.GONE else View.VISIBLE
+            val label = when (state) {
+                "PAUSED" -> "일시정지"
+                "ACTIVE" -> if (displayedRun?.optBoolean("gpsEnabled") == false) "GPS 없음" else RunDisplayPreferences.labels[preferences.active(0)]
+                else -> "운동 상태 확인 중"
+            }
+            val color = if (state == "ACTIVE") accent else Color.rgb(255, 188, 72)
+            status.text = SpannableStringBuilder("●  $label").apply {
+                setSpan(ForegroundColorSpan(color), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            status.setTextColor(if (state == "PAUSED") color else muted)
+            status.visibility = View.VISIBLE
         } else if (page == Page.HOME) {
             status.text = if (startRequested && !hasActivityPermission()) "설정에서 신체 활동 권한을 허용해 주세요"
                 else store.read("status")?.optString("message") ?: ""
@@ -344,6 +397,12 @@ class RunActivity : Activity() {
     }
     private fun rounded(fill: Int, stroke: Int? = null) = GradientDrawable().apply {
         setColor(fill); cornerRadius = dp(16f).toFloat(); stroke?.let { setStroke(dp(1f), it) }
+    }
+    private fun capsule(fill: Int) = rounded(fill).apply { cornerRadius = dp(24f).toFloat() }
+    private fun Button.fitControlLabel(maxSp: Int) {
+        maxLines = 1
+        setPadding(dp(4f), 0, dp(4f), 0)
+        setAutoSizeTextTypeUniformWithConfiguration(10, maxSp, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
     }
     private fun params(height: Int) = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(height.toFloat()))
     private fun dp(value: Float) = (value * resources.displayMetrics.density).toInt()
@@ -379,15 +438,14 @@ class RunActivity : Activity() {
         }
         override fun onDraw(canvas: Canvas) {
             val w = width.toFloat(); val h = height.toFloat(); val gap = w / 16
-            val cells = arrayOf(RectF(gap, gap, w - gap, h / 3 - gap),
-                RectF(gap, h / 3 + gap, w - gap, h * 2 / 3 - gap),
-                RectF(gap, h * 2 / 3 + gap, w / 2 - gap, h - gap),
-                RectF(w / 2 + gap, h * 2 / 3 + gap, w - gap, h - gap))
-            cells.forEachIndexed { index, cell ->
+            for (index in 0..3) {
+                val left = if (index == 0) 0f else (index - 1) * w / 3
+                val top = if (index == 0) 0f else h / 2
+                val right = if (index == 0) w else index * w / 3
                 paint.color = if (index == selected) accent else muted
                 paint.style = if (index == selected) Paint.Style.FILL else Paint.Style.STROKE
                 paint.strokeWidth = resources.displayMetrics.density
-                canvas.drawRoundRect(cell, gap / 2, gap / 2, paint)
+                canvas.drawRoundRect(left + gap, top + gap, right - gap, top + h / 2 - gap, gap / 2, gap / 2, paint)
             }
         }
     }
