@@ -3,8 +3,8 @@ import { useUserStore } from '~/stores/user/userStore';
 import { getSessionSnapshot } from '~/features/auth/stores/authStore';
 import { queryClient, queryKeys } from '~/services/queryClient';
 import React from 'react';
-import { Alert } from 'react-native';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { Alert, ScrollView } from 'react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { RunningFinishedScreen } from '~/features/running/screens/runningFinished/RunningFinishedScreen';
 import { RunningState, useAppStore } from '~/stores/app/appStore';
 import { renderWithProviders } from '~/test-utils/renderWithProviders';
@@ -31,8 +31,6 @@ const mockRouterReplace = jest.fn();
 const mockRouterPush = jest.fn();
 const mockSetShareData = jest.fn();
 const mockBeginEntryTransition = jest.fn();
-const mockDetailedStatisticsCard = jest.fn();
-const mockMainDistanceCard = jest.fn();
 let mockScreenFocused = true;
 
 jest.mock('expo-router', () => ({
@@ -97,36 +95,6 @@ jest.mock('~/features/share/stores/shareEntryTransitionStore', () => ({
       beginEntryTransition: mockBeginEntryTransition,
     }),
   },
-}));
-
-jest.mock('~/features/running/screens/runningFinished/DetailedStatisticsCard', () => ({
-  DetailedStatisticsCard: (props: unknown) => {
-    mockDetailedStatisticsCard(props);
-    return null;
-  },
-}));
-
-jest.mock('~/features/running/components/MainDistanceCard', () => ({
-  MainDistanceCard: (props: unknown) => {
-    mockMainDistanceCard(props);
-    return null;
-  },
-}));
-
-jest.mock('~/features/running/screens/runningFinished/ShareButton', () => ({
-  ShareButton: ({ onPress }: { onPress: () => void }) => {
-    const React = require('react');
-    const { TouchableOpacity, Text } = require('react-native');
-    return React.createElement(
-      TouchableOpacity,
-      { testID: 'running-finished-share-button', onPress },
-      React.createElement(Text, null, '공유'),
-    );
-  },
-}));
-
-jest.mock('~/features/running/screens/runningFinished/AddShoeCard', () => ({
-  AddShoeCard: () => null,
 }));
 
 jest.mock('~/features/running/components/ShoeSnapCarousel', () => ({
@@ -250,9 +218,32 @@ describe('RunningFinishedScreen', () => {
     mockUseRunning.mockReturnValue({ ...mockUseRunning(), wasRunTooShort: true });
     renderWithProviders(<RunningFinishedScreen />);
     expect(screen.queryByText(/10m 미만.*저장되지 않았어요/)).toBeNull();
-    expect(screen.queryByTestId('running-finished-share-button')).toBeNull();
+    expect(screen.queryByRole('button', { name: '공유하기' })).toBeNull();
     expect(screen.queryByText('Pegasus')).toBeNull();
     expect(screen.getByRole('button', { name: '확인' })).not.toBeDisabled();
+  });
+
+  it('keeps share and confirm available outside the scrolling summary and shoe choices', () => {
+    renderWithProviders(<RunningFinishedScreen />);
+    const body = within(screen.UNSAFE_getByType(ScrollView));
+    expect(body.getByTestId('selection')).toBeOnTheScreen();
+    expect(body.queryByRole('button', { name: '공유하기' })).toBeNull();
+    expect(body.queryByText('확인')).toBeNull();
+    const share = screen.getByRole('button', { name: '공유하기' });
+    const confirm = screen.getByRole('button', { name: '확인' });
+    expect(share).toBeEnabled();
+    expect(confirm).toBeEnabled();
+    expect(share).toHaveStyle({ minHeight: 48, flex: 1 });
+    expect(confirm).toHaveStyle({ minHeight: 48 });
+  });
+
+  it('opens shoe registration without confirming or leaving the finished run', () => {
+    mockUseShoeList.mockReturnValue({ shoes: [], mainShoe: null });
+    renderWithProviders(<RunningFinishedScreen />);
+    fireEvent.press(screen.getByRole('button', { name: '신발 추가하기' }));
+    expect(mockRouterPush).toHaveBeenCalledWith('/shoes/add-shoe');
+    expect(mockRouterReplace).not.toHaveBeenCalled();
+    expect(useAppStore.getState().runningState).toBe(RunningState.Finished);
   });
 
   it('prevents confirmation while the full shoe list is loading', () => {
@@ -321,7 +312,7 @@ describe('RunningFinishedScreen', () => {
       expect(screen.getByText('획득 포인트')).toBeTruthy();
       expect(screen.getByText('0 P')).toBeTruthy();
       expect(screen.getByText('350 P')).toBeTruthy();
-      fireEvent.press(screen.getByTestId('running-finished-share-button'));
+      fireEvent.press(screen.getByRole('button', { name: '공유하기' }));
       await waitFor(() => {
         expect(mockSetShareData).toHaveBeenCalledWith(expect.objectContaining({ earnedPoints: 0 }));
       });
@@ -398,7 +389,7 @@ describe('RunningFinishedScreen', () => {
   it('begins the share entry transition before navigating to the share editor', async () => {
     renderWithProviders(<RunningFinishedScreen />);
 
-    fireEvent.press(screen.getByTestId('running-finished-share-button'));
+    fireEvent.press(screen.getByRole('button', { name: '공유하기' }));
 
     await waitFor(() => {
       expect(mockSetShareData).toHaveBeenCalledWith(
@@ -432,7 +423,7 @@ describe('RunningFinishedScreen', () => {
           }),
       );
       const view = renderWithProviders(<RunningFinishedScreen />);
-      fireEvent.press(screen.getByTestId('running-finished-share-button'));
+      fireEvent.press(screen.getByRole('button', { name: '공유하기' }));
       if (exit === 'confirm') {
         fireEvent.press(screen.getByText('확인'));
         await waitFor(() => expect(mockRouterReplace).toHaveBeenCalledWith('/(tabs)/league'));
@@ -449,7 +440,7 @@ describe('RunningFinishedScreen', () => {
       expect(mockBeginEntryTransition).not.toHaveBeenCalled();
       expect(mockRouterPush).not.toHaveBeenCalled();
       if (exit === 'blur and refocus') {
-        fireEvent.press(screen.getByTestId('running-finished-share-button'));
+        fireEvent.press(screen.getByRole('button', { name: '공유하기' }));
         await waitFor(() => expect(mockRouterPush).toHaveBeenCalledWith('/share/editor'));
       }
     },
@@ -465,7 +456,7 @@ describe('RunningFinishedScreen', () => {
     );
     renderWithProviders(<RunningFinishedScreen />);
 
-    fireEvent.press(screen.getByTestId('running-finished-share-button'));
+    fireEvent.press(screen.getByRole('button', { name: '공유하기' }));
     await act(async () => {
       useUserStore.setState({
         currentUser: {
@@ -493,7 +484,7 @@ describe('RunningFinishedScreen', () => {
         }),
     );
     renderWithProviders(<RunningFinishedScreen />);
-    const share = screen.getByTestId('running-finished-share-button');
+    const share = screen.getByRole('button', { name: '공유하기' });
     fireEvent.press(share);
     fireEvent.press(share);
     await act(async () => release([]));
@@ -532,20 +523,12 @@ describe('RunningFinishedScreen', () => {
     renderWithProviders(<RunningFinishedScreen />);
 
     expect(screen.getByText('+20 P')).toBeTruthy();
-    expect(mockDetailedStatisticsCard).toHaveBeenCalledWith(
-      expect.objectContaining({
-        distanceMeters: 2000,
-        durationSec: 600,
-        heartRate: 152,
-      }),
-    );
-    expect(mockMainDistanceCard).toHaveBeenCalledWith(
-      expect.objectContaining({
-        distanceMeters: 2000,
-      }),
-    );
+    expect(screen.getByText('152')).toHaveAccessibleName('152 bpm');
+    expect(screen.getByText('10:00')).toBeOnTheScreen();
+    expect(screen.getByText('5\'00"/km')).toBeOnTheScreen();
+    expect(screen.getByText('2.00')).toBeOnTheScreen();
 
-    fireEvent.press(screen.getByTestId('running-finished-share-button'));
+    fireEvent.press(screen.getByRole('button', { name: '공유하기' }));
 
     await waitFor(() => {
       expect(mockSetShareData).toHaveBeenCalledWith(

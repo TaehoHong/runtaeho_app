@@ -32,6 +32,12 @@ describe('MyInfoView avatar navigation', () => {
     jest.clearAllMocks();
   });
 
+  it('groups the point balance in thousands alongside its unit', () => {
+    renderWithProviders(<MyInfoScreen />);
+
+    expect(screen.getByText('1,200 P')).toBeVisible();
+  });
+
   it('opens the avatar editor through the user avatar route instead of an RN modal', () => {
     renderWithProviders(<MyInfoScreen />);
 

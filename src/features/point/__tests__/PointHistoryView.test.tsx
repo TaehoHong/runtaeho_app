@@ -26,7 +26,7 @@ const buildViewModelState = (overrides?: Record<string, unknown>) => ({
       title: '적립',
       point: 100,
       date: new Date('2026-01-01T10:00:00.000Z'),
-      formattedPoint: '+100P',
+      formattedPoint: '+ 100 P',
       formattedDate: '2026.01.01 19:00',
     },
   ],
@@ -116,7 +116,7 @@ describe('PointHistoryView', () => {
     );
     renderWithProviders(<PointHistoryScreen onClose={jest.fn()} />);
 
-    expect(screen.getByText('+100P')).toBeOnTheScreen();
+    expect(screen.getByText('+ 100 P')).toBeOnTheScreen();
     fireEvent(screen.getByTestId('point-history-list'), 'onEndReached');
     expect(mockLoadMoreHistories).not.toHaveBeenCalled();
     fireEvent.press(screen.getByRole('button', { name: '다시 시도' }));

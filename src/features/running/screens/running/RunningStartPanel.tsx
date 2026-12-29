@@ -1,3 +1,4 @@
+import { UI } from '~/shared/styles';
 import { getSessionSnapshot, isSessionCurrent } from '~/features/auth/stores/authStore';
 import { AdBanner } from '~/features/ads/AdBanner';
 import { useCallback, useRef, useState } from 'react';
@@ -82,7 +83,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    gap: 20,
+    gap: UI.gap,
     paddingTop: 16,
   },
 });

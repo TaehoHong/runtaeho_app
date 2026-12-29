@@ -96,11 +96,7 @@ export const formatPeriodLabel = (
 ): { primary: string; secondary: string | undefined } => {
   switch (period) {
     case Period.WEEK: {
-      const dayOfWeek = referenceDate.getDay();
-      const diff = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
-      const monday = new Date(referenceDate);
-      monday.setDate(referenceDate.getDate() + diff);
-
+      const monday = getStartOfWeek(referenceDate);
       const sunday = new Date(monday);
       sunday.setDate(monday.getDate() + 6);
 
@@ -111,15 +107,15 @@ export const formatPeriodLabel = (
 
       const dateRange =
         startMonth === endMonth
-          ? t('{{value0}}일~{{value1}}일', { value0: startDay, value1: endDay })
-          : t('{{value0}}일~{{value1}}월{{value2}}일', {
+          ? t('{{value0}}~{{value1}}일', { value0: startDay, value1: endDay })
+          : t('{{value0}}일~{{value1}}월 {{value2}}일', {
               value0: startDay,
               value1: endMonth,
               value2: endDay,
             });
 
       return {
-        primary: t('{{value0}}월', { value0: referenceDate.getMonth() + 1 }),
+        primary: t('{{value0}}월', { value0: startMonth }),
         secondary: dateRange,
       };
     }

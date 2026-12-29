@@ -1,6 +1,6 @@
 import React from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { GREY, PRIMARY } from '~/shared/styles';
+import { GREY, UI } from '~/shared/styles';
 
 export type CharacterPlaceholderVariant = 'running' | 'avatar' | 'league';
 
@@ -57,9 +57,7 @@ export const CharacterPlaceholder: React.FC<CharacterPlaceholderProps> = ({ vari
 
         {showText && <Text style={styles.loadingText}>캐릭터 로딩 중</Text>}
 
-        {showSpinner && (
-          <ActivityIndicator size="small" color={PRIMARY[600]} style={styles.spinner} />
-        )}
+        {showSpinner && <ActivityIndicator size="small" color={UI.accent} style={styles.spinner} />}
       </View>
     </View>
   );
@@ -86,7 +84,7 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     marginTop: 16,
-    fontSize: 14,
+    fontSize: UI.body,
     fontFamily: 'Pretendard-Medium',
     fontWeight: '500',
     color: GREY[500],

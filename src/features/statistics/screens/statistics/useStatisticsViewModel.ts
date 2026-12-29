@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo } from 'react';
 import { type Query, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '~/services/queryClient';
+import { useGetRunningRecords } from '~/features/running/queries/runningQueries';
 import type {
   ChartDataPoint,
   ExtendedStatisticsSummary,
@@ -230,6 +231,15 @@ export const useStatisticsViewModel = (
   // 이전/다음 기간 데이터 유효성
   const prevIsEmpty = prevChartData.length === 0;
   const nextIsEmpty = nextChartData.length === 0;
+  const bothPeriodsEmpty =
+    summary?.runningCount === 0 && !hasValidData && prevSummary?.runningCount === 0 && prevIsEmpty;
+  // 두 기간이 비어 있어도 다른 주나 연도에 기록이 있으면 요약을 유지한다.
+  const history = useGetRunningRecords(
+    { size: 1 },
+    { enabled: bothPeriodsEmpty && period !== Period.MONTH },
+  );
+  const showEmptyPeriod =
+    bothPeriodsEmpty && (period === Period.MONTH || history.data?.content.length === 0);
 
   return {
     // 데이터
@@ -257,6 +267,7 @@ export const useStatisticsViewModel = (
     // 사용자 주도 Pull-to-Refresh와 구분할 수 없음
     hasError,
     hasValidData,
+    showEmptyPeriod,
 
     // 에러 정보
     error,

@@ -4,11 +4,12 @@ import { Tabs } from 'expo-router';
 import { Platform, useWindowDimensions, type ColorValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppStore } from '~/stores/app/appStore';
+import { GREY, UI } from '~/shared/styles';
 import { Icon } from '~/shared/components/ui';
 import { getMainTabBarBottomPadding, getMainTabBarHeight } from '~/shared/utils/safeAreaPolicy';
 import { isTabBarVisible } from '~/shared/utils/tabBarVisibility';
 
-const tabBarLabelStyle = { fontSize: 12, fontWeight: '500' as const };
+const tabBarLabelStyle = { fontSize: UI.label, fontWeight: '500' as const };
 
 /**
  * 메인 탭 네비게이션 레이아웃
@@ -51,16 +52,17 @@ export default function TabLayout() {
           left: 0,
           right: 0,
           zIndex: 1000,
-          backgroundColor: 'white',
-          borderTopWidth: 1,
-          borderTopColor: 'rgba(0,0,0,0.2)',
+          backgroundColor: GREY.WHITE,
+          borderTopWidth: 0,
+          elevation: 0,
+          boxShadow: '0px -2px 10px rgba(0, 0, 0, 0.05)',
           paddingBottom: tabBarBottomPadding,
           paddingTop: 5,
           height: tabBarHeight,
           display: shouldShowTabBar ? 'flex' : 'none',
         },
-        tabBarActiveTintColor: '#45DA31',
-        tabBarInactiveTintColor: '#B4B4B4',
+        tabBarActiveTintColor: UI.accent,
+        tabBarInactiveTintColor: GREY[400],
         tabBarLabelStyle,
         ...(Platform.OS === 'android'
           ? {
@@ -85,7 +87,7 @@ export default function TabLayout() {
         options={{
           title: t('통계'),
           tabBarButtonTestID: 'tab-statistics',
-          tabBarIcon: ({ color, size }) => <Icon name="chart" size={size} tintColor={color} />,
+          tabBarIcon: ({ color }) => <Icon name="chart" size={24} tintColor={color} />,
         }}
       />
       <Tabs.Screen
@@ -93,7 +95,7 @@ export default function TabLayout() {
         options={{
           title: t('러닝'),
           tabBarButtonTestID: 'tab-running',
-          tabBarIcon: ({ color, size }) => <Icon name="shoe" size={size} tintColor={color} />,
+          tabBarIcon: ({ color }) => <Icon name="shoe" size={24} tintColor={color} />,
         }}
       />
       <Tabs.Screen
@@ -101,7 +103,7 @@ export default function TabLayout() {
         options={{
           title: t('리그'),
           tabBarButtonTestID: 'tab-league',
-          tabBarIcon: ({ color, size }) => <Icon name="league" size={size} tintColor={color} />,
+          tabBarIcon: ({ color }) => <Icon name="league" size={24} tintColor={color} />,
         }}
       />
       <Tabs.Screen
@@ -109,7 +111,7 @@ export default function TabLayout() {
         options={{
           title: t('내정보'),
           tabBarButtonTestID: 'tab-profile',
-          tabBarIcon: ({ color, size }) => <Icon name="myinfo" size={size} tintColor={color} />,
+          tabBarIcon: ({ color }) => <Icon name="myinfo" size={24} tintColor={color} />,
         }}
       />
     </Tabs>

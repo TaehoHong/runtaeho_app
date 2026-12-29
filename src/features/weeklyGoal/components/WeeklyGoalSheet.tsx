@@ -1,7 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
@@ -15,7 +14,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isSessionCurrent, type SessionSnapshot } from '~/features/auth/stores/authStore';
 import { useAppTranslation } from '~/i18n';
 import { Text, TextInput } from '~/shared/components/typography';
-import { GREY, PRIMARY, RED } from '~/shared/styles';
+import { ActionButton } from '~/shared/components/ui/ActionButton';
+import { GREY, PRIMARY, RED, sheetHandleStyle, sheetStyle, UI } from '~/shared/styles';
 import {
   formatGoalKilometers,
   GOAL_DAYS,
@@ -113,7 +113,7 @@ export function WeeklyGoalSheet({ goal, session, onClose }: WeeklyGoalSheetProps
           accessibilityLabel={t('닫기')}
         />
         <View
-          style={[styles.sheet, { paddingBottom: Math.max(bottom, 20) }]}
+          style={[styles.sheet, { paddingBottom: Math.max(bottom, UI.margin) + UI.space }]}
           accessibilityViewIsModal
           onAccessibilityEscape={close}
         >
@@ -122,60 +122,44 @@ export function WeeklyGoalSheet({ goal, session, onClose }: WeeklyGoalSheetProps
             contentContainerStyle={styles.content}
             bounces={false}
           >
-            <Text style={styles.title} accessibilityRole="header">
-              {t('이번 주 목표')}
-            </Text>
-            <View style={styles.tabs} accessibilityRole="tablist">
-              {(['DAYS', 'DISTANCE'] as const).map((tab) => (
-                <Pressable
-                  key={tab}
-                  style={styles.tab}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: type === tab }}
-                  onPress={() => select(tab)}
-                >
-                  <Text style={[styles.tabText, type === tab && styles.tabTextSelected]}>
-                    {tab === 'DAYS' ? t('일수') : t('거리')}
-                  </Text>
-                  <View style={[styles.tabDot, type === tab && styles.tabDotSelected]} />
-                </Pressable>
-              ))}
+            <View style={sheetHandleStyle} />
+            <View style={styles.heading}>
+              <Text style={styles.title} accessibilityRole="header">
+                {t('이번 주 목표')}
+              </Text>
+              <View style={styles.tabs} accessibilityRole="tablist">
+                {(['DAYS', 'DISTANCE'] as const).map((tab) => (
+                  <Pressable
+                    key={tab}
+                    style={[styles.tab, type === tab && styles.tabSelected]}
+                    accessibilityRole="tab"
+                    disabled={isSaving}
+                    accessibilityState={{ selected: type === tab, disabled: isSaving }}
+                    onPress={() => select(tab)}
+                  >
+                    <Text style={[styles.tabText, type === tab && styles.tabTextSelected]}>
+                      {tab === 'DAYS' ? t('횟수') : t('거리')}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
             </View>
 
             {type === 'DAYS' ? (
               <>
-                <View style={styles.amount} accessible={false}>
-                  <Text style={styles.number}>{days}</Text>
-                  <Text style={styles.unit}>{t('일')}</Text>
-                </View>
-                <View style={styles.dots} accessibilityRole="radiogroup">
+                <Text style={styles.dayTarget}>{t('주 {{count}}일', { count: days })}</Text>
+                <View style={styles.days} accessibilityRole="radiogroup">
                   {GOAL_DAYS.map((day) => (
                     <Pressable
                       key={day}
-                      style={styles.day}
+                      style={[styles.day, day === days && styles.daySelected]}
                       accessibilityRole="radio"
                       accessibilityLabel={t('주 {{count}}일', { count: day })}
-                      accessibilityState={{ checked: day === days }}
+                      disabled={isSaving}
+                      accessibilityState={{ checked: day === days, disabled: isSaving }}
                       onPress={() => setDays(day)}
                     >
-                      <View style={styles.dotTrack}>
-                        {day > 1 && (
-                          <View style={[styles.line, styles.lineLeft, day <= days && styles.lit]} />
-                        )}
-                        {day < GOAL_DAYS.length && (
-                          <View style={[styles.line, styles.lineRight, day < days && styles.lit]} />
-                        )}
-                        <View
-                          style={[
-                            styles.dot,
-                            day <= days && styles.lit,
-                            day === days && styles.dotSelected,
-                          ]}
-                        />
-                      </View>
-                      <Text style={[styles.dayText, day === days && styles.dayTextSelected]}>
-                        {day}
-                      </Text>
+                      <Text style={styles.dayText}>{day}</Text>
                     </Pressable>
                   ))}
                 </View>
@@ -191,7 +175,8 @@ export function WeeklyGoalSheet({ goal, session, onClose }: WeeklyGoalSheetProps
                   }}
                   placeholder="0"
                   placeholderTextColor={GREY[250]}
-                  selectionColor={PRIMARY[600]}
+                  selectionColor={PRIMARY[950]}
+                  cursorColor={PRIMARY[950]}
                   accessibilityLabel={t('목표 거리 (km)')}
                   keyboardType="decimal-pad"
                   maxFontSizeMultiplier={1.2}
@@ -202,28 +187,19 @@ export function WeeklyGoalSheet({ goal, session, onClose }: WeeklyGoalSheetProps
               </View>
             )}
 
-            <Text style={styles.note}>{streakNote}</Text>
+            {type === 'DISTANCE' && <Text style={styles.note}>{streakNote}</Text>}
             {hasSaveError && (
               <Text style={styles.error} accessibilityRole="alert">
                 {t('목표를 저장하지 못했어요. 다시 시도해 주세요.')}
               </Text>
             )}
-            <Pressable
-              style={({ pressed }) => [
-                styles.button,
-                (pressed || value === null || isSaving) && styles.inactive,
-              ]}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: value === null || isSaving, busy: isSaving }}
-              disabled={value === null || isSaving}
+            <ActionButton
+              label={t('이만큼 달릴래요')}
+              disabled={value === null}
+              busy={isSaving}
+              spinner
               onPress={() => void save()}
-            >
-              {isSaving ? (
-                <ActivityIndicator color={GREY[900]} />
-              ) : (
-                <Text style={styles.buttonText}>{t('이만큼 달릴래요')}</Text>
-              )}
-            </Pressable>
+            />
           </ScrollView>
         </View>
       </KeyboardAvoidingView>
@@ -233,21 +209,35 @@ export function WeeklyGoalSheet({ goal, session, onClose }: WeeklyGoalSheetProps
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'flex-end' },
-  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0, 0, 0, 0.45)' },
-  sheet: {
-    maxHeight: '88%',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    backgroundColor: GREY.WHITE,
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: UI.backdrop },
+  sheet: { ...sheetStyle, maxHeight: '88%' },
+  content: { paddingHorizontal: UI.margin },
+  heading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: UI.space,
   },
-  content: { paddingHorizontal: 24, paddingTop: 24, paddingBottom: 8 },
-  title: { fontSize: 18, lineHeight: 24, fontWeight: '700', color: GREY[900], textAlign: 'center' },
-  tabs: { flexDirection: 'row', justifyContent: 'center', marginTop: 8 },
-  tab: { minWidth: 64, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  tabText: { fontSize: 16, fontWeight: '600', color: GREY[600] },
-  tabTextSelected: { color: GREY[900] },
-  tabDot: { width: 5, height: 5, borderRadius: 3, marginTop: 4 },
-  tabDotSelected: { backgroundColor: PRIMARY[600] },
+  title: { fontSize: 18, lineHeight: 28, fontWeight: '700', color: GREY[900] },
+  tabs: { flexDirection: 'row', backgroundColor: GREY[100], borderRadius: UI.radius, padding: 3 },
+  tab: {
+    minWidth: 65,
+    minHeight: UI.height - 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: UI.radius,
+  },
+  tabSelected: { backgroundColor: GREY.WHITE },
+  tabText: { fontSize: UI.body, fontWeight: '400', color: GREY[700] },
+  tabTextSelected: { fontWeight: '600', color: GREY[900] },
+  dayTarget: {
+    fontSize: 38,
+    lineHeight: 52,
+    fontWeight: '700',
+    color: GREY[900],
+    marginTop: UI.gap,
+  },
   amount: {
     minHeight: 104,
     flexDirection: 'row',
@@ -259,41 +249,24 @@ const styles = StyleSheet.create({
   number: { fontSize: 80, fontWeight: '700', color: GREY[900], letterSpacing: -2 },
   input: { minWidth: 60, padding: 0, textAlign: 'center' },
   unit: { fontSize: 24, fontWeight: '600', color: GREY[700] },
-  dots: { flexDirection: 'row', marginTop: 8 },
-  day: { flex: 1, minHeight: 56, alignItems: 'center' },
-  dotTrack: { width: '100%', height: 28, alignItems: 'center', justifyContent: 'center' },
-  line: { position: 'absolute', height: 4, backgroundColor: 'transparent' },
-  lineLeft: { left: 0, right: '50%' },
-  lineRight: { left: '50%', right: 0 },
-  lit: { backgroundColor: PRIMARY[600] },
-  dot: { width: 12, height: 12, borderRadius: 6, backgroundColor: GREY[200] },
-  dotSelected: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    borderWidth: 9,
-    borderColor: PRIMARY[600],
-    backgroundColor: GREY.WHITE,
+  days: { flexDirection: 'row', gap: UI.space, marginTop: UI.gap, marginBottom: 28 },
+  day: {
+    flex: 1,
+    minHeight: UI.height,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: UI.radius,
+    backgroundColor: GREY[100],
   },
-  dayText: { fontSize: 14, fontWeight: '500', color: GREY[600], marginTop: 6 },
-  dayTextSelected: { fontWeight: '700', color: GREY[900] },
+  daySelected: { backgroundColor: UI.accent },
+  dayText: { fontSize: UI.body, lineHeight: 24, fontWeight: '600', color: GREY[900] },
   note: {
-    fontSize: 14,
+    fontSize: UI.body,
     lineHeight: 20,
     color: GREY[700],
     textAlign: 'center',
-    marginTop: 16,
+    marginTop: UI.space,
     marginBottom: 20,
   },
-  error: { fontSize: 14, color: RED.DEFAULT, textAlign: 'center', marginBottom: 12 },
-  button: {
-    minHeight: 56,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 12,
-    backgroundColor: PRIMARY[600],
-  },
-  buttonText: { fontSize: 17, fontWeight: '700', color: GREY[900] },
-  inactive: { opacity: 0.5 },
+  error: { fontSize: UI.body, color: RED.DEFAULT, textAlign: 'center', marginBottom: 12 },
 });

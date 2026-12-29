@@ -201,7 +201,7 @@ describe('point viewmodel helpers', () => {
     );
 
     expect(validResult.current.isValid).toBe(true);
-    expect(validResult.current.formattedPoint).toBe('+100P');
+    expect(validResult.current.formattedPoint).toBe('+ 100 P');
     expect(invalidResult.current.isValid).toBe(false);
   });
 

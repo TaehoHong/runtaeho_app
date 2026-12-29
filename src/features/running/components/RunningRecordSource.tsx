@@ -30,14 +30,14 @@ export const getRunningRecordSourceLabel = (
 
 export const RunningRecordSource: React.FC<{
   record: RunningRecord;
-  variant?: 'compact' | 'detail';
+  variant?: 'compact' | 'detail' | 'inline';
 }> = ({ record, variant = 'compact' }) => {
   const t = useAppTranslation();
   const label = getRunningRecordSourceLabel(record, t);
   if (!label) return null;
 
   return (
-    <View style={[styles.source, variant === 'detail' ? styles.detail : styles.compact]}>
+    <View style={[styles.source, styles[variant]]}>
       {isGarmin(record) ? (
         <Image
           source={require('../../../../assets/images/garmin-connect.png')}
@@ -53,6 +53,7 @@ export const RunningRecordSource: React.FC<{
 const styles = StyleSheet.create({
   source: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 },
   compact: { marginTop: 8 },
+  inline: { maxWidth: '100%' },
   detail: { maxWidth: 132, flexShrink: 1, justifyContent: 'flex-end' },
   logo: { width: 20, height: 20, resizeMode: 'contain' },
   label: { flexShrink: 1, fontSize: 12, lineHeight: 18, fontWeight: '500', color: GREY[700] },

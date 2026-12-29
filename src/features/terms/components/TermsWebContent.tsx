@@ -4,15 +4,17 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { useAppTranslation } from '~/i18n';
 import { Text } from '~/shared/components/typography';
-import { GREY } from '~/shared/styles';
+import { ActionButton } from '~/shared/components/ui/ActionButton';
+import { GREY, UI } from '~/shared/styles';
 import { getTermsOrigin } from '../models/termDocuments';
 
 interface TermsWebContentProps {
   url?: string | undefined;
   isVerifying?: boolean;
+  onBackToList?: (() => void) | undefined;
 }
 
-export function TermsWebContent({ url, isVerifying = false }: TermsWebContentProps) {
+export function TermsWebContent({ url, isVerifying = false, onBackToList }: TermsWebContentProps) {
   const t = useAppTranslation();
   const [isLoading, setIsLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
@@ -36,6 +38,9 @@ export function TermsWebContent({ url, isVerifying = false }: TermsWebContentPro
           onLoadStart={() => setIsLoading(true)}
           onLoadEnd={() => setIsLoading(false)}
           onError={fail}
+          onHttpError={() => {
+            if (onBackToList) fail();
+          }}
           // Match all schemes here so WebView always consults our guard instead of opening them.
           originWhitelist={['*']}
           onShouldStartLoadWithRequest={(request) => {
@@ -51,8 +56,17 @@ export function TermsWebContent({ url, isVerifying = false }: TermsWebContentPro
       ) : (
         !isVerifying && (
           <View style={styles.errorContainer}>
-            <Ionicons name="alert-circle-outline" size={48} color={GREY[400]} />
+            <Ionicons
+              name="alert-circle-outline"
+              size={48}
+              color={onBackToList ? GREY[700] : GREY[400]}
+            />
             <Text style={styles.errorText}>{t('페이지를 불러올 수 없습니다.')}</Text>
+            {onBackToList && (
+              <View style={styles.listButton}>
+                <ActionButton label={t('약관 목록으로')} onPress={onBackToList} />
+              </View>
+            )}
           </View>
         )
       )}
@@ -82,10 +96,11 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   errorText: {
-    fontSize: 16,
+    fontSize: UI.body,
     fontWeight: '500',
     fontFamily: 'Pretendard',
     color: GREY[700],
     marginTop: 16,
   },
+  listButton: { marginTop: UI.gap, minWidth: 136 },
 });

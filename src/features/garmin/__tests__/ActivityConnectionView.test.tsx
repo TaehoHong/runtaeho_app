@@ -201,6 +201,28 @@ it('offers retry after a status fetch fails and restores the row when retry succ
   expect(view.queryByText('연결 상태를 불러오지 못했어요.')).toBeNull();
 });
 
+it('hides the disconnect action after a failed refetch until the cached connection is verified', async () => {
+  const view = screen(connected);
+  const action = () => view.queryByText('연결 해제', { includeHiddenElements: true });
+  const row = () => view.getByRole('button', { name: 'Garmin Connect' });
+  await view.findByText('연결됨');
+  expect(action()).toBeTruthy();
+
+  jest.mocked(garminService.connection).mockRejectedValueOnce(new Error('network unavailable'));
+  await act(async () => {
+    await clients[0]!.refetchQueries();
+  });
+  const retry = await view.findByRole('button', { name: '다시 시도' });
+  expect(row()).toBeDisabled();
+  expect(action()).toBeNull();
+  expect(row().props.accessibilityHint).toBeUndefined();
+
+  fireEvent.press(retry);
+  await waitFor(() => expect(row()).toBeEnabled());
+  expect(action()).toBeTruthy();
+  expect(row().props.accessibilityHint).toBe('연결 해제 확인');
+});
+
 it('does not show stale account errors after the session changes', async () => {
   let fail: (error: Error) => void = () => {};
   jest.mocked(garminService.connect).mockImplementation(() => new Promise((_, reject) => { fail = reject; }));

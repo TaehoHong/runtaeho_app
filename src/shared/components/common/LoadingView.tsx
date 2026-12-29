@@ -1,6 +1,7 @@
 import { useAppTranslation } from '~/i18n';
 import React, { useEffect } from 'react';
 import { View, StyleSheet, ActivityIndicator } from 'react-native';
+import { GREY, UI } from '~/shared/styles';
 import { Text } from '~/shared/components/typography';
 interface LoadingViewProps {
   onAppear?: () => void;
@@ -19,7 +20,7 @@ export const LoadingView: React.FC<LoadingViewProps> = ({ onAppear }) => {
 
   return (
     <View style={styles.container}>
-      <ActivityIndicator size="large" color="#4d99e5" />
+      <ActivityIndicator size="large" color={UI.accent} />
       <Text style={styles.loadingText}>{t('로딩 중...')}</Text>
     </View>
   );
@@ -30,11 +31,11 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: 'white',
+    backgroundColor: UI.background,
   },
   loadingText: {
-    fontSize: 16,
-    color: '#666',
-    marginTop: 20,
+    fontSize: UI.body,
+    color: GREY[700],
+    marginTop: UI.gap,
   },
 });

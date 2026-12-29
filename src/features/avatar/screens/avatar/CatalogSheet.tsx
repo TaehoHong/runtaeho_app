@@ -1,9 +1,26 @@
 import React, { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTranslation } from '~/i18n';
-import { GREY, PRIMARY } from '~/shared/styles';
+import { ActionButton } from '~/shared/components/ui/ActionButton';
+import {
+  dialogStyle,
+  dialogTitleStyle,
+  GREY,
+  PRIMARY,
+  sheetHandleStyle,
+  sheetStyle,
+  UI,
+} from '~/shared/styles';
 import {
   defaultItemListFilter,
   directionNames,
@@ -49,6 +66,13 @@ export function CatalogSheet({
 }: Props) {
   const t = useAppTranslation();
   const insets = useSafeAreaInsets();
+  const { width, fontScale } = useWindowDimensions();
+  const gradeWidth = (width - 40 - (grades.length - 1) * 8) / grades.length;
+  // 등급 점·간격·테두리·안쪽 여백 28을 빼고 긴 등급명도 한 줄에 들어갈 때만 4열을 쓴다.
+  const wrapGrades =
+    !book &&
+    sheet === 'filter' &&
+    grades.some((grade) => t(gradeNames[grade]).length * 14 * fontScale > gradeWidth - 28);
   const [draft, setDraft] = useState(filters);
   const { itemTypeId, ...otherFilters } = draft;
   const title =
@@ -67,9 +91,14 @@ export function CatalogSheet({
           onPress={close}
         />
         <View
-          style={detail ? s.popup : [s.sheet, { paddingBottom: Math.max(16, insets.bottom) }]}
+          style={
+            detail
+              ? s.popup
+              : [s.sheet, { paddingBottom: Math.max(UI.margin, insets.bottom) + UI.space }]
+          }
           accessibilityViewIsModal
         >
+          {!detail && <View style={sheetHandleStyle} />}
           <View style={s.header}>
             <Text style={s.title}>{title}</Text>
             <Pressable
@@ -77,11 +106,12 @@ export function CatalogSheet({
               accessibilityLabel={t('닫기')}
               onPress={close}
               style={s.close}
+              hitSlop={10}
             >
               <Ionicons name="close" size={24} color={GREY[900]} />
             </Pressable>
           </View>
-          <ScrollView contentContainerStyle={s.content}>
+          <ScrollView contentContainerStyle={[s.content, sheet === 'filter' && s.filters]}>
             {sheet === 'hair' && (
               <HairColorPicker
                 hideLabel
@@ -106,7 +136,9 @@ export function CatalogSheet({
                       )
                     }
                   >
-                    <Text style={s.text}>{t(sortNames[value])}</Text>
+                    <Text style={[s.text, !book && value === draftOrder.sort && s.checkedSort]}>
+                      {t(sortNames[value])}
+                    </Text>
                     {value === draftOrder.sort && (
                       <Ionicons name="checkmark" color={PRIMARY[900]} size={22} />
                     )}
@@ -118,10 +150,18 @@ export function CatalogSheet({
                       key={value}
                       accessibilityRole="button"
                       accessibilityState={{ selected: value === draftOrder.direction }}
-                      style={[s.chip, value === draftOrder.direction && s.selected]}
+                      style={[
+                        s.chip,
+                        !book && s.evenChip,
+                        value === draftOrder.direction && s.selected,
+                      ]}
                       onPress={() => setDraftOrder((current) => ({ ...current, direction: value }))}
                     >
-                      <Text style={s.text}>{t(directionNames[value])}</Text>
+                      <Text
+                        style={[s.text, !book && value === draftOrder.direction && s.checkedChip]}
+                      >
+                        {t(directionNames[value])}
+                      </Text>
                     </Pressable>
                   ))}
                 </View>
@@ -164,10 +204,12 @@ export function CatalogSheet({
                           key={value}
                           accessibilityRole="button"
                           accessibilityState={{ selected }}
-                          style={[s.chip, selected && s.selected]}
+                          style={[s.chip, !book && s.evenChip, selected && s.selected]}
                           onPress={() => setDraft((current) => ({ ...current, ownership: value }))}
                         >
-                          <Text style={s.text}>{t(ownershipNames[value])}</Text>
+                          <Text style={[s.text, !book && selected && s.checkedChip]}>
+                            {t(ownershipNames[value])}
+                          </Text>
                         </Pressable>
                       );
                     })}
@@ -183,7 +225,12 @@ export function CatalogSheet({
                           key={value}
                           accessibilityRole="button"
                           accessibilityState={{ selected }}
-                          style={[s.chip, selected && s.selected]}
+                          style={[
+                            s.chip,
+                            !book && s.evenChip,
+                            wrapGrades && s.halfChip,
+                            selected && s.selected,
+                          ]}
                           onPress={() =>
                             setDraft((current) => ({
                               ...current,
@@ -192,7 +239,9 @@ export function CatalogSheet({
                           }
                         >
                           <View style={[s.dot, { backgroundColor: gradeColors[value] }]} />
-                          <Text style={s.text}>{t(gradeNames[value])}</Text>
+                          <Text style={[s.text, !book && selected && s.checkedChip]}>
+                            {t(gradeNames[value])}
+                          </Text>
                         </Pressable>
                       );
                     })}
@@ -221,25 +270,24 @@ export function CatalogSheet({
           {(sheet === 'filter' || sheet === 'sort') && (
             <View style={s.actions}>
               {sheet === 'filter' && (
-                <Pressable
-                  accessibilityRole="button"
-                  style={s.reset}
-                  onPress={() => setDraft(defaultItemListFilter)}
-                >
-                  <Text style={s.label}>{t('초기화')}</Text>
-                </Pressable>
+                <View style={s.reset}>
+                  <ActionButton
+                    variant="neutral"
+                    label={t('초기화')}
+                    onPress={() => setDraft(defaultItemListFilter)}
+                  />
+                </View>
               )}
-              <Pressable
-                accessibilityRole="button"
-                style={s.primary}
-                onPress={() => {
-                  if (sheet === 'filter') apply(draft);
-                  else onSort(draftOrder);
-                  close();
-                }}
-              >
-                <Text style={s.label}>{t('적용')}</Text>
-              </Pressable>
+              <View style={s.primary}>
+                <ActionButton
+                  label={t('적용')}
+                  onPress={() => {
+                    if (sheet === 'filter') apply(draft);
+                    else onSort(draftOrder);
+                    close();
+                  }}
+                />
+              </View>
             </View>
           )}
         </View>
@@ -248,40 +296,40 @@ export function CatalogSheet({
   );
 }
 const s = StyleSheet.create({
-  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' },
-  centered: { justifyContent: 'center', alignItems: 'center', paddingHorizontal: 20 },
+  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' },
+  centered: { justifyContent: 'center', alignItems: 'center', paddingHorizontal: UI.margin },
   popup: {
-    width: '100%',
-    maxWidth: 335,
+    ...dialogStyle,
     maxHeight: '80%',
-    backgroundColor: GREY.WHITE,
     borderRadius: 16,
-    paddingBottom: 8,
+    padding: 0,
+    paddingTop: UI.margin,
   },
   sheet: {
-    backgroundColor: GREY.WHITE,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    ...sheetStyle,
     maxHeight: '80%',
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingLeft: 20,
-    paddingRight: 8,
-    minHeight: 60,
+    paddingHorizontal: UI.margin,
+    marginBottom: 13,
+    gap: UI.space,
   },
-  title: { flex: 1, color: GREY[900], fontSize: 18, fontWeight: '700' },
-  close: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  content: { paddingHorizontal: 20, paddingBottom: 12, gap: 12 },
-  group: { gap: 10, marginBottom: 8 },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  label: { fontSize: 15, fontWeight: '600', color: GREY[900] },
-  text: { fontSize: 14, color: GREY[900], flexShrink: 1 },
-  secondary: { fontSize: 13, color: GREY[700] },
+  title: { ...dialogTitleStyle, flex: 1, textAlign: 'left' },
+  close: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
+  content: { paddingHorizontal: UI.margin, paddingBottom: 10, gap: UI.space },
+  filters: { gap: UI.gap, paddingBottom: 18 },
+  group: { gap: UI.space },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: UI.space },
+  label: { fontSize: UI.body, lineHeight: 20, fontWeight: '600', color: GREY[900] },
+  text: { fontSize: UI.body, color: GREY[900], flexShrink: 1 },
+  checkedSort: { fontWeight: '600' },
+  checkedChip: { fontWeight: '600' },
+  secondary: { fontSize: UI.label, color: GREY[700] },
   description: { flex: 1, gap: 4 },
   line: {
-    minHeight: 48,
+    minHeight: UI.height,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -290,14 +338,14 @@ const s = StyleSheet.create({
   thumb: {
     width: 64,
     height: 64,
-    borderRadius: 12,
+    borderRadius: UI.radius,
     backgroundColor: GREY[50],
     alignItems: 'center',
     justifyContent: 'center',
   },
   chip: {
     minHeight: 44,
-    borderRadius: 12,
+    borderRadius: UI.radius,
     borderWidth: 1,
     borderColor: GREY[200],
     paddingHorizontal: 12,
@@ -305,28 +353,23 @@ const s = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
+  evenChip: {
+    flex: 1,
+    paddingHorizontal: 4,
+    justifyContent: 'center',
+    borderColor: 'transparent',
+  },
+  halfChip: { flexBasis: '40%' },
   selected: { borderColor: PRIMARY[900], backgroundColor: PRIMARY[50] },
   dot: { width: 12, height: 12, borderRadius: 6 },
   actions: {
     flexDirection: 'row',
-    paddingHorizontal: 20,
+    paddingHorizontal: UI.margin,
     paddingTop: 12,
-    gap: 8,
+    gap: UI.space,
     borderTopWidth: 1,
     borderColor: GREY[100],
   },
-  reset: {
-    paddingHorizontal: 20,
-    justifyContent: 'center',
-    borderRadius: 12,
-    backgroundColor: GREY[100],
-  },
-  primary: {
-    flex: 1,
-    minHeight: 50,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: PRIMARY[500],
-    borderRadius: 12,
-  },
+  reset: { minWidth: 80 },
+  primary: { flex: 1 },
 });

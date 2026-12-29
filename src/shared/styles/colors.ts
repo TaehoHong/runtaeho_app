@@ -48,6 +48,7 @@ export const GREY = {
  */
 export const RED = {
   DEFAULT: '#f03532',
+  600: '#BA2927',
   500: '#FF4032',
   400: '#F9514E',
   300: '#F76F71',

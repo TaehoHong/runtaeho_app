@@ -2,10 +2,9 @@ import { t, useAppLanguage } from '~/i18n';
 import React from 'react';
 import { StyleSheet, View, TouchableOpacity, ScrollView } from 'react-native';
 import { NativeText as Text } from '~/shared/components/typography';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import type { StatType, StatElementConfig } from '../../../models/types';
-import { GREY, PRIMARY } from '~/shared/styles';
+import { GREY, PRIMARY, UI } from '~/shared/styles';
 
 interface StatVisibilityToggleProps {
   /** 통계 요소 설정 배열 */
@@ -62,8 +61,8 @@ export const StatVisibilityToggle: React.FC<StatVisibilityToggleProps> = ({
 }) => {
   useAppLanguage();
   return (
-    <View style={styles.section}>
-      {/* <Text style={styles.title}>표시할 정보</Text> */}
+    <View>
+      <Text style={styles.title}>{t('표시할 정보')}</Text>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -76,30 +75,16 @@ export const StatVisibilityToggle: React.FC<StatVisibilityToggleProps> = ({
           accessibilityLabel={AVATAR_METADATA.label}
           accessibilityState={{ checked: avatarVisible }}
           activeOpacity={0.7}
-          style={styles.toggleButtonWrapper}
+          style={[styles.toggleButton, avatarVisible && styles.toggleButtonActive]}
         >
-          {avatarVisible ? (
-            <LinearGradient
-              colors={[PRIMARY[50], 'rgba(212, 251, 200, 0.8)']}
-              style={[styles.toggleButton, styles.toggleButtonActive]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-            >
-              <View style={styles.toggleIcon}>
-                <Ionicons name={AVATAR_METADATA.icon} size={24} color={PRIMARY[600]} />
-              </View>
-              <Text style={[styles.toggleLabel, styles.toggleLabelActive]}>
-                {AVATAR_METADATA.label}
-              </Text>
-            </LinearGradient>
-          ) : (
-            <View style={styles.toggleButton}>
-              <View style={styles.toggleIcon}>
-                <Ionicons name={AVATAR_METADATA.icon} size={24} color={GREY[500]} />
-              </View>
-              <Text style={styles.toggleLabel}>{AVATAR_METADATA.label}</Text>
-            </View>
-          )}
+          <Ionicons
+            name={AVATAR_METADATA.icon}
+            size={22}
+            color={avatarVisible ? PRIMARY[950] : GREY[500]}
+          />
+          <Text style={[styles.toggleLabel, avatarVisible && styles.toggleLabelActive]}>
+            {AVATAR_METADATA.label}
+          </Text>
         </TouchableOpacity>
 
         {/* 통계 항목 토글 버튼들 */}
@@ -115,32 +100,16 @@ export const StatVisibilityToggle: React.FC<StatVisibilityToggleProps> = ({
               accessibilityLabel={metadata.label}
               accessibilityState={{ checked: isVisible }}
               activeOpacity={0.7}
-              style={styles.toggleButtonWrapper}
+              style={[styles.toggleButton, isVisible && styles.toggleButtonActive]}
             >
-              {isVisible ? (
-                // 활성 상태: 그라데이션 배경
-                <LinearGradient
-                  colors={[PRIMARY[50], 'rgba(212, 251, 200, 0.8)']}
-                  style={[styles.toggleButton, styles.toggleButtonActive]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                >
-                  <View style={styles.toggleIcon}>
-                    <Ionicons name={metadata.icon} size={24} color={PRIMARY[600]} />
-                  </View>
-                  <Text style={[styles.toggleLabel, styles.toggleLabelActive]}>
-                    {metadata.label}
-                  </Text>
-                </LinearGradient>
-              ) : (
-                // 비활성 상태: 일반 배경
-                <View style={styles.toggleButton}>
-                  <View style={styles.toggleIcon}>
-                    <Ionicons name={metadata.icon} size={24} color={GREY[500]} />
-                  </View>
-                  <Text style={styles.toggleLabel}>{metadata.label}</Text>
-                </View>
-              )}
+              <Ionicons
+                name={metadata.icon}
+                size={22}
+                color={isVisible ? PRIMARY[950] : GREY[500]}
+              />
+              <Text style={[styles.toggleLabel, isVisible && styles.toggleLabelActive]}>
+                {metadata.label}
+              </Text>
             </TouchableOpacity>
           );
         })}
@@ -150,52 +119,39 @@ export const StatVisibilityToggle: React.FC<StatVisibilityToggleProps> = ({
 };
 
 const styles = StyleSheet.create({
-  section: {
-    marginHorizontal: 16,
-    paddingHorizontal: 20,
-    marginBottom: 12,
-  },
   title: {
-    fontSize: 14,
+    fontSize: UI.title,
     fontWeight: '600',
     color: '#364153',
-    marginBottom: 12,
+    marginBottom: UI.margin,
     fontFamily: 'Pretendard-SemiBold',
   },
   toggleContainer: {
     flexDirection: 'row',
-    gap: 10,
-  },
-  toggleButtonWrapper: {
-    // TouchableOpacity 래퍼
+    flexGrow: 1,
+    gap: UI.space,
   },
   toggleButton: {
-    width: 72,
-    height: 72,
-    flexDirection: 'column',
+    flexGrow: 1,
+    minWidth: 50,
+    flexBasis: 0,
+    minHeight: 64,
+    gap: 6,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 14,
-    backgroundColor: '#f9fafb',
+    borderRadius: UI.radius,
+    backgroundColor: UI.background,
   },
   toggleButtonActive: {
-    // PRIMARY 색상 그림자
-    shadowColor: '#59ec3a',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
-    elevation: 4,
-  },
-  toggleIcon: {
-    marginBottom: 6,
+    backgroundColor: PRIMARY[50],
   },
   toggleLabel: {
-    fontSize: 12,
+    fontSize: UI.label,
     color: GREY[500],
     fontFamily: 'Pretendard-Medium',
   },
   toggleLabelActive: {
-    color: '#21c427',
+    color: PRIMARY[950],
     fontWeight: '600',
   },
 });

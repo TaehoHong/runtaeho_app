@@ -1,7 +1,8 @@
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { NativeTextInput, Text } from '~/shared/components/typography';
-import { getAndroidFontStyle } from '~/shared/components/typography/fontUtils';
-import { GREY, RED } from '~/shared/styles';
+import { getPlatformFontStyle } from '~/shared/components/typography/fontUtils';
+import { GREY, RED, UI } from '~/shared/styles';
 
 interface ShoeFormFieldProps {
   label: string;
@@ -22,14 +23,16 @@ export function ShoeFormField({
   keyboardType = 'default',
   error,
 }: ShoeFormFieldProps) {
+  const [focused, setFocused] = useState(false);
   return (
     <View style={styles.inputContainer}>
       <Text style={styles.inputLabel}>{label}</Text>
       <NativeTextInput
         style={[
           styles.input,
+          editable && focused && styles.inputFocused,
           error ? styles.inputError : undefined,
-          getAndroidFontStyle(styles.input),
+          getPlatformFontStyle(styles.input),
         ]}
         accessibilityLabel={label}
         accessibilityState={{ disabled: !editable }}
@@ -37,6 +40,8 @@ export function ShoeFormField({
         placeholderTextColor={placeholder === undefined ? undefined : GREY[300]}
         value={value}
         onChangeText={onChangeText}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         editable={editable}
         keyboardType={keyboardType}
         autoCapitalize="none"
@@ -49,39 +54,38 @@ export function ShoeFormField({
 
 const styles = StyleSheet.create({
   inputContainer: {
-    marginBottom: 12,
+    gap: UI.space,
   },
   inputLabel: {
-    fontSize: 12,
-    fontWeight: '500',
+    fontSize: UI.label,
+    fontWeight: '400',
     color: GREY[900],
     fontFamily: 'Pretendard',
-    lineHeight: 16,
-    marginBottom: 4,
+    lineHeight: 14,
   },
   input: {
-    minHeight: 48,
+    minHeight: UI.height,
     backgroundColor: GREY.WHITE,
-    borderRadius: 8,
+    borderRadius: UI.radius,
     borderWidth: 1,
     borderColor: GREY[200],
     paddingHorizontal: 16,
     paddingVertical: 8,
-    fontSize: 14,
+    fontSize: UI.body,
     fontWeight: '400',
     color: GREY[900],
     fontFamily: 'Pretendard',
     lineHeight: 20,
   },
 
+  inputFocused: { borderColor: GREY[800] },
   inputError: { borderColor: RED[400] },
 
   errorText: {
-    fontSize: 12,
+    fontSize: UI.label,
     fontWeight: '400',
     color: RED[400],
     fontFamily: 'Pretendard',
     lineHeight: 16,
-    marginTop: 4,
   },
 });

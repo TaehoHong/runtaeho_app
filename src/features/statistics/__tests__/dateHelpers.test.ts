@@ -11,6 +11,7 @@ import {
   isFutureDate,
   parseChartDate,
 } from '~/features/statistics/models';
+import { i18n } from '~/i18n';
 
 describe('statistics date helpers', () => {
   beforeEach(() => {
@@ -72,14 +73,36 @@ describe('statistics date helpers', () => {
     expect(isFutureDate(pastWeek, Period.WEEK)).toBe(false);
   });
 
+  it.each([
+    ['ko', '12월', '21~27일', '28일~1월 3일'],
+    ['ja', '12月', '21〜27日', '28日〜1月3日'],
+  ] as const)(
+    'labels the week by its starting month in %s',
+    async (language, month, range, crossYear) => {
+      const previousLanguage = i18n.language;
+      try {
+        await i18n.changeLanguage(language);
+        expect(formatPeriodLabel(new Date(2026, 11, 27), Period.WEEK)).toEqual({
+          primary: month,
+          secondary: range,
+        });
+        expect(formatPeriodLabel(new Date(2027, 0, 3), Period.WEEK)).toEqual({
+          primary: month,
+          secondary: crossYear,
+        });
+      } finally {
+        await i18n.changeLanguage(previousLanguage);
+      }
+    },
+  );
+
   it('formats period labels for week/month/year and unknown type', () => {
     const weekLabel = formatPeriodLabel(new Date(2026, 2, 1), Period.WEEK);
     const monthLabel = formatPeriodLabel(new Date(2026, 1, 10), Period.MONTH);
     const yearLabel = formatPeriodLabel(new Date(2026, 1, 10), Period.YEAR);
     const unknownLabel = formatPeriodLabel(new Date(2026, 1, 10), 'UNKNOWN' as Period);
 
-    expect(weekLabel.primary).toBe('3월');
-    expect(weekLabel.secondary).toBe('23일~3월1일');
+    expect(weekLabel).toEqual({ primary: '2월', secondary: '23일~3월 1일' });
     expect(monthLabel).toEqual({ primary: '2026년 2월', secondary: undefined });
     expect(yearLabel).toEqual({ primary: '2026년', secondary: undefined });
     expect(unknownLabel).toEqual({ primary: '', secondary: undefined });

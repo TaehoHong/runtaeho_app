@@ -122,7 +122,7 @@ jest.mock('../DraggableRouteMap', () => ({
 }));
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const PREVIEW_WIDTH = SCREEN_WIDTH - 32;
+const PREVIEW_WIDTH = SCREEN_WIDTH - 40;
 const PREVIEW_HEIGHT = PREVIEW_WIDTH * 1.25;
 
 const runningData: ShareRunningData = {

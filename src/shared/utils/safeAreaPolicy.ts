@@ -1,12 +1,13 @@
 import type { Edge } from 'react-native-safe-area-context';
 import { Platform } from 'react-native';
+import { UI } from '../styles';
 
 const TOP_EDGES: Edge[] = ['top'];
 const TOP_AND_BOTTOM_EDGES: Edge[] = ['top', 'bottom'];
 const MAIN_TAB_BAR_BASE_HEIGHT = 60;
 const MAIN_TAB_BAR_LABEL_BASE_HEIGHT = 18;
 const MAIN_TAB_BAR_FALLBACK_BOTTOM_PADDING = 10;
-const MAIN_TAB_BAR_SCROLL_GAP = 16;
+const MAIN_TAB_BAR_SCROLL_GAP = UI.gap;
 
 /**
  * "상단 중심" 화면에서 사용할 SafeArea edge 규칙.

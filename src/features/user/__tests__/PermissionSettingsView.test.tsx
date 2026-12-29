@@ -164,6 +164,22 @@ it('enables and syncs Android only after the system grants access', async () => 
   expect((await readySwitch()).props.accessibilityState.checked).toBe(true);
 });
 
+it('waits for the iOS system prompt and lets the user dismiss the app dialog without importing', async () => {
+  const permission = deferred<HealthPermissionStatus>();
+  requestPermissions.mockReturnValueOnce(permission.promise);
+  renderWithProviders(<PermissionSettingsScreen />);
+  await openHealthPrompt();
+  expect(screen.queryByText('러닝 기록을 가져올까요?')).toBeNull();
+
+  await act(async () => permission.resolve('notDetermined'));
+  const title = await screen.findByRole('header', { name: '러닝 기록을 가져올까요?' });
+  fireEvent(title, 'accessibilityEscape');
+  expect(screen.queryByText('가져오기 켜기')).toBeNull();
+  expect((await readySwitch()).props.accessibilityState.checked).toBe(false);
+  expect(setHealthImportEnabled).not.toHaveBeenCalled();
+  expect(sync).not.toHaveBeenCalled();
+});
+
 it.each(['cancel', 'confirm', 'session replacement', 'blur'] as const)(
   'requires a separate iOS opt-in for the requesting account after system return (%s)',
   async (choice) => {

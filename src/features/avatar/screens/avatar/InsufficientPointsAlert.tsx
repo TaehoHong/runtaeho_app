@@ -7,7 +7,8 @@ import { useAppTranslation } from '~/i18n';
 import React from 'react';
 import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ERROR_MESSAGES } from '../../models/avatarConstants';
-import { GREY, RED } from '~/shared/styles';
+import { DialogActions } from '~/shared/components/ui/DialogActions';
+import { dialogStyle, dialogTitleStyle, GREY, UI } from '~/shared/styles';
 
 interface Props {
   onClose: () => void;
@@ -15,20 +16,25 @@ interface Props {
 
 export const InsufficientPointsAlert: React.FC<Props> = ({ onClose }) => {
   const t = useAppTranslation();
+  const [title, message] = ERROR_MESSAGES.INSUFFICIENT_POINTS_DETAIL.split('\n');
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
       {/* Dimmed Background */}
       <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={onClose}>
         {/* Alert Content */}
-        <TouchableOpacity activeOpacity={1} onPress={(e) => e.stopPropagation()}>
+        <TouchableOpacity
+          style={styles.card}
+          activeOpacity={1}
+          onPress={(e) => e.stopPropagation()}
+        >
           <View style={styles.alert}>
             {/* Message */}
-            <Text style={styles.message}>{ERROR_MESSAGES.INSUFFICIENT_POINTS_DETAIL}</Text>
+            <Text accessibilityRole="header" style={dialogTitleStyle}>
+              {title}
+            </Text>
+            <Text style={styles.message}>{message}</Text>
 
-            {/* Confirm Button */}
-            <TouchableOpacity style={styles.button} onPress={onClose} activeOpacity={0.7}>
-              <Text style={styles.buttonText}>{t('확인')}</Text>
-            </TouchableOpacity>
+            <DialogActions confirm={{ label: t('확인'), onPress: onClose }} variant="danger" />
           </View>
         </TouchableOpacity>
       </TouchableOpacity>
@@ -39,38 +45,24 @@ export const InsufficientPointsAlert: React.FC<Props> = ({ onClose }) => {
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: UI.backdrop,
     justifyContent: 'center',
+    paddingHorizontal: UI.margin,
     alignItems: 'center',
+  },
+  card: {
+    ...dialogStyle,
+    borderRadius: 16,
   },
   alert: {
-    width: 324,
-    backgroundColor: GREY[50],
-    borderRadius: 16,
-    paddingHorizontal: 32,
-    paddingTop: 32,
-    paddingBottom: 16,
-    alignItems: 'center',
+    gap: 10,
   },
   message: {
-    fontSize: 14,
+    fontSize: UI.title,
     fontWeight: '400',
     color: GREY[900],
     textAlign: 'center',
     lineHeight: 24,
-    marginBottom: 16,
-  },
-  button: {
-    width: 292,
-    height: 48,
-    backgroundColor: RED[300],
-    borderRadius: 8,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  buttonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: GREY.WHITE,
+    marginBottom: 10,
   },
 });

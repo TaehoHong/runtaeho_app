@@ -12,7 +12,7 @@ import Animated, {
 import { useAppTranslation } from '~/i18n';
 import { NativeText as Text } from '~/shared/components/typography';
 import { ICONS } from '~/shared/constants/images';
-import { GREY, PRIMARY } from '~/shared/styles';
+import { GREY, PRIMARY, UI } from '~/shared/styles';
 import { MOTIONS } from '../../runtime/CharacterMotion';
 
 const FRAME_SIZE = 72;
@@ -27,7 +27,7 @@ interface CharacterPlaceholderProps {
 export const CharacterPlaceholder: React.FC<CharacterPlaceholderProps> = ({ variant }) => {
   const t = useAppTranslation();
   const [bounds, setBounds] = useState({ width: 375, height: 380 });
-  const [labelHeight, setLabelHeight] = useState(24);
+  const [labelHeight, setLabelHeight] = useState(17);
   const showText = variant === 'running';
   const artworkSize = Math.max(
     0,
@@ -154,10 +154,9 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     marginTop: 32,
-    fontSize: 16,
-    lineHeight: 24,
-    fontFamily: 'Pretendard-Medium',
-    fontWeight: '500',
+    fontSize: UI.body,
+    lineHeight: 17,
+    fontFamily: 'Pretendard-Regular',
     textAlign: 'center',
     color: GREY[700],
   },

@@ -7,6 +7,7 @@ import { useAuthStore } from '~/features/auth/stores/authStore';
 import { createUser } from '~/features/user/models/User';
 import { i18n } from '~/i18n';
 import { apiClient } from '~/services/api/client';
+import { UI } from '~/shared/styles';
 import { useUserStore } from '~/stores/user/userStore';
 import { renderWithProviders } from '~/test-utils/renderWithProviders';
 
@@ -79,6 +80,7 @@ it('opens followers directly and only offers removal after switching to the outg
   expect(apiClient.get).not.toHaveBeenCalledWith('/friends/following', expect.anything());
   fireEvent.press(screen.getByRole('tab', { name: '팔로잉 1' }));
   const action = await screen.findByRole('button', { name: '한강러너님 팔로우 해제' });
+  expect(action).toHaveStyle({ minHeight: UI.height });
   fireEvent.press(action);
   expect(screen.getByText(/다시 팔로우하려면 친구 코드/)).toBeVisible();
   fireEvent.press(screen.getByRole('button', { name: '취소' }));
@@ -293,7 +295,9 @@ describe('invitation link', () => {
     renderWithProviders(<FriendsRoute />);
     expect(await screen.findByText(message)).toBeVisible();
     expect(screen.queryByRole('button', { name: '수락' })).toBeNull();
-    fireEvent.press(screen.getByRole('button', { name: '확인' }));
+    const confirm = screen.getByRole('button', { name: '확인' });
+    expect(confirm).toHaveStyle({ backgroundColor: UI.accent, minHeight: UI.height });
+    fireEvent.press(confirm);
     await waitFor(() => expect(useInvitationStore.getState().current).toBeNull());
   });
 

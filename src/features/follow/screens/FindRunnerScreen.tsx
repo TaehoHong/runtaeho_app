@@ -17,10 +17,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isSessionCurrent, type SessionSnapshot } from '~/features/auth/stores/authStore';
 import { useAppTranslation } from '~/i18n';
 import { Text, TextInput } from '~/shared/components/typography';
+import { ActionButton } from '~/shared/components/ui/ActionButton';
 import { useScreenLifetime } from '~/shared/hooks/useScreenLifetime';
-import { GREY, PRIMARY, RED } from '~/shared/styles';
+import { GREY, RED, sheetHandleStyle, sheetStyle, UI } from '~/shared/styles';
 import { followApi } from '../api/followApi';
-import { FollowAction, RunnerAvatar } from '../components/FollowControls';
+import { RunnerAvatar } from '../components/FollowControls';
 import type { RunnerLookup } from '../models/Follow';
 import { invalidateFollowing } from '../queries/followQueries';
 import { shareInvite } from '../services/friendInvite';
@@ -237,24 +238,24 @@ export function FindRunnerScreen({
           disabled={isFollowing}
         />
         <View
-          style={[styles.sheet, { paddingBottom: Math.max(bottom, 20) }]}
+          style={[styles.sheet, { paddingBottom: Math.max(bottom, UI.margin) + UI.space }]}
           accessibilityViewIsModal
           onAccessibilityEscape={close}
         >
-          <View style={styles.handle} />
+          <View style={sheetHandleStyle} />
+          <Text style={styles.title} accessibilityRole="header">
+            {t('친구 찾기')}
+          </Text>
           <ScrollView
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={styles.content}
             bounces={false}
           >
-            <Text style={styles.title} accessibilityRole="header">
-              {t('친구 찾기')}
-            </Text>
-            <FollowAction
-              tone="primary"
+            <ActionButton
+              variant={isValid ? 'text' : 'primary'}
               label={t('초대 링크 보내기')}
               onPress={() => void sendInvitation()}
-              disabled={sharing}
+              busy={sharing}
             />
             {shareFailed && (
               <Text style={styles.message} accessibilityRole="alert">
@@ -281,20 +282,63 @@ export function FindRunnerScreen({
                 returnKeyType="search"
                 onSubmitEditing={() => void find()}
               />
-              <FollowAction
+              <ActionButton
+                variant="text"
                 label={t('붙여넣기')}
                 onPress={() => void paste()}
                 disabled={isFollowing}
               />
             </View>
+            {pasteError && (
+              <Text style={styles.message} accessibilityRole="alert">
+                {t(pasteError)}
+              </Text>
+            )}
+            {lookup.type === 'idle' && isValid && (
+              <ActionButton label={t('찾기')} onPress={() => void find()} />
+            )}
+            {lookup.type === 'loading' && <ActivityIndicator color={UI.accent} />}
+            {lookupError && (
+              <Text style={styles.message} accessibilityRole="alert">
+                {lookupError}
+              </Text>
+            )}
+            {lookup.type === 'lookupError' && (
+              <ActionButton label={t('다시 시도')} onPress={() => void find()} />
+            )}
+            {lookup.type === 'result' && (
+              <View style={styles.result}>
+                <View style={styles.runner}>
+                  <RunnerAvatar runner={lookup.runner} />
+                  <Text style={styles.nickname}>{lookup.runner.nickname}</Text>
+                  {lookup.runner.following ? (
+                    <Text style={styles.caption}>{t('팔로잉 중')}</Text>
+                  ) : (
+                    <View style={styles.followAction}>
+                      <ActionButton
+                        label={t(isFollowing ? '처리 중...' : '팔로우')}
+                        onPress={() => void follow()}
+                        busy={isFollowing}
+                      />
+                    </View>
+                  )}
+                </View>
+                {followError && (
+                  <Text style={styles.message} accessibilityRole="alert">
+                    {t('팔로우하지 못했어요. 다시 시도해 주세요.')}
+                  </Text>
+                )}
+              </View>
+            )}
             <View style={styles.codeRow}>
-              <Text style={styles.caption}>{t('내 코드')}</Text>
+              <Text style={styles.codeLabel}>{t('내 코드')}</Text>
               {onRetryCode ? (
-                <FollowAction label={t('다시 시도')} onPress={onRetryCode} />
+                <ActionButton variant="text" label={t('다시 시도')} onPress={onRetryCode} />
               ) : myCode ? (
                 <>
                   <Text style={styles.myCode}>{`${myCode.slice(0, 5)} ${myCode.slice(5)}`}</Text>
-                  <FollowAction
+                  <ActionButton
+                    variant="text"
                     label={t(
                       copyState === 'copied'
                         ? '복사 완료'
@@ -306,49 +350,9 @@ export function FindRunnerScreen({
                   />
                 </>
               ) : (
-                <ActivityIndicator color={PRIMARY[600]} />
+                <ActivityIndicator color={UI.accent} />
               )}
             </View>
-            {pasteError && (
-              <Text style={styles.message} accessibilityRole="alert">
-                {t(pasteError)}
-              </Text>
-            )}
-            {lookup.type === 'idle' && isValid && (
-              <FollowAction tone="primary" label={t('찾기')} onPress={() => void find()} />
-            )}
-            {lookup.type === 'loading' && <ActivityIndicator color={PRIMARY[600]} />}
-            {lookupError && (
-              <Text style={styles.message} accessibilityRole="alert">
-                {lookupError}
-              </Text>
-            )}
-            {lookup.type === 'lookupError' && (
-              <FollowAction tone="quiet" label={t('다시 시도')} onPress={() => void find()} />
-            )}
-            {lookup.type === 'result' && (
-              <View style={styles.result}>
-                <View style={styles.runner}>
-                  <RunnerAvatar runner={lookup.runner} />
-                  <Text style={styles.nickname}>{lookup.runner.nickname}</Text>
-                  {lookup.runner.following ? (
-                    <Text style={styles.caption}>{t('팔로잉 중')}</Text>
-                  ) : (
-                    <FollowAction
-                      tone="primary"
-                      label={t(isFollowing ? '처리 중...' : '팔로우')}
-                      onPress={() => void follow()}
-                      disabled={isFollowing}
-                    />
-                  )}
-                </View>
-                {followError && (
-                  <Text style={styles.message} accessibilityRole="alert">
-                    {t('팔로우하지 못했어요. 다시 시도해 주세요.')}
-                  </Text>
-                )}
-              </View>
-            )}
           </ScrollView>
         </View>
       </KeyboardAvoidingView>
@@ -358,40 +362,47 @@ export function FindRunnerScreen({
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'flex-end' },
-  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0, 0, 0, 0.45)' },
-  sheet: {
-    maxHeight: '88%',
-    minHeight: 250,
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
-    backgroundColor: GREY.WHITE,
-    paddingTop: 10,
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: UI.backdrop },
+  sheet: { ...sheetStyle, maxHeight: '88%', minHeight: 250 },
+  content: { paddingHorizontal: UI.margin, gap: UI.gap },
+  title: {
+    fontSize: 18,
+    lineHeight: 26,
+    fontWeight: '700',
+    color: GREY[900],
+    marginHorizontal: UI.margin,
+    marginBottom: 13,
   },
-  handle: {
-    alignSelf: 'center',
-    width: 42,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: GREY[200],
-  },
-  content: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 12, gap: 16 },
-  title: { fontSize: 18, lineHeight: 24, fontWeight: '700', color: GREY[900] },
   field: {
     flexDirection: 'row',
     alignItems: 'center',
     borderColor: GREY[200],
     borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 14,
-    gap: 8,
+    borderRadius: UI.radius,
+    paddingHorizontal: UI.padding - 1,
+    gap: UI.space,
   },
   invalidField: { borderColor: RED.DEFAULT },
-  input: { flex: 1, minHeight: 46, fontSize: 14, color: GREY[900], paddingVertical: 8 },
-  codeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, minHeight: 44 },
-  caption: { color: GREY[700], fontSize: 14 },
-  myCode: { flexGrow: 1, color: GREY[900], fontSize: 16, fontWeight: '700' },
-  message: { color: RED.DEFAULT, fontSize: 14 },
-  result: { gap: 8 },
-  runner: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  nickname: { flex: 1, color: GREY[900], fontSize: 16, fontWeight: '700' },
+  input: {
+    flex: 1,
+    minHeight: UI.height - 2,
+    fontSize: UI.body,
+    color: GREY[900],
+    paddingVertical: UI.space,
+  },
+  codeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: UI.space,
+    minHeight: 44,
+  },
+  codeLabel: { minWidth: 45, color: GREY[700], fontSize: UI.label },
+  caption: { color: GREY[700], fontSize: UI.body },
+  myCode: { flexGrow: 1, color: GREY[900], fontSize: UI.body, fontWeight: '700' },
+  message: { color: RED.DEFAULT, fontSize: UI.body, lineHeight: 20 },
+  result: { gap: UI.space },
+  runner: { flexDirection: 'row', alignItems: 'center', gap: UI.space },
+  nickname: { flex: 1, color: GREY[900], fontSize: UI.body, fontWeight: '700' },
+  followAction: { minWidth: 80 },
 });

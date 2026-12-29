@@ -11,7 +11,6 @@ import {
   Modal,
   ScrollView,
   StyleSheet,
-  Switch,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -24,13 +23,25 @@ import {
 } from '~/features/auth/stores/authStore';
 import { useAuth } from '~/features/auth/hooks/useAuth';
 import { Text } from '~/shared/components/typography';
-import { GREY, PRIMARY, RED } from '~/shared/styles';
+import { ActionButton } from '~/shared/components/ui/ActionButton';
+import { AppSwitch } from '~/shared/components/ui/AppSwitch';
+import { DialogActions } from '~/shared/components/ui/DialogActions';
+import {
+  GREY,
+  PRIMARY,
+  RED,
+  UI,
+  cardStyle,
+  dialogStyle,
+  dialogTitleStyle,
+  headerTitleStyle,
+} from '~/shared/styles';
 import { userService } from '../api/userApi';
 import { useLanguageSettings } from '../hooks/useLanguageSettings';
 import { useUserStore } from '~/stores/user/userStore';
 import type { LanguagePreference } from '~/i18n/language';
 import { useAds } from '~/features/ads/AdsProvider';
-import { FollowAction, FollowConfirmation } from '~/features/follow/components/FollowControls';
+import { FollowConfirmation } from '~/features/follow/components/FollowControls';
 import {
   saveDistanceSharing,
   useFollowProfile,
@@ -235,7 +246,12 @@ export const SettingsScreen: React.FC = () => {
             testID="settings-language-menu"
           >
             <Text style={styles.menuItemText}>{t('언어')}</Text>
-            <Text>{languageOptions.find((option) => option.value === language)?.label}</Text>
+            <View style={styles.languageValue}>
+              <Text style={styles.languageLabel}>
+                {languageOptions.find((option) => option.value === language)?.label}
+              </Text>
+              <Ionicons name="chevron-forward" size={20} color={GREY[300]} />
+            </View>
           </TouchableOpacity>
         </View>
 
@@ -333,7 +349,11 @@ export const SettingsScreen: React.FC = () => {
             {languageOptions.map((option) => (
               <TouchableOpacity
                 key={option.value}
-                style={styles.menuItem}
+                style={[
+                  styles.menuItem,
+                  styles.languageOption,
+                  option.value === language && styles.selectedLanguageOption,
+                ]}
                 onPress={() => void handleLanguageChange(option.value)}
                 disabled={saveLanguage.isPending}
                 accessibilityRole="radio"
@@ -344,20 +364,26 @@ export const SettingsScreen: React.FC = () => {
                 }}
                 testID={`settings-language-${option.value}`}
               >
-                <Text style={styles.menuItemText}>{option.label}</Text>
+                <Text
+                  style={[
+                    styles.menuItemText,
+                    option.value === language && styles.selectedLanguage,
+                  ]}
+                >
+                  {option.label}
+                </Text>
                 {option.value === language && (
-                  <Ionicons name="checkmark" size={20} color={GREY[900]} />
+                  <Ionicons name="checkmark" size={20} color={PRIMARY[950]} />
                 )}
               </TouchableOpacity>
             ))}
             {saveLanguage.isPending && <Text accessibilityRole="alert">{t('저장 중...')}</Text>}
-            <TouchableOpacity
-              style={[styles.alertButton, styles.cancelButton, styles.languageCancelButton]}
+            <ActionButton
+              label={t('취소')}
+              variant="neutral"
               onPress={() => setShowLanguagePicker(false)}
               disabled={saveLanguage.isPending}
-            >
-              <Text style={styles.cancelButtonText}>{t('취소')}</Text>
-            </TouchableOpacity>
+            />
           </View>
         </View>
       </Modal>
@@ -373,24 +399,15 @@ export const SettingsScreen: React.FC = () => {
           <View style={styles.alertContainer}>
             <Text style={styles.alertTitle}>{t('로그아웃')}</Text>
             <Text style={styles.alertMessage}>{t('정말로 로그아웃하시겠습니까?')}</Text>
-            <View style={styles.alertButtons}>
-              <TouchableOpacity
-                style={[styles.alertButton, styles.cancelButton]}
-                onPress={() => setShowLogoutAlert(false)}
-              >
-                <Text style={styles.cancelButtonText}>{t('취소')}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.alertButton, styles.confirmButton]}
-                onPress={handleLogout}
-                disabled={isLoggingOut}
-                testID="settings-logout-confirm"
-              >
-                <Text style={styles.confirmButtonText}>
-                  {isLoggingOut ? t('로그아웃 중...') : t('로그아웃')}
-                </Text>
-              </TouchableOpacity>
-            </View>
+            <DialogActions
+              cancel={{ label: t('취소'), onPress: () => setShowLogoutAlert(false) }}
+              confirm={{
+                label: isLoggingOut ? t('로그아웃 중...') : t('로그아웃'),
+                onPress: handleLogout,
+                busy: isLoggingOut,
+                testID: 'settings-logout-confirm',
+              }}
+            />
           </View>
         </View>
       </Modal>
@@ -408,25 +425,19 @@ export const SettingsScreen: React.FC = () => {
             <Text style={styles.alertMessage}>
               {t('정말로 탈퇴하시겠습니까?')}
               {'\n'}
-              {t('탈퇴 후에는 계정 복구가 불가능합니다.')}
+              <Text style={styles.withdrawWarning}>
+                {t('탈퇴 후에는 계정 복구가 불가능합니다.')}
+              </Text>
             </Text>
-            <View style={styles.alertButtons}>
-              <TouchableOpacity
-                style={[styles.alertButton, styles.cancelButton]}
-                onPress={() => setShowWithdrawAlert(false)}
-              >
-                <Text style={styles.cancelButtonText}>{t('취소')}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.alertButton, styles.dangerButton]}
-                onPress={handleWithdraw}
-                disabled={isWithdrawing}
-              >
-                <Text style={styles.confirmButtonText}>
-                  {isWithdrawing ? t('처리 중...') : t('탈퇴하기')}
-                </Text>
-              </TouchableOpacity>
-            </View>
+            <DialogActions
+              variant="danger"
+              cancel={{ label: t('취소'), onPress: () => setShowWithdrawAlert(false) }}
+              confirm={{
+                label: isWithdrawing ? t('처리 중...') : t('탈퇴하기'),
+                onPress: handleWithdraw,
+                busy: isWithdrawing,
+              }}
+            />
           </View>
         </View>
       </Modal>
@@ -473,14 +484,17 @@ function FriendSharingSetting({ session }: { session: SessionSnapshot }) {
       <View style={[styles.menuItem, styles.sharingRow]}>
         <Text style={[styles.menuItemText, styles.sharingLabel]}>{label}</Text>
         {loadFailed ? (
-          <FollowAction label={t('다시 시도')} onPress={() => void profile.refetch()} />
+          <ActionButton
+            variant="text"
+            label={t('다시 시도')}
+            onPress={() => void profile.refetch()}
+          />
         ) : current === undefined || profile.isFetching ? (
-          <ActivityIndicator color={PRIMARY[600]} />
+          <ActivityIndicator color={UI.accent} />
         ) : (
-          <Switch
-            accessibilityRole="switch"
+          <AppSwitch
             accessibilityLabel={label}
-            accessibilityState={{ checked: current, busy: saving, disabled }}
+            busy={saving}
             value={current}
             onValueChange={(value) => {
               if (saveInFlight.current || !profile.data || loadFailed || value === current) return;
@@ -492,8 +506,6 @@ function FriendSharingSetting({ session }: { session: SessionSnapshot }) {
               }
             }}
             disabled={disabled}
-            trackColor={{ false: GREY[200], true: PRIMARY[600] }}
-            thumbColor={GREY.WHITE}
           />
         )}
       </View>
@@ -530,9 +542,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: GREY.WHITE,
+    paddingHorizontal: UI.padding,
+    minHeight: UI.headerHeight,
+    backgroundColor: UI.background,
   },
   backButton: {
     width: 44,
@@ -540,10 +552,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   headerTitle: {
-    fontSize: 16,
-    fontWeight: '500',
-    fontFamily: 'Pretendard',
-    color: GREY[900],
+    ...headerTitleStyle,
   },
   headerRight: {
     width: 44,
@@ -552,17 +561,17 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     paddingTop: 16,
     paddingBottom: 16,
-    paddingHorizontal: 20,
-    gap: 12,
+    paddingHorizontal: UI.margin,
+    gap: UI.gap,
   },
   section: {
-    backgroundColor: GREY.WHITE,
-    borderRadius: 16,
-    paddingHorizontal: 16,
+    ...cardStyle,
+    paddingVertical: UI.space,
   },
   sectionTitle: {
-    paddingTop: 14,
-    fontSize: 13,
+    marginBottom: 4,
+    lineHeight: 16,
+    fontSize: UI.label,
     fontWeight: '600',
     color: GREY[600],
   },
@@ -574,14 +583,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 16,
+    minHeight: UI.height,
+    paddingVertical: UI.space,
   },
   menuItemBorder: {
     borderBottomWidth: 1,
     borderBottomColor: GREY[100],
   },
   menuItemText: {
-    fontSize: 14,
+    fontSize: UI.body,
     fontWeight: '500',
     fontFamily: 'Pretendard',
     color: GREY[900],
@@ -597,27 +607,49 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
   },
   dangerText: {
-    color: RED[400],
+    color: RED[600],
+  },
+  languageValue: {
+    flexShrink: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginLeft: 8,
+  },
+  languageLabel: {
+    flexShrink: 1,
+    fontSize: UI.label,
+    color: GREY[700],
+    textAlign: 'right',
+  },
+  languageOption: {
+    paddingHorizontal: 8,
+    minHeight: UI.height,
+    paddingVertical: 12,
+    borderRadius: UI.radius,
+  },
+  selectedLanguageOption: {
+    backgroundColor: PRIMARY[50],
+  },
+  selectedLanguage: {
+    fontWeight: '600',
+    color: PRIMARY[950],
   },
   alertOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.5)',
+    paddingHorizontal: UI.margin,
     justifyContent: 'center',
     alignItems: 'center',
   },
   alertContainer: {
-    backgroundColor: 'white',
+    ...dialogStyle,
     borderRadius: 16,
-    padding: 20,
-    minWidth: 300,
   },
   alertTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    fontFamily: 'Pretendard',
+    ...dialogTitleStyle,
+    lineHeight: 22,
     marginBottom: 10,
-    textAlign: 'center',
-    color: GREY[900],
   },
   alertMessage: {
     fontSize: 16,
@@ -626,37 +658,8 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     color: GREY[600],
   },
-  alertButtons: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  alertButton: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  cancelButton: {
-    backgroundColor: GREY[100],
-  },
-  languageCancelButton: {
-    flex: 0,
-  },
-  cancelButtonText: {
-    color: GREY[600],
-    fontSize: 16,
-    fontFamily: 'Pretendard',
-  },
-  confirmButton: {
-    backgroundColor: RED[400],
-  },
-  dangerButton: {
-    backgroundColor: RED[400],
-  },
-  confirmButtonText: {
-    color: 'white',
-    fontSize: 16,
+  withdrawWarning: {
+    color: GREY[900],
     fontWeight: '600',
-    fontFamily: 'Pretendard',
   },
 });

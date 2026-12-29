@@ -1,26 +1,25 @@
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useAppLanguage, useAppTranslation } from '~/i18n';
 import { Text } from '~/shared/components/typography';
-import { GREY } from '~/shared/styles';
+import { cardStyle, UI } from '~/shared/styles';
 import { RunningStatusFormat } from '~/shared/utils/formatters';
 import { calculateAveragePace, type RunningRecord } from '../../models/RunningRecord';
 import { RunningRecordSource } from '../../components/RunningRecordSource';
 
 interface RunningRecordSummaryProps {
   record: RunningRecord;
-  variant: 'route' | 'noMap';
 }
 
-export function RunningRecordSummary({ record, variant }: RunningRecordSummaryProps) {
+export function RunningRecordSummary({ record }: RunningRecordSummaryProps) {
   return (
     <>
-      <RecordHero record={record} variant={variant} />
-      <StatsGrid record={record} variant={variant} />
+      <RecordHero record={record} />
+      <StatsGrid record={record} />
     </>
   );
 }
 
-function RecordHero({ record, variant }: RunningRecordSummaryProps) {
+function RecordHero({ record }: RunningRecordSummaryProps) {
   const t = useAppTranslation();
   const distance = RunningStatusFormat.distanceParts(record.distance);
   const { fontScale } = useWindowDimensions();
@@ -63,13 +62,7 @@ function RecordHero({ record, variant }: RunningRecordSummaryProps) {
 
   // 배율 복귀 시 거리와 출처의 네이티브 글자 측정값도 함께 갱신한다.
   return (
-    <View
-      key={fontScale}
-      style={[
-        styles.recordHero,
-        variant === 'route' ? styles.recordHeroRoute : styles.recordHeroNoMap,
-      ]}
-    >
+    <View key={fontScale} style={styles.recordHero}>
       <View style={[styles.recordHeroTopRow, fontScale > 1.3 && styles.recordHeroTopRowExpanded]}>
         <View style={styles.distanceRow}>
           <Text
@@ -92,7 +85,7 @@ function RecordHero({ record, variant }: RunningRecordSummaryProps) {
   );
 }
 
-function StatsGrid({ record, variant }: RunningRecordSummaryProps) {
+function StatsGrid({ record }: RunningRecordSummaryProps) {
   const t = useAppTranslation();
   const { fontScale } = useWindowDimensions();
   const isLargeText = fontScale > 1.3;
@@ -101,12 +94,7 @@ function StatsGrid({ record, variant }: RunningRecordSummaryProps) {
   const calories = RunningStatusFormat.calories(record.calorie, { includeUnit: false });
 
   return (
-    <View
-      style={[
-        styles.statsGrid,
-        variant === 'route' ? styles.statsGridRoute : styles.statsGridNoMap,
-      ]}
-    >
+    <View style={styles.statsGrid}>
       <View style={[styles.metricTopRow, isLargeText && styles.metricRowStacked]}>
         <MetricCard
           stacked={isLargeText}
@@ -118,7 +106,6 @@ function StatsGrid({ record, variant }: RunningRecordSummaryProps) {
           label={t('평균 페이스')}
           value={formatPaceMetric(calculateAveragePace(record))}
           unit="/km"
-          unitPlacement="below"
         />
         <MetricCard stacked={isLargeText} label={t('칼로리')} value={calories} unit="kcal" />
       </View>
@@ -135,14 +122,11 @@ interface MetricCardProps {
   label: string;
   value: string;
   unit?: string | undefined;
-  unitPlacement?: 'inline' | 'below';
 }
 
-function MetricCard({ stacked, label, value, unit, unitPlacement = 'inline' }: MetricCardProps) {
+function MetricCard({ stacked, label, value, unit }: MetricCardProps) {
   useAppLanguage();
   const displayUnit = value === '--' ? undefined : unit;
-  const valueStyle = unitPlacement === 'below' ? styles.metricStack : styles.metricValueRow;
-  const unitStyle = unitPlacement === 'below' ? styles.metricUnitBelow : styles.metricUnit;
 
   return (
     <View
@@ -151,7 +135,7 @@ function MetricCard({ stacked, label, value, unit, unitPlacement = 'inline' }: M
       accessibilityLabel={`${label} ${value}${displayUnit ? ` ${displayUnit}` : ''}`}
     >
       <Text style={styles.metricLabel}>{label}</Text>
-      <View style={valueStyle}>
+      <View style={styles.metricValueRow}>
         <Text
           style={styles.metricValue}
           numberOfLines={1}
@@ -160,7 +144,7 @@ function MetricCard({ stacked, label, value, unit, unitPlacement = 'inline' }: M
         >
           {value}
         </Text>
-        {displayUnit ? <Text style={unitStyle}>{displayUnit}</Text> : null}
+        {displayUnit ? <Text style={styles.metricUnit}>{displayUnit}</Text> : null}
       </View>
     </View>
   );
@@ -176,19 +160,14 @@ const formatPaceMetric = (paceMinPerKm: number): string => {
 
 const styles = StyleSheet.create({
   splitMeta: {
-    fontSize: 12,
+    fontSize: UI.label,
     lineHeight: 16,
     fontWeight: '600',
     color: '#657067',
   },
   recordHero: {
-    marginHorizontal: 24,
-  },
-  recordHeroRoute: {
+    marginHorizontal: UI.margin,
     marginTop: 18,
-  },
-  recordHeroNoMap: {
-    marginTop: 28,
   },
   recordHeroTopRow: {
     flexDirection: 'row',
@@ -208,8 +187,8 @@ const styles = StyleSheet.create({
   },
   distanceValue: {
     flexShrink: 1,
-    fontSize: 56,
-    lineHeight: 64,
+    fontSize: 46,
+    lineHeight: 55,
     fontWeight: '800',
     color: '#102318',
   },
@@ -223,30 +202,25 @@ const styles = StyleSheet.create({
   },
   distanceCaption: {
     marginTop: 2,
-    fontSize: 14,
+    fontSize: UI.body,
     lineHeight: 20,
     fontWeight: '500',
     color: '#657067',
   },
   statsGrid: {
-    paddingHorizontal: 16,
-    gap: 16,
-  },
-  statsGridRoute: {
-    marginTop: 27,
-  },
-  statsGridNoMap: {
-    marginTop: 15,
+    paddingHorizontal: UI.margin,
+    gap: UI.gap,
+    marginTop: 18,
   },
   metricTopRow: {
-    minHeight: 91,
+    minHeight: 100,
     flexDirection: 'row',
-    gap: 8,
+    gap: UI.space,
   },
   metricBottomRow: {
-    minHeight: 82,
+    minHeight: 84,
     flexDirection: 'row',
-    gap: 8,
+    gap: UI.space,
   },
   metricRowStacked: {
     flexDirection: 'column',
@@ -254,50 +228,38 @@ const styles = StyleSheet.create({
   metricCard: {
     flexGrow: 1,
     width: 0,
-    borderRadius: 7,
-    backgroundColor: GREY.WHITE,
-    paddingHorizontal: 13,
-    paddingTop: 14,
-    paddingBottom: 10,
+    ...cardStyle,
+    padding: UI.space,
+    justifyContent: 'center',
   },
   metricCardStacked: {
     flexGrow: 0,
     width: '100%',
   },
   metricLabel: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: '500',
+    fontSize: UI.label,
+    lineHeight: 14,
+    fontWeight: '400',
     color: '#657067',
   },
   metricValueRow: {
-    marginTop: 11,
+    marginTop: 6,
     flexDirection: 'row',
     alignItems: 'flex-end',
   },
-  metricStack: {
-    marginTop: 11,
-  },
   metricValue: {
     flexShrink: 1,
-    fontSize: 26,
-    lineHeight: 31,
-    fontWeight: '800',
+    fontSize: UI.title,
+    lineHeight: 19,
+    fontWeight: '700',
     color: '#102318',
   },
   metricUnit: {
     marginLeft: 3,
     marginBottom: 2,
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: '500',
-    color: '#657067',
-  },
-  metricUnitBelow: {
-    marginTop: -2,
-    fontSize: 13,
-    lineHeight: 16,
-    fontWeight: '600',
+    fontSize: UI.label,
+    lineHeight: 14,
+    fontWeight: '400',
     color: '#657067',
   },
 });

@@ -1,11 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import React from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAppTranslation } from '~/i18n';
 import { Text } from '~/shared/components/typography';
-import { GREY } from '~/shared/styles';
+import { GREY, UI, headerTitleStyle } from '~/shared/styles';
 import { getTermsOrigin, termTitles } from '../models/termDocuments';
 import { useTermCatalog } from '../queries/useTermCatalog';
 import { TermsWebContent } from '../components/TermsWebContent';
@@ -13,6 +13,8 @@ import { TermsWebContent } from '../components/TermsWebContent';
 export const TermsDetailScreen: React.FC = () => {
   const t = useAppTranslation();
   const router = useRouter();
+  const stack = useNavigation().getState();
+  const fromList = stack?.routes[stack.index - 1]?.name === 'terms-list';
   const { url } = useLocalSearchParams<{ url?: string | string[]; title?: string }>();
   const isValidUrl = typeof url === 'string' && getTermsOrigin(url) !== null;
   const catalog = useTermCatalog();
@@ -38,6 +40,7 @@ export const TermsDetailScreen: React.FC = () => {
         key={term?.link}
         url={term?.link}
         isVerifying={isValidUrl && catalog.isPending}
+        onBackToList={fromList ? router.back : undefined}
       />
     </SafeAreaView>
   );
@@ -46,32 +49,24 @@ export const TermsDetailScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: GREY.WHITE,
+    backgroundColor: UI.background,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: GREY.WHITE,
-    borderBottomWidth: 1,
-    borderBottomColor: GREY[100],
+    paddingHorizontal: UI.padding,
+    minHeight: UI.headerHeight,
+    backgroundColor: UI.background,
   },
   headerButton: {
-    padding: 4,
-    minWidth: 44,
+    width: 44,
     minHeight: 44,
     justifyContent: 'center',
-    alignItems: 'center',
+    alignItems: 'flex-start',
   },
   headerTitle: {
-    flex: 1,
-    fontSize: 17,
-    fontWeight: '600',
-    fontFamily: 'Pretendard',
-    color: GREY[900],
-    textAlign: 'center',
-    marginHorizontal: 8,
+    ...headerTitleStyle,
+    flexShrink: 1,
   },
 });

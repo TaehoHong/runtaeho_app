@@ -1,3 +1,4 @@
+import { SupportHeader } from '../components/SupportHeader';
 import { useAppLanguage, useAppTranslation } from '~/i18n';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -5,7 +6,8 @@ import React, { useState } from 'react';
 import { Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { TopScreenSafeAreaView } from '~/shared/components';
 import { Text } from '~/shared/components/typography';
-import { GREY, PRIMARY } from '~/shared/styles';
+import { ActionButton } from '~/shared/components/ui/ActionButton';
+import { UI, cardStyle, GREY, PRIMARY } from '~/shared/styles';
 
 export const FAQScreen: React.FC = () => {
   const t = useAppTranslation();
@@ -15,18 +17,7 @@ export const FAQScreen: React.FC = () => {
 
   return (
     <TopScreenSafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity
-          onPress={() => router.back()}
-          style={styles.backButton}
-          accessibilityRole="button"
-          accessibilityLabel={t('뒤로 가기')}
-        >
-          <Ionicons name="chevron-back" size={24} color={GREY[900]} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>{t('자주 묻는 질문')}</Text>
-        <View style={styles.headerRight} />
-      </View>
+      <SupportHeader title={t('자주 묻는 질문')} onBack={() => router.back()} />
 
       <ScrollView style={styles.flex} contentContainerStyle={styles.content}>
         <View style={styles.card}>
@@ -102,22 +93,18 @@ export const FAQScreen: React.FC = () => {
 
           <TouchableOpacity
             style={styles.permissionButton}
+            accessibilityRole="button"
             onPress={() => router.push('/user/permission-settings')}
             activeOpacity={0.8}
           >
             <Text style={styles.permissionButtonText}>{t('권한 설정으로 이동')}</Text>
-            <Ionicons name="chevron-forward" size={18} color={PRIMARY[700]} />
+            <Ionicons name="chevron-forward" size={18} color={GREY[900]} />
           </TouchableOpacity>
-        </View>
-
-        <View style={styles.inquirySection}>
-          <TouchableOpacity
-            style={styles.inquiryButton}
+          <ActionButton
+            variant="quiet"
+            label={t('1:1 문의하기')}
             onPress={() => router.push('/user/inquiry')}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.inquiryButtonText}>{t('1:1 문의하기')}</Text>
-          </TouchableOpacity>
+          />
         </View>
       </ScrollView>
     </TopScreenSafeAreaView>
@@ -136,7 +123,7 @@ const FAQStep: React.FC<FAQStepProps> = ({ icon, title, primary, secondary }) =>
   return (
     <View style={styles.step}>
       <View style={styles.stepIcon}>
-        <Ionicons name={icon} size={18} color={PRIMARY[600]} />
+        <Ionicons name={icon} size={18} color={UI.accent} />
       </View>
       <View style={styles.stepText}>
         <Text style={styles.stepTitle}>{title}</Text>
@@ -161,46 +148,22 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: GREY[50],
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: GREY.WHITE,
-  },
-  backButton: {
-    padding: 4,
-  },
-  headerTitle: {
-    fontSize: 16,
-    fontWeight: '500',
-    fontFamily: 'Pretendard',
-    color: GREY[900],
-  },
-  headerRight: {
-    width: 32,
-  },
   content: {
-    paddingHorizontal: 20,
+    paddingHorizontal: UI.margin,
     paddingTop: 16,
     paddingBottom: 24,
-    gap: 16,
+    gap: UI.gap,
   },
-  card: {
-    backgroundColor: GREY.WHITE,
-    borderRadius: 16,
-    padding: 16,
-  },
+  card: cardStyle,
   question: {
-    fontSize: 16,
+    fontSize: UI.title,
     fontWeight: '600',
     fontFamily: 'Pretendard',
     color: GREY[900],
   },
   answer: {
     marginTop: 8,
-    fontSize: 13,
+    fontSize: UI.body,
     fontWeight: '500',
     fontFamily: 'Pretendard',
     lineHeight: 20,
@@ -219,7 +182,7 @@ const styles = StyleSheet.create({
   stepIcon: {
     width: 32,
     height: 32,
-    borderRadius: 10,
+    borderRadius: UI.radius,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: PRIMARY[50],
@@ -229,58 +192,43 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   stepTitle: {
-    fontSize: 12,
+    fontSize: UI.label,
     fontWeight: '600',
     fontFamily: 'Pretendard',
-    color: PRIMARY[700],
+    color: PRIMARY[950],
   },
   stepPrimary: {
-    fontSize: 14,
+    fontSize: UI.body,
     fontWeight: '600',
     fontFamily: 'Pretendard',
     lineHeight: 20,
     color: GREY[900],
   },
   stepSecondary: {
-    fontSize: 12,
+    fontSize: UI.label,
     fontWeight: '500',
     fontFamily: 'Pretendard',
     lineHeight: 18,
     color: GREY[500],
   },
   permissionButton: {
-    height: 44,
+    minHeight: UI.height,
+    paddingHorizontal: UI.space,
     marginTop: 14,
-    borderRadius: 12,
-    backgroundColor: PRIMARY[50],
+    marginBottom: 16,
+    borderRadius: UI.radius,
+    backgroundColor: UI.accent,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
   },
   permissionButtonText: {
-    fontSize: 14,
+    flexShrink: 1,
+    textAlign: 'center',
+    fontSize: UI.body,
     fontWeight: '600',
     fontFamily: 'Pretendard',
-    color: PRIMARY[700],
-  },
-  inquirySection: {
-    backgroundColor: GREY.WHITE,
-    borderRadius: 16,
-    padding: 16,
-    gap: 12,
-  },
-  inquiryButton: {
-    height: 44,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: PRIMARY[600],
-  },
-  inquiryButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    fontFamily: 'Pretendard',
-    color: GREY.WHITE,
+    color: GREY[900],
   },
 });

@@ -72,6 +72,28 @@ it('lets a new runner type any distance and shows the saved goal', async () => {
   expect(screen.queryByRole('button', { name: '이만큼 달릴래요' })).toBeNull();
 });
 
+it('selects numbered days directly in the 횟수 tab and saves a DAYS target', async () => {
+  jest.mocked(apiClient.get).mockResolvedValue({ data: unset });
+  jest.mocked(apiClient.put).mockResolvedValue({ data: { ...inProgress, goalValue: 5 } });
+  renderBoard();
+  fireEvent.press(await screen.findByRole('button', { name: '이번 주 목표 정하기' }));
+  expect(screen.getByRole('tab', { name: '횟수', selected: true })).toBeVisible();
+  expect(screen.getByText('주 3일')).toBeVisible();
+  expect(screen.getAllByRole('radio')).toHaveLength(7);
+  fireEvent.press(screen.getByRole('radio', { name: '주 5일' }));
+  expect(screen.getByText('주 5일')).toBeVisible();
+  expect(screen.getByRole('radio', { name: '주 5일' })).toBeChecked();
+  fireEvent.press(screen.getByRole('button', { name: '이만큼 달릴래요' }));
+  expect(
+    await screen.findByRole('button', { name: '이번 주, 목표 5일 중 2일, 4주 연속' }),
+  ).toBeVisible();
+  expect(apiClient.put).toHaveBeenCalledWith(
+    '/weekly-goal',
+    { goalType: 'DAYS', goalValue: 5 },
+    expect.anything(),
+  );
+});
+
 it('keeps the sheet and the choice when saving fails', async () => {
   jest.mocked(apiClient.get).mockResolvedValue({ data: inProgress });
   jest.mocked(apiClient.put).mockRejectedValue(new Error('offline'));

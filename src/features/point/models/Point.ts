@@ -88,7 +88,7 @@ export const createPointHistoryViewModel = (pointHistory: PointHistory): PointHi
     title: pointHistory.pointType,
     point,
     date,
-    formattedPoint: `${isPositive ? '+' : '-'}${point}P`,
+    formattedPoint: `${isPositive ? '+' : '-'} ${point} P`,
     formattedDate: formatDate(date),
   };
 };

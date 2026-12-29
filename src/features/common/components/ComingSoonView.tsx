@@ -5,8 +5,9 @@ import React from 'react';
 import { Linking, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { TopScreenSafeAreaView } from '~/shared/components';
 import { Text } from '~/shared/components/typography';
+import { ActionButton } from '~/shared/components/ui/ActionButton';
 import { CONTACT } from '~/shared/constants';
-import { GREY, PRIMARY } from '~/shared/styles';
+import { cardStyle, GREY, headerTitleStyle, PRIMARY, UI } from '~/shared/styles';
 
 interface ComingSoonViewProps {
   /** 헤더 타이틀 */
@@ -46,7 +47,7 @@ export const ComingSoonView: React.FC<ComingSoonViewProps> = ({ title = t('설�
         <View style={styles.mainCard}>
           {/* 아이콘 */}
           <View style={styles.iconContainer}>
-            <Ionicons name="notifications-outline" size={32} color={PRIMARY[600]} />
+            <Ionicons name="notifications-outline" size={40} color={UI.accent} />
           </View>
 
           {/* 타이틀 */}
@@ -60,27 +61,19 @@ export const ComingSoonView: React.FC<ComingSoonViewProps> = ({ title = t('설�
           </Text>
 
           {/* 돌아가기 버튼 */}
-          <TouchableOpacity style={styles.goBackButton} onPress={handleBack} activeOpacity={0.8}>
-            <Text style={styles.goBackButtonText}>{t('돌아가기')}</Text>
-          </TouchableOpacity>
+          <View style={styles.goBackButton}>
+            <ActionButton label={t('돌아가기')} onPress={handleBack} />
+          </View>
         </View>
 
-        {/* 연락처 섹션 */}
-        <View style={styles.contactSection}>
-          <Text style={styles.contactGuide}>
-            {t('궁금한 사항이 있으시면')}
-            {'\n'}
-            {t('아래 연락처로 문의해주세요')}
-          </Text>
-          <TouchableOpacity
-            style={styles.contactItem}
-            onPress={handleEmailPress}
-            activeOpacity={0.7}
-          >
-            <Ionicons name="call-outline" size={18} color={PRIMARY[600]} />
-            <Text style={styles.contactEmail}>{CONTACT.EMAIL}</Text>
-          </TouchableOpacity>
-        </View>
+        <TouchableOpacity
+          accessibilityRole="link"
+          style={styles.contactItem}
+          onPress={handleEmailPress}
+          activeOpacity={0.7}
+        >
+          <Text style={styles.contactEmail}>{CONTACT.EMAIL}</Text>
+        </TouchableOpacity>
       </View>
     </TopScreenSafeAreaView>
   );
@@ -89,103 +82,71 @@ export const ComingSoonView: React.FC<ComingSoonViewProps> = ({ title = t('설�
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: GREY[50],
+    backgroundColor: UI.background,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: GREY.WHITE,
+    minHeight: UI.headerHeight,
   },
   backButton: {
-    padding: 4,
+    minWidth: 32,
+    minHeight: 44,
+    justifyContent: 'center',
   },
   headerTitle: {
-    fontSize: 16,
-    fontWeight: '500',
-    fontFamily: 'Pretendard',
-    color: GREY[900],
+    ...headerTitleStyle,
   },
   headerRight: {
     width: 32,
   },
   content: {
     flex: 1,
-    paddingTop: 16,
-    paddingHorizontal: 20,
-    gap: 16,
+    paddingTop: UI.gap,
+    paddingHorizontal: UI.margin,
+    gap: UI.gap,
   },
   mainCard: {
-    backgroundColor: GREY.WHITE,
-    borderRadius: 16,
-    paddingVertical: 40,
-    paddingHorizontal: 20,
+    ...cardStyle,
     alignItems: 'center',
   },
   iconContainer: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: 80,
+    height: 80,
+    borderRadius: 40,
     backgroundColor: PRIMARY[50],
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 20,
+    marginBottom: UI.gap,
   },
   mainTitle: {
-    fontSize: 18,
+    fontSize: UI.title,
     fontWeight: '600',
-    fontFamily: 'Pretendard',
     color: GREY[900],
-    marginBottom: 12,
+    lineHeight: 27,
+    marginBottom: UI.space,
   },
   description: {
-    fontSize: 14,
+    fontSize: UI.body,
     fontWeight: '400',
-    fontFamily: 'Pretendard',
-    color: GREY[500],
+    color: GREY[700],
     textAlign: 'center',
-    lineHeight: 20,
-    marginBottom: 24,
+    lineHeight: 23,
+    marginBottom: UI.gap,
   },
   goBackButton: {
-    backgroundColor: PRIMARY[600],
-    paddingVertical: 14,
-    paddingHorizontal: 48,
-    borderRadius: 24,
-  },
-  goBackButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    fontFamily: 'Pretendard',
-    color: GREY.WHITE,
-  },
-  contactSection: {
-    backgroundColor: GREY.WHITE,
-    borderRadius: 16,
-    paddingVertical: 20,
-    paddingHorizontal: 20,
-    alignItems: 'center',
-  },
-  contactGuide: {
-    fontSize: 12,
-    fontWeight: '400',
-    fontFamily: 'Pretendard',
-    color: GREY[500],
-    textAlign: 'center',
-    lineHeight: 18,
-    marginBottom: 16,
+    alignSelf: 'stretch',
   },
   contactItem: {
-    flexDirection: 'row',
+    minHeight: 44,
     alignItems: 'center',
-    gap: 8,
+    justifyContent: 'center',
   },
   contactEmail: {
-    fontSize: 14,
+    fontSize: UI.label,
     fontWeight: '500',
-    fontFamily: 'Pretendard',
-    color: GREY[900],
+    color: GREY[700],
   },
 });

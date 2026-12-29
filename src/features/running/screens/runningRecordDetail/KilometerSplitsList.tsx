@@ -1,34 +1,24 @@
 import { Ionicons } from '@expo/vector-icons';
 import { ActivityIndicator, StyleSheet, useWindowDimensions, View } from 'react-native';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { useAppTranslation } from '~/i18n';
 import { Text } from '~/shared/components/typography';
-import { GREY, PRIMARY } from '~/shared/styles';
+import { cardStyle, GREY, UI } from '~/shared/styles';
 import { RunningStatusFormat } from '~/shared/utils/formatters';
 import type { KilometerSplit } from '../../models/kilometerSplits';
 
 interface KilometerSplitsListProps {
   splits: KilometerSplit[];
-  variant: 'route' | 'noMap';
   isLoading: boolean;
   isError: boolean;
 }
 
-export function KilometerSplitsList({
-  splits,
-  variant,
-  isLoading,
-  isError,
-}: KilometerSplitsListProps) {
+export function KilometerSplitsList({ splits, isLoading, isError }: KilometerSplitsListProps) {
   const t = useAppTranslation();
   const stateText = isError ? t('구간 기록을 불러오지 못했어요') : t('구간 기록이 없어요');
 
   return (
-    <View
-      style={[
-        styles.splitSection,
-        variant === 'route' ? styles.splitSectionRoute : styles.splitSectionNoMap,
-      ]}
-    >
+    <View style={styles.splitSection}>
       {(isLoading || isError || splits.length > 0) && (
         <View style={styles.splitSectionHeader}>
           <Text style={styles.splitSectionTitle}>{t('구간 기록')}</Text>
@@ -43,7 +33,7 @@ export function KilometerSplitsList({
 
       {isLoading ? (
         <View style={styles.splitStateCard}>
-          <ActivityIndicator size="small" color={PRIMARY[600]} />
+          <ActivityIndicator size="small" color={UI.accent} />
         </View>
       ) : splits.length === 0 ? (
         <View style={styles.splitStateCard}>
@@ -79,7 +69,19 @@ function KilometerSplitRow({ split }: KilometerSplitRowProps) {
       <View
         style={[styles.splitCell, styles.splitDistanceCell, expanded && styles.splitCellExpanded]}
       >
-        <Ionicons name="git-branch-outline" size={14} color="#657067" accessible={false} />
+        <Svg
+          width={14}
+          height={14}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="#657067"
+          strokeWidth={1.7}
+          accessible={false}
+        >
+          <Circle cx={6} cy={19} r={3} />
+          <Path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15" />
+          <Circle cx={18} cy={5} r={3} />
+        </Svg>
         <Text style={styles.splitLabel}>{distance}</Text>
       </View>
       <View style={[styles.splitCell, styles.splitPaceCell, expanded && styles.splitCellExpanded]}>
@@ -120,43 +122,36 @@ const formatSplitLabel = (split: KilometerSplit): string => {
 
 const styles = StyleSheet.create({
   splitSection: {
-    marginHorizontal: 16,
-  },
-  splitSectionRoute: {
-    marginTop: 22,
-  },
-  splitSectionNoMap: {
-    marginTop: 24,
+    marginHorizontal: UI.margin,
+    marginTop: UI.margin,
   },
   splitSectionHeader: {
-    minHeight: 24,
+    minHeight: 20,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 10,
+    marginBottom: UI.space,
   },
   splitSectionTitle: {
-    fontSize: 17,
-    lineHeight: 24,
-    fontWeight: '800',
+    fontSize: UI.title,
+    lineHeight: 20,
+    fontWeight: '700',
     color: '#102318',
   },
   splitSectionCount: {
-    fontSize: 12,
+    fontSize: UI.label,
     lineHeight: 16,
     fontWeight: '600',
     color: '#657067',
   },
   splitRows: {
-    gap: 4,
+    gap: UI.space,
   },
   splitRow: {
     minHeight: 40,
-    borderWidth: StyleSheet.hairlineWidth,
+    ...cardStyle,
+    borderWidth: 1,
     borderColor: GREY[200],
-    borderRadius: 8,
-    backgroundColor: GREY.WHITE,
-    paddingHorizontal: 8,
     paddingVertical: 8,
     flexDirection: 'row',
     alignItems: 'center',
@@ -194,7 +189,7 @@ const styles = StyleSheet.create({
     color: GREY[900],
   },
   splitPace: {
-    fontSize: 14,
+    fontSize: UI.body,
     lineHeight: 20,
     fontWeight: '700',
     color: GREY[900],
@@ -207,13 +202,11 @@ const styles = StyleSheet.create({
   },
   splitStateCard: {
     minHeight: 64,
-    borderWidth: StyleSheet.hairlineWidth,
+    ...cardStyle,
+    borderWidth: 1,
     borderColor: GREY[200],
-    borderRadius: 8,
-    backgroundColor: GREY.WHITE,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 16,
   },
   splitStateText: {
     fontSize: 13,

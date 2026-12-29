@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import { useAppStore, ViewState } from '~/stores/app/appStore';
 import '~/config/apiSetup';
+import { UI, GREY } from '~/shared/styles';
 import * as Font from 'expo-font';
 
 /**
@@ -51,7 +52,7 @@ export default function Index() {
     console.log('⏳ [APP] 초기화 로딩 화면 표시');
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#4d99e5" />
+        <ActivityIndicator size="large" color={UI.accent} />
         <Text style={styles.loadingText}>{t('로딩 중...')}</Text>
       </View>
     );
@@ -67,18 +68,18 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#f5f5f5',
+    backgroundColor: UI.background,
   },
   loadingText: {
-    fontSize: 16,
-    color: '#666',
-    marginTop: 20,
+    fontSize: UI.body,
+    color: GREY[700],
+    marginTop: UI.gap,
   },
   errorContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#f5f5f5',
+    backgroundColor: UI.background,
     padding: 20,
   },
   errorTitle: {

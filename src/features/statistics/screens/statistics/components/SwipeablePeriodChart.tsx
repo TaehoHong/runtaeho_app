@@ -27,12 +27,13 @@ import { Period, PeriodDirection, type ChartDataPoint } from '../../../models/ty
 import { isFutureDate, calculateNextReferenceDate } from '../../../models/dateHelpers';
 import { ChartTrendOptions } from './ChartTrendOptions';
 import { PeriodChart } from './PeriodChart';
-import { PRIMARY } from '~/shared/styles';
+import { UI } from '~/shared/styles';
 
 interface SwipeablePeriodChartProps {
   data: ChartDataPoint[];
   period: Period;
   isEmpty?: boolean;
+  showEmptyPeriod?: boolean;
   referenceDate: Date;
   onSwipePeriodChange: (direction: PeriodDirection) => void;
   /** 초기 로딩 상태 (캐시 없음) - 오버레이 표시 */
@@ -73,6 +74,7 @@ const SwipeablePeriodChartComponent: React.FC<SwipeablePeriodChartProps> = ({
   data,
   period,
   isEmpty = false,
+  showEmptyPeriod = false,
   referenceDate,
   onSwipePeriodChange,
   isInitialLoading = false,
@@ -237,7 +239,7 @@ const SwipeablePeriodChartComponent: React.FC<SwipeablePeriodChartProps> = ({
       {/* 초기 로딩 시에만 오버레이 표시 (캐시된 데이터가 있으면 표시 안함) */}
       {isInitialLoading && (
         <View style={styles.loadingOverlay}>
-          <ActivityIndicator size="small" color={PRIMARY[600]} />
+          <ActivityIndicator size="small" color={UI.accent} />
         </View>
       )}
 
@@ -273,6 +275,7 @@ const SwipeablePeriodChartComponent: React.FC<SwipeablePeriodChartProps> = ({
             showTrendComparison={isTrendComparisonEnabled}
             period={cachedChart.period}
             isEmpty={cachedChart.isEmpty}
+            showEmptyPeriod={showEmptyPeriod && cachedChart.period === period}
             referenceDate={cachedChart.referenceDate}
           />
         </View>
@@ -315,7 +318,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     zIndex: 10,
-    borderRadius: 8,
+    borderRadius: UI.radius,
   },
 });
 

@@ -2,23 +2,34 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React from 'react';
 import {
+  Modal,
   Platform,
   ScrollView,
   StyleSheet,
-  Switch,
   TouchableOpacity,
   View,
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthStore } from '~/features/auth/stores/authStore';
+import { useForceUpdateModalDismissal } from '~/features/forceUpdate/contexts/ForceUpdateProvider';
 import { HealthPermissionModal } from '~/features/healthImport/components/HealthPermissionModal';
 import type { HealthPermissionStatus } from '~/features/healthImport/models/HealthImport';
 import { useAppTranslation, type t } from '~/i18n';
 import { motionPermissionLabel, permissionManager } from '~/services/PermissionManager';
 import { TopScreenSafeAreaView } from '~/shared/components';
 import { Text } from '~/shared/components/typography';
-import { GREY, PRIMARY } from '~/shared/styles';
+import { AppSwitch } from '~/shared/components/ui/AppSwitch';
+import { DialogActions } from '~/shared/components/ui/DialogActions';
+import {
+  GREY,
+  PRIMARY,
+  UI,
+  cardStyle,
+  dialogStyle,
+  dialogTitleStyle,
+  headerTitleStyle,
+} from '~/shared/styles';
 import { useUserStore } from '~/stores/user/userStore';
 import { usePermissionSettings, type PermissionReadState } from './usePermissionSettings';
 
@@ -76,6 +87,10 @@ function PermissionSettingsContent() {
     openHealthPermissionSettings,
     retry,
   } = usePermissionSettings();
+  const onConfirmationDismiss = useForceUpdateModalDismissal(
+    step === 'confirm',
+    cancelHealthImport,
+  );
 
   function runningStatus(
     key: 'location' | 'motion',
@@ -143,27 +158,6 @@ function PermissionSettingsContent() {
             onToggleAppEnabled={handleHealthImportEnabledChange}
             onPressPermission={openHealthPermissionSettings}
           />
-          {step === 'confirm' && (
-            <View style={styles.confirmation}>
-              <Text style={styles.permissionTitle}>{t('러닝 기록을 가져올까요?')}</Text>
-              <View style={styles.healthAppRow}>
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  style={styles.cancelButton}
-                  onPress={cancelHealthImport}
-                >
-                  <Text style={styles.healthSubTitle}>{t('취소')}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  style={styles.confirmButton}
-                  onPress={confirmHealthImport}
-                >
-                  <Text style={styles.healthSubTitle}>{t('가져오기 켜기')}</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          )}
           {hasReadError && (
             <TouchableOpacity
               style={styles.retryButton}
@@ -176,10 +170,48 @@ function PermissionSettingsContent() {
           )}
         </View>
       </ScrollView>
-      <HealthPermissionModal
-        visible={step === 'notice'}
-        onRequestPermission={requestHealthPermission}
-      />
+      {Platform.OS === 'ios' ? (
+        <Modal
+          visible={step === 'confirm'}
+          transparent
+          animationType="fade"
+          onRequestClose={cancelHealthImport}
+          onDismiss={onConfirmationDismiss}
+        >
+          <ScrollView
+            style={styles.confirmationOverlay}
+            contentContainerStyle={[
+              styles.confirmationContent,
+              { paddingTop: insets.top, paddingBottom: insets.bottom },
+            ]}
+            bounces={false}
+          >
+            <View
+              style={styles.confirmation}
+              accessibilityViewIsModal
+              onAccessibilityEscape={cancelHealthImport}
+            >
+              <Text style={styles.confirmationTitle} accessibilityRole="header">
+                {t('러닝 기록을 가져올까요?')}
+              </Text>
+              <DialogActions
+                cancel={{ label: t('취소'), onPress: cancelHealthImport }}
+                confirm={{
+                  label: t('가져오기 켜기'),
+                  onPress: confirmHealthImport,
+                  disabled: healthImportEnabled !== false,
+                  busy: isUpdating,
+                }}
+              />
+            </View>
+          </ScrollView>
+        </Modal>
+      ) : (
+        <HealthPermissionModal
+          visible={step === 'notice'}
+          onRequestPermission={requestHealthPermission}
+        />
+      )}
     </TopScreenSafeAreaView>
   );
 }
@@ -212,7 +244,7 @@ const PermissionRow: React.FC<PermissionRowProps> = ({
         <Text style={styles.permissionTitle}>{title}</Text>
       </View>
       <View style={styles.permissionAction}>
-        <StatusBadge label={statusLabel} variant={statusVariant} />
+        <StatusText label={statusLabel} variant={statusVariant} />
         <Ionicons name="chevron-forward" size={18} color={GREY[300]} />
       </View>
     </TouchableOpacity>
@@ -241,7 +273,7 @@ const HealthPermissionSection: React.FC<HealthPermissionSectionProps> = ({
 
   return (
     <View style={styles.healthSection}>
-      <Text style={styles.permissionTitle}>
+      <Text style={styles.healthTitle}>
         {Platform.OS === 'ios' ? t('Apple 건강 연동') : t('Health Connect 연동')}
       </Text>
 
@@ -250,19 +282,16 @@ const HealthPermissionSection: React.FC<HealthPermissionSectionProps> = ({
           <Text style={styles.healthSubTitle}>{t('러닝 기록 가져오기')}</Text>
         </View>
         {typeof appEnabled === 'boolean' ? (
-          <Switch
+          <AppSwitch
             testID="health-import-enabled-switch"
             accessibilityLabel={t('러닝 기록 가져오기')}
-            accessibilityState={{ checked: appEnabled, disabled: isUpdating, busy: isUpdating }}
+            busy={isUpdating}
             value={appEnabled}
             disabled={isUpdating}
             onValueChange={onToggleAppEnabled}
-            trackColor={{ false: GREY[200], true: PRIMARY[600] }}
-            thumbColor={GREY.WHITE}
-            ios_backgroundColor={GREY[200]}
           />
         ) : (
-          <StatusBadge
+          <StatusText
             label={appEnabled === 'loading' ? t('연결 상태 불러오는 중') : t('조회 실패')}
             variant={appEnabled === 'loading' ? 'disabled' : 'warning'}
           />
@@ -285,7 +314,7 @@ const HealthPermissionSection: React.FC<HealthPermissionSectionProps> = ({
           <Text style={styles.healthSubTitle}>{t('접근 권한')}</Text>
         </View>
         <View style={styles.permissionAction}>
-          <StatusBadge label={statusView.label} variant={statusView.variant} />
+          <StatusText label={statusView.label} variant={statusView.variant} />
           <Ionicons name="chevron-forward" size={18} color={GREY[300]} />
         </View>
       </TouchableOpacity>
@@ -293,29 +322,21 @@ const HealthPermissionSection: React.FC<HealthPermissionSectionProps> = ({
   );
 };
 
-type StatusBadgeProps = {
+type StatusTextProps = {
   label: string;
   variant: StatusVariant;
 };
 
-const StatusBadge: React.FC<StatusBadgeProps> = ({ label, variant }) => (
-  <View style={[styles.statusBadge, getStatusBadgeStyle(variant)]}>
-    <Text
-      style={[styles.statusText, getStatusTextStyle(variant)]}
-      numberOfLines={1}
-      adjustsFontSizeToFit
-      minimumFontScale={0.7}
-    >
-      {label}
-    </Text>
-  </View>
+const StatusText: React.FC<StatusTextProps> = ({ label, variant }) => (
+  <Text
+    style={[styles.statusText, getStatusTextStyle(variant)]}
+    numberOfLines={1}
+    adjustsFontSizeToFit
+    minimumFontScale={0.7}
+  >
+    {label}
+  </Text>
 );
-
-function getStatusBadgeStyle(variant: StatusVariant) {
-  if (variant === 'enabled') return styles.enabledBadge;
-  if (variant === 'warning') return styles.warningBadge;
-  return styles.disabledBadge;
-}
 
 function getStatusTextStyle(variant: StatusVariant) {
   if (variant === 'enabled') return styles.enabledText;
@@ -332,21 +353,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: GREY.WHITE,
+    paddingHorizontal: UI.padding,
+    minHeight: UI.headerHeight,
+    backgroundColor: UI.background,
   },
   backButton: {
-    padding: 4,
+    width: 44,
+    minHeight: 44,
+    justifyContent: 'center',
   },
   headerTitle: {
-    fontSize: 16,
-    fontWeight: '500',
-    fontFamily: 'Pretendard',
-    color: GREY[900],
+    ...headerTitleStyle,
   },
   headerRight: {
-    width: 32,
+    width: 44,
   },
   scroll: {
     flex: 1,
@@ -354,16 +374,15 @@ const styles = StyleSheet.create({
   content: {
     flexGrow: 1,
     paddingTop: 16,
-    paddingHorizontal: 20,
-    gap: 16,
+    paddingHorizontal: UI.margin,
+    gap: UI.gap,
   },
   section: {
-    backgroundColor: GREY.WHITE,
-    borderRadius: 16,
-    paddingHorizontal: 16,
+    ...cardStyle,
+    paddingVertical: 0,
   },
   permissionRow: {
-    minHeight: 76,
+    minHeight: UI.height,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -382,13 +401,14 @@ const styles = StyleSheet.create({
     flex: 0,
   },
   permissionTitle: {
-    fontSize: 15,
+    fontSize: UI.body,
     fontWeight: '500',
     fontFamily: 'Pretendard',
     color: GREY[900],
   },
+  healthTitle: { ...headerTitleStyle, textAlign: 'left', marginBottom: 4 },
   healthSubTitle: {
-    fontSize: 13,
+    fontSize: UI.body,
     fontWeight: '600',
     fontFamily: 'Pretendard',
     color: GREY[900],
@@ -397,71 +417,52 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-end',
-    gap: 8,
+    gap: UI.space,
   },
   healthSection: {
-    paddingVertical: 16,
-    gap: 14,
+    paddingTop: UI.padding,
+    gap: 0,
+  },
+  confirmationOverlay: {
+    flex: 1,
+    backgroundColor: UI.backdrop,
+  },
+  confirmationContent: {
+    flexGrow: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: UI.margin,
   },
   confirmation: {
-    gap: 12,
-    paddingVertical: 16,
-    borderTopWidth: 1,
-    borderTopColor: GREY[100],
+    ...dialogStyle,
+    gap: 20,
+    borderRadius: 20,
   },
-  cancelButton: {
-    minHeight: 44,
-    paddingHorizontal: 16,
-    justifyContent: 'center',
-  },
-  confirmButton: {
-    minHeight: 44,
-    flexShrink: 1,
-    paddingHorizontal: 16,
-    justifyContent: 'center',
-    borderRadius: 12,
-    backgroundColor: PRIMARY[600],
+  confirmationTitle: {
+    ...dialogTitleStyle,
+    lineHeight: 22,
   },
   retryButton: {
     alignSelf: 'flex-end',
     paddingVertical: 12,
   },
   healthAppRow: {
-    minHeight: 44,
+    minHeight: UI.height,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
   },
   healthStatusRow: {
-    minHeight: 52,
+    minHeight: UI.height,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
   },
-  statusBadge: {
-    flexShrink: 1,
-    minWidth: 64,
-    minHeight: 28,
-    paddingVertical: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 14,
-    paddingHorizontal: 12,
-  },
-  enabledBadge: {
-    backgroundColor: PRIMARY[50],
-  },
-  disabledBadge: {
-    backgroundColor: GREY[100],
-  },
-  warningBadge: {
-    backgroundColor: '#FFF3F2',
-  },
   statusText: {
-    maxWidth: '100%',
-    fontSize: 12,
+    flexShrink: 1,
+    fontSize: UI.label,
     fontWeight: '600',
     fontFamily: 'Pretendard',
   },

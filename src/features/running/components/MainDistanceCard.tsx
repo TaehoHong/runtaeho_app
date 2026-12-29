@@ -1,6 +1,6 @@
 import { useAppTranslation } from '~/i18n';
 import React from 'react';
-import { GREY } from '~/shared/styles';
+import { GREY, UI } from '~/shared/styles';
 import { View, StyleSheet } from 'react-native';
 import { Text } from '~/shared/components/typography';
 import { useRunning } from '../contexts/RunningContext';
@@ -8,9 +8,13 @@ import { RunningStatusFormat } from '~/shared/utils/formatters';
 
 interface MainDistanceCardProps {
   distanceMeters?: number;
+  finished?: boolean;
 }
 
-export const MainDistanceCard: React.FC<MainDistanceCardProps> = ({ distanceMeters }) => {
+export const MainDistanceCard: React.FC<MainDistanceCardProps> = ({
+  distanceMeters,
+  finished = false,
+}) => {
   const t = useAppTranslation();
   const { distance } = useRunning();
   const resolvedDistance = distanceMeters ?? distance;
@@ -18,11 +22,11 @@ export const MainDistanceCard: React.FC<MainDistanceCardProps> = ({ distanceMete
   const distanceParts = RunningStatusFormat.distanceParts(resolvedDistance);
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, finished && styles.finishedContainer]}>
       <Text style={styles.label}>{t('거리')}</Text>
       <View style={styles.distanceContainer}>
         <Text style={styles.distanceValue}>{distanceParts.value}</Text>
-        <Text style={styles.distanceUnit}>{distanceParts.unit}</Text>
+        <Text style={styles.distanceValue}>{distanceParts.unit}</Text>
       </View>
     </View>
   );
@@ -32,14 +36,18 @@ const styles = StyleSheet.create({
   container: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 16,
     width: '100%',
   },
+  finishedContainer: {
+    paddingTop: 25,
+    paddingBottom: 5,
+  },
   label: {
-    fontSize: 12,
+    fontSize: UI.label,
     fontWeight: '400',
-    color: GREY[700],
-    marginBottom: 16,
+    color: GREY[500],
+    lineHeight: 16,
+    marginBottom: 8,
   },
   distanceContainer: {
     flexDirection: 'row',
@@ -51,10 +59,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#000000',
     letterSpacing: -1,
-  },
-  distanceUnit: {
-    fontSize: 48,
-    fontWeight: '700',
-    color: '#000000',
+    lineHeight: 57,
   },
 });

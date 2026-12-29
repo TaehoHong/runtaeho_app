@@ -149,7 +149,7 @@ describe('ShareEditorScreen loading behavior', () => {
     });
     expect(StyleSheet.flatten(screen.getByTestId('share-editor-scroll').props.style)).toMatchObject(
       {
-        backgroundColor: 'transparent',
+        backgroundColor: '#FAFAFA',
       },
     );
     expect(mockSharePreviewCanvas).toHaveBeenCalledWith(
@@ -158,11 +158,11 @@ describe('ShareEditorScreen loading behavior', () => {
         characterTransform: { x: 0.5, y: 0.9, scale: 1 },
       }),
     );
-    expect(mockSharePreviewCanvas.mock.calls[0]?.[0]?.cornerRadius).toBe(16);
+    expect(mockSharePreviewCanvas.mock.calls[0]?.[0]?.cornerRadius).toBe(8);
     await waitFor(() => {
       expect(mockSetActiveViewport).toHaveBeenCalledWith(
         expect.objectContaining({
-          borderRadius: 16,
+          borderRadius: 8,
         }),
       );
     });
@@ -231,7 +231,7 @@ describe('ShareEditorScreen loading behavior', () => {
     expect(
       StyleSheet.flatten(screen.getByTestId('share-editor-header-safe-area').props.style),
     ).toMatchObject({
-      backgroundColor: '#FFFFFF',
+      backgroundColor: '#FAFAFA',
     });
     expect(screen.getByTestId('share-editor-header-safe-area').props.edges).toEqual(['top']);
     expect(screen.queryByTestId('share-editor-top-mask')).toBeNull();

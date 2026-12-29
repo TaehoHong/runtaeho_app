@@ -4,7 +4,7 @@ import { FollowTabs } from '~/features/follow/components/FollowControls';
 import { ActivityIndicator, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { NativeText as Text } from '~/shared/components/typography';
 import { TopScreenSafeAreaView } from '~/shared/components';
-import { GREY, PRIMARY } from '~/shared/styles';
+import { GREY, UI } from '~/shared/styles';
 import { useAppStore } from '~/stores/app/appStore';
 import { useLeagueResultNavigation } from '../../hooks/useLeagueResultNavigation';
 import { useLeagueViewModel } from '../../hooks/useLeagueViewModel';
@@ -58,7 +58,7 @@ export function LeagueScreen() {
     if (isLoading && !hasValidData) {
       return (
         <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={PRIMARY[600]} />
+          <ActivityIndicator size="large" color={UI.accent} />
           <Text style={styles.loadingText}>{t('리그 정보를 불러오는 중...')}</Text>
         </View>
       );
@@ -122,6 +122,7 @@ export function LeagueScreen() {
     <View style={styles.screen} testID="league-screen">
       <TopScreenSafeAreaView style={styles.safeArea}>
         <FollowTabs
+          variant="league"
           tabs={[
             { value: 'league', label: t('리그') },
             { value: 'friends', label: t('친구 순위') },
@@ -145,7 +146,7 @@ const styles = StyleSheet.create({
   },
   safeArea: {
     flex: 1,
-    backgroundColor: GREY.WHITE,
+    backgroundColor: UI.background,
   },
   container: {
     flex: 1,
@@ -161,7 +162,7 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     marginTop: 16,
-    fontSize: 16,
+    fontSize: UI.title,
     fontFamily: 'Pretendard-Medium',
     fontWeight: '500',
     color: GREY[500],
@@ -175,7 +176,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   errorSubText: {
-    fontSize: 14,
+    fontSize: UI.body,
     fontFamily: 'Pretendard-Medium',
     fontWeight: '500',
     color: GREY[500],

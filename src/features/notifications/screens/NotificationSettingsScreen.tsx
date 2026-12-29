@@ -5,15 +5,16 @@ import {
   AppState,
   Linking,
   ScrollView,
-  Switch,
-  TouchableOpacity,
+  StyleSheet,
   View,
 } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { TopScreenSafeAreaView } from '~/shared/components';
 import { Text } from '~/shared/components/typography';
-import { GREY, PRIMARY } from '~/shared/styles';
+import { ActionButton } from '~/shared/components/ui/ActionButton';
+import { AppSwitch } from '~/shared/components/ui/AppSwitch';
+import { GREY, UI } from '~/shared/styles';
 import { t as translateNow, useAppTranslation } from '~/i18n';
 import { useUserStore } from '~/stores/user/userStore';
 import { getSessionSnapshot, isSessionCurrent } from '~/features/auth/stores/authStore';
@@ -151,11 +152,17 @@ export function NotificationSettingsScreen() {
     ['noticePushEnabled', t('운영 공지')],
   ] as const;
   const configuration = query.data;
+  const showPermissionNotice = configuration?.pushEnabled && permissionGranted === false;
+  const handleDeviceSettings = () => {
+    const isScreenCurrent = captureLifetime();
+    const snapshot = getSessionSnapshot();
+    void openDeviceSettings(() => isScreenCurrent() && isSessionCurrent(snapshot));
+  };
   const refresh = () => {
     if (query.fetchStatus === 'idle') void query.refetch({ cancelRefetch: false });
   };
   return (
-    <TopScreenSafeAreaView style={styles.container}>
+    <TopScreenSafeAreaView style={settings.container}>
       <Header title={t('알림 설정')} />
       {!configuration && query.isPaused ? (
         <OfflineNotice />
@@ -164,49 +171,71 @@ export function NotificationSettingsScreen() {
       ) : !configuration ? (
         <ActivityIndicator style={styles.message} />
       ) : (
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView contentContainerStyle={settings.content}>
           {query.isPaused ? (
             <OfflineNotice />
           ) : query.isRefetchError ? (
             <Retry onPress={refresh} />
           ) : null}
-          {configuration.pushEnabled && permissionGranted === false && (
-            <Text accessibilityRole="alert" style={styles.body}>
-              {t('이 기기의 알림이 차단돼 있어요. 기기 설정에서 허용해주세요.')}
-            </Text>
+          {showPermissionNotice && (
+            <View style={[styles.row, settings.notice, settings.divider]}>
+              <Text accessibilityRole="alert" style={[styles.title, settings.noticeLabel]}>
+                {t('이 기기의 알림이 차단돼 있어요.')}
+              </Text>
+              <View style={settings.noticeAction}>
+                <ActionButton label={t('설정 열기')} onPress={handleDeviceSettings} />
+              </View>
+            </View>
           )}
           {rows.map(([field, label]) => (
-            <View key={field} style={styles.row}>
-              <Text style={styles.title}>{label}</Text>
-              <Switch
+            <View
+              key={field}
+              style={[styles.row, settings.toggle, field === 'pushEnabled' && settings.divider]}
+            >
+              <Text
+                style={[
+                  styles.title,
+                  settings.toggleLabel,
+                  field !== 'pushEnabled' && settings.optionLabel,
+                ]}
+              >
+                {label}
+              </Text>
+              <AppSwitch
                 accessibilityLabel={label}
                 value={configuration[field]}
                 onValueChange={(enabled) => {
                   void save(field, enabled);
                 }}
                 disabled={saving || (field !== 'pushEnabled' && !configuration.pushEnabled)}
-                trackColor={{ false: GREY[200], true: PRIMARY[600] }}
-                thumbColor={GREY.WHITE}
+                busy={saving}
               />
             </View>
           ))}
-          <Text style={styles.body}>{t('푸시를 꺼도 알림함에는 저장돼요.')}</Text>
-          <Text style={styles.body}>
-            {t('러닝 리마인더는 마지막 러닝 완료 후 48시간과 72시간에 한 번씩 알려드려요.')}
-          </Text>
-          <TouchableOpacity
-            accessibilityRole="button"
-            style={styles.button}
-            onPress={() => {
-              const isScreenCurrent = captureLifetime();
-              const snapshot = getSessionSnapshot();
-              void openDeviceSettings(() => isScreenCurrent() && isSessionCurrent(snapshot));
-            }}
-          >
-            <Text>{t('기기 알림 설정')}</Text>
-          </TouchableOpacity>
+          {!showPermissionNotice && (
+            <View style={settings.footerAction}>
+              <ActionButton
+                label={t('기기 알림 설정')}
+                variant="muted"
+                onPress={handleDeviceSettings}
+              />
+            </View>
+          )}
         </ScrollView>
       )}
     </TopScreenSafeAreaView>
   );
 }
+
+const settings = StyleSheet.create({
+  container: { flex: 1, backgroundColor: UI.background },
+  content: { paddingHorizontal: UI.margin, paddingTop: UI.gap, paddingBottom: 20 },
+  notice: { paddingBottom: UI.gap, marginBottom: UI.space },
+  noticeLabel: { fontSize: UI.body },
+  noticeAction: { minWidth: 104 },
+  divider: { borderBottomWidth: 1, borderBottomColor: GREY[100] },
+  toggle: { minHeight: UI.height, paddingVertical: 8 },
+  toggleLabel: { fontSize: UI.body },
+  optionLabel: { fontWeight: '500' },
+  footerAction: { marginTop: 12 },
+});

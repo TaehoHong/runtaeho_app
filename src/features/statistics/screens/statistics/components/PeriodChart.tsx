@@ -9,7 +9,7 @@ import { useAppTranslation } from '~/i18n';
  */
 
 import React, { useCallback, useMemo } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Line, Path, Text as SvgText } from 'react-native-svg';
 import { Period, PeriodDirection, type ChartDataPoint } from '../../../models/types';
 import {
@@ -18,7 +18,7 @@ import {
   getLastDayOfPeriod,
   parseChartDate,
 } from '../../../models/dateHelpers';
-import { PRIMARY, GREY } from '~/shared/styles';
+import { cardShadow, GREY, UI } from '~/shared/styles';
 import { RunningStatusFormat } from '~/shared/utils/formatters';
 import { getNumberFontStyle } from '~/shared/components/typography/fontUtils';
 import { buildCumulativeTrend, getMonthDayRatio, getPeriodDateRatio } from './periodChartGeometry';
@@ -29,6 +29,7 @@ interface PeriodChartProps {
   showTrendComparison?: boolean;
   period: Period;
   isEmpty?: boolean;
+  showEmptyPeriod?: boolean;
   referenceDate?: Date; // 기준 날짜 (스와이프 기간 전환용)
 }
 
@@ -36,9 +37,7 @@ const CHART_HEIGHT = 210;
 const CHART_PADDING = { top: 64, right: 38, bottom: 34, left: 35 };
 const X_AXIS_MARGIN = 10; // X축 양 끝 마진
 const MIN_DAY_LABEL_GAP = 14; // 10pt 두 자리 날짜와 간격
-const TITLE_LEFT_X = 16;
-const IN_CHART_OPTIONS_RESERVED_WIDTH = 72;
-const TREND_LINE_CURRENT_COLOR = PRIMARY[600];
+const TREND_LINE_CURRENT_COLOR = UI.accent;
 const TREND_LINE_PREVIOUS_COLOR = GREY[400];
 const EMPTY_CHART_DATA: ChartDataPoint[] = [];
 
@@ -69,12 +68,13 @@ const PeriodChartComponent: React.FC<PeriodChartProps> = ({
   showTrendComparison = true,
   period,
   isEmpty = false,
+  showEmptyPeriod = false,
   referenceDate = new Date(),
 }) => {
   const t = useAppTranslation();
   // 기간별 막대 너비 (Figma 디자인)
   const { width: screenWidth } = useWindowDimensions();
-  const chartWidth = screenWidth - 40; // 좌우 20px 마진
+  const chartWidth = screenWidth - 2 * UI.margin; // 좌우 20px 마진
 
   const barWidth = useMemo(() => {
     switch (period) {
@@ -121,11 +121,7 @@ const PeriodChartComponent: React.FC<PeriodChartProps> = ({
   }, [period, lastDayOfMonth, t]);
 
   // 기간 라벨 (referenceDate 기준)
-  const formattedPeriod = formatPeriodLabel(referenceDate, period);
-  const periodLabel = {
-    left: formattedPeriod.primary,
-    right: formattedPeriod.secondary || null,
-  };
+  const { primary, secondary } = formatPeriodLabel(referenceDate, period);
 
   // 차트 데이터 정규화 (거리를 km로 변환)
   const normalizedData = useMemo(() => {
@@ -138,19 +134,15 @@ const PeriodChartComponent: React.FC<PeriodChartProps> = ({
   const comparisonDeltaLabel = useMemo(() => {
     if (comparisonData.length === 0) return null;
 
-    const currentTotalKm = normalizedData.reduce((sum, point) => sum + point.distanceKm, 0);
-    const previousTotalKm = comparisonData.reduce((sum, point) => sum + point.distance / 1000, 0);
-    const deltaKm = currentTotalKm - previousTotalKm;
-    const prefix = deltaKm >= 0 ? '+' : '-';
-    const periodLabelText =
-      period === Period.WEEK
-        ? t('지난주보다')
-        : period === Period.MONTH
-          ? t('지난달보다')
-          : t('작년보다');
-
-    return `${periodLabelText} ${prefix}${RunningStatusFormat.distance(Math.abs(deltaKm) * 1000, { fractionDigits: 1 })}`;
-  }, [comparisonData, normalizedData, period, t]);
+    const currentMeters = data.reduce((sum, point) => sum + point.distance, 0);
+    const previousMeters = comparisonData.reduce((sum, point) => sum + point.distance, 0);
+    const delta = currentMeters - previousMeters;
+    const { value, unit } = RunningStatusFormat.distanceParts(Math.abs(delta), {
+      fractionDigits: 1,
+    });
+    const prefix = delta < 0 && Number(value) > 0 ? '-' : '+';
+    return `${prefix}${Number(value)} ${unit}`;
+  }, [comparisonData, data]);
 
   // 최대값 계산 (Y축 스케일링용)
   // 데이터 최댓값 + 3km (예: 최대 15km면 Y축은 18km까지)
@@ -271,47 +263,43 @@ const PeriodChartComponent: React.FC<PeriodChartProps> = ({
     `;
   };
 
+  const heading = (
+    <View testID="period-chart-heading" style={styles.heading}>
+      <Text
+        style={[styles.title, getNumberFontStyle('600')]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+      >
+        {primary}
+      </Text>
+      {secondary && (
+        <Text style={styles.dateRange} numberOfLines={1} adjustsFontSizeToFit>
+          {secondary}
+        </Text>
+      )}
+      {isTrendComparisonVisible && comparisonDeltaLabel && (
+        <Text style={styles.difference} numberOfLines={1} adjustsFontSizeToFit>
+          {comparisonDeltaLabel}
+        </Text>
+      )}
+    </View>
+  );
+
+  if (showEmptyPeriod && isEmpty && !hasTrendData) {
+    return (
+      <View
+        style={[styles.container, styles.emptyPeriod, period === Period.YEAR && styles.emptyYear]}
+      >
+        {heading}
+        <Text style={styles.emptyMessage}>{t('선택한 기간에 러닝 기록이 없어요.')}</Text>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
+      {heading}
       <Svg width={chartWidth} height={CHART_HEIGHT}>
-        {/* 기간 라벨 - 월/년 (좌측 상단) */}
-        <SvgText
-          x={TITLE_LEFT_X}
-          y={32}
-          fontSize={18}
-          {...getNumberFontStyle('600')}
-          fill={GREY[900]}
-        >
-          {periodLabel.left}
-        </SvgText>
-
-        {isTrendComparisonVisible && comparisonDeltaLabel && (
-          <SvgText
-            x={TITLE_LEFT_X}
-            y={52}
-            fontSize={11}
-            {...getNumberFontStyle('700')}
-            fill={PRIMARY[600]}
-            textAnchor="start"
-          >
-            {comparisonDeltaLabel}
-          </SvgText>
-        )}
-
-        {/* 주차 라벨 (우측 상단) - Period.WEEK일 때만 표시 */}
-        {periodLabel.right && (
-          <SvgText
-            x={chartWidth - IN_CHART_OPTIONS_RESERVED_WIDTH}
-            y={32}
-            fontSize={14}
-            {...getNumberFontStyle('500')}
-            fill={GREY[700]}
-            textAnchor="end"
-          >
-            {periodLabel.right}
-          </SvgText>
-        )}
-
         {/* Y축 라벨 */}
         {yAxisLabels.map((label, index) => (
           <SvgText
@@ -406,7 +394,7 @@ const PeriodChartComponent: React.FC<PeriodChartProps> = ({
             // 상단만 둥근 막대 (하단은 직선)
             const pathData = createRoundedTopBarPath(barX, barY, barWidth, barHeight, barWidth / 2);
 
-            return <Path key={`bar-${point.datetime}`} d={pathData} fill={PRIMARY[600]} />;
+            return <Path key={`bar-${point.datetime}`} d={pathData} fill={UI.accent} />;
           })}
 
         {/* X축 라벨 */}
@@ -451,6 +439,7 @@ export const PeriodChart = React.memo(PeriodChartComponent, (prevProps, nextProp
 
   // isEmpty 비교
   if (prevProps.isEmpty !== nextProps.isEmpty) return false;
+  if (prevProps.showEmptyPeriod !== nextProps.showEmptyPeriod) return false;
   if (prevProps.showTrendComparison !== nextProps.showTrendComparison) return false;
 
   // referenceDate 비교 (시간값)
@@ -468,12 +457,55 @@ export const PeriodChart = React.memo(PeriodChartComponent, (prevProps, nextProp
 });
 
 const styles = StyleSheet.create({
+  emptyYear: { marginTop: 0 },
+  emptyPeriod: {
+    minHeight: 177,
+    paddingHorizontal: UI.padding,
+    paddingTop: 40,
+    paddingBottom: UI.padding,
+  },
+  heading: {
+    position: 'absolute',
+    top: 8,
+    left: UI.padding,
+    right: 56, // 설정 버튼 36 + 우측 여백 12 + 간격 8
+    height: 36,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  title: {
+    flexShrink: 1,
+    fontSize: 18,
+    color: GREY[900],
+  },
+  dateRange: {
+    flexShrink: 1,
+    fontSize: UI.body,
+    color: GREY[700],
+    ...getNumberFontStyle('500'),
+  },
+  difference: {
+    flexShrink: 1,
+    marginLeft: 'auto',
+    textAlign: 'right',
+    fontSize: UI.body,
+    color: UI.accent,
+    ...getNumberFontStyle('700'),
+  },
+  emptyMessage: {
+    marginVertical: 38,
+    textAlign: 'center',
+    fontSize: UI.body,
+    fontWeight: '500',
+    color: GREY[700],
+  },
   container: {
-    marginHorizontal: 20,
-    marginTop: 16,
-    marginBottom: 16,
+    ...cardShadow,
+    marginHorizontal: UI.margin,
+    marginVertical: UI.gap,
     backgroundColor: GREY.WHITE,
-    borderRadius: 8,
+    borderRadius: UI.radius,
     overflow: 'hidden',
   },
 });

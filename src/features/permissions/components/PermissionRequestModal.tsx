@@ -10,9 +10,10 @@ import {
   type PermissionCheckResult,
 } from '~/services/PermissionManager';
 import { useScreenLifetime } from '~/shared/hooks/useScreenLifetime';
-import { PRIMARY, GREY } from '~/shared/styles';
+import { sheetStyle, sheetHandleStyle, PRIMARY, GREY, UI } from '~/shared/styles';
 import { Text } from '~/shared/components/typography';
 import { Icon } from '~/shared/components/ui';
+import { ActionButton } from '~/shared/components/ui/ActionButton';
 
 interface PermissionRequestModalProps {
   visible: boolean;
@@ -90,7 +91,12 @@ export function PermissionRequestModal({ visible, onClose }: PermissionRequestMo
           accessible={false}
         />
         {/* 모달 컨텐츠 */}
-        <View style={[styles.modalContainer, { paddingBottom: Math.max(insets.bottom, 20) }]}>
+        <View
+          style={[
+            styles.modalContainer,
+            { paddingBottom: Math.max(insets.bottom, UI.margin) + UI.space },
+          ]}
+        >
           {/* 드래그 핸들 */}
           <View style={styles.dragHandle} />
 
@@ -112,7 +118,7 @@ export function PermissionRequestModal({ visible, onClose }: PermissionRequestMo
               {permissions && !permissions.location && (
                 <View style={styles.permissionItem}>
                   <View style={styles.iconContainer}>
-                    <Icon name="point" size={28} tintColor={PRIMARY[600]} />
+                    <Icon name="point" size={28} />
                   </View>
                   <View style={styles.permissionContent}>
                     <Text style={styles.permissionTitle} lineBreakStrategyIOS="hangul-word">
@@ -129,7 +135,7 @@ export function PermissionRequestModal({ visible, onClose }: PermissionRequestMo
               {permissions && !permissions.motion && (
                 <View style={styles.permissionItem}>
                   <View style={styles.iconContainer}>
-                    <Icon name="shoe" size={28} tintColor={PRIMARY[600]} />
+                    <Icon name="shoe" size={28} tintColor={UI.accent} />
                   </View>
                   <View style={styles.permissionContent}>
                     <Text style={styles.permissionTitle} lineBreakStrategyIOS="hangul-word">
@@ -144,19 +150,10 @@ export function PermissionRequestModal({ visible, onClose }: PermissionRequestMo
             </View>
           </ScrollView>
 
-          <TouchableOpacity
-            style={styles.button}
-            accessibilityRole="button"
-            onPress={handlePress}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.buttonText}>{action}</Text>
-          </TouchableOpacity>
-
-          {/* 나중에 하기 */}
-          <TouchableOpacity style={styles.skipButton} accessibilityRole="button" onPress={onClose}>
-            <Text style={styles.skipButtonText}>{t('나중에 하기')}</Text>
-          </TouchableOpacity>
+          <View style={styles.actions}>
+            <ActionButton label={action} onPress={handlePress} />
+            <ActionButton label={t('나중에 하기')} onPress={onClose} variant="muted" />
+          </View>
         </View>
       </View>
     </Modal>
@@ -166,53 +163,43 @@ export function PermissionRequestModal({ visible, onClose }: PermissionRequestMo
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: UI.backdrop,
     justifyContent: 'flex-end',
   },
   modalContainer: {
-    backgroundColor: GREY.WHITE,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    paddingHorizontal: 20,
-    paddingTop: 12,
+    ...sheetStyle,
+    paddingHorizontal: UI.margin,
     maxHeight: '90%',
   },
   scrollBody: {
     flexShrink: 1,
   },
-  dragHandle: {
-    width: 40,
-    height: 4,
-    backgroundColor: GREY[300],
-    borderRadius: 2,
-    alignSelf: 'center',
-    marginBottom: 20,
-  },
+  dragHandle: sheetHandleStyle,
   header: {
-    marginBottom: 24,
+    marginBottom: 13,
+    gap: UI.space,
   },
   title: {
-    fontSize: 24,
+    fontSize: 18,
     fontWeight: '700',
     color: GREY[900],
-    marginBottom: 8,
-    lineHeight: 32,
+    lineHeight: 26,
   },
   subtitle: {
-    fontSize: 14,
+    fontSize: UI.body,
     fontWeight: '400',
     color: GREY[700],
     lineHeight: 20,
   },
   permissionList: {
-    marginBottom: 24,
+    marginBottom: 18,
+    gap: UI.gap,
   },
   permissionItem: {
     flexDirection: 'row',
-    marginBottom: 16,
-    padding: 14,
-    backgroundColor: GREY[50],
-    borderRadius: 12,
+    paddingLeft: UI.padding,
+    alignItems: 'center',
+    gap: UI.gap,
   },
   iconContainer: {
     width: 44,
@@ -221,47 +208,25 @@ const styles = StyleSheet.create({
     backgroundColor: PRIMARY[50],
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 12,
   },
   permissionContent: {
     flex: 1,
     justifyContent: 'center',
   },
   permissionTitle: {
-    fontSize: 15,
+    fontSize: UI.title,
+    lineHeight: 20,
     fontWeight: '600',
     color: GREY[900],
     marginBottom: 4,
   },
   permissionDescription: {
-    fontSize: 13,
+    fontSize: UI.body,
     fontWeight: '400',
     color: GREY[700],
-    lineHeight: 18,
+    lineHeight: 20,
   },
-  button: {
-    minHeight: 52,
-    paddingVertical: 12,
-    backgroundColor: PRIMARY[600],
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  buttonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: GREY[900],
-  },
-  skipButton: {
-    minHeight: 44,
-    paddingVertical: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  skipButtonText: {
-    fontSize: 15,
-    fontWeight: '500',
-    color: GREY[700],
+  actions: {
+    gap: 12,
   },
 });

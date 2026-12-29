@@ -22,7 +22,7 @@ describe('Point model', () => {
       title: '적립',
       point: 100,
       date: new Date('2026-01-01T10:00:00.000Z'),
-      formattedPoint: '+100P',
+      formattedPoint: '+ 100 P',
       formattedDate: '2026.01.01 19:00',
     },
     {
@@ -31,7 +31,7 @@ describe('Point model', () => {
       title: '사용',
       point: 50,
       date: new Date('2026-01-02T10:00:00.000Z'),
-      formattedPoint: '-50P',
+      formattedPoint: '- 50 P',
       formattedDate: '2026.01.02 19:00',
     },
   ];
@@ -72,7 +72,7 @@ describe('Point model', () => {
     expect(viewModel.id).toBe(4);
     expect(viewModel.isPositive).toBe(false);
     expect(viewModel.point).toBe(1500);
-    expect(viewModel.formattedPoint).toBe('-1500P');
+    expect(viewModel.formattedPoint).toBe('- 1500 P');
     expect(viewModel.date.getTime()).toBe(source.createdTimestamp * 1000);
   });
 
@@ -111,7 +111,7 @@ describe('Point model', () => {
         title: '러닝',
         point: 120,
         date: todayEarnedDate,
-        formattedPoint: '+120P',
+        formattedPoint: '+ 120 P',
         formattedDate: '2026.02.10 09:00',
       },
       {
@@ -120,7 +120,7 @@ describe('Point model', () => {
         title: '보너스',
         point: 80,
         date: weeklyEarnedDate,
-        formattedPoint: '+80P',
+        formattedPoint: '+ 80 P',
         formattedDate: '2026.02.06 12:00',
       },
       {
@@ -129,7 +129,7 @@ describe('Point model', () => {
         title: '오래된 적립',
         point: 40,
         date: oldEarnedDate,
-        formattedPoint: '+40P',
+        formattedPoint: '+ 40 P',
         formattedDate: '2026.01.25 12:00',
       },
       {
@@ -138,7 +138,7 @@ describe('Point model', () => {
         title: '사용',
         point: 60,
         date: todayEarnedDate,
-        formattedPoint: '-60P',
+        formattedPoint: '- 60 P',
         formattedDate: '2026.02.10 10:00',
       },
     ]);

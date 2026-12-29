@@ -103,7 +103,9 @@ it.each([
     fireEvent.press(page.getByRole('button', { name: '요청 확인' }));
     expect(await page.findByText('Synthetic AI')).toBeTruthy();
     expect(page.getByText(code)).toBeTruthy();
-    expect(page.getByText('앱 러닝, 건강 앱 (HealthKit · Health Connect)')).toBeTruthy();
+    expect(page.getByText(/러닝 기록 요약, 구간, 비교, 추세/)).toBeTruthy();
+    expect(page.getByText(/심박수, 케이던스, 연결 신발 ID/)).toBeTruthy();
+    expect(page.queryByRole('button', { name: '연결 목록 새로고침' })).toBeNull();
     expect(page.queryByText(expected.request)).toBeNull();
     expect(apiClient.post).toHaveBeenCalledTimes(1);
     expect(apiClient.post).toHaveBeenCalledWith(
@@ -114,6 +116,7 @@ it.each([
 
     fireEvent.press(page.getByRole('button', { name: label }));
     expect(await page.findByText(result)).toBeTruthy();
+    expect(page.getByRole('button', { name: '연결 목록 새로고침' })).toBeTruthy();
     expect(
       page.getByText('요청을 시작한 PC 브라우저로 돌아가 연결 결과를 확인해 주세요.'),
     ).toBeTruthy();
@@ -136,14 +139,20 @@ it.each([
     Constants.expoConfig!.scheme = scheme;
     if (env === 'production') {
       mockRouteCode = code;
-      jest.mocked(apiClient.post).mockResolvedValueOnce({ data: consentData() });
+      jest
+        .mocked(apiClient.post)
+        .mockResolvedValueOnce({ data: consentData() })
+        .mockResolvedValueOnce({ data: { continueUrl: 'https://example.test/' } });
     }
     const { clientId, clientName, scope, sources, expiresAt } = consentData();
     const connections = [
       { clientId, clientName, scope, sources, expiresAt, connectedAt: new Date().toISOString() },
     ];
     const page = setup();
-    if (env === 'production') fireEvent.press(page.getByRole('button', { name: '요청 확인' }));
+    if (env === 'production') {
+      fireEvent.press(page.getByRole('button', { name: '요청 확인' }));
+      fireEvent.press(await page.findByRole('button', { name: '연결 허용' }));
+    }
     expect(await page.findByText('연결된 AI 서비스가 없어요.')).toBeTruthy();
 
     jest.mocked(apiClient.get).mockResolvedValue({ data: connections });
@@ -213,7 +222,8 @@ it('requires explicit consent in the production QR route without numeric entry',
   fireEvent.press(page.getByRole('button', { name: '요청 확인' }));
   expect(await page.findByText('Synthetic AI')).toBeTruthy();
   expect(page.getByText(code)).toBeTruthy();
-  expect(page.getByText('앱 러닝, 건강 앱 (HealthKit · Health Connect)')).toBeTruthy();
+  expect(page.queryByText(/읽을 수 있는 기록 출처|앱 러닝|내가 직접 시작한 요청/)).toBeNull();
+  expect(page.queryByText('연결된 AI 서비스')).toBeNull();
   expect(apiClient.post).toHaveBeenCalledTimes(1);
 
   fireEvent.press(page.getByRole('button', { name: '연결 허용' }));
@@ -244,6 +254,24 @@ it('keeps production connection management closed when the server rejects the QR
   expect(page.queryByRole('button', { name: '연결 허용' })).toBeNull();
   expect(page.queryByRole('button', { name: '연결 목록 새로고침' })).toBeNull();
   expect(apiClient.get).not.toHaveBeenCalled();
+});
+
+it('keeps both decisions available after a failed save without exposing management', async () => {
+  mockRouteCode = code;
+  jest
+    .mocked(apiClient.post)
+    .mockResolvedValueOnce({ data: consentData() })
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce({ data: {} });
+  const page = setup();
+  fireEvent.press(page.getByRole('button', { name: '요청 확인' }));
+  fireEvent.press(await page.findByRole('button', { name: '연결 허용' }));
+  expect(await page.findByRole('alert')).toHaveTextContent(/선택을 저장하지 못했어요/);
+  expect(page.getByRole('button', { name: '연결 허용' })).toBeEnabled();
+  expect(page.queryByRole('button', { name: '연결 목록 새로고침' })).toBeNull();
+  fireEvent.press(page.getByRole('button', { name: '연결 거절' }));
+  expect(await page.findByText('연결을 거절했어요.')).toBeTruthy();
+  expect(page.getByRole('button', { name: '연결 목록 새로고침' })).toBeTruthy();
 });
 
 it.each([

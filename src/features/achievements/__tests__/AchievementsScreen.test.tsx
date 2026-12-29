@@ -76,9 +76,32 @@ it('settles past runs on opening, updates the balance and shows them once', asyn
     .mockResolvedValue({ data: mine });
   jest.mocked(apiClient.post).mockResolvedValue({ data: granted });
   renderWithProviders(<AchievementsScreen />);
-  expect(await screen.findByLabelText('업적 1개 달성, +200P, 새 칭호 한강 단골')).toBeVisible();
+  const notice = await screen.findByLabelText(banner);
+  expect(within(notice).getByText('업적 1개 달성')).toBeVisible();
+  expect(within(notice).getByText('한강 단골')).toBeVisible();
+  expect(within(notice).getByText('+200 P')).toBeVisible();
   await waitFor(() => expect(useUserStore.getState().totalPoint).toBe(250));
   expect(apiClient.post).toHaveBeenCalledTimes(1);
+});
+
+it('shows all earned stages and the formatted reward without a new title', async () => {
+  jest.mocked(apiClient.get).mockResolvedValue({ data: beforeGrant });
+  jest.mocked(apiClient.post).mockResolvedValue({
+    data: {
+      achievements: [
+        { code: 'RUNNING_COUNT', stage: 1, goal: 1 },
+        { code: 'RUNNING_COUNT', stage: 2, goal: 10 },
+        { code: 'RUNNING_SINGLE', stage: 1, goal: 3000 },
+      ],
+      titles: [],
+      rewardPoint: 1200,
+      totalPoint: 1250,
+    },
+  });
+  renderWithProviders(<AchievementsScreen />);
+  const notice = await screen.findByLabelText('업적 3개 달성, +1,200P');
+  expect(within(notice).getByText('업적 3개 달성')).toBeVisible();
+  expect(within(notice).getByText('+1,200 P')).toBeVisible();
 });
 
 it('restores the server balance even when no medals are newly awarded', async () => {
@@ -218,9 +241,9 @@ it('opens a medal with its next goal, reward and coming title', async () => {
     await screen.findByRole('button', { name: '러닝 거리, 512.3km, 3단계 중 1단계' }),
   );
   expect(screen.getByText('누적 1,000km')).toBeVisible();
-  expect(screen.queryByText('1Km 이상만 인정')).toBeNull();
+  expect(screen.queryByText('1km 이상만 인정')).toBeNull();
   expect(screen.getByText('+2,000P')).toBeVisible();
-  expect(screen.getByText('태호군의 라이벌')).toBeVisible();
+  expect(screen.getByText('누적 3,000km · 칭호 태호군의 라이벌')).toBeVisible();
   expect(screen.getByLabelText('누적 100km, 달성')).toBeVisible();
 });
 
@@ -247,7 +270,7 @@ it.each(['RUNNING_COUNT', 'SHOE'])(
         onClose={jest.fn()}
       />,
     );
-    expect(screen.getByText('1Km 이상만 인정')).toBeVisible();
+    expect(screen.getByText('1km 이상만 인정')).toBeVisible();
   },
 );
 

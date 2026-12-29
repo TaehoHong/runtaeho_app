@@ -1,3 +1,4 @@
+import { UI } from '~/shared/styles';
 import { t } from '~/i18n';
 import hairPalette from './hairPalette.json';
 /**
@@ -196,8 +197,8 @@ export function getSpumPartName(itemTypeId: number): string {
  */
 export const GRID_LAYOUT = {
   NUM_COLUMNS: 5,
-  ITEM_SPACING: 8,
-  HORIZONTAL_PADDING: 20,
+  ITEM_SPACING: UI.space,
+  HORIZONTAL_PADDING: UI.margin,
 } as const;
 
 /**
@@ -215,8 +216,8 @@ export const ITEM_CARD_SIZE = {
  * 캐릭터 프리뷰 설정
  */
 export const CHARACTER_PREVIEW = {
-  HEIGHT: 200,
-  BORDER_RADIUS: 12,
+  HEIGHT: 192,
+  BORDER_RADIUS: UI.radius,
 } as const;
 
 /**

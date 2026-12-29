@@ -104,7 +104,7 @@ export function GoalScoreboard({
 function Progress({ progress, scale }: { progress: GoalProgress; scale: number }) {
   const color = progress.isAchieved ? ACHIEVED : LIT;
   const value = `${progress.current}/${progress.target}`;
-  const kmDot = fitDot(scale * 0.4);
+  const kmDot = scale * 0.425;
   const kmWidth = progress.isDistance ? getPixelNumber('km').columns * kmDot + KM_GAP : 0;
   const available = CONTENT_WIDTH * scale - kmWidth;
   const dot = fitDot(Math.min(scale * 1.5, available / getPixelNumber(value).columns));
@@ -131,7 +131,7 @@ function Progress({ progress, scale }: { progress: GoalProgress; scale: number }
 
 /** Hangs between the legs of the board. */
 function StreakPlate({ weeks, scale }: { weeks: number; scale: number }) {
-  const dot = fitDot(scale * 0.8);
+  const dot = scale * 0.65;
   const width = (weeks > 9 ? 17 : 13) * scale;
   return (
     <View
@@ -147,7 +147,7 @@ function StreakPlate({ weeks, scale }: { weeks: number; scale: number }) {
         },
       ]}
     >
-      <PixelFlame dot={dot} />
+      <PixelFlame dot={scale * 0.5} />
       <PixelNumber value={String(weeks)} color={ACHIEVED} dot={dot} />
     </View>
   );

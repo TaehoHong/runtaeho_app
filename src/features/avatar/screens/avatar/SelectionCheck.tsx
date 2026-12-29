@@ -2,9 +2,9 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { GREY, PRIMARY } from '~/shared/styles';
 
-export const SelectionCheck = () => (
+export const SelectionCheck = ({ inset = false }: { inset?: boolean }) => (
   <View
-    style={styles.check}
+    style={[styles.check, inset ? styles.inset : styles.corner]}
     pointerEvents="none"
     accessibilityElementsHidden
     importantForAccessibility="no-hide-descendants"
@@ -16,10 +16,10 @@ export const SelectionCheck = () => (
 );
 
 const styles = StyleSheet.create({
+  inset: { top: 4, right: 2 },
+  corner: { bottom: -4, right: -4 },
   check: {
     position: 'absolute',
-    bottom: -4,
-    right: -4,
     width: 18,
     height: 18,
     borderRadius: 9,

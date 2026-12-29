@@ -11,17 +11,19 @@ import { useAppTranslation } from '~/i18n';
 
 import React from 'react';
 import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
-import { PRIMARY, GREY } from '~/shared/styles';
+import { cardStyle, GREY, UI } from '~/shared/styles';
 import { RunningStatusFormat } from '~/shared/utils/formatters';
 import { getNumberFontStyle } from '~/shared/components/typography/fontUtils';
 
 interface StatisticsSummaryCardProps {
+  distanceOnly?: boolean;
   runCount: number;
   totalDistance: number; // 미터 단위
   averagePace: number; // 초/미터 또는 분/km
 }
 
 export const StatisticsSummaryCard: React.FC<StatisticsSummaryCardProps> = ({
+  distanceOnly = false,
   runCount,
   totalDistance,
   averagePace,
@@ -33,8 +35,8 @@ export const StatisticsSummaryCard: React.FC<StatisticsSummaryCardProps> = ({
   const pace = RunningStatusFormat.pace(averagePace);
 
   return (
-    <View style={styles.container}>
-      <View style={styles.accent} />
+    <View style={[styles.container, !distanceOnly && styles.summary]}>
+      {!distanceOnly && <View style={styles.accent} />}
       <Text style={styles.label}>{t('총 거리')}</Text>
       <View style={styles.distanceRow} accessible accessibilityLabel={distance.text}>
         <Text
@@ -48,50 +50,44 @@ export const StatisticsSummaryCard: React.FC<StatisticsSummaryCardProps> = ({
         <Text style={styles.distanceUnit}>{distance.unit}</Text>
       </View>
 
-      <View style={[styles.secondaryRow, isLargeText && styles.secondaryRowStacked]}>
-        <View style={[styles.secondaryItem, isLargeText && styles.secondaryItemStacked]}>
-          <Text style={styles.secondaryLabel}>{t('러닝')}</Text>
-          <Text style={styles.secondaryValue}>
-            {runCount}
-            {t('회')}
-          </Text>
+      {!distanceOnly && (
+        <View style={[styles.secondaryRow, isLargeText && styles.secondaryRowStacked]}>
+          <View style={[styles.secondaryItem, isLargeText && styles.secondaryItemStacked]}>
+            <Text style={styles.secondaryLabel}>{t('러닝')}</Text>
+            <Text style={styles.secondaryValue}>
+              {runCount}
+              {t('회')}
+            </Text>
+          </View>
+          <View style={[styles.divider, isLargeText && styles.dividerStacked]} />
+          <View style={[styles.secondaryItem, isLargeText && styles.secondaryItemStacked]}>
+            <Text style={styles.secondaryLabel}>{t('평균 페이스')}</Text>
+            <Text style={styles.secondaryValue}>{pace}</Text>
+          </View>
         </View>
-        <View style={[styles.divider, isLargeText && styles.dividerStacked]} />
-        <View style={[styles.secondaryItem, isLargeText && styles.secondaryItemStacked]}>
-          <Text style={styles.secondaryLabel}>{t('평균 페이스')}</Text>
-          <Text style={styles.secondaryValue}>{pace}</Text>
-        </View>
-      </View>
+      )}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
-    marginHorizontal: 20,
-    marginBottom: 0,
-    paddingHorizontal: 20,
-    paddingTop: 18,
-    paddingBottom: 16,
-    backgroundColor: GREY.WHITE,
-    borderRadius: 8,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 2,
+    ...cardStyle,
+    minHeight: 116,
+    marginHorizontal: UI.margin,
   },
+  summary: { minHeight: 199 },
   accent: {
     width: 28,
     height: 4,
     marginBottom: 12,
     borderRadius: 2,
-    backgroundColor: PRIMARY[600],
+    backgroundColor: UI.accent,
   },
   label: {
-    fontSize: 13,
+    fontSize: UI.label,
     lineHeight: 18,
-    fontWeight: '600',
+    fontWeight: '400',
     color: GREY[500],
   },
   distanceRow: {
@@ -107,7 +103,7 @@ const styles = StyleSheet.create({
     color: GREY[900],
   },
   distanceUnit: {
-    marginLeft: 8,
+    marginLeft: UI.space,
     marginBottom: 8,
     fontSize: 22,
     lineHeight: 28,
@@ -117,8 +113,8 @@ const styles = StyleSheet.create({
   secondaryRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 14,
-    paddingTop: 14,
+    marginTop: 16,
+    paddingTop: 12,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: GREY[100],
   },
@@ -135,14 +131,13 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   secondaryLabel: {
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: '500',
+    fontSize: UI.label,
+    fontWeight: '400',
     color: GREY[500],
   },
   secondaryValue: {
     marginTop: 3,
-    fontSize: 14,
+    fontSize: UI.body,
     lineHeight: 20,
     ...getNumberFontStyle('600'),
     color: GREY[900],
@@ -150,7 +145,7 @@ const styles = StyleSheet.create({
   divider: {
     width: StyleSheet.hairlineWidth,
     height: 30,
-    marginHorizontal: 16,
+    marginHorizontal: UI.padding,
     backgroundColor: GREY[100],
   },
   dividerStacked: {

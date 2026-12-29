@@ -8,12 +8,12 @@ import { View, Text, FlatList, StyleSheet, ActivityIndicator } from 'react-nativ
 import { EmptyState } from './EmptyState';
 import { RunningRecordCard } from './RunningRecordCard';
 import { useRunningRecordList } from '../useRunningRecordList';
-import { PRIMARY, GREY } from '~/shared/styles';
+import { GREY, UI } from '~/shared/styles';
 
 interface RunningRecordListProps {
   startDate?: Date;
   endDate?: Date;
-  emptyMessage?: string;
+  emptyMessage?: string | null;
 }
 
 export const RunningRecordList: React.FC<RunningRecordListProps> = ({
@@ -35,7 +35,7 @@ export const RunningRecordList: React.FC<RunningRecordListProps> = ({
   if (isLoading) {
     return (
       <View style={styles.centerContainer}>
-        <ActivityIndicator size="small" color={PRIMARY[600]} />
+        <ActivityIndicator size="small" color={UI.accent} />
       </View>
     );
   }
@@ -49,7 +49,7 @@ export const RunningRecordList: React.FC<RunningRecordListProps> = ({
   }
 
   if (records.length === 0) {
-    return <EmptyState message={emptyMessage} />;
+    return emptyMessage === null ? null : <EmptyState message={emptyMessage} />;
   }
 
   return (
@@ -67,7 +67,7 @@ export const RunningRecordList: React.FC<RunningRecordListProps> = ({
         ListFooterComponent={
           isFetchingNextPage ? (
             <View style={styles.footerLoader}>
-              <ActivityIndicator size="small" color={PRIMARY[600]} />
+              <ActivityIndicator size="small" color={UI.accent} />
             </View>
           ) : isFetchNextPageError ? (
             <View style={styles.footerLoader}>
@@ -87,20 +87,19 @@ export const RunningRecordList: React.FC<RunningRecordListProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    marginHorizontal: 20,
-    marginTop: 10,
+    marginHorizontal: UI.margin,
   },
   centerContainer: {
     padding: 20,
     alignItems: 'center',
   },
   errorText: {
-    fontSize: 14,
+    fontSize: UI.body,
     color: GREY[500],
   },
   footerLoader: {
     paddingVertical: 20,
     alignItems: 'center',
   },
-  retry: { color: PRIMARY[800], padding: 12 },
+  retry: { color: GREY[700], padding: 12, minHeight: 44, fontSize: UI.body, fontWeight: '600' },
 });

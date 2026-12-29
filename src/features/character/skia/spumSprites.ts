@@ -27,7 +27,7 @@ export interface SpumSprite {
 }
 
 export interface BuildSpumSpritesOptions {
-  track?: 'login' | 'running' | undefined;
+  track?: 'login' | 'running' | 'avatar' | undefined;
   runtime: Pick<JsCharacterRuntime, 'getCurrentFrame' | 'getCurrentRenderLayers' | 'getState'> &
     Partial<Pick<JsCharacterRuntime, 'sproutMotion'>>;
   /** 런타임에 주입한 것과 동일한 매니페스트 (프리팹·애니메이션 접근용) */

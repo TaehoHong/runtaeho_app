@@ -6,7 +6,7 @@ import { useAppTranslation } from '~/i18n';
 
 import { StyleSheet, View } from 'react-native';
 import { NativeText as Text } from '~/shared/components/typography';
-import { PRIMARY, GREY, RED, BLUE } from '~/shared/styles';
+import { UI, cardStyle, GREY, RED } from '~/shared/styles';
 import type { PromotionStatus } from '../../models/League';
 
 interface MyRankCardProps {
@@ -26,7 +26,6 @@ export const MyRankCard = ({
   myDistanceFormatted,
   promotionCutRank,
   relegationCutRank,
-  promotionStatus,
   progressPosition,
   expanded = false,
 }: MyRankCardProps) => {
@@ -49,7 +48,7 @@ export const MyRankCard = ({
           <Text style={styles.label}>{t('내 순위')}</Text>
           <View style={styles.rankDisplay}>
             <Text style={styles.rankNumber}>{myRank}</Text>
-            <Text style={styles.rankUnit}>{t('위')}</Text>
+            <Text style={styles.rankNumber}>{t('위')}</Text>
             <Text style={styles.totalParticipants}>
               / {totalParticipants}
               {t('명')}
@@ -86,9 +85,9 @@ export const MyRankCard = ({
 
         {/* 레이블 */}
         <View style={[styles.progressLabels, expanded && styles.progressLabelsExpanded]}>
-          <Text style={styles.promotionLabel}>{t('승격 (상위 30%)')}</Text>
-          <Text style={styles.maintainLabel}>{t('유지')}</Text>
-          {!hasNoRelegation && <Text style={styles.relegationLabel}>{t('강등 (하위 20%)')}</Text>}
+          <Text style={styles.legendLabel}>{t('승격 (상위 30%)')}</Text>
+          <Text style={styles.legendLabel}>{t('유지')}</Text>
+          {!hasNoRelegation && <Text style={styles.legendLabel}>{t('강등 (하위 20%)')}</Text>}
         </View>
       </View>
     </View>
@@ -97,12 +96,10 @@ export const MyRankCard = ({
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: GREY.WHITE,
-    marginHorizontal: 14,
-    marginTop: 23,
-    padding: 16,
-    borderRadius: 8,
-    minHeight: 140,
+    ...cardStyle,
+    marginHorizontal: UI.margin,
+    marginTop: UI.gap,
+    minHeight: 128,
   },
   row: {
     flexDirection: 'row',
@@ -114,7 +111,7 @@ const styles = StyleSheet.create({
   },
   rowExpanded: {
     flexDirection: 'column',
-    gap: 16,
+    gap: UI.gap,
   },
   rankSectionExpanded: {
     flexGrow: 0,
@@ -128,32 +125,26 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   label: {
-    fontSize: 12,
+    fontSize: UI.label,
     fontFamily: 'Pretendard-SemiBold',
     fontWeight: '600',
     color: GREY[500],
-    marginBottom: 8,
+    marginBottom: 2,
   },
   rankDisplay: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'baseline',
-    gap: 4,
   },
   rankNumber: {
-    fontSize: 36,
+    fontSize: 24,
+    lineHeight: 30,
     fontFamily: 'Pretendard-Bold',
     fontWeight: '700',
     color: GREY[900],
   },
-  rankUnit: {
-    fontSize: 18,
-    fontFamily: 'Pretendard-SemiBold',
-    fontWeight: '600',
-    color: GREY[900],
-  },
   totalParticipants: {
-    fontSize: 14,
+    fontSize: UI.body,
     fontFamily: 'Pretendard-Medium',
     fontWeight: '500',
     color: GREY[500],
@@ -163,7 +154,7 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontFamily: 'Pretendard-Bold',
     fontWeight: '700',
-    color: PRIMARY[600],
+    color: UI.accent,
   },
   progressBarContainer: {
     marginTop: 16,
@@ -180,7 +171,7 @@ const styles = StyleSheet.create({
     left: 0,
     top: 0,
     height: 8,
-    backgroundColor: PRIMARY[600],
+    backgroundColor: UI.accent,
     borderTopLeftRadius: 4,
     borderBottomLeftRadius: 4,
   },
@@ -189,52 +180,36 @@ const styles = StyleSheet.create({
     right: 0,
     top: 0,
     height: 8,
-    backgroundColor: RED.DEFAULT,
+    backgroundColor: RED[400],
     borderTopRightRadius: 4,
     borderBottomRightRadius: 4,
   },
   myPositionMarker: {
     position: 'absolute',
-    top: -4,
-    width: 16,
-    height: 16,
-    backgroundColor: BLUE.SECONDARY,
+    top: -3,
+    width: 14,
+    height: 14,
+    backgroundColor: '#01ABC5',
     borderWidth: 2,
     borderColor: GREY.WHITE,
-    borderRadius: 2,
-    marginLeft: -8,
-  },
-  markerPromotion: {
-    backgroundColor: PRIMARY[600],
-  },
-  markerRelegation: {
-    backgroundColor: RED.DEFAULT,
+    borderRadius: 7,
+    marginLeft: -7,
   },
   progressLabels: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: 6,
+    marginTop: UI.space,
   },
   progressLabelsExpanded: {
     flexDirection: 'column',
     gap: 6,
   },
-  promotionLabel: {
-    fontSize: 10,
+  legendLabel: {
+    fontSize: UI.label,
     fontFamily: 'Pretendard-Medium',
     fontWeight: '500',
-    color: PRIMARY[600],
-  },
-  maintainLabel: {
-    fontSize: 10,
-    fontFamily: 'Pretendard-Medium',
-    fontWeight: '500',
-    color: GREY[500],
-  },
-  relegationLabel: {
-    fontSize: 10,
-    fontFamily: 'Pretendard-Medium',
-    fontWeight: '500',
-    color: RED.DEFAULT,
+    flexShrink: 1,
+    lineHeight: 18,
+    color: GREY[600],
   },
 });

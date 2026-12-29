@@ -6,7 +6,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 
-import { GREY, PRIMARY } from '~/shared/styles';
+import { GREY, UI } from '~/shared/styles';
 
 interface Props {
   categories: readonly { type: number; displayName: string }[];
@@ -42,14 +42,12 @@ export const CategoryTabs: React.FC<Props> = ({ categories, selectedIndex, onSel
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
-    marginHorizontal: 20,
+    marginHorizontal: UI.margin,
     backgroundColor: GREY[50],
-    borderBottomWidth: 1,
-    borderBottomColor: GREY[200],
   },
   tab: {
     flex: 1,
-    minHeight: 48,
+    minHeight: UI.height,
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: 'transparent',
@@ -57,21 +55,20 @@ const styles = StyleSheet.create({
   },
   indicator: {
     position: 'absolute',
-    left: '20%',
-    right: '20%',
-    bottom: -1,
+    width: 34,
+    bottom: 0,
     height: 3,
     borderRadius: 3,
-    backgroundColor: PRIMARY[900],
+    backgroundColor: UI.accent,
   },
   tabText: {
-    fontSize: 16,
+    fontSize: UI.body,
     lineHeight: 24,
-    fontWeight: '500',
+    fontWeight: '400',
     color: GREY[700],
   },
   tabTextSelected: {
     color: GREY[900],
-    fontWeight: '700',
+    fontWeight: '600',
   },
 });

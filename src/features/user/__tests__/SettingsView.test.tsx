@@ -97,8 +97,8 @@ describe('SettingsView', () => {
   });
 
   it.each([
-    ['ko', ['일반', '권한 및 공유', '지원 및 정보', '계정']],
-    ['ja', ['一般', '権限と共有', 'サポートと情報', 'アカウント']],
+    ['ko', ['일반 설정', '권한 및 공유', '지원 및 정보', '계정']],
+    ['ja', ['一般設定', '権限と共有', 'サポートと情報', 'アカウント']],
   ] as const)('shows the four settings sections in order in %s', async (language, titles) => {
     await i18n.changeLanguage(language);
     renderWithProviders(<SettingsScreen />);

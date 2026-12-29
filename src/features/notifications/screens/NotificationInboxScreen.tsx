@@ -49,6 +49,7 @@ export function NotificationInboxScreen({ type }: { type?: 'NOTICE' }) {
         <Retry onPress={refresh} />
       ) : (
         <FlatList
+          contentContainerStyle={styles.inbox}
           data={items}
           keyExtractor={(item) => String(item.id)}
           refreshing={query.isRefetching}
@@ -66,14 +67,18 @@ export function NotificationInboxScreen({ type }: { type?: 'NOTICE' }) {
           renderItem={({ item }) => (
             <TouchableOpacity
               accessibilityRole="button"
-              style={[styles.item, !item.readDatetime && styles.unread]}
+              style={styles.item}
               onPress={() =>
                 router.push({ pathname: '/user/notification', params: { id: String(item.id) } })
               }
             >
               <View style={styles.row}>
                 <Text style={styles.title}>{item.title}</Text>
-                {!item.readDatetime && <Text style={styles.badge}>{translate('읽지 않음')}</Text>}
+                {!item.readDatetime && (
+                  <View style={styles.badge}>
+                    <Text style={styles.badgeText}>{translate('읽지 않음')}</Text>
+                  </View>
+                )}
               </View>
               <Text style={styles.body} numberOfLines={2}>
                 {item.body}
@@ -85,7 +90,7 @@ export function NotificationInboxScreen({ type }: { type?: 'NOTICE' }) {
           )}
           ListEmptyComponent={
             query.isPaused ? null : (
-              <Text style={styles.message}>{translate('아직 받은 알림이 없어요.')}</Text>
+              <Text style={styles.empty}>{translate('아직 받은 알림이 없어요.')}</Text>
             )
           }
           ListFooterComponent={
@@ -94,7 +99,15 @@ export function NotificationInboxScreen({ type }: { type?: 'NOTICE' }) {
             ) : query.isFetchingNextPage && !query.isPaused ? (
               <ActivityIndicator />
             ) : (
-              <Text style={styles.note}>{translate('알림은 90일 동안 보관돼요.')}</Text>
+              <Text
+                style={[
+                  styles.note,
+                  styles.footerNote,
+                  items.length === 0 && !query.isPaused && styles.emptyNote,
+                ]}
+              >
+                {translate('알림은 90일 동안 보관돼요.')}
+              </Text>
             )
           }
         />

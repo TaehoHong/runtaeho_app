@@ -13,7 +13,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { TopScreenSafeAreaView } from '~/shared/components';
 import { Text } from '~/shared/components/typography';
 import { Icon } from '~/shared/components/ui';
-import { GREY, PRIMARY, RED } from '~/shared/styles';
+import { cardStyle, GREY, headerTitleStyle, RED, UI } from '~/shared/styles';
 import { PointFilter, PointFilterConfig, type PointHistoryViewModel } from '../models/Point';
 import { usePointViewModel, type PointHistoryIssue } from '../hooks/usePointViewModel';
 
@@ -83,6 +83,7 @@ export const PointHistoryScreen: React.FC<PointHistoryViewProps> = ({ onClose })
           ) : (
             <FlatList
               testID="point-history-list"
+              style={styles.list}
               data={filteredPointHistory}
               keyExtractor={(item) => `point-history-${item.id}`}
               renderItem={({ item }) => <HistoryItem history={item} />}
@@ -101,9 +102,6 @@ export const PointHistoryScreen: React.FC<PointHistoryViewProps> = ({ onClose })
                   refreshing={isRefreshing && historyIssue?.status !== 'paused'}
                   onRefresh={handleRefresh}
                 />
-              }
-              contentContainerStyle={
-                filteredPointHistory.length === 0 ? styles.emptyListContent : styles.listContent
               }
               showsVerticalScrollIndicator={false}
             />
@@ -233,7 +231,9 @@ const EmptyState: React.FC = () => {
   const t = useAppTranslation();
   return (
     <View style={styles.emptyState}>
-      <Text style={styles.emptyStateText}>{t('포인트 내역이 없습니다.')}</Text>
+      <Text style={[styles.emptyStateText, styles.emptyHistoryText]}>
+        {t('포인트 내역이 없습니다.')}
+      </Text>
     </View>
   );
 };
@@ -285,38 +285,29 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: GREY.WHITE,
-    borderBottomWidth: 1,
-    borderBottomColor: GREY[100],
+    minHeight: UI.headerHeight,
   },
   backButton: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     justifyContent: 'center',
     alignItems: 'flex-start',
   },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: GREY[900],
-    fontFamily: 'Pretendard',
-  },
+  headerTitle: headerTitleStyle,
   headerSpacer: {
-    width: 40, // 뒤로가기 버튼과 대칭
+    width: 44, // 뒤로가기 버튼과 대칭
   },
 
   // ===== 현재 보유 포인트 카드 =====
   pointCard: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 24,
-    backgroundColor: GREY.WHITE,
-    marginBottom: 8,
+    paddingVertical: UI.gap,
   },
   pointCardLabel: {
-    fontSize: 13,
-    fontWeight: '400',
+    fontSize: UI.label,
+    lineHeight: 18,
+    fontWeight: '600',
     color: GREY[500],
     fontFamily: 'Pretendard',
     marginBottom: 8,
@@ -324,96 +315,101 @@ const styles = StyleSheet.create({
   pointCardValue: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: UI.space,
   },
   pointCardText: {
-    fontSize: 28,
-    fontWeight: '700',
+    fontSize: 24,
+    lineHeight: 32,
+    fontWeight: '600',
     color: GREY[900],
     fontFamily: 'Pretendard',
   },
 
   // ===== 포인트 내역 섹션 =====
   historySection: {
-    flex: 1,
-    backgroundColor: GREY.WHITE,
-    paddingHorizontal: 20,
-    paddingTop: 20,
+    ...cardStyle,
+    flexShrink: 1,
+    marginHorizontal: UI.margin,
+    marginBottom: UI.margin,
+    paddingBottom: 0,
   },
   historySectionHeader: {
-    marginBottom: 16,
+    marginBottom: 6,
   },
   historyTitle: {
     fontSize: 16,
     fontWeight: '600',
     color: GREY[900],
     fontFamily: 'Pretendard',
-    marginBottom: 12,
+    lineHeight: 24,
+    marginBottom: UI.gap,
   },
 
   // ===== 필터 탭 =====
   filterTabs: {
     flexDirection: 'row',
-    gap: 6,
+    gap: UI.space,
   },
   filterTab: {
-    paddingHorizontal: 16,
-    paddingVertical: 6,
-    borderRadius: 13,
-    backgroundColor: GREY[50],
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: UI.radius,
+    borderWidth: 1,
+    borderColor: GREY[300],
   },
   filterTabSelected: {
-    backgroundColor: GREY[900],
+    backgroundColor: GREY[800],
+    borderColor: GREY[800],
   },
   filterTabText: {
-    fontSize: 13,
-    fontWeight: '500',
-    color: GREY[800],
+    fontSize: UI.body,
+    lineHeight: 18,
+    fontWeight: '400',
+    color: GREY[700],
     fontFamily: 'Pretendard',
   },
   filterTabTextSelected: {
+    fontWeight: '600',
     color: GREY.WHITE,
   },
 
   // ===== 내역 리스트 =====
-  listContent: {
-    paddingBottom: 20,
-  },
-  emptyListContent: {
-    flexGrow: 1,
+  list: {
+    flexGrow: 0,
+    flexShrink: 1,
   },
   historyItem: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: GREY[50],
   },
   historyItemLeft: {
     flex: 1,
-    gap: 6,
+    gap: UI.space,
   },
   historyItemTitle: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: GREY[800],
+    fontSize: UI.body,
+    lineHeight: 18,
+    fontWeight: '600',
+    color: GREY[900],
     fontFamily: 'Pretendard',
   },
   historyItemDate: {
-    fontSize: 12,
+    fontSize: UI.label,
+    lineHeight: 18,
     fontWeight: '400',
-    color: GREY[500],
+    color: GREY[600],
     fontFamily: 'Pretendard',
   },
   historyItemPoint: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: '600',
     fontFamily: 'Pretendard',
     marginLeft: 12,
   },
   pointPositive: {
-    color: PRIMARY[700], // 녹색 (적립)
+    color: UI.accent, // 녹색 (적립)
   },
   pointNegative: {
     color: RED[400], // 빨간색 (사용)
@@ -421,16 +417,20 @@ const styles = StyleSheet.create({
 
   // ===== 빈 상태 =====
   emptyState: {
-    flex: 1,
+    minHeight: 100,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingVertical: 60,
+    paddingVertical: UI.padding,
   },
   emptyStateText: {
-    fontSize: 14,
+    fontSize: UI.body,
     fontWeight: '400',
     color: GREY[500],
     fontFamily: 'Pretendard',
+  },
+  emptyHistoryText: {
+    fontWeight: '500',
+    color: GREY[700],
   },
 
   retryButton: {
@@ -439,15 +439,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   retryText: {
-    color: PRIMARY[600],
+    color: UI.accent,
     fontWeight: '600',
   },
   // ===== 로딩 상태 =====
   loadingState: {
-    flex: 1,
+    minHeight: 100,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingVertical: 60,
+    paddingVertical: UI.padding,
   },
   loadingMore: {
     paddingVertical: 20,

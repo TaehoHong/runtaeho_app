@@ -26,7 +26,7 @@ import { PointHistoryScreen } from '~/features/point/screens/PointHistoryScreen'
 import { ShoesListScreen } from '~/features/shoes/screens/shoesList/ShoesListScreen';
 import { Text } from '~/shared/components/typography';
 import { Icon } from '~/shared/components/ui';
-import { GREY, RED } from '~/shared/styles';
+import { GREY, RED, UI, cardStyle } from '~/shared/styles';
 import { getMainTabBarScrollContentPaddingBottom } from '~/shared/utils/safeAreaPolicy';
 import { useProfileImageSource } from '../hooks/useProfileImageSource';
 import type { User } from '../models/User';
@@ -181,10 +181,9 @@ const ProfileCard: React.FC<ProfileCardProps> = ({
                     style={styles.relation}
                     onPress={() => router.push({ pathname: '/user/friends', params: { tab } })}
                   >
-                    <Text style={styles.relationLabel}>
-                      {label}
-                      {count !== undefined && <Text style={styles.relationCount}> {count}</Text>}
-                    </Text>
+                    {tab === 'followers' && <View style={styles.relationDivider} />}
+                    <Text style={styles.relationLabel}>{label}</Text>
+                    {count !== undefined && <Text style={styles.relationCount}>{count}</Text>}
                   </TouchableOpacity>
                 );
               })}
@@ -210,7 +209,7 @@ const ProfileCard: React.FC<ProfileCardProps> = ({
             adjustsFontSizeToFit
             minimumFontScale={0.7}
           >
-            {totalPoint || 0} P
+            {(totalPoint || 0).toLocaleString()} P
           </Text>
           <Icon style={styles.chevronIcon} name="chevron" size={16} />
         </View>
@@ -287,6 +286,7 @@ const MenuItem: React.FC<MenuItemProps> = ({ title, onPress, testID }) => {
   return (
     <TouchableOpacity
       style={[styles.menuItem, styles.rowCentered]}
+      accessibilityRole="button"
       onPress={onPress}
       testID={testID}
     >
@@ -330,11 +330,9 @@ const MenuSettingsCard: React.FC<MenuSettingsCardProps> = ({ items }) => {
   return (
     <View style={styles.menuSettingsSection}>
       <Text style={styles.sectionTitle}>{t('서비스')}</Text>
-      <View style={styles.menuItemsContainer}>
-        {menuItems.map((item, index) => (
-          <MenuItem key={index} {...item} />
-        ))}
-      </View>
+      {menuItems.map((item, index) => (
+        <MenuItem key={index} {...item} />
+      ))}
     </View>
   );
 };
@@ -382,18 +380,18 @@ const styles = StyleSheet.create({
   },
   mainMenuCard: {
     width: '100%',
-    gap: 11,
-    marginBottom: 20,
-    paddingHorizontal: 20,
+    gap: UI.gap,
+    marginBottom: UI.gap,
+    paddingHorizontal: UI.margin,
   },
   menuItemButton: {
-    flex: 1, // 균등 분할
-    borderRadius: 8,
-    backgroundColor: '#fff',
+    ...cardStyle,
+    flex: 1,
+    minHeight: UI.height,
     justifyContent: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 14,
-    gap: 8,
+    paddingHorizontal: UI.space,
+    paddingVertical: UI.space,
+    gap: UI.space,
   },
   newDot: {
     position: 'absolute',
@@ -404,7 +402,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: RED.DEFAULT,
   },
-  titleButton: { minHeight: 32, alignSelf: 'flex-start', justifyContent: 'flex-end' },
+  titleButton: { minHeight: 20, alignSelf: 'flex-start', justifyContent: 'flex-end' },
   titleChip: {
     overflow: 'hidden',
     paddingHorizontal: 9,
@@ -417,7 +415,7 @@ const styles = StyleSheet.create({
   titleChipEmpty: { color: GREY[600], backgroundColor: GREY[100] },
   menuItemLabel: {
     flexShrink: 1,
-    fontSize: 13,
+    fontSize: UI.body,
     lineHeight: 18,
     fontWeight: '500',
     fontFamily: 'Pretendard',
@@ -425,36 +423,33 @@ const styles = StyleSheet.create({
     textAlign: 'left',
   },
   menuSettingsSection: {
-    // width: '100%',
-    padding: 16,
-    gap: 20,
-    marginHorizontal: 20,
-    marginBottom: 10,
-    backgroundColor: '#fff',
-    borderRadius: 8,
+    ...cardStyle,
+    padding: 0,
+    marginHorizontal: UI.margin,
+    marginBottom: UI.gap,
   },
   sectionTitle: {
+    paddingHorizontal: UI.padding,
+    paddingVertical: UI.space,
     fontWeight: '600',
     color: GREY[900],
-    fontSize: 14,
+    fontSize: UI.title,
     lineHeight: 18,
     fontFamily: 'Pretendard',
     textAlign: 'left',
     alignSelf: 'stretch',
   },
-  menuItemsContainer: {
-    alignSelf: 'stretch',
-    gap: 20,
-  },
   menuItem: {
-    gap: 8,
+    minHeight: UI.height,
+    paddingHorizontal: 16,
+    gap: UI.space,
     alignSelf: 'stretch',
   },
   menuItemText: {
     fontWeight: '500',
     color: GREY[800],
     flex: 1,
-    fontSize: 14,
+    fontSize: UI.body,
     lineHeight: 18,
     fontFamily: 'Pretendard',
     textAlign: 'left',
@@ -469,38 +464,44 @@ const styles = StyleSheet.create({
     fontFamily: 'Pretendard',
   },
   profileCard: {
-    marginTop: 24,
-    marginBottom: 14,
-    marginHorizontal: 20,
-    paddingHorizontal: 12, // 내부 패딩
-    paddingTop: 12,
-    borderRadius: 8,
-    backgroundColor: '#fff',
+    ...cardStyle,
+    paddingBottom: 0,
+    marginTop: UI.gap,
+    marginBottom: UI.gap,
+    marginHorizontal: UI.margin,
   },
   profileHeader: {
-    marginBottom: 12,
-    gap: 12,
+    marginBottom: 6,
+    minHeight: 84,
+    gap: UI.gap,
   },
   profileImage: {
     width: 60,
     borderRadius: 60,
     height: 60,
-    backgroundColor: GREY[300],
+    backgroundColor: GREY[100],
   },
-  profileIdentity: { flex: 1 },
+  profileIdentity: { flex: 1, minHeight: 84, justifyContent: 'flex-end' },
   usernameContainer: {
-    minHeight: 44,
+    minHeight: 32,
     alignItems: 'center',
-    gap: 2,
+    gap: UI.space,
     flexDirection: 'row',
   },
-  relations: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  relation: { minHeight: 44, minWidth: 44, justifyContent: 'center' },
-  relationLabel: { color: GREY[700], fontSize: 14 },
-  relationCount: { color: GREY[900], fontWeight: '700' },
+  relations: { flexDirection: 'row', flexWrap: 'wrap', gap: UI.space },
+  relation: {
+    minHeight: 32,
+    minWidth: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: UI.space,
+  },
+  relationDivider: { width: 1, height: 12, backgroundColor: GREY[200], marginRight: UI.space },
+  relationLabel: { color: GREY[700], fontSize: UI.body },
+  relationCount: { color: GREY[900], fontSize: UI.body, fontWeight: '700' },
   username: {
     flexShrink: 1,
-    fontSize: 16,
+    fontSize: UI.title,
     letterSpacing: 0.5,
     lineHeight: 24,
     color: GREY[900],
@@ -516,15 +517,15 @@ const styles = StyleSheet.create({
   },
   horizontalDivider: {
     borderStyle: 'solid',
-    borderColor: GREY[50],
+    borderColor: GREY[100],
     borderTopWidth: 0.8,
     height: 1,
     alignSelf: 'stretch',
   },
   pointRow: {
-    paddingTop: 12,
-    paddingBottom: 16,
-    gap: 8,
+    minHeight: 56,
+    paddingVertical: UI.space,
+    gap: UI.space,
     justifyContent: 'space-between',
     alignSelf: 'stretch',
   },
@@ -536,7 +537,7 @@ const styles = StyleSheet.create({
     height: 24,
   },
   pointLabelText: {
-    fontSize: 13,
+    fontSize: UI.label,
     fontWeight: '500',
     textAlign: 'left',
   },
@@ -547,7 +548,7 @@ const styles = StyleSheet.create({
   },
   pointValueText: {
     flexShrink: 1,
-    fontSize: 14,
+    fontSize: UI.body,
     textAlign: 'right',
     fontWeight: '600',
     lineHeight: 18,

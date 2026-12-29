@@ -1,11 +1,14 @@
+import { SupportHeader } from '../components/SupportHeader';
 import { useAppTranslation } from '~/i18n';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
-import { TopScreenSafeAreaView } from '~/shared/components';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text } from '~/shared/components/typography';
-import { GREY, PRIMARY } from '~/shared/styles';
+import { ActionButton } from '~/shared/components/ui/ActionButton';
+import { CONTACT } from '~/shared/constants';
+import { UI, cardStyle, GREY, PRIMARY } from '~/shared/styles';
 
 export const InquiryDoneScreen: React.FC = () => {
   const t = useAppTranslation();
@@ -14,38 +17,36 @@ export const InquiryDoneScreen: React.FC = () => {
   const trackingNo = Array.isArray(params.trackingNo) ? params.trackingNo[0] : params.trackingNo;
 
   return (
-    <TopScreenSafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <View style={styles.headerSide} />
-        <Text style={styles.headerTitle}>{t('문의 완료')}</Text>
-        <View style={styles.headerSide} />
-      </View>
+    <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={styles.container}>
+      <SupportHeader title={t('문의 완료')} />
 
-      <View style={styles.content}>
+      <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.card}>
-          <View style={styles.iconBox}>
-            <Ionicons name="checkmark" size={24} color={PRIMARY[700]} />
+          <View style={styles.confirmation}>
+            <View style={styles.iconBox}>
+              <Ionicons name="checkmark" size={24} color={PRIMARY[950]} />
+            </View>
+            <View style={styles.message}>
+              <Text style={styles.title}>{t('문의가 접수됐어요')}</Text>
+              <Text style={styles.desc}>{t('답변은 입력한 이메일로 안내드릴게요.')}</Text>
+              <Text style={[styles.desc, styles.hours]}>{CONTACT.OPERATING_HOURS}</Text>
+            </View>
           </View>
-          <Text style={styles.title}>{t('문의가 접수됐어요')}</Text>
-          <Text style={styles.desc}>{t('답변은 입력한 이메일로 안내드릴게요.')}</Text>
 
           <View style={styles.noBox}>
             <Text style={styles.noLabel}>{t('접수번호')}</Text>
             <Text style={styles.noValue}>{trackingNo ?? '-'}</Text>
           </View>
         </View>
-      </View>
+      </ScrollView>
 
       <View style={styles.footer}>
-        <TouchableOpacity
-          style={styles.button}
+        <ActionButton
+          label={t('고객센터로 돌아가기')}
           onPress={() => router.replace('/user/customer-service')}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.buttonText}>{t('고객센터로 돌아가기')}</Text>
-        </TouchableOpacity>
+        />
       </View>
-    </TopScreenSafeAreaView>
+    </SafeAreaView>
   );
 };
 
@@ -54,32 +55,13 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: GREY[50],
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: GREY.WHITE,
-  },
-  headerSide: {
-    width: 32,
-  },
-  headerTitle: {
-    fontSize: 16,
-    fontWeight: '500',
-    color: GREY[900],
-  },
   content: {
-    flex: 1,
-    paddingHorizontal: 20,
+    paddingHorizontal: UI.margin,
     paddingTop: 16,
   },
-  card: {
-    backgroundColor: GREY.WHITE,
-    borderRadius: 16,
-    padding: 20,
-  },
+  card: cardStyle,
+  confirmation: { flexDirection: 'row', gap: UI.gap },
+  message: { flex: 1 },
   iconBox: {
     width: 40,
     height: 40,
@@ -87,53 +69,40 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: PRIMARY[50],
-    marginBottom: 16,
   },
   title: {
-    fontSize: 17,
+    fontSize: UI.title,
     fontWeight: '700',
     color: GREY[900],
-    marginBottom: 6,
+    marginBottom: UI.space,
   },
   desc: {
-    fontSize: 13,
+    fontSize: UI.body,
     fontWeight: '400',
-    color: GREY[600],
+    color: GREY[700],
     lineHeight: 19,
-    marginBottom: 18,
   },
+  hours: { fontSize: UI.label },
   noBox: {
-    padding: 14,
-    borderRadius: 12,
-    backgroundColor: GREY[50],
+    marginTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: GREY[100],
+    paddingTop: 16,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: 20,
+    rowGap: 6,
   },
   noLabel: {
-    fontSize: 12,
+    fontSize: UI.label,
     fontWeight: '500',
-    color: GREY[500],
-    marginBottom: 6,
+    color: GREY[700],
   },
   noValue: {
-    fontSize: 16,
+    fontSize: UI.body,
     fontWeight: '700',
     color: GREY[900],
   },
-  footer: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 24,
-    backgroundColor: GREY[50],
-  },
-  button: {
-    height: 52,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: PRIMARY[600],
-  },
-  buttonText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: GREY[900],
-  },
+  footer: { paddingHorizontal: UI.margin, paddingVertical: 12 },
 });

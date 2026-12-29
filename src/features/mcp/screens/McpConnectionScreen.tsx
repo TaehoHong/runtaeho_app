@@ -10,19 +10,12 @@ import {
 import { useAppTranslation } from '~/i18n';
 import { TopScreenSafeAreaView } from '~/shared/components';
 import { Text, TextInput } from '~/shared/components/typography';
-import { GREY, PRIMARY, RED } from '~/shared/styles';
+import { ActionButton } from '~/shared/components/ui/ActionButton';
+import { cardStyle, GREY, headerTitleStyle, RED, UI } from '~/shared/styles';
 import { useUserStore } from '~/stores/user/userStore';
-import { isMcpPairingCode, type McpConnection, type McpSource } from '../api/mcpConnectionApi';
+import { isMcpPairingCode, type McpConnection } from '../api/mcpConnectionApi';
 import { useMcpConsent } from '../hooks/useMcpConsent';
 import { useMcpConnections } from '../queries/useMcpConnections';
-
-const sourceLabels: Record<McpSource, string> = {
-  LIVE: '앱 러닝',
-  HEALTH: '건강 앱 (HealthKit · Health Connect)',
-  GARMIN: 'Garmin Connect',
-  APPLE_WATCH: 'Apple Watch',
-  WEAR_OS: 'Wear OS',
-};
 
 const previewIssues = {
   expired: '연결 시간이 만료됐어요. PC에서 새 코드를 받아 주세요.',
@@ -98,7 +91,7 @@ function McpConnectionContent({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('뒤로 가기')}
-          style={styles.back}
+          style={styles.iconButton}
           onPress={() => {
             if (router.canGoBack()) router.back();
             else router.replace('/user/settings');
@@ -109,7 +102,7 @@ function McpConnectionContent({
         <Text accessibilityRole="header" style={styles.headerTitle}>
           {t('AI 서비스 연결')}
         </Text>
-        <View style={styles.back} />
+        <View style={styles.iconButton} />
       </View>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <ConsentPanel
@@ -117,13 +110,21 @@ function McpConnectionContent({
           allowManualEntry={allowManualEntry}
           onApproved={management.refresh}
         />
-        {canManage && (
+        {canManage && consent.state.kind !== 'preview' && (
           <View style={styles.card}>
             <View style={styles.connection}>
               <Text accessibilityRole="header" style={[styles.title, styles.connectionName]}>
                 {t('연결된 AI 서비스')}
               </Text>
-              <Action label={t('연결 목록 새로고침')} onPress={management.refresh} />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('연결 목록 새로고침')}
+                accessibilityState={{ busy: management.query.isFetching }}
+                style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
+                onPress={management.refresh}
+              >
+                <Ionicons name="refresh" size={22} color={GREY[700]} />
+              </Pressable>
             </View>
             {management.query.isPending && (
               <ActivityIndicator
@@ -144,7 +145,8 @@ function McpConnectionContent({
             {management.query.data?.map((connection) => (
               <View key={connection.clientId} style={styles.connection}>
                 <Text style={styles.connectionName}>{connection.clientName}</Text>
-                <Action
+                <ActionButton
+                  variant="neutral"
                   label={t('연결 해제')}
                   accessibilityLabel={t('{{service}} 연결 해제', {
                     service: connection.clientName,
@@ -186,13 +188,18 @@ function ConsentPanel({
         <Text style={styles.body}>
           {t('요청을 시작한 PC 브라우저로 돌아가 연결 결과를 확인해 주세요.')}
         </Text>
-        {allowManualEntry && <Action label={t('다른 코드 입력')} onPress={() => updateCode('')} />}
+        {allowManualEntry && (
+          <ActionButton
+            variant="neutral"
+            label={t('다른 코드 입력')}
+            onPress={() => updateCode('')}
+          />
+        )}
       </View>
     );
   }
 
   if (state.kind === 'preview') {
-    const scope = state.data.sources.map((source) => t(sourceLabels[source])).join(', ');
     return (
       <View style={styles.card}>
         <Text accessibilityRole="header" style={styles.title}>
@@ -204,25 +211,18 @@ function ConsentPanel({
         <Text style={styles.body}>
           {t('시작 시각, 거리, 운동 시간, 페이스, 심박수, 케이던스, 연결 신발 ID가 포함돼요.')}
         </Text>
-        <Text style={styles.body}>{t('읽을 수 있는 기록 출처')}</Text>
-        <Text style={styles.body}>{scope || t('허용된 기록 출처가 없어요.')}</Text>
-        <Text style={styles.warning}>
-          {t(
-            '내가 직접 시작한 요청만 승인하세요. 받은 코드나 QR로 다른 사람의 요청을 승인하지 마세요.',
-          )}
-        </Text>
         {state.issue && (
           <Text accessibilityRole="alert" style={styles.error}>
             {t('선택을 저장하지 못했어요. 다시 시도해 주세요.')}
           </Text>
         )}
-        <Action
-          primary
+        <ActionButton
           label={t('연결 허용')}
           disabled={busy}
           onPress={() => void decide('approve', onApproved)}
         />
-        <Action
+        <ActionButton
+          variant="neutral"
           label={t('연결 거절')}
           disabled={busy}
           onPress={() => void decide('deny', onApproved)}
@@ -265,68 +265,43 @@ function ConsentPanel({
           {t(issues[state.issue])}
         </Text>
       )}
-      <Action
-        primary
+      <ActionButton
         label={t('요청 확인')}
         disabled={!canPreview}
+        busy={busy}
         onPress={() => void preview()}
       />
     </View>
   );
 }
 
-function Action({
-  label,
-  accessibilityLabel,
-  onPress,
-  disabled = false,
-  primary = false,
-}: {
-  label: string;
-  accessibilityLabel?: string;
-  onPress: () => void;
-  disabled?: boolean;
-  primary?: boolean;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.action,
-        primary && styles.primary,
-        disabled && styles.disabled,
-        pressed && styles.pressed,
-      ]}
-    >
-      <Text style={styles.actionText}>{label}</Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: GREY[100] },
+  container: { flex: 1, backgroundColor: UI.background },
   header: {
-    minHeight: 56,
-    paddingHorizontal: 12,
+    minHeight: UI.headerHeight,
+    paddingHorizontal: 4,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: GREY.WHITE,
+    backgroundColor: UI.background,
   },
-  back: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { flexShrink: 1, fontSize: 16, fontWeight: '600', color: GREY[900] },
-  content: { width: '100%', maxWidth: 640, alignSelf: 'center', padding: 20, gap: 16 },
-  card: { backgroundColor: GREY.WHITE, borderRadius: 12, padding: 16, gap: 12 },
-  title: { fontSize: 16, fontWeight: '600', color: GREY[900] },
-  body: { fontSize: 14, lineHeight: 22, color: GREY[700] },
+  iconButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { ...headerTitleStyle, flexShrink: 1 },
+  content: {
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
+    paddingHorizontal: UI.margin,
+    paddingVertical: UI.gap,
+    gap: UI.gap,
+  },
+  card: { ...cardStyle, gap: 12 },
+  title: { fontSize: UI.title, fontWeight: '600', color: GREY[900] },
+  body: { fontSize: UI.body, lineHeight: 22, color: GREY[700] },
   code: { fontSize: 26, letterSpacing: 3, fontWeight: '700', color: GREY[900] },
   input: {
-    minHeight: 48,
-    borderRadius: 8,
+    minHeight: UI.height,
+    borderRadius: UI.radius,
     borderWidth: 1,
     borderColor: GREY[300],
     paddingHorizontal: 12,
@@ -334,28 +309,8 @@ const styles = StyleSheet.create({
     fontSize: 18,
     letterSpacing: 2,
   },
-  warning: {
-    padding: 12,
-    borderRadius: 8,
-    backgroundColor: GREY[50],
-    fontSize: 14,
-    lineHeight: 22,
-    color: GREY[800],
-  },
-  error: { fontSize: 14, lineHeight: 22, color: RED.DEFAULT },
-  connection: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  connectionName: { flex: 1, minWidth: 104, fontSize: 16, color: GREY[900] },
-  action: {
-    minHeight: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
-    backgroundColor: GREY[100],
-  },
-  actionText: { textAlign: 'center', fontSize: 14, fontWeight: '600', color: GREY[900] },
-  primary: { backgroundColor: PRIMARY[500] },
+  error: { fontSize: UI.body, lineHeight: 22, color: RED.DEFAULT },
+  connection: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: UI.space },
+  connectionName: { flex: 1, minWidth: 104, fontSize: UI.title, color: GREY[900] },
   pressed: { opacity: 0.7 },
-  disabled: { opacity: 0.45 },
 });

@@ -6,14 +6,15 @@ import { useAppTranslation } from '~/i18n';
  * 피그마: #리그_결과_화면
  */
 
-import { StyleSheet, View, TouchableOpacity } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { NativeText as Text } from '~/shared/components/typography';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { type LeagueResult, TIER_INFO, getResultMessage } from '../models/League';
 import { TIER_IMAGES } from '~/shared/constants/images';
-import { PRIMARY, GREY } from '~/shared/styles';
+import { ActionButton } from '~/shared/components/ui/ActionButton';
+import { UI, GREY } from '~/shared/styles';
 
 interface LeagueResultViewProps {
   result: LeagueResult;
@@ -42,9 +43,9 @@ export const LeagueResultScreen = ({ result, participantId }: LeagueResultViewPr
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <View style={styles.content}>
+      <ScrollView contentContainerStyle={styles.content}>
         {/* 티어 이름 */}
-        <Text style={[styles.tierName, { color: tierInfo.color }]}>
+        <Text style={styles.tierName}>
           {tierInfo.displayName}
           {t(' 리그')}
         </Text>
@@ -59,17 +60,11 @@ export const LeagueResultScreen = ({ result, participantId }: LeagueResultViewPr
           <Text style={styles.messageTitle}>{message.title}</Text>
           <Text style={styles.messageSubtitle}>{message.subtitle}</Text>
         </View>
-      </View>
+      </ScrollView>
 
       {/* 결과 확인 버튼 */}
       <View style={styles.buttonContainer}>
-        <TouchableOpacity
-          style={styles.confirmButton}
-          onPress={handleConfirm}
-          accessibilityRole="button"
-        >
-          <Text style={styles.confirmButtonText}>{t('리그 결과 확인')}</Text>
-        </TouchableOpacity>
+        <ActionButton label={t('리그 결과 확인')} onPress={handleConfirm} />
       </View>
     </SafeAreaView>
   );
@@ -81,12 +76,14 @@ const styles = StyleSheet.create({
     backgroundColor: GREY[50],
   },
   content: {
-    flex: 1,
+    flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: UI.margin,
   },
   tierName: {
+    color: GREY[900],
+    textAlign: 'center',
     fontSize: 28,
     fontFamily: 'Pretendard-Bold',
     fontWeight: '700',
@@ -107,36 +104,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   messageTitle: {
-    fontSize: 20,
-    fontFamily: 'Pretendard-Bold',
-    fontWeight: '700',
-    color: GREY[900],
+    fontSize: UI.body,
+    fontFamily: 'Pretendard-Medium',
+    fontWeight: '500',
+    color: GREY[700],
+    textAlign: 'center',
     marginBottom: 8,
   },
   messageSubtitle: {
-    fontSize: 20,
+    fontSize: UI.title,
     fontFamily: 'Pretendard-Bold',
     fontWeight: '700',
     color: GREY[900],
     textAlign: 'center',
   },
   buttonContainer: {
-    paddingHorizontal: 16,
-    paddingBottom: 16,
-  },
-  confirmButton: {
-    backgroundColor: PRIMARY[600],
-    minHeight: 56,
-    paddingVertical: 8,
-    borderRadius: 8,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  confirmButtonText: {
-    fontSize: 20,
-    fontFamily: 'Pretendard-SemiBold',
-    fontWeight: '600',
-    color: GREY[900],
-    textAlign: 'center',
+    paddingHorizontal: UI.margin,
+    paddingVertical: 12,
   },
 });

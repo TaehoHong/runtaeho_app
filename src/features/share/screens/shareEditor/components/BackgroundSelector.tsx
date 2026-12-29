@@ -8,7 +8,7 @@ import type { BackgroundOption } from '../../../models/types';
 import { BACKGROUND_OPTIONS } from '../../../constants/shareOptions';
 import { BACKGROUND_THUMBNAILS, type BackgroundThumbnailKey } from '~/shared/constants/images';
 import { useMediaPicker } from '~/shared/hooks';
-import { GREY, PRIMARY } from '~/shared/styles';
+import { GREY, PRIMARY, UI } from '~/shared/styles';
 
 interface BackgroundSelectorProps {
   /** 선택된 배경 */
@@ -151,7 +151,7 @@ export const BackgroundSelector: React.FC<BackgroundSelectorProps> = ({
   };
 
   return (
-    <View style={styles.section}>
+    <View>
       <Text style={styles.title}>{translate('배경')}</Text>
       <ScrollView
         horizontal
@@ -184,26 +184,20 @@ export const BackgroundSelector: React.FC<BackgroundSelectorProps> = ({
 };
 
 const styles = StyleSheet.create({
-  section: {
-    marginHorizontal: 16,
-    paddingVertical: 16,
-  },
   title: {
-    fontSize: 14,
+    fontSize: UI.title,
     fontWeight: '600',
     color: '#364153',
-    marginBottom: 12,
-    paddingHorizontal: 16,
+    marginBottom: UI.space,
     fontFamily: 'Pretendard-SemiBold',
   },
   scrollContent: {
-    paddingHorizontal: 16,
-    gap: 10,
+    gap: 12,
   },
   addPhotoButton: {
     width: 64,
     height: 64,
-    borderRadius: 14,
+    borderRadius: UI.radius,
     backgroundColor: GREY[100],
     borderWidth: 2,
     borderColor: GREY[300],
@@ -223,7 +217,7 @@ const styles = StyleSheet.create({
   optionButton: {
     width: 64,
     height: 64,
-    borderRadius: 14,
+    borderRadius: UI.radius,
     overflow: 'hidden',
     borderWidth: 2,
     borderColor: 'transparent',

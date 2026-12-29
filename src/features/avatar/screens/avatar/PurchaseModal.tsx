@@ -7,10 +7,10 @@ import { useAppTranslation } from '~/i18n';
 
 import React from 'react';
 import {
-  ActivityIndicator,
   Image,
   type ImageSourcePropType,
   Modal,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -20,7 +20,8 @@ import type { Item } from '../../models/Item';
 import { getCategoryDisplayName } from '../../models/avatarConstants';
 import { resolveAvatarItemImage } from '~/features/avatar/utils/avatarItemImageResolver';
 import { Icon } from '~/shared/components/ui';
-import { BLUE, GREY, PRIMARY, RED } from '~/shared/styles';
+import { DialogActions } from '~/shared/components/ui/DialogActions';
+import { dialogStyle, dialogTitleStyle, GREY, PRIMARY, RED, UI } from '~/shared/styles';
 import { getNumberFontStyle } from '~/shared/components/typography/fontUtils';
 
 interface Props {
@@ -75,9 +76,11 @@ export const PurchaseModal: React.FC<Props> = ({
           activeOpacity={1}
           onPress={(e) => e.stopPropagation()}
         >
-          <View style={styles.modal}>
+          <ScrollView style={styles.modal}>
             {/* Title */}
-            <Text style={styles.title}>{t('구매 확인')}</Text>
+            <Text accessibilityRole="header" style={dialogTitleStyle}>
+              {t('구매 확인')}
+            </Text>
 
             {/* Items Preview */}
             <View style={styles.itemsContainer}>
@@ -91,7 +94,12 @@ export const PurchaseModal: React.FC<Props> = ({
                     <Text style={styles.itemName}>{getCategoryDisplayName(item.itemType.id)}</Text>
                     <View style={styles.itemPriceContainer}>
                       <Icon name="point" size={24} />
-                      <Text style={styles.itemPrice}>{item.point.toLocaleString()}</Text>
+                      <Text
+                        style={styles.itemPrice}
+                        accessibilityLabel={`${item.point.toLocaleString()} P`}
+                      >
+                        {item.point.toLocaleString()}
+                      </Text>
                     </View>
                   </View>
                 );
@@ -99,7 +107,7 @@ export const PurchaseModal: React.FC<Props> = ({
             </View>
 
             {/* Points Calculation */}
-            <View style={styles.calculationContainer}>
+            <View>
               <View style={styles.divider} />
 
               <View style={styles.pointRow}>
@@ -118,37 +126,21 @@ export const PurchaseModal: React.FC<Props> = ({
 
               <View style={styles.pointRow}>
                 <Text style={[styles.pointLabel, styles.pointLabelBold]}>{t('잔여 포인트')}</Text>
-                <Text style={[styles.pointValue, styles.pointIncrease]}>
+                <Text style={[styles.pointValue, styles.remainingPoints]}>
                   {remainingPoints.toLocaleString()} P
                 </Text>
               </View>
             </View>
-
-            {/* Buttons */}
-            <View style={styles.buttonsContainer}>
-              <TouchableOpacity
-                style={[styles.button, styles.cancelButton]}
-                onPress={onCancel}
-                disabled={isLoading}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.cancelButtonText}>{t('취소')}</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.button, styles.confirmButton]}
-                onPress={onConfirm}
-                disabled={isLoading}
-                activeOpacity={0.7}
-              >
-                {isLoading ? (
-                  <ActivityIndicator color={GREY[900]} />
-                ) : (
-                  <Text style={styles.confirmButtonText}>{t('구매 후 적용')}</Text>
-                )}
-              </TouchableOpacity>
-            </View>
-          </View>
+          </ScrollView>
+          <DialogActions
+            cancel={{ label: t('취소'), onPress: onCancel, disabled: isLoading }}
+            confirm={{
+              label: t('구매 후 적용'),
+              onPress: onConfirm,
+              busy: isLoading,
+              spinner: true,
+            }}
+          />
         </TouchableOpacity>
       </TouchableOpacity>
     </Modal>
@@ -158,35 +150,25 @@ export const PurchaseModal: React.FC<Props> = ({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: UI.backdrop,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 20,
+    paddingHorizontal: UI.margin,
   },
   modalWidth: {
-    width: '100%',
-    maxWidth: 335,
+    ...dialogStyle,
+    maxHeight: '90%',
+    borderRadius: 16,
+    gap: UI.gap,
   },
   modal: {
-    width: '100%',
-    maxWidth: 335,
-    backgroundColor: GREY[50],
-    borderRadius: 16,
-    paddingHorizontal: 0,
-    paddingTop: 24,
-    paddingBottom: 0,
-  },
-  title: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: GREY[900],
-    textAlign: 'center',
-    marginBottom: 12,
-    paddingHorizontal: 24,
+    flexGrow: 0,
+    flexShrink: 1,
   },
   itemsContainer: {
-    marginBottom: 24,
-    paddingHorizontal: 26,
+    marginTop: UI.space,
+    marginBottom: UI.gap,
+    gap: UI.space,
     alignItems: 'center',
   },
   itemRow: {
@@ -194,12 +176,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     width: '100%',
-    marginBottom: 12,
   },
   itemImageContainer: {
     width: 56,
     height: 56,
-    borderRadius: 14,
+    borderRadius: UI.radius,
     backgroundColor: GREY.WHITE,
     borderWidth: 1,
     borderColor: GREY[250],
@@ -219,7 +200,7 @@ const styles = StyleSheet.create({
   itemName: {
     flex: 1,
     color: GREY[900],
-    fontSize: 12,
+    fontSize: UI.label,
     marginHorizontal: 8,
   },
   priceIcon: {
@@ -233,10 +214,6 @@ const styles = StyleSheet.create({
     ...getNumberFontStyle('600'),
     color: GREY[900],
   },
-  calculationContainer: {
-    marginBottom: 24,
-    paddingHorizontal: 26,
-  },
   divider: {
     height: 1,
     backgroundColor: GREY[200],
@@ -244,58 +221,32 @@ const styles = StyleSheet.create({
   },
   pointRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignContent: 'center',
+    gap: 4,
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 12,
+    minHeight: 40,
   },
   pointLabel: {
-    fontSize: 14,
+    fontSize: UI.title,
     fontWeight: '400',
     color: GREY[900],
   },
   pointLabelBold: {
-    fontWeight: '400',
-    color: GREY[900],
+    fontWeight: '700',
   },
   pointValue: {
-    fontSize: 14,
+    marginLeft: 'auto',
+    fontSize: UI.title,
     ...getNumberFontStyle('400'),
     color: GREY[900],
   },
   pointDecrease: {
     color: RED[300],
   },
-  pointIncrease: {
-    color: PRIMARY[500],
-  },
-  buttonsContainer: {
-    flexDirection: 'row',
-    gap: 12,
-    paddingHorizontal: 27,
-    paddingTop: 16,
-    paddingBottom: 16,
-  },
-  button: {
-    flex: 1,
-    height: 52,
-    borderRadius: 8,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  cancelButton: {
-    backgroundColor: GREY[200],
-  },
-  confirmButton: {
-    backgroundColor: BLUE.SECONDARY,
-  },
-  cancelButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: GREY[900],
-  },
-  confirmButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: GREY[900],
+  remainingPoints: {
+    fontSize: UI.title,
+    ...getNumberFontStyle('700'),
   },
 });

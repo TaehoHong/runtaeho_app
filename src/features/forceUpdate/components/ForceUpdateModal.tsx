@@ -1,15 +1,9 @@
+import { ActionButton } from '~/shared/components/ui/ActionButton';
 import { useAppTranslation } from '~/i18n';
 import React from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  Modal,
-  ActivityIndicator,
-  Linking,
-} from 'react-native';
-import { PRIMARY, GREY, RED } from '~/shared/styles/colors';
+import { View, StyleSheet, Modal, ActivityIndicator, Linking } from 'react-native';
+import { Text } from '~/shared/components/typography';
+import { dialogStyle, dialogTitleStyle, UI, GREY, RED } from '~/shared/styles';
 import { ForceUpdateStatus } from '../models/ForceUpdateState';
 import { getStoreUrl } from '../constants';
 
@@ -64,7 +58,7 @@ export function ForceUpdateModal({
    */
   const renderChecking = () => (
     <>
-      <ActivityIndicator size="large" color={PRIMARY[500]} />
+      <ActivityIndicator size="large" color={UI.accent} />
       <Text style={styles.message}>{t('버전을 확인하고 있습니다...')}</Text>
     </>
   );
@@ -78,13 +72,9 @@ export function ForceUpdateModal({
       <Text style={styles.message}>
         {message ?? t('더 나은 러닝 경험을 위해 업데이트해 주세요.')}
       </Text>
-      <TouchableOpacity
-        style={[styles.button, styles.primaryButton]}
-        onPress={handleOpenStore}
-        activeOpacity={0.8}
-      >
-        <Text style={styles.primaryButtonText}>{t('업데이트하기')}</Text>
-      </TouchableOpacity>
+      <View style={styles.action}>
+        <ActionButton label={t('업데이트하기')} onPress={handleOpenStore} />
+      </View>
     </>
   );
 
@@ -100,13 +90,9 @@ export function ForceUpdateModal({
         {t('인터넷 연결 상태를 확인해 주세요.')}
       </Text>
       {__DEV__ && error && <Text style={styles.debugText}>{error.message}</Text>}
-      <TouchableOpacity
-        style={[styles.button, styles.retryButton]}
-        onPress={onRetry}
-        activeOpacity={0.8}
-      >
-        <Text style={styles.retryButtonText}>{t('다시 시도')}</Text>
-      </TouchableOpacity>
+      <View style={styles.action}>
+        <ActionButton label={t('다시 시도')} onPress={onRetry} />
+      </View>
     </>
   );
 
@@ -151,68 +137,41 @@ export function ForceUpdateModal({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    backgroundColor: UI.backdrop,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 24,
+    padding: UI.margin,
   },
   container: {
-    backgroundColor: GREY.WHITE,
+    ...dialogStyle,
     borderRadius: 20,
-    padding: 28,
-    width: '100%',
-    maxWidth: 320,
     alignItems: 'center',
   },
   title: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: GREY[900],
-    marginBottom: 16,
-    textAlign: 'center',
+    ...dialogTitleStyle,
+    lineHeight: 22,
+    marginBottom: 10,
   },
   message: {
-    fontSize: 15,
+    fontSize: UI.dialogBody,
     color: GREY[600],
     textAlign: 'center',
     lineHeight: 22,
     marginBottom: 20,
   },
   errorMessage: {
-    fontSize: 15,
-    color: GREY[600],
+    fontSize: UI.dialogBody,
+    color: GREY[700],
     textAlign: 'center',
     lineHeight: 22,
     marginBottom: 20,
   },
   debugText: {
-    fontSize: 12,
+    fontSize: UI.label,
     color: RED.DEFAULT,
     textAlign: 'center',
     marginBottom: 16,
     fontFamily: 'monospace',
   },
-  button: {
-    width: '100%',
-    paddingVertical: 16,
-    borderRadius: 14,
-    alignItems: 'center',
-    marginTop: 16,
-  },
-  primaryButton: {
-    backgroundColor: PRIMARY[500],
-  },
-  primaryButtonText: {
-    color: GREY.WHITE,
-    fontSize: 17,
-    fontWeight: '600',
-  },
-  retryButton: {
-    backgroundColor: GREY[800],
-  },
-  retryButtonText: {
-    color: GREY.WHITE,
-    fontSize: 17,
-    fontWeight: '600',
-  },
+  action: { width: '100%' },
 });

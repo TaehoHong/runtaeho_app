@@ -9,7 +9,7 @@ import { SpumCharacterSurface } from '~/features/character/components/SpumCharac
 import { createGeneratedJsSkiaCharacterRuntime } from '~/features/character/runtime/generatedJsSkiaCharacterRuntime';
 import { Text } from '~/shared/components/typography';
 import { Icon } from '~/shared/components/ui';
-import { GREY, PRIMARY } from '~/shared/styles';
+import { GREY, PRIMARY, UI } from '~/shared/styles';
 import { useAuthSignIn } from '../hooks/useAuthSignIn';
 import { AuthProviderType, supportsSignIn } from '../models/AuthType';
 import { useAutoUpdate, UpdateOverlay } from '~/features/updates';
@@ -73,22 +73,12 @@ export const LoginScreen: React.FC = () => {
           height={Math.min(width, height * 0.5)}
         />
         <LinearGradient
-          colors={[PRIMARY[500], '#52E764', '#72E9A3', MINT_SKY, '#82E8C100']}
+          colors={[PRIMARY[600], '#52E764', '#72E9A3', MINT_SKY, '#82E8C100']}
           locations={[0, 0.28, 0.65, 0.79, 0.97]}
           style={styles.sky}
         />
         <View style={[styles.title, { top: Math.max(insets.top + 8, height * 0.1) }]}>
-          <Icon
-            name="title_run"
-            style={[styles.titleRun, styles.shadow]}
-            tintColor={PRIMARY[950]}
-          />
           <Icon name="title_run" style={styles.titleRun} />
-          <Icon
-            name="title_taeho"
-            style={[styles.titleTaeho, styles.shadow]}
-            tintColor={PRIMARY[950]}
-          />
           <Icon name="title_taeho" style={styles.titleTaeho} />
         </View>
       </View>
@@ -99,14 +89,14 @@ export const LoginScreen: React.FC = () => {
           <>
             {/* Google 로그인 버튼 */}
             <TouchableOpacity
-              style={styles.googleButton}
+              style={[styles.providerButton, styles.googleButton]}
               onPress={signInWithGoogle}
               disabled={isLoading}
               testID="login-google-button"
             >
               <Icon name="google" style={styles.buttonIcon} />
               <Text
-                style={styles.googleButtonText}
+                style={styles.providerText}
                 numberOfLines={1}
                 adjustsFontSizeToFit
                 minimumFontScale={0.7}
@@ -120,14 +110,14 @@ export const LoginScreen: React.FC = () => {
             {/* Apple 로그인 버튼 - iOS 전용 */}
             {supportsSignIn(AuthProviderType.APPLE, Platform.OS) && (
               <TouchableOpacity
-                style={styles.appleButton}
+                style={[styles.providerButton, styles.appleButton]}
                 onPress={signInWithApple}
                 disabled={isLoading}
                 testID="login-apple-button"
               >
                 <Icon name="apple" style={styles.buttonIcon} />
                 <Text
-                  style={styles.appleButtonText}
+                  style={[styles.providerText, styles.appleText]}
                   numberOfLines={1}
                   adjustsFontSizeToFit
                   minimumFontScale={0.7}
@@ -140,12 +130,12 @@ export const LoginScreen: React.FC = () => {
             )}
             {canUseEmailLogin && (
               <TouchableOpacity
-                style={styles.googleButton}
+                style={[styles.providerButton, styles.googleButton]}
                 onPress={() => setShowEmailLogin(true)}
                 disabled={isLoading}
                 accessibilityRole="button"
               >
-                <Text style={styles.googleButtonText}>{t('이메일로 로그인')}</Text>
+                <Text style={styles.providerText}>{t('이메일로 로그인')}</Text>
               </TouchableOpacity>
             )}
           </>
@@ -212,69 +202,38 @@ const styles = StyleSheet.create({
     width: '70%',
     height: '48%',
   },
-  shadow: {
-    transform: [{ translateY: 4 }],
-  },
   buttonContainer: {
     minHeight: '27%',
     justifyContent: 'center',
-    paddingHorizontal: 24,
+    paddingHorizontal: UI.margin,
     paddingTop: 12,
-    gap: 16,
+    gap: UI.gap,
+  },
+  providerButton: {
+    minHeight: UI.height,
+    paddingHorizontal: UI.space,
+    paddingVertical: 10,
+    width: '100%',
+    borderRadius: UI.radius,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    gap: UI.space,
   },
   googleButton: {
     borderColor: GREY[200],
     borderWidth: 1,
-    minHeight: 48, // 기본 높이 유지, 확대 글자는 자연 높이로 표시
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    width: '100%',
-    borderRadius: 6, // Figma 기준
     backgroundColor: GREY.WHITE,
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#1A1A1A',
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
-    flexDirection: 'row',
   },
-  appleButton: {
-    minHeight: 48, // 기본 높이 유지, 확대 글자는 자연 높이로 표시
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    width: '100%',
-    borderRadius: 6, // Figma 기준
-    backgroundColor: '#000000',
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#1A1A1A',
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
-    flexDirection: 'row',
-  },
-
-  // 버튼 내부 아이콘/텍스트
-  buttonIcon: {
-    width: 20,
-    height: 20,
-    marginRight: 6, // Figma gap: 6px
-  },
-  googleButtonText: {
+  appleButton: { backgroundColor: '#000000' },
+  buttonIcon: { width: 20, height: 20 },
+  providerText: {
     flexShrink: 1,
-    fontFamily: 'Pretendard-Bold',
-    color: '#2B2B2B',
-    fontSize: 14, // Figma 기준
+    fontSize: UI.body,
+    fontWeight: '600',
+    color: GREY[900],
   },
-  appleButtonText: {
-    flexShrink: 1,
-    fontFamily: 'Pretendard-Bold',
-    color: GREY.WHITE,
-    fontSize: 14, // Figma 기준
-  },
+  appleText: { color: GREY.WHITE },
   /** ---------- 디버그/기타 기존 스타일 유지 ---------- */
   characterTestButton: {
     width: 240,

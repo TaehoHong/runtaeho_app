@@ -9,14 +9,13 @@ import {
   AccessibilityActionEvent,
 } from 'react-native';
 import { NativeText as Text } from '~/shared/components/typography';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useSharedValue, useAnimatedStyle } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import type { PoseOption } from '../../../models/types';
 import { POSE_OPTIONS } from '../../../constants/shareOptions';
-import { GREY, PRIMARY } from '~/shared/styles';
+import { GREY, PRIMARY, UI } from '~/shared/styles';
 
 interface PoseSelectorProps {
   /** 선택된 포즈 */
@@ -69,30 +68,14 @@ const PoseButton = React.memo<PoseButtonProps>(({ option, isSelected, disabled, 
         accessibilityState={{ selected: isSelected, disabled }}
       >
         {/* 포즈 버튼 */}
-        {isSelected ? (
-          <LinearGradient
-            colors={[PRIMARY[500], PRIMARY[600]]}
-            style={[styles.poseButton, styles.poseButtonActive]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-          >
-            <Ionicons
-              name={option.icon as keyof typeof Ionicons.glyphMap}
-              size={18}
-              color={GREY.WHITE}
-            />
-            <Text style={[styles.poseLabel, styles.poseLabelActive]}>{option.name}</Text>
-          </LinearGradient>
-        ) : (
-          <View style={styles.poseButton}>
-            <Ionicons
-              name={option.icon as keyof typeof Ionicons.glyphMap}
-              size={18}
-              color={GREY[700]}
-            />
-            <Text style={styles.poseLabel}>{option.name}</Text>
-          </View>
-        )}
+        <View style={[styles.poseButton, isSelected && styles.poseButtonActive]}>
+          <Ionicons
+            name={option.icon as keyof typeof Ionicons.glyphMap}
+            size={18}
+            color={GREY[900]}
+          />
+          <Text style={styles.poseLabel}>{option.name}</Text>
+        </View>
       </Animated.View>
     </GestureDetector>
   );
@@ -248,14 +231,13 @@ export const PoseSelector: React.FC<PoseSelectorProps> = ({
 }) => {
   const t = useAppTranslation();
   return (
-    <View style={styles.section}>
+    <View>
       <Text style={styles.title}>{t('포즈')}</Text>
 
       {/* 포즈 버튼들 */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
       >
         {POSE_OPTIONS.map((option) => {
@@ -280,68 +262,41 @@ export const PoseSelector: React.FC<PoseSelectorProps> = ({
 };
 
 const styles = StyleSheet.create({
-  section: {
-    marginHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 8,
-    marginBottom: 12,
-    overflow: 'hidden',
-  },
   title: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: GREY[700],
-    marginBottom: 8,
-    paddingHorizontal: 16,
+    fontSize: UI.title,
+    color: '#364153',
+    marginBottom: UI.space,
     fontFamily: 'Pretendard-SemiBold',
   },
-  scrollView: {
-    overflow: 'visible',
-  },
   scrollContent: {
-    paddingHorizontal: 16,
-    gap: 10,
-    overflow: 'visible',
+    gap: UI.space,
   },
   poseButton: {
-    height: 48,
+    minHeight: UI.height,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: UI.space,
     paddingHorizontal: 16,
-    borderRadius: 9999, // pill 형태
+    borderRadius: UI.radius,
     backgroundColor: GREY[100],
-    borderWidth: 1,
-    borderColor: GREY[200],
   },
   poseButtonActive: {
-    borderWidth: 0,
-    // PRIMARY 색상 그림자
-    shadowColor: PRIMARY[500],
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.3,
-    shadowRadius: 15,
-    elevation: 8,
+    backgroundColor: UI.accent,
   },
   buttonDisabled: {
     opacity: 0.5,
   },
   poseLabel: {
-    fontSize: 14,
-    color: GREY[700],
-    fontFamily: 'Pretendard-Medium',
-  },
-  poseLabelActive: {
-    color: GREY.WHITE,
-    fontWeight: '600',
+    fontSize: UI.body,
+    color: GREY[900],
+    fontFamily: 'Pretendard-SemiBold',
   },
   // 프레임 슬라이더 스타일
   sliderContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     height: 44,
-    marginTop: 6,
-    paddingHorizontal: 16,
+    marginTop: UI.space,
     gap: 12,
   },
   sliderDisabled: {
@@ -382,9 +337,9 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   sliderValueText: {
-    fontSize: 12,
+    fontSize: UI.label,
     fontWeight: '600',
-    color: PRIMARY[600],
+    color: UI.accent,
     fontFamily: 'Pretendard-SemiBold',
     minWidth: 36,
     textAlign: 'right',

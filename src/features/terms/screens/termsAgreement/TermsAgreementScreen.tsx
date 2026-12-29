@@ -11,7 +11,8 @@ import {
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useAuthStore } from '~/features/auth/stores/authStore';
 import { useAppTranslation } from '~/i18n';
-import { Colors } from '~/shared/styles';
+import { ActionButton } from '~/shared/components/ui/ActionButton';
+import { Colors, UI, cardStyle } from '~/shared/styles';
 import { useTermsAgreement } from '../../hooks/useTermsAgreement';
 import { hasRequiredAgreements, termTitles } from '../../models/termDocuments';
 import { TermType, type AssignedTerms, type TermItem } from '../../models/types';
@@ -57,7 +58,7 @@ export const TermsAgreementScreen: React.FC = () => {
       <SafeAreaProvider>
         <SafeAreaView style={styles.container}>
           <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color={Colors.PRIMARY[600]} />
+            <ActivityIndicator size="large" color={UI.accent} />
             <Text style={styles.loadingText}>
               {isSubmitting ? t('약관 동의 처리 중...') : t('약관을 불러오는 중...')}
             </Text>
@@ -79,13 +80,7 @@ export const TermsAgreementScreen: React.FC = () => {
                   : '약관을 불러올 수 없습니다.',
               )}
             </Text>
-            <TouchableOpacity
-              style={styles.retryButton}
-              accessibilityRole="button"
-              onPress={fetchTermsContent}
-            >
-              <Text style={styles.retryButtonText}>{t('다시 시도')}</Text>
-            </TouchableOpacity>
+            <ActionButton label={t('다시 시도')} onPress={fetchTermsContent} />
           </View>
         </SafeAreaView>
       </SafeAreaProvider>
@@ -152,10 +147,10 @@ export const TermsAgreementScreen: React.FC = () => {
                   <View style={[styles.checkbox, checked && styles.checkboxChecked]}>
                     {checked && <Text style={styles.checkmark}>✓</Text>}
                   </View>
-                  <Text style={styles.termsLabel}>
-                    {required ? <Text style={styles.required}>{`${required} `}</Text> : null}
-                    {title}
-                  </Text>
+                  <View style={styles.termsTitle}>
+                    {required ? <Text style={styles.required}>{required}</Text> : null}
+                    <Text style={styles.termsLabel}>{title}</Text>
+                  </View>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.viewDetail}
@@ -180,18 +175,11 @@ export const TermsAgreementScreen: React.FC = () => {
         )}
 
         <View style={styles.footer}>
-          <TouchableOpacity
-            style={[styles.submitButton, !canProceed && styles.submitButtonDisabled]}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: !canProceed }}
+          <ActionButton
+            label={t(hasSavedAgreement ? '로그인 다시 시도' : '동의하고 시작하기')}
             onPress={submitAgreement}
             disabled={!canProceed}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.submitButtonText}>
-              {t(hasSavedAgreement ? '로그인 다시 시도' : '동의하고 시작하기')}
-            </Text>
-          </TouchableOpacity>
+          />
         </View>
       </SafeAreaView>
     </SafeAreaProvider>
@@ -201,7 +189,7 @@ export const TermsAgreementScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: UI.background,
   },
   loadingContainer: {
     flex: 1,
@@ -225,17 +213,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: 20,
   },
-  retryButton: {
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    backgroundColor: Colors.PRIMARY[600],
-    borderRadius: 8,
-  },
-  retryButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#FFFFFF',
-  },
   scrollView: {
     flex: 1,
   },
@@ -247,20 +224,18 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 24,
-    fontWeight: '700',
+    fontWeight: '600',
     color: Colors.GREY[900],
     marginBottom: 8,
   },
   subtitle: {
-    fontSize: 16,
+    fontSize: UI.body,
+    lineHeight: 22,
     color: Colors.GREY[500],
   },
   allAgreeButton: {
-    paddingVertical: 16,
-    paddingHorizontal: 12,
-    backgroundColor: Colors.GREY[50],
-    borderRadius: 8,
-    marginBottom: 16,
+    ...cardStyle,
+    marginBottom: UI.gap,
   },
   divider: {
     height: 1,
@@ -272,13 +247,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: 16,
-    paddingHorizontal: 12,
+    paddingHorizontal: UI.padding,
     borderBottomWidth: 1,
     borderBottomColor: Colors.GREY[100],
   },
   checkboxRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    minHeight: 44,
     flex: 1,
   },
   checkboxContainer: {
@@ -293,11 +269,11 @@ const styles = StyleSheet.create({
     borderColor: Colors.GREY[300],
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 12,
+    marginRight: UI.gap,
   },
   checkboxChecked: {
-    backgroundColor: Colors.PRIMARY[600],
-    borderColor: Colors.PRIMARY[600],
+    backgroundColor: UI.accent,
+    borderColor: UI.accent,
   },
   checkmark: {
     color: '#FFFFFF',
@@ -305,17 +281,28 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   allAgreeText: {
-    fontSize: 18,
-    fontWeight: '700',
+    fontSize: UI.title,
+    fontWeight: '600',
     color: Colors.GREY[900],
+  },
+  termsTitle: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: UI.space,
   },
   termsLabel: {
     flexShrink: 1,
-    fontSize: 16,
+    fontSize: UI.body,
+    lineHeight: 22,
+    fontWeight: '500',
     color: Colors.GREY[900],
   },
   required: {
-    color: Colors.RED.DEFAULT,
+    minWidth: 35,
+    color: Colors.GREY[700],
+    fontSize: UI.label,
+    lineHeight: 20,
     fontWeight: '600',
   },
   viewDetail: {
@@ -325,23 +312,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   footer: {
-    padding: 20,
+    paddingHorizontal: UI.margin,
+    paddingVertical: 12,
     borderTopWidth: 1,
     borderTopColor: Colors.GREY[100],
-  },
-  submitButton: {
-    height: 56,
-    backgroundColor: Colors.PRIMARY[600],
-    borderRadius: 8,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  submitButtonDisabled: {
-    backgroundColor: Colors.GREY[300],
-  },
-  submitButtonText: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#FFFFFF',
   },
 });

@@ -4,6 +4,7 @@ import * as Clipboard from 'expo-clipboard';
 import { Share } from 'react-native';
 import { i18n } from '~/i18n';
 import { apiClient } from '~/services/api/client';
+import { UI } from '~/shared/styles';
 import { useAuthStore } from '~/features/auth/stores/authStore';
 import { createUser } from '~/features/user/models/User';
 import { useUserStore } from '~/stores/user/userStore';
@@ -39,6 +40,24 @@ beforeEach(async () => {
   await i18n.changeLanguage('ko');
   useAuthStore.setState({ sessionGeneration: session.generation });
   useUserStore.setState({ currentUser: createUser({ id: session.userId, nickname: '나' }) });
+});
+
+it('puts search and follow before copying my code and restores the invite when cleared', async () => {
+  jest.mocked(apiClient.post).mockResolvedValue({ data: runner });
+  renderSheet();
+  const input = screen.getByLabelText('친구 코드 10자리');
+  const invite = () => screen.getByRole('button', { name: '초대 링크 보내기' });
+  fireEvent.changeText(input, 'H7T32PY6WK');
+  const firstAction = screen.getAllByRole('button', { name: /^(찾기|복사)$/ })[0]!;
+  expect(firstAction).toHaveTextContent('찾기');
+  expect(invite()).not.toHaveStyle({ backgroundColor: UI.accent });
+  fireEvent.press(firstAction);
+  expect(await screen.findByText(runner.nickname)).toBeVisible();
+  expect(screen.getAllByRole('button', { name: /^(팔로우|복사)$/ })[0]).toHaveTextContent('팔로우');
+
+  fireEvent.changeText(input, '');
+  expect(invite()).toHaveStyle({ backgroundColor: UI.accent });
+  expect(screen.queryByText(runner.nickname)).toBeNull();
 });
 
 it('requires an exact alphanumeric code, uses the pasted code, and follows the confirmed result once', async () => {
@@ -90,6 +109,7 @@ it('copies the code without spaces and keeps the search result through clipboard
   find('H7T32PY6WK');
   expect(await screen.findByText('TH7R2 K9M4Q')).toBeVisible();
   expect(await screen.findByText('팔로잉 중')).toBeVisible();
+  expect(screen.getAllByText(/^(팔로잉 중|내 코드)$/)[0]).toHaveTextContent('팔로잉 중');
   fireEvent.press(screen.getByRole('button', { name: '복사' }));
   fireEvent.press(await screen.findByRole('button', { name: '복사 다시 시도' }));
   expect(await screen.findByRole('button', { name: '복사 완료' })).toBeVisible();
@@ -112,6 +132,10 @@ it.each([
   renderSheet();
   find('H7T32PY6WK');
   expect(await screen.findByText(message)).toBeVisible();
+  const labels = screen.getAllByText(/.+/);
+  expect(labels.indexOf(screen.getByText(message))).toBeLessThan(
+    labels.indexOf(screen.getByText('내 코드')),
+  );
   expect(screen.queryByRole('button', { name: '팔로우' })).toBeNull();
   const retry = screen.queryByRole('button', { name: '다시 시도' });
   expect(Boolean(retry)).toBe(status === 500 || code === undefined);

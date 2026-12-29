@@ -10,11 +10,12 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { FollowAction, FollowStatus } from '~/features/follow/components/FollowControls';
+import { FollowStatus } from '~/features/follow/components/FollowControls';
 import { useFollowSession, useFriendRanking } from '~/features/follow/queries/followQueries';
 import { useAppLanguage, useAppTranslation } from '~/i18n';
 import { Text } from '~/shared/components/typography';
-import { GREY, PRIMARY } from '~/shared/styles';
+import { ActionButton } from '~/shared/components/ui/ActionButton';
+import { GREY, UI } from '~/shared/styles';
 import {
   getMainTabBarScrollContentPaddingBottom,
   getTopScreenEdgesForPlatform,
@@ -52,12 +53,12 @@ function FriendRankingContent() {
     return (
       <View style={styles.screen}>
         <FollowStatus title={t('친구 순위를 불러오지 못했어요')} announce>
-          <FollowAction label={t('다시 시도')} tone="quiet" onPress={refresh} />
+          <ActionButton label={t('다시 시도')} variant="quiet" onPress={refresh} />
         </FollowStatus>
       </View>
     );
   }
-  if (!data) return <ActivityIndicator style={styles.screen} color={PRIMARY[600]} />;
+  if (!data) return <ActivityIndicator style={styles.screen} color={UI.accent} />;
 
   const entries = query.isFetching ? [] : data.entries.filter((entry) => entry.distance > 0);
   const hasFriendRecord = entries.some((entry) => !entry.me);
@@ -72,7 +73,8 @@ function FriendRankingContent() {
           style={styles.date}
         >{`${weekDate(data.startDate, language)} – ${weekDate(data.endDate, language)}`}</Text>
       </View>
-      <FollowAction
+      <ActionButton
+        variant="text"
         label={t('친구 관리')}
         onPress={() => router.push({ pathname: '/user/friends' })}
       />
@@ -80,17 +82,20 @@ function FriendRankingContent() {
   );
   const empty =
     !query.isFetching && !hasFriendRecord ? (
-      <FollowStatus
-        title={t(noFriends ? '아직 팔로우한 친구가 없어요' : '친구가 공유한 기록이 없어요')}
-      >
+      <View style={styles.emptyState}>
+        <Text style={[styles.title, styles.emptyTitle]}>
+          {t(noFriends ? '아직 팔로우한 친구가 없어요' : '친구가 공유한 기록이 없어요')}
+        </Text>
         {noFriends && (
-          <FollowAction
-            tone="quiet"
-            label={t('친구 찾기')}
-            onPress={() => router.push({ pathname: '/user/friends', params: { search: '1' } })}
-          />
+          <View style={styles.searchAction}>
+            <ActionButton
+              variant="quiet"
+              label={t('친구 찾기')}
+              onPress={() => router.push({ pathname: '/user/friends', params: { search: '1' } })}
+            />
+          </View>
         )}
-      </FollowStatus>
+      </View>
     ) : null;
   return (
     <FlatList
@@ -121,18 +126,26 @@ function FriendRankingContent() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: GREY.WHITE },
-  list: { flexGrow: 1, paddingHorizontal: 14 },
+  screen: { flex: 1, backgroundColor: UI.background },
+  list: { flexGrow: 1, paddingHorizontal: UI.margin },
   heading: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    marginHorizontal: 6,
+    gap: UI.space,
     paddingTop: 20,
     paddingBottom: 16,
   },
   period: { flex: 1, gap: 6 },
-  title: { color: GREY[900], fontSize: 20, fontWeight: '700' },
-  date: { color: GREY[700], fontSize: 14 },
+  title: { color: GREY[900], fontSize: UI.title, fontWeight: '700' },
+  date: { color: GREY[700], fontSize: UI.label },
   empty: { flex: 1 },
+  emptyState: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 24,
+    paddingVertical: 24,
+  },
+  emptyTitle: { textAlign: 'center' },
+  searchAction: { minWidth: 116, maxWidth: '100%' },
 });

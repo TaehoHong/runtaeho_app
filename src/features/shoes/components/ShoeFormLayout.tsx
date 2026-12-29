@@ -8,19 +8,22 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTranslation } from '~/i18n';
 import { TopScreenSafeAreaView } from '~/shared/components';
 import { Text } from '~/shared/components/typography';
-import { GREY } from '~/shared/styles';
+import { GREY, headerTitleStyle, UI } from '~/shared/styles';
 
 interface ShoeFormLayoutProps {
   children: ReactNode;
+  footer: ReactNode;
   title: string;
   onClose?: (() => void) | undefined;
 }
 
-export function ShoeFormLayout({ children, title, onClose }: ShoeFormLayoutProps) {
+export function ShoeFormLayout({ children, footer, title, onClose }: ShoeFormLayoutProps) {
   const t = useAppTranslation();
+  const insets = useSafeAreaInsets();
   return (
     <TopScreenSafeAreaView style={styles.container}>
       <KeyboardAvoidingView
@@ -31,6 +34,7 @@ export function ShoeFormLayout({ children, title, onClose }: ShoeFormLayoutProps
           <TouchableOpacity
             onPress={onClose}
             style={styles.backButton}
+            hitSlop={10}
             accessibilityRole="button"
             accessibilityLabel={t('뒤로 가기')}
             disabled={!onClose}
@@ -43,6 +47,11 @@ export function ShoeFormLayout({ children, title, onClose }: ShoeFormLayoutProps
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {children}
         </ScrollView>
+        <View
+          style={[styles.footer, Platform.OS === 'ios' && { paddingBottom: 12 + insets.bottom }]}
+        >
+          {footer}
+        </View>
       </KeyboardAvoidingView>
     </TopScreenSafeAreaView>
   );
@@ -64,7 +73,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: 16,
-    minHeight: 56,
+    minHeight: UI.headerHeight,
     backgroundColor: GREY[50],
   },
   backButton: {
@@ -73,13 +82,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'flex-start',
   },
-  headerTitle: {
-    fontSize: 16,
-    fontWeight: '500',
-    color: GREY[900],
-    fontFamily: 'Pretendard',
-    lineHeight: 24,
-  },
+  headerTitle: { ...headerTitleStyle, flex: 1 },
   headerRight: {
     width: 24,
     height: 24,
@@ -87,7 +90,12 @@ const styles = StyleSheet.create({
 
   // ===== 메인 컨텐츠 =====
   content: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
+    paddingHorizontal: UI.margin,
+    paddingVertical: UI.gap,
+    gap: UI.gap,
+  },
+  footer: {
+    paddingHorizontal: UI.margin,
+    paddingVertical: 12,
   },
 });

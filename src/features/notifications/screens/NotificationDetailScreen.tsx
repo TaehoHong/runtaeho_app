@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { isAxiosError } from 'axios';
-import { ActivityIndicator, Alert, ScrollView, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { type InfiniteData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { TopScreenSafeAreaView } from '~/shared/components';
 import { Text } from '~/shared/components/typography';
+import { ActionButton } from '~/shared/components/ui/ActionButton';
 import { t as translateNow, useAppLanguage, useAppTranslation } from '~/i18n';
 import { useUserStore } from '~/stores/user/userStore';
 import { getSessionSnapshot, isSessionCurrent } from '~/features/auth/stores/authStore';
@@ -86,13 +87,11 @@ export function NotificationDetailScreen() {
       {unavailable ? (
         <View style={styles.message}>
           <Text>{translate('알림을 찾을 수 없거나 보관 기간이 지났어요.')}</Text>
-          <TouchableOpacity
-            accessibilityRole="button"
-            style={styles.button}
+          <ActionButton
+            label={translate('알림함')}
+            variant="quiet"
             onPress={() => router.dismissTo('/user/notifications')}
-          >
-            <Text>{translate('알림함')}</Text>
-          </TouchableOpacity>
+          />
         </View>
       ) : !query.data && query.isPaused ? (
         <OfflineNotice />
@@ -115,17 +114,19 @@ export function NotificationDetailScreen() {
               }}
             />
           ) : null}
-          <Text style={styles.title}>{query.data.title}</Text>
-          <Text style={styles.date}>
-            {new Date(query.data.createdDatetime).toLocaleString(language)}
-          </Text>
+          <View style={styles.detailHeading}>
+            <Text accessibilityRole="header" style={styles.detailTitle}>
+              {query.data.title}
+            </Text>
+            <Text style={styles.date}>
+              {new Date(query.data.createdDatetime).toLocaleString(language)}
+            </Text>
+          </View>
           <Text style={styles.body}>{query.data.body}</Text>
           {query.data.type === 'LEAGUE_RESULT' && (
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityState={{ disabled: openLeague.isPending, busy: openLeague.isPending }}
-              style={styles.button}
-              disabled={openLeague.isPending}
+            <ActionButton
+              label={translate('결과 확인')}
+              busy={openLeague.isPending}
               onPress={() => {
                 const participantId = query.data.leagueParticipantId;
                 if (!participantId || openLeaguePending.current) return;
@@ -142,18 +143,14 @@ export function NotificationDetailScreen() {
                   },
                 );
               }}
-            >
-              <Text>{translate('결과 확인')}</Text>
-            </TouchableOpacity>
+            />
           )}
           {query.data.type === 'RUNNING_REMINDER' && (
-            <TouchableOpacity
-              accessibilityRole="button"
-              style={styles.button}
+            <ActionButton
+              label={translate('러닝하러 가기')}
+              variant="quiet"
               onPress={() => router.dismissTo('/(tabs)/running')}
-            >
-              <Text>{translate('러닝하러 가기')}</Text>
-            </TouchableOpacity>
+            />
           )}
         </ScrollView>
       )}

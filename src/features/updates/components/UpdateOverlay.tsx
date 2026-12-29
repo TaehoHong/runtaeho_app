@@ -1,9 +1,9 @@
+import { DialogActions } from '~/shared/components/ui/DialogActions';
 import { t, useAppLanguage } from '~/i18n';
-import React, { useState, useEffect, useRef } from 'react';
-import { View, StyleSheet, TouchableOpacity, Animated } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import React, { useState, useEffect } from 'react';
+import { View, StyleSheet } from 'react-native';
 import { Text } from '~/shared/components/typography';
-import { GREY, PRIMARY } from '~/shared/styles';
+import { dialogStyle, dialogTitleStyle, GREY, PRIMARY, RED, UI } from '~/shared/styles';
 
 /**
  * UpdateOverlay에서 사용하는 상태 (업데이트 진행 중인 상태만)
@@ -45,9 +45,6 @@ export function UpdateOverlay({
   // 점 애니메이션 상태
   const [dots, setDots] = useState(1);
 
-  // shimmer 애니메이션
-  const shimmerAnim = useRef(new Animated.Value(0)).current;
-
   // 점 애니메이션: checking 상태에서 "." -> ".." -> "..." 반복
   useEffect(() => {
     if (status !== 'checking') return;
@@ -56,44 +53,6 @@ export function UpdateOverlay({
     }, 500);
     return () => clearInterval(interval);
   }, [status]);
-
-  // shimmer 애니메이션: 다운로드 중일 때 반짝임 효과
-  useEffect(() => {
-    if (status !== 'downloading' || progress >= 100) {
-      shimmerAnim.setValue(0);
-      return;
-    }
-
-    const animation = Animated.loop(
-      Animated.sequence([
-        Animated.timing(shimmerAnim, {
-          toValue: 1,
-          duration: 1500,
-          useNativeDriver: true,
-        }),
-        Animated.timing(shimmerAnim, {
-          toValue: 0,
-          duration: 0,
-          useNativeDriver: true,
-        }),
-      ]),
-    );
-    animation.start();
-
-    return () => animation.stop();
-  }, [status, progress, shimmerAnim]);
-
-  // shimmer 스타일
-  const shimmerStyle = {
-    transform: [
-      {
-        translateX: shimmerAnim.interpolate({
-          inputRange: [0, 1],
-          outputRange: [-100, 300],
-        }),
-      },
-    ],
-  };
 
   // 상태별 메시지
   const getStatusMessage = (): string => {
@@ -128,17 +87,12 @@ export function UpdateOverlay({
             </Text>
           )}
 
-          <View style={styles.buttonContainer}>
-            <TouchableOpacity style={styles.retryButton} onPress={onRetry} activeOpacity={0.8}>
-              <Text style={styles.retryButtonText}>{t('다시 시도')}</Text>
-            </TouchableOpacity>
-
-            {retryCount >= maxRetries && (
-              <TouchableOpacity style={styles.skipButton} onPress={onSkip} activeOpacity={0.8}>
-                <Text style={styles.skipButtonText}>{t('건너뛰기')}</Text>
-              </TouchableOpacity>
-            )}
-          </View>
+          <DialogActions
+            cancel={
+              retryCount >= maxRetries ? { label: t('건너뛰기'), onPress: onSkip } : undefined
+            }
+            confirm={{ label: t('다시 시도'), onPress: onRetry }}
+          />
         </View>
       </View>
     );
@@ -151,25 +105,9 @@ export function UpdateOverlay({
         {/* 1. 프로그레스바 */}
         <View style={styles.progressContainer}>
           <View style={styles.progressBackground}>
-            {/* 진행률 채움 (그라데이션) */}
-            <LinearGradient
-              colors={['#B5F9A3', '#92F579', '#59EC3A']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
+            <View
               style={[styles.progressFill, { width: `${Math.min(100, Math.max(0, progress))}%` }]}
-            >
-              {/* 하이라이트 효과 (상단 50%) */}
-              <View style={styles.highlight} />
-
-              {/* shimmer 애니메이션 (다운로드 중일 때) */}
-              {status === 'downloading' && progress < 100 && (
-                <Animated.View style={[styles.shimmer, shimmerStyle]} />
-              )}
-            </LinearGradient>
-
-            {/* 픽셀 테두리 효과 */}
-            <View style={styles.pixelBorderTop} />
-            <View style={styles.pixelBorderBottom} />
+            />
           </View>
         </View>
 
@@ -178,7 +116,7 @@ export function UpdateOverlay({
 
         {/* 재시도 횟수 표시 */}
         {retryCount > 0 && (
-          <Text style={styles.retryText}>
+          <Text style={[styles.statusText, styles.retryText]}>
             {t('재시도 중... (')}
             {retryCount}/{maxRetries})
           </Text>
@@ -219,121 +157,49 @@ const styles = StyleSheet.create({
     borderWidth: 4,
     borderColor: GREY.WHITE,
     overflow: 'hidden',
-    // glow shadow
-    shadowColor: GREY.WHITE,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.5,
-    shadowRadius: 8,
-    elevation: 4,
   },
 
   progressFill: {
     height: '100%',
-    borderRadius: 0,
-    overflow: 'hidden',
-    position: 'relative',
-  },
-
-  // 하이라이트 효과 (상단 50%에 흰색→투명 그라데이션 효과)
-  highlight: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: '50%',
-    backgroundColor: 'rgba(255, 255, 255, 0.3)',
-  },
-
-  // shimmer 애니메이션 (반짝이는 효과)
-  shimmer: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    width: 60,
-    height: '100%',
-    backgroundColor: 'rgba(255, 255, 255, 0.4)',
-    transform: [{ skewX: '-20deg' }],
-  },
-
-  // 픽셀 테두리 효과 - 상단 (밝은 흰색)
-  pixelBorderTop: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 3,
-    backgroundColor: 'rgba(255, 255, 255, 0.4)',
-  },
-
-  // 픽셀 테두리 효과 - 하단 (어두운 검정)
-  pixelBorderBottom: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: 3,
-    backgroundColor: 'rgba(0, 0, 0, 0.2)',
+    backgroundColor: PRIMARY[400],
   },
 
   // 상태 텍스트
   statusText: {
-    fontSize: 18,
-    fontFamily: 'Pretendard-Bold',
-    color: GREY.WHITE,
+    fontSize: UI.body,
+    fontFamily: 'Pretendard-SemiBold',
+    color: GREY[800],
     textAlign: 'center',
-    textShadowColor: 'rgba(0, 0, 0, 0.5)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 4,
   },
 
   // 재시도 텍스트
   retryText: {
-    fontSize: 14,
-    fontFamily: 'Pretendard-SemiBold',
-    color: GREY.WHITE,
     marginTop: 8,
-    textShadowColor: 'rgba(0, 0, 0, 0.5)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 4,
   },
 
-  // 에러 상태 오버레이 (기존 스타일 유지)
   errorOverlay: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    backgroundColor: UI.backdrop,
     justifyContent: 'center',
     alignItems: 'center',
+    padding: UI.margin,
     zIndex: 9999,
   },
-
   errorContentContainer: {
-    backgroundColor: GREY.WHITE,
+    ...dialogStyle,
     borderRadius: 16,
-    padding: 32,
-    marginHorizontal: 40,
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 8,
-    minWidth: 280,
   },
-
   errorStatusText: {
-    fontSize: 16,
-    fontFamily: 'Pretendard-SemiBold',
-    color: GREY[900],
-    textAlign: 'center',
-    marginBottom: 16,
+    ...dialogTitleStyle,
+    lineHeight: 22,
+    marginBottom: 10,
   },
-
-  // 에러 상태
   errorIcon: {
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: '#FF4032',
+    backgroundColor: RED[500],
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 16,
@@ -346,46 +212,11 @@ const styles = StyleSheet.create({
   },
 
   errorMessage: {
-    fontSize: 13,
+    fontSize: UI.dialogBody,
+    lineHeight: 22,
     fontFamily: 'Pretendard-Regular',
     color: GREY[600],
     textAlign: 'center',
-    marginBottom: 24,
-  },
-
-  // 버튼
-  buttonContainer: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-
-  retryButton: {
-    backgroundColor: PRIMARY[500],
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-    borderRadius: 8,
-    minWidth: 100,
-  },
-
-  retryButtonText: {
-    fontSize: 14,
-    fontFamily: 'Pretendard-SemiBold',
-    color: GREY.WHITE,
-    textAlign: 'center',
-  },
-
-  skipButton: {
-    backgroundColor: GREY[200],
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-    borderRadius: 8,
-    minWidth: 100,
-  },
-
-  skipButtonText: {
-    fontSize: 14,
-    fontFamily: 'Pretendard-SemiBold',
-    color: GREY[700],
-    textAlign: 'center',
+    marginBottom: 10,
   },
 });

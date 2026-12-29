@@ -43,21 +43,24 @@ export const getFontFamily = (fontWeight?: TextStyle['fontWeight']): string => {
   }
 };
 
-/** Android는 Expo에 등록한 개별 폰트 이름과 NORMAL 스타일로 조회해야 합니다. */
-export const getAndroidFontStyle = ({
+/** 개별 폰트 파일에 굵기를 다시 지정하면 iOS에서 다른 굵기도 Black으로 표시됩니다. */
+export const getPlatformFontStyle = ({
   fontFamily,
   fontWeight,
 }: TextStyle): TextStyle | undefined => {
+  if (
+    (Platform.OS === 'ios' || Platform.OS === 'android') &&
+    fontFamily?.startsWith('Pretendard-')
+  ) {
+    return { fontFamily, fontWeight: 'normal' };
+  }
+
   if (Platform.OS !== 'android') {
     return undefined;
   }
 
   if (fontFamily === 'Pretendard') {
     return { fontFamily: getFontFamily(fontWeight), fontWeight: 'normal' };
-  }
-
-  if (fontFamily?.startsWith('Pretendard-')) {
-    return { fontFamily, fontWeight: 'normal' };
   }
 
   if (fontFamily === 'Cafe24PROUP' || fontFamily === 'Cafe24Proup') {
@@ -74,7 +77,7 @@ export const getNumberFontStyle = (
   const fontFamily = getFontFamily(fontWeight);
   return {
     fontFamily,
-    fontWeight: getAndroidFontStyle({ fontFamily, fontWeight })?.fontWeight ?? fontWeight,
+    fontWeight: getPlatformFontStyle({ fontFamily, fontWeight })?.fontWeight ?? fontWeight,
   };
 };
 

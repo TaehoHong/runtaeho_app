@@ -5,8 +5,9 @@ import React from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text } from '~/shared/components/typography';
+import { ActionButton } from '~/shared/components/ui/ActionButton';
 import { Icon } from '~/shared/components/ui';
-import { GREY } from '~/shared/styles';
+import { GREY, UI, headerTitleStyle, cardStyle } from '~/shared/styles';
 import { termTitles } from '../models/termDocuments';
 import type { TermItem } from '../models/types';
 import { useTermCatalog } from '../queries/useTermCatalog';
@@ -62,13 +63,7 @@ export const TermsListScreen: React.FC<TermsListViewProps> = ({ onClose }) => {
       ) : isError ? (
         <View style={styles.errorContainer}>
           <Text style={styles.errorText}>{t('약관을 불러오는데 실패했습니다.')}</Text>
-          <TouchableOpacity
-            style={styles.retryButton}
-            onPress={() => void refetch()}
-            accessibilityRole="button"
-          >
-            <Text style={styles.retryButtonText}>{t('다시 시도')}</Text>
-          </TouchableOpacity>
+          <ActionButton label={t('다시 시도')} onPress={() => void refetch()} />
         </View>
       ) : (
         <ScrollView style={styles.content}>
@@ -80,10 +75,8 @@ export const TermsListScreen: React.FC<TermsListViewProps> = ({ onClose }) => {
                   onPress={() => handleTermPress(term)}
                   accessibilityRole="button"
                 >
-                  <Text style={styles.termLabel}>
-                    {t(termTitles[term.type])}
-                    {term.isRequired && <Text style={styles.requiredBadge}>{t(' (필수)')}</Text>}
-                  </Text>
+                  <Text style={styles.termLabel}>{t(termTitles[term.type])}</Text>
+                  {term.isRequired && <Text style={styles.requiredBadge}>{t('(필수)')}</Text>}
                   <Icon name="chevron" size={16} />
                 </TouchableOpacity>
                 {index < terms.length - 1 && <View style={styles.divider} />}
@@ -105,24 +98,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: GREY.WHITE,
-    borderBottomWidth: 1,
-    borderBottomColor: GREY[100],
+    paddingHorizontal: UI.padding,
+    minHeight: UI.headerHeight,
+    backgroundColor: UI.background,
   },
   headerButton: {
-    padding: 4,
-    minWidth: 44,
+    width: 44,
     minHeight: 44,
     justifyContent: 'center',
-    alignItems: 'center',
+    alignItems: 'flex-start',
   },
   headerTitle: {
-    fontSize: 17,
-    fontWeight: '600',
-    fontFamily: 'Pretendard',
-    color: GREY[900],
+    ...headerTitleStyle,
+    flexShrink: 1,
   },
   content: {
     flex: 1,
@@ -140,51 +128,38 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   errorText: {
-    fontSize: 14,
+    fontSize: UI.body,
     fontFamily: 'Pretendard',
     color: GREY[600],
     marginBottom: 16,
     textAlign: 'center',
   },
-  retryButton: {
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    backgroundColor: GREY[200],
-    borderRadius: 8,
-  },
-  retryButtonText: {
-    fontSize: 14,
-    fontWeight: '500',
-    fontFamily: 'Pretendard',
-    color: GREY[700],
-  },
   termsCard: {
-    marginHorizontal: 20,
-    backgroundColor: GREY.WHITE,
-    borderRadius: 8,
-    overflow: 'hidden',
+    ...cardStyle,
+    paddingVertical: 0,
+    marginHorizontal: UI.margin,
   },
   termItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 16,
+    gap: 12,
+    minHeight: UI.height,
+    paddingVertical: UI.space,
   },
   termLabel: {
-    fontSize: 14,
+    flex: 1,
+    fontSize: UI.body,
     fontWeight: '500',
     fontFamily: 'Pretendard',
     color: GREY[800],
   },
   requiredBadge: {
-    fontSize: 12,
+    fontSize: UI.label,
     fontWeight: '400',
-    color: GREY[500],
+    color: GREY[700],
   },
   divider: {
     height: 1,
     backgroundColor: GREY[100],
-    marginHorizontal: 16,
   },
 });

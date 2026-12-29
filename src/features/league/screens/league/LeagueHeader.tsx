@@ -7,7 +7,7 @@ import { StyleSheet, View } from 'react-native';
 import { NativeText as Text } from '~/shared/components/typography';
 import { Image } from 'expo-image';
 import { LeagueTierType, TIER_INFO } from '../../models/League';
-import { GREY } from '~/shared/styles';
+import { UI } from '~/shared/styles';
 import { TIER_IMAGES } from '~/shared/constants/images';
 
 interface LeagueHeaderProps {
@@ -24,7 +24,12 @@ export const LeagueHeader = ({ tierType, expanded = false }: LeagueHeaderProps) 
       <View style={[styles.tierInfo, expanded && styles.tierInfoExpanded]}>
         {/* 티어 이미지 */}
         <View style={styles.tierImageContainer}>
-          <Image source={tierImage} style={styles.tierImage} contentFit="contain" />
+          <Image
+            source={tierImage}
+            style={styles.tierImage}
+            contentFit="contain"
+            contentPosition="bottom"
+          />
         </View>
 
         {/* 티어 이름 */}
@@ -38,22 +43,21 @@ export const LeagueHeader = ({ tierType, expanded = false }: LeagueHeaderProps) 
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: GREY.WHITE,
-    paddingVertical: 7,
-    paddingHorizontal: 16,
-    height: 120,
+    backgroundColor: UI.background,
+    paddingTop: UI.gap,
+    paddingHorizontal: UI.margin,
+    height: 106,
   },
   tierInfo: {
     flex: 1,
-    backgroundColor: GREY.WHITE,
+    backgroundColor: UI.background,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 12,
-    padding: 10,
+    gap: 5,
   },
   containerExpanded: {
     height: 'auto',
-    minHeight: 120,
+    minHeight: 106,
   },
   tierInfoExpanded: {
     flex: 0,
@@ -73,7 +77,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   tierName: {
-    fontSize: 20,
+    fontSize: UI.title,
+    lineHeight: 22,
     fontFamily: 'Pretendard-Bold',
     fontWeight: '700',
   },

@@ -1,9 +1,11 @@
+import { DialogActions } from '~/shared/components/ui/DialogActions';
 import { useAppTranslation } from '~/i18n';
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Modal, ActivityIndicator } from 'react-native';
+import { View, StyleSheet, Modal, ActivityIndicator } from 'react-native';
 import { useUpdateStore } from '../stores/updateStore';
 import { useUpdateDownload } from '../hooks/useUpdateDownload';
-import { PRIMARY, GREY } from '~/shared/styles/colors';
+import { Text } from '~/shared/components/typography';
+import { dialogStyle, dialogTitleStyle, UI, GREY } from '~/shared/styles';
 import { getNumberFontStyle } from '~/shared/components/typography/fontUtils';
 
 interface UpdateModalProps {
@@ -35,6 +37,8 @@ export function UpdateModal({ visible, onClose, mandatory = false }: UpdateModal
     }
   };
 
+  const later = mandatory ? undefined : { label: t('나중에'), onPress: handleClose };
+
   const renderContent = () => {
     if (hasError) {
       return (
@@ -45,16 +49,10 @@ export function UpdateModal({ visible, onClose, mandatory = false }: UpdateModal
             {'\n'}
             {error?.message ?? t('알 수 없는 오류')}
           </Text>
-          <View style={styles.buttonContainer}>
-            <TouchableOpacity style={[styles.button, styles.retryButton]} onPress={handleDownload}>
-              <Text style={styles.retryButtonText}>{t('다시 시도')}</Text>
-            </TouchableOpacity>
-            {!mandatory && (
-              <TouchableOpacity style={[styles.button, styles.cancelButton]} onPress={handleClose}>
-                <Text style={styles.cancelButtonText}>{t('나중에')}</Text>
-              </TouchableOpacity>
-            )}
-          </View>
+          <DialogActions
+            cancel={later}
+            confirm={{ label: t('다시 시도'), onPress: handleDownload }}
+          />
         </>
       );
     }
@@ -68,16 +66,10 @@ export function UpdateModal({ visible, onClose, mandatory = false }: UpdateModal
             {'\n'}
             {t('앱을 재시작하여 업데이트를 적용하세요.')}
           </Text>
-          <View style={styles.buttonContainer}>
-            <TouchableOpacity style={[styles.button, styles.primaryButton]} onPress={handleApply}>
-              <Text style={styles.primaryButtonText}>{t('지금 재시작')}</Text>
-            </TouchableOpacity>
-            {!mandatory && (
-              <TouchableOpacity style={[styles.button, styles.cancelButton]} onPress={handleClose}>
-                <Text style={styles.cancelButtonText}>{t('나중에')}</Text>
-              </TouchableOpacity>
-            )}
-          </View>
+          <DialogActions
+            cancel={later}
+            confirm={{ label: t('지금 재시작'), onPress: handleApply }}
+          />
         </>
       );
     }
@@ -87,7 +79,7 @@ export function UpdateModal({ visible, onClose, mandatory = false }: UpdateModal
         <>
           <Text style={styles.title}>{t('업데이트 다운로드 중')}</Text>
           <View style={styles.progressContainer}>
-            <ActivityIndicator size="large" color={PRIMARY[500]} />
+            <ActivityIndicator size="large" color={UI.accent} />
             <Text style={styles.progressText}>{Math.round(progress)}%</Text>
           </View>
           <View style={styles.progressBarContainer}>
@@ -107,16 +99,7 @@ export function UpdateModal({ visible, onClose, mandatory = false }: UpdateModal
         <Text style={styles.message}>
           {availableManifest?.message ?? t('앱을 최신 버전으로 업데이트해주세요.')}
         </Text>
-        <View style={styles.buttonContainer}>
-          <TouchableOpacity style={[styles.button, styles.primaryButton]} onPress={handleDownload}>
-            <Text style={styles.primaryButtonText}>{t('업데이트')}</Text>
-          </TouchableOpacity>
-          {!mandatory && (
-            <TouchableOpacity style={[styles.button, styles.cancelButton]} onPress={handleClose}>
-              <Text style={styles.cancelButtonText}>{t('나중에')}</Text>
-            </TouchableOpacity>
-          )}
-        </View>
+        <DialogActions cancel={later} confirm={{ label: t('업데이트'), onPress: handleDownload }} />
       </>
     );
   };
@@ -133,31 +116,25 @@ export function UpdateModal({ visible, onClose, mandatory = false }: UpdateModal
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: UI.backdrop,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 24,
+    padding: UI.margin,
   },
   container: {
-    backgroundColor: GREY.WHITE,
+    ...dialogStyle,
     borderRadius: 16,
-    padding: 24,
-    width: '100%',
-    maxWidth: 320,
     alignItems: 'center',
   },
   title: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: GREY[900],
-    marginBottom: 12,
-    textAlign: 'center',
+    ...dialogTitleStyle,
+    marginBottom: 10,
   },
   message: {
-    fontSize: 14,
-    color: GREY[600],
+    fontSize: UI.dialogBody,
+    color: GREY[700],
     textAlign: 'center',
-    lineHeight: 20,
+    lineHeight: 22,
     marginBottom: 20,
   },
   progressContainer: {
@@ -168,7 +145,7 @@ const styles = StyleSheet.create({
   progressText: {
     fontSize: 16,
     ...getNumberFontStyle('600'),
-    color: PRIMARY[500],
+    color: UI.accent,
     marginLeft: 12,
   },
   progressBarContainer: {
@@ -181,41 +158,7 @@ const styles = StyleSheet.create({
   },
   progressBar: {
     height: '100%',
-    backgroundColor: PRIMARY[500],
+    backgroundColor: UI.accent,
     borderRadius: 3,
-  },
-  buttonContainer: {
-    flexDirection: 'column',
-    width: '100%',
-    gap: 8,
-  },
-  button: {
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  primaryButton: {
-    backgroundColor: PRIMARY[500],
-  },
-  primaryButtonText: {
-    color: GREY.WHITE,
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  retryButton: {
-    backgroundColor: PRIMARY[500],
-  },
-  retryButtonText: {
-    color: GREY.WHITE,
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  cancelButton: {
-    backgroundColor: GREY[100],
-  },
-  cancelButtonText: {
-    color: GREY[600],
-    fontSize: 16,
-    fontWeight: '500',
   },
 });

@@ -16,8 +16,14 @@ describe('NativeTextInput native content sizing', () => {
     const onChangeText = jest.fn();
     const onContentSizeChange = jest.fn();
     const { getByTestId } = render(
-      <NativeTextInput testID="input" value="unsaved draft" selection={{ start: 3, end: 3 }}
-        style={{ minHeight: 48 }} onChangeText={onChangeText} onContentSizeChange={onContentSizeChange} />
+      <NativeTextInput
+        testID="input"
+        value="unsaved draft"
+        selection={{ start: 3, end: 3 }}
+        style={{ minHeight: 48 }}
+        onChangeText={onChangeText}
+        onContentSizeChange={onContentSizeChange}
+      />,
     );
     const input = getByTestId('input');
     const expanded = { nativeEvent: { contentSize: { width: 200, height: 82 } } };
@@ -28,7 +34,9 @@ describe('NativeTextInput native content sizing', () => {
     expect(onChangeText).not.toHaveBeenCalled();
     expect(onContentSizeChange).toHaveBeenCalledWith(expanded);
 
-    fireEvent(input, 'contentSizeChange', { nativeEvent: { contentSize: { width: 200, height: 40 } } });
+    fireEvent(input, 'contentSizeChange', {
+      nativeEvent: { contentSize: { width: 200, height: 40 } },
+    });
     expect(StyleSheet.flatten(input.props.style).height).toBe(48);
   });
 
@@ -36,7 +44,11 @@ describe('NativeTextInput native content sizing', () => {
     Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
     const onContentSizeChange = jest.fn();
     const { getByTestId } = render(
-      <NativeTextInput testID="input" style={{ minHeight: 48 }} onContentSizeChange={onContentSizeChange} />
+      <NativeTextInput
+        testID="input"
+        style={{ minHeight: 48 }}
+        onContentSizeChange={onContentSizeChange}
+      />,
     );
     const event = { nativeEvent: { contentSize: { width: 200, height: 82 } } };
     fireEvent(getByTestId('input'), 'contentSizeChange', event);
@@ -49,8 +61,14 @@ describe('NativeTextInput native content sizing', () => {
     Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' });
     const { getByTestId } = render(<NativeTextInput testID="input" style={{ height: 48 }} />);
     const input = getByTestId('input');
-    for (const [content, expected] of [[32, 48], [82, 82], [32, 48]]) {
-      fireEvent(input, 'contentSizeChange', { nativeEvent: { contentSize: { width: 200, height: content } } });
+    for (const [content, expected] of [
+      [32, 48],
+      [82, 82],
+      [32, 48],
+    ]) {
+      fireEvent(input, 'contentSizeChange', {
+        nativeEvent: { contentSize: { width: 200, height: content } },
+      });
       expect(StyleSheet.flatten(input.props.style).height).toBe(expected);
     }
   });
@@ -60,22 +78,24 @@ describe('NativeText', () => {
   it('uses the registered bold face on Android', () => {
     Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' });
     const { getByTestId } = render(
-      <NativeText testID="type" style={{ fontFamily: 'Pretendard-Bold', fontWeight: '700' }} />
+      <NativeText testID="type" style={{ fontFamily: 'Pretendard-Bold', fontWeight: '700' }} />,
     );
 
     expect(StyleSheet.flatten(getByTestId('type').props.style)).toEqual({
-      fontFamily: 'Pretendard-Bold', fontWeight: 'normal',
+      fontFamily: 'Pretendard-Bold',
+      fontWeight: 'normal',
     });
   });
 
-  it('preserves the current explicit iOS font', () => {
+  it('uses the named iOS face without requesting a second weight', () => {
     Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
     const { getByTestId } = render(
-      <NativeText testID="type" style={{ fontFamily: 'Pretendard-Bold', fontWeight: '700' }} />
+      <NativeText testID="type" style={{ fontFamily: 'Pretendard-Bold', fontWeight: '700' }} />,
     );
 
     expect(StyleSheet.flatten(getByTestId('type').props.style)).toEqual({
-      fontFamily: 'Pretendard-Bold', fontWeight: '700',
+      fontFamily: 'Pretendard-Bold',
+      fontWeight: 'normal',
     });
   });
 
@@ -92,20 +112,35 @@ describe.each([
   ['TextInput', TextInput],
 ] as const)('%s platform fonts', (_name, Component) => {
   it.each<[string, TextStyle, TextStyle]>([
-    ['generic family', { fontFamily: 'Pretendard', fontWeight: '600' },
-      { fontFamily: 'Pretendard-SemiBold', fontWeight: 'normal' }],
-    ['weight without a family', { fontWeight: '700' },
-      { fontFamily: 'Pretendard-Bold', fontWeight: 'normal' }],
-    ['explicit face', { fontFamily: 'Pretendard-Medium', fontWeight: '700' },
-      { fontFamily: 'Pretendard-Medium', fontWeight: 'normal' }],
-    ['Cafe24 internal name', { fontFamily: 'Cafe24PROUP', fontWeight: '400' },
-      { fontFamily: 'Cafe24PROUP', fontWeight: 'normal' }],
-    ['system family', { fontFamily: 'monospace', fontWeight: 'bold' },
-      { fontFamily: 'monospace', fontWeight: 'bold' }],
+    [
+      'generic family',
+      { fontFamily: 'Pretendard', fontWeight: '600' },
+      { fontFamily: 'Pretendard-SemiBold', fontWeight: 'normal' },
+    ],
+    [
+      'weight without a family',
+      { fontWeight: '700' },
+      { fontFamily: 'Pretendard-Bold', fontWeight: 'normal' },
+    ],
+    [
+      'explicit face',
+      { fontFamily: 'Pretendard-Medium', fontWeight: '700' },
+      { fontFamily: 'Pretendard-Medium', fontWeight: 'normal' },
+    ],
+    [
+      'Cafe24 internal name',
+      { fontFamily: 'Cafe24PROUP', fontWeight: '400' },
+      { fontFamily: 'Cafe24PROUP', fontWeight: 'normal' },
+    ],
+    [
+      'system family',
+      { fontFamily: 'monospace', fontWeight: 'bold' },
+      { fontFamily: 'monospace', fontWeight: 'bold' },
+    ],
   ])('uses the intended Android font for %s', (_case, input, expected) => {
     Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' });
     const { getByTestId } = render(
-      <Component testID="type" style={[{ fontSize: 16, color: '#123456' }, input]} />
+      <Component testID="type" style={[{ fontSize: 16, color: '#123456' }, input]} />,
     );
 
     expect(StyleSheet.flatten(getByTestId('type').props.style)).toEqual({
@@ -116,15 +151,27 @@ describe.each([
   });
 
   it.each<[string, TextStyle, TextStyle]>([
-    ['generic family', { fontFamily: 'Pretendard', fontWeight: '600' },
-      { fontFamily: 'Pretendard', fontWeight: '600' }],
-    ['weight without a family', { fontWeight: '700' },
-      { fontFamily: 'Pretendard-Bold', fontWeight: '700' }],
-    ['explicit face', { fontFamily: 'Pretendard-Medium', fontWeight: '700' },
-      { fontFamily: 'Pretendard-Medium', fontWeight: '700' }],
-    ['Cafe24 internal name', { fontFamily: 'Cafe24PROUP', fontWeight: '400' },
-      { fontFamily: 'Cafe24PROUP', fontWeight: '400' }],
-  ])('preserves the current iOS style for %s', (_case, input, expected) => {
+    [
+      'generic family',
+      { fontFamily: 'Pretendard', fontWeight: '600' },
+      { fontFamily: 'Pretendard', fontWeight: '600' },
+    ],
+    [
+      'weight without a family',
+      { fontWeight: '700' },
+      { fontFamily: 'Pretendard-Bold', fontWeight: 'normal' },
+    ],
+    [
+      'explicit face',
+      { fontFamily: 'Pretendard-Medium', fontWeight: '700' },
+      { fontFamily: 'Pretendard-Medium', fontWeight: 'normal' },
+    ],
+    [
+      'Cafe24 internal name',
+      { fontFamily: 'Cafe24PROUP', fontWeight: '400' },
+      { fontFamily: 'Cafe24PROUP', fontWeight: '400' },
+    ],
+  ])('uses the intended iOS font for %s', (_case, input, expected) => {
     Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
     const { getByTestId } = render(<Component testID="type" style={input} />);
 
@@ -146,13 +193,13 @@ describe.each([
     });
   });
 
-  it('preserves the current iOS variant style', () => {
+  it('keeps the iOS bold variant without applying a second weight', () => {
     Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
     const { getByTestId } = render(<Component testID="type" style={{ fontWeight: '700' }} />);
 
     expect(StyleSheet.flatten(getByTestId('type').props.style)).toEqual({
       fontFamily: 'Pretendard-Bold',
-      fontWeight: '700',
+      fontWeight: 'normal',
     });
   });
 });

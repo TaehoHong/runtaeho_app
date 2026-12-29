@@ -48,6 +48,29 @@ describe('SwipeablePeriodChart', () => {
     jest.useRealTimers();
   });
 
+  it('puts the empty message in the selected period without blocking the previous page', () => {
+    const onChange = jest.fn();
+    render(
+      <SwipeablePeriodChart
+        data={[]}
+        period={Period.WEEK}
+        isEmpty
+        showEmptyPeriod
+        referenceDate={new Date('2026-06-25T00:00:00.000Z')}
+        onSwipePeriodChange={onChange}
+        onTrendComparisonToggle={jest.fn()}
+      />,
+    );
+    expect(screen.getByText('선택한 기간에 러닝 기록이 없어요.')).toBeOnTheScreen();
+    expect(screen.getByText('22~28일')).toBeOnTheScreen();
+    expect(screen.queryByTestId('chart-options-button')).toBeNull();
+    fireEvent(screen.UNSAFE_getByType(ScrollView), 'momentumScrollEnd', {
+      nativeEvent: { contentOffset: { x: 0 } },
+    });
+    act(() => jest.advanceTimersByTime(40));
+    expect(onChange).toHaveBeenCalledWith(PeriodDirection.PREVIOUS);
+  });
+
   it('opens trend comparison controls from an in-chart options popover', () => {
     const onTrendComparisonToggle = jest.fn();
 
@@ -89,7 +112,7 @@ describe('SwipeablePeriodChart', () => {
     fireEvent(screen.getByTestId('chart-trend-comparison-switch'), 'valueChange', false);
 
     expect(onTrendComparisonToggle).toHaveBeenCalledWith(false);
-    expect(screen.getByText('지난주보다 +0.0 km')).toBeTruthy();
+    expect(screen.getByText('+0 km')).toBeTruthy();
   });
 
   it('hides the external chart options button when there is no trend data', () => {
@@ -143,9 +166,9 @@ describe('SwipeablePeriodChart', () => {
     });
     act(() => jest.runAllTimers());
 
-    const currentChart = within(screen.getAllByTestId('period-chart-svg')[1]!);
-    expect(currentChart.getByText('2026년 6월')).toBeTruthy();
-    expect(currentChart.getByText('4.0')).toBeTruthy();
+    const currentHeading = within(screen.getAllByTestId('period-chart-heading')[1]!);
+    expect(currentHeading.getByText('2026년 6월')).toBeTruthy();
+    expect(within(screen.getAllByTestId('period-chart-svg')[1]!).getByText('4.0')).toBeTruthy();
     expect(props.onSwipePeriodChange).toHaveBeenCalledWith(PeriodDirection.NEXT);
   });
 
@@ -179,15 +202,15 @@ describe('SwipeablePeriodChart', () => {
       />,
     );
 
-    const cached = within(screen.getAllByTestId('period-chart-svg')[1]!);
+    const cached = within(screen.getAllByTestId('period-chart-heading')[1]!);
     expect(cached.getByText('2026년 5월')).toBeTruthy();
-    expect(cached.queryByText(/지난주보다/)).toBeNull();
+    expect(cached.queryByText(/[+-]\d+(?:\.\d)? km/)).toBeNull();
 
     rerender(<SwipeablePeriodChart {...weekProps} data={[]} isBackgroundFetching={false} />);
 
-    const currentChart = within(screen.getAllByTestId('period-chart-svg')[1]!);
+    const currentChart = within(screen.getAllByTestId('period-chart-heading')[1]!);
     expect(currentChart.getByText('6월')).toBeTruthy();
-    expect(currentChart.getByText('22일~28일')).toBeTruthy();
+    expect(currentChart.getByText('22~28일')).toBeTruthy();
     expect(screen.getAllByTestId('period-chart-svg')).toHaveLength(2);
   });
   it('updates the chart and swipe page when the window narrows without remounting', () => {

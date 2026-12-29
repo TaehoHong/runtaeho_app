@@ -1,9 +1,10 @@
 import { useAppTranslation } from '~/i18n';
 import React from 'react';
-import { Modal, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Modal, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from '~/shared/components/typography';
-import { GREY, PRIMARY } from '~/shared/styles';
+import { ActionButton } from '~/shared/components/ui/ActionButton';
+import { GREY, UI, RED, dialogStyle, dialogTitleStyle } from '~/shared/styles';
 
 interface ErrorPopupProps {
   visible: boolean;
@@ -24,15 +25,14 @@ export const ErrorPopup: React.FC<ErrorPopupProps> = ({ visible, onClose, onInqu
       <View style={styles.overlay}>
         <View style={styles.card}>
           <View style={styles.iconBox}>
-            <Ionicons name="alert-outline" size={22} color={PRIMARY[600]} />
+            <Ionicons name="alert-outline" size={22} color={RED[500]} />
           </View>
           <Text style={styles.title}>{t('앱에 문제가 발생했어요')}</Text>
-          <TouchableOpacity style={styles.primaryButton} onPress={onInquiry} activeOpacity={0.8}>
-            <Text style={styles.primaryText}>{t('오류 문의하기')}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.closeButton} onPress={onClose} activeOpacity={0.8}>
-            <Text style={styles.closeText}>{t('닫기')}</Text>
-          </TouchableOpacity>
+          <Text style={styles.description}>{t('문제가 계속되면 오류 문의를 남겨주세요.')}</Text>
+          <View style={styles.actions}>
+            <ActionButton label={t('오류 문의하기')} onPress={onInquiry} />
+            <ActionButton variant="muted" label={t('닫기')} onPress={onClose} />
+          </View>
         </View>
       </View>
     </Modal>
@@ -44,54 +44,33 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 24,
-    backgroundColor: 'rgba(0, 0, 0, 0.42)',
+    paddingHorizontal: UI.margin,
+    backgroundColor: UI.backdrop,
   },
   card: {
-    width: '100%',
-    maxWidth: 328,
+    ...dialogStyle,
+    paddingTop: 24,
+    paddingBottom: UI.space,
     borderRadius: 20,
-    backgroundColor: GREY.WHITE,
-    padding: 24,
     alignItems: 'center',
   },
   iconBox: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: PRIMARY[50],
+    backgroundColor: RED[50],
     marginBottom: 16,
   },
-  title: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: GREY[900],
-    marginBottom: 8,
-  },
-  primaryButton: {
-    width: '100%',
-    height: 48,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: PRIMARY[600],
-  },
-  primaryText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: GREY[900],
-  },
-  closeButton: {
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 4,
-  },
-  closeText: {
-    fontSize: 14,
+  title: { ...dialogTitleStyle, lineHeight: 24, marginBottom: 10 },
+  description: {
+    color: GREY[700],
+    fontSize: UI.dialogBody,
     fontWeight: '500',
-    color: GREY[500],
+    lineHeight: 24,
+    textAlign: 'center',
+    marginBottom: UI.gap,
   },
+  actions: { alignSelf: 'stretch', gap: 2 },
 });

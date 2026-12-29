@@ -5,8 +5,9 @@ import { useAppTranslation } from '~/i18n';
  */
 
 import React, { Component, type ReactNode } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { GREY, PRIMARY } from '~/shared/styles';
+import { View, Text, StyleSheet } from 'react-native';
+import { ActionButton } from '~/shared/components/ui/ActionButton';
+import { GREY, UI } from '~/shared/styles';
 
 interface StatisticsErrorFallbackProps {
   error: Error | undefined;
@@ -19,11 +20,7 @@ const StatisticsErrorFallback: React.FC<StatisticsErrorFallbackProps> = ({ error
     <View style={styles.container}>
       <Text style={styles.title}>{t('통계를 불러올 수 없습니다')}</Text>
       <Text style={styles.message}>{error?.message || t('잠시 후 다시 시도해주세요')}</Text>
-      {onRetry && (
-        <TouchableOpacity style={styles.retryButton} onPress={onRetry}>
-          <Text style={styles.retryButtonText}>{t('다시 시도')}</Text>
-        </TouchableOpacity>
-      )}
+      {onRetry && <ActionButton label={t('다시 시도')} onPress={onRetry} />}
     </View>
   );
 };
@@ -77,27 +74,16 @@ const styles = StyleSheet.create({
     minHeight: 200,
   },
   title: {
-    fontSize: 16,
+    fontSize: UI.title,
     fontWeight: '600',
     color: GREY[900],
     marginBottom: 8,
     textAlign: 'center',
   },
   message: {
-    fontSize: 14,
+    fontSize: UI.body,
     color: GREY[500],
     textAlign: 'center',
     marginBottom: 16,
-  },
-  retryButton: {
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    backgroundColor: PRIMARY[500],
-    borderRadius: 8,
-  },
-  retryButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: GREY.WHITE,
   },
 });

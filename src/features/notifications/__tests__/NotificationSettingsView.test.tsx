@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, AppState, type AppStateStatus } from 'react-native';
+import { Alert, AppState, Linking, type AppStateStatus } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { InternalAxiosRequestConfig } from 'axios';
@@ -250,12 +250,29 @@ it('changes only the selected preference and preserves an opt-out saved by anoth
   expect(screen.getByLabelText('리그 알림').props.value).toBe(false);
 });
 
-it('shows device permission revocation without changing the saved preference', async () => {
+it('moves the device settings action when permission changes without editing saved preferences', async () => {
+  const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
   const screen = setup();
-  await waitFor(() => expect(screen.getByLabelText('푸시 알림').props.value).toBe(true));
-  jest.mocked(getPushPermission).mockResolvedValue(false);
-  act(() => appStateChanged('active'));
-  await screen.findByText('이 기기의 알림이 차단돼 있어요. 기기 설정에서 허용해주세요.');
-  expect(screen.getByLabelText('푸시 알림').props.value).toBe(true);
-  expect(writes).toEqual([]);
+  try {
+    fireEvent.press(await screen.findByRole('button', { name: '기기 알림 설정' }));
+    expect(openSettings).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: '설정 열기' })).toBeNull();
+    expect(screen.queryByText(/푸시를 꺼도|마지막 러닝/)).toBeNull();
+
+    jest.mocked(getPushPermission).mockResolvedValue(false);
+    act(() => appStateChanged('active'));
+    await screen.findByText('이 기기의 알림이 차단돼 있어요.');
+    expect(screen.queryByRole('button', { name: '기기 알림 설정' })).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: '설정 열기' }));
+    expect(openSettings).toHaveBeenCalledTimes(2);
+    expect(screen.getByLabelText('푸시 알림').props.value).toBe(true);
+
+    jest.mocked(getPushPermission).mockResolvedValue(true);
+    act(() => appStateChanged('active'));
+    await screen.findByRole('button', { name: '기기 알림 설정' });
+    expect(screen.queryByText('이 기기의 알림이 차단돼 있어요.')).toBeNull();
+    expect(writes).toEqual([]);
+  } finally {
+    openSettings.mockRestore();
+  }
 });

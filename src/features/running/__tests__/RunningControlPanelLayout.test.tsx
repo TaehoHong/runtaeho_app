@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { screen } from '@testing-library/react-native';
 import { RunningTrackingPanel } from '~/features/running/screens/running/RunningTrackingPanel';
 import { renderWithProviders } from '~/test-utils/renderWithProviders';
@@ -24,7 +25,8 @@ jest.mock('~/features/running/screens/running/StatsView', () => {
   const React = require('react');
   const { View } = require('react-native');
   return {
-    StatsView: ({ paceType }: { paceType: string }) => React.createElement(View, { testID: `stats-${paceType}` }),
+    StatsView: ({ paceType }: { paceType: string }) =>
+      React.createElement(View, { testID: `stats-${paceType}` }),
   };
 });
 
@@ -71,21 +73,19 @@ describe('Running control panel layout alignment', () => {
       <>
         <RunningTrackingPanel phase="active" onStop={jest.fn()} />
         <RunningTrackingPanel phase="paused" onStop={jest.fn()} />
-      </>
+      </>,
     );
 
-    expect(screen.getByTestId('running-active-container')).toHaveStyle({
-      flex: 1,
-      paddingTop: 16,
-      paddingHorizontal: 16,
-    });
-    expect(screen.getByTestId('running-paused-container')).toHaveStyle({
-      flex: 1,
-      paddingTop: 16,
-      paddingHorizontal: 16,
-    });
-    expect(screen.getByTestId('running-active-stats-section')).toHaveStyle({ marginBottom: 16 });
-    expect(screen.getByTestId('running-paused-stats-section')).toHaveStyle({ marginBottom: 16 });
+    for (const phase of ['active', 'paused']) {
+      const panel = screen.getByTestId(`running-${phase}-container`);
+      expect(StyleSheet.flatten(panel.props.contentContainerStyle)).toMatchObject({
+        paddingTop: 26,
+        paddingHorizontal: 32,
+        paddingBottom: 74,
+      });
+    }
+    expect(screen.getByTestId('running-active-stats-section')).toHaveStyle({ marginBottom: 34 });
+    expect(screen.getByTestId('running-paused-stats-section')).toHaveStyle({ marginBottom: 34 });
   });
 
   it('uses instant pace and pause while running, then average pace and resume when paused', () => {
@@ -101,30 +101,28 @@ describe('Running control panel layout alignment', () => {
     expect(screen.getByTestId('mock-stop-button')).toBeOnTheScreen();
   });
 
-  it('uses absolute button layout and consistent bottom offset policy in both states', () => {
+  it('centers the controls in both states and keeps bottom safe-area clearance', () => {
     renderWithProviders(
       <>
         <RunningTrackingPanel phase="active" onStop={jest.fn()} />
         <RunningTrackingPanel phase="paused" onStop={jest.fn()} />
-      </>
+      </>,
     );
 
     expect(screen.getByTestId('running-active-button-container')).toHaveStyle({
-      position: 'absolute',
-      left: 58,
-      right: 58,
-      justifyContent: 'space-between',
-      bottom: 74,
+      gap: 96,
+      justifyContent: 'center',
+      marginTop: 34,
     });
     expect(screen.getByTestId('running-paused-button-container')).toHaveStyle({
-      position: 'absolute',
-      left: 58,
-      right: 58,
-      justifyContent: 'space-between',
-      bottom: 74,
+      gap: 96,
+      justifyContent: 'center',
+      marginTop: 34,
     });
 
     expect(mockUseBottomActionOffset).toHaveBeenCalled();
-    expect(mockUseBottomActionOffset.mock.calls.every(([baseOffset]) => baseOffset === 42)).toBe(true);
+    expect(mockUseBottomActionOffset.mock.calls.every(([baseOffset]) => baseOffset === 42)).toBe(
+      true,
+    );
   });
 });

@@ -3,7 +3,7 @@ import React from 'react';
 import { TouchableOpacity, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Text } from '~/shared/components/typography';
-import { PRIMARY } from '~/shared/styles';
+import { cardShadow, PRIMARY, UI } from '~/shared/styles';
 
 interface StartButtonProps {
   onPress: () => void;
@@ -46,10 +46,11 @@ export const StartButton: React.FC<StartButtonProps> = ({
 
 const styles = StyleSheet.create({
   gradientBorder: {
-    width: 335,
-    maxWidth: '100%',
+    ...cardShadow,
+    alignSelf: 'stretch',
+    marginHorizontal: UI.margin,
     minHeight: 102,
-    borderRadius: 8,
+    borderRadius: UI.radius,
     padding: 2,
   },
   button: {
@@ -58,22 +59,22 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     justifyContent: 'center',
     alignItems: 'center',
-    gap: 8,
+    gap: UI.space,
     paddingVertical: 12,
   },
   subText: {
     fontFamily: 'Pretendard',
-    fontSize: 12,
+    fontSize: UI.label,
     fontWeight: '600',
     lineHeight: 16,
-    color: PRIMARY[600],
+    color: UI.accent,
     textAlign: 'center',
   },
   mainText: {
     fontFamily: 'Cafe24PROUP',
     fontSize: 36,
     fontWeight: '400',
-    color: PRIMARY[600],
+    color: UI.accent,
     textAlign: 'center',
     letterSpacing: -0.3,
   },

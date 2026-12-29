@@ -7,8 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ViewBounds } from '../../../services/shareService';
 import type { CharacterViewport, CharacterViewportFrame } from '~/stores/character/characterStore';
 import { useCharacterStore } from '~/stores/character/characterStore';
+import { UI } from '~/shared/styles';
 
-const PREVIEW_CORNER_RADIUS = 16;
 const EXPORT_CORNER_RADIUS = 0;
 const VIEWPORT_MATCH_EPSILON = 2;
 const PREVIEW_VIEWPORT_MAX_STABILIZE_ATTEMPTS = 4;
@@ -158,7 +158,7 @@ export const useShareExportSurface = ({
         }
 
         if (previousFrame && doViewportFramesMatch(previousFrame, frame)) {
-          publishViewport(frame, PREVIEW_CORNER_RADIUS);
+          publishViewport(frame, UI.radius);
           return;
         }
 
@@ -167,7 +167,7 @@ export const useShareExportSurface = ({
       }
 
       if (previousFrame && isCurrent()) {
-        publishViewport(previousFrame, PREVIEW_CORNER_RADIUS);
+        publishViewport(previousFrame, UI.radius);
       }
     })();
   }, [measureViewAsync, previewRef, publishViewport]);

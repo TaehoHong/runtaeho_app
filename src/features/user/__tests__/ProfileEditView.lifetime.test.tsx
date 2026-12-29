@@ -27,6 +27,25 @@ beforeEach(() => {
   mockRefresh.mockRejectedValue(new Error('Read failed after update'));
 });
 
+it('keeps an invalid nickname in the form and clears its inline error after correction', () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  render(<ProfileEditScreen />);
+  const field = screen.getByPlaceholderText('닉네임을 입력하세요');
+  fireEvent.changeText(field, ' 태 ');
+  fireEvent.press(screen.getByText('저장'));
+
+  expect(screen.getByRole('alert')).toHaveTextContent('닉네임은 2자 이상이어야 합니다.');
+  expect(field.props.value).toBe(' 태 ');
+  expect(screen.getByText('3/20')).toBeOnTheScreen();
+  expect(alert).not.toHaveBeenCalled();
+  expect(mockUpdate).not.toHaveBeenCalled();
+
+  fireEvent.changeText(field, '태호');
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.getByText('2/20')).toBeOnTheScreen();
+  alert.mockRestore();
+});
+
 it('closing during a pending save leaves without a false discard promise and still refreshes the committed profile', async () => {
   let finish!: (value: unknown) => void;
   mockUpdate.mockReturnValueOnce(

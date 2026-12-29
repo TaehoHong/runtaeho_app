@@ -27,14 +27,12 @@ import {
 } from '../../../constants/shareOptions';
 import { DraggableStat } from './DraggableStat';
 import { DraggableRouteMap } from './DraggableRouteMap';
-import { PRIMARY } from '~/shared/styles';
+import { PRIMARY, UI } from '~/shared/styles';
 import { RunningStatusFormat } from '~/shared/utils/formatters';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const CANVAS_PADDING = 16;
-const PREVIEW_WIDTH = SCREEN_WIDTH - CANVAS_PADDING * 2;
+const PREVIEW_WIDTH = SCREEN_WIDTH - UI.margin * 2;
 const PREVIEW_HEIGHT = PREVIEW_WIDTH * (CANVAS_SIZE.height / CANVAS_SIZE.width);
-const DEFAULT_CANVAS_CORNER_RADIUS = 16;
 const CHARACTER_WIDTH = 0.25;
 const CHARACTER_HEIGHT = 0.2;
 const POSITION_UPDATE_INTERVAL = 10;
@@ -79,7 +77,7 @@ export const SharePreviewCanvas = forwardRef<View, SharePreviewCanvasProps>(
       interactive = true,
       maxHeight = PREVIEW_HEIGHT,
       containerPadding = true,
-      cornerRadius = DEFAULT_CANVAS_CORNER_RADIUS,
+      cornerRadius = UI.radius,
     },
     ref,
   ) => {
@@ -456,7 +454,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   containerPadded: {
-    paddingHorizontal: 16,
+    paddingHorizontal: UI.margin,
   },
   canvas: {
     alignItems: 'center',
@@ -487,7 +485,7 @@ const styles = StyleSheet.create({
   },
   trackWatermark: { color: PRIMARY[950], textShadowColor: 'transparent' },
   watermark: {
-    fontSize: 12,
+    fontSize: UI.label,
     color: PRIMARY[500],
     fontWeight: '600',
     fontFamily: 'Pretendard-SemiBold',

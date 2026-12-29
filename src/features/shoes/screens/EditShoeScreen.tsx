@@ -1,11 +1,9 @@
 import { useAppTranslation } from '~/i18n';
 import React, { useState } from 'react';
-import { StyleSheet, TouchableOpacity } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useScreenLifetime } from '~/shared/hooks/useScreenLifetime';
 import { getSessionSnapshot, isSessionCurrent } from '~/features/auth/stores/authStore';
-import { Text } from '~/shared/components/typography';
-import { GREY, PRIMARY } from '~/shared/styles';
+import { ActionButton } from '~/shared/components/ui/ActionButton';
 import { ShoeFormField } from '../components/ShoeFormField';
 import { ShoeFormLayout } from '../components/ShoeFormLayout';
 import { createPatchShoeDto, type ShoeViewModel } from '../models/Shoe';
@@ -100,7 +98,19 @@ export const EditShoeScreen: React.FC<EditShoeViewProps> = ({ shoe, onClose, onS
 
   return (
     <SafeAreaProvider>
-      <ShoeFormLayout title={t('신발 수정')} onClose={onClose}>
+      <ShoeFormLayout
+        title={t('신발 수정')}
+        onClose={onClose}
+        footer={
+          <ActionButton
+            label={t('신발 수정하기')}
+            onPress={handleSubmit}
+            disabled={!isFormValid}
+            busy={isSubmitting}
+            spinner
+          />
+        }
+      >
         {/* 브랜드 입력 */}
         <ShoeFormField
           label={t('브랜드')}
@@ -129,41 +139,7 @@ export const EditShoeScreen: React.FC<EditShoeViewProps> = ({ shoe, onClose, onS
           keyboardType="numeric"
           error={targetDistanceError}
         />
-
-        {/* 수정 버튼 */}
-        <TouchableOpacity
-          style={[styles.submitButton, !isFormValid && styles.submitButtonDisabled]}
-          onPress={handleSubmit}
-          accessibilityRole="button"
-          accessibilityState={{ busy: isSubmitting }}
-          disabled={!isFormValid || isSubmitting}
-        >
-          <Text style={styles.submitButtonText}>{t('신발 수정하기')}</Text>
-        </TouchableOpacity>
       </ShoeFormLayout>
     </SafeAreaProvider>
   );
 };
-
-const styles = StyleSheet.create({
-  // ===== 수정 버튼 =====
-  submitButton: {
-    minHeight: 56,
-    paddingVertical: 16,
-    backgroundColor: PRIMARY[600],
-    borderRadius: 8,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: 12,
-  },
-  submitButtonDisabled: {
-    backgroundColor: GREY[200],
-  },
-  submitButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: GREY.WHITE,
-    fontFamily: 'Pretendard',
-    lineHeight: 24,
-  },
-});

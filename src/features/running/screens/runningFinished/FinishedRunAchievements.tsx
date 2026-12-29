@@ -17,7 +17,7 @@ export function FinishedRunAchievements() {
   );
   if (!result) return null;
   return (
-    <View style={[styles.scene, { top: top + 8 }]} pointerEvents="none">
+    <View style={[styles.scene, { top: top + 12 }]} pointerEvents="none">
       <NewAchievementsBanner result={result} session={session} />
     </View>
   );

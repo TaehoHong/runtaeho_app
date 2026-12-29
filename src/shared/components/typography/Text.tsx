@@ -1,10 +1,10 @@
 import React from 'react';
 import { Text as RNText, type TextProps, StyleSheet, type TextStyle } from 'react-native';
-import { getFontFamily, getAndroidFontStyle, fontStyles } from './fontUtils';
+import { getFontFamily, getPlatformFontStyle, fontStyles } from './fontUtils';
 
 /** 기본 시스템 폰트를 유지하며 명시된 폰트만 플랫폼에 맞게 처리합니다. */
 export const NativeText: React.FC<TextProps> = ({ style, ...props }) => (
-  <RNText {...props} style={[style, getAndroidFontStyle(StyleSheet.flatten(style) ?? {})]} />
+  <RNText {...props} style={[style, getPlatformFontStyle(StyleSheet.flatten(style) ?? {})]} />
 );
 
 /**

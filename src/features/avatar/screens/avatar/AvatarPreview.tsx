@@ -6,7 +6,7 @@ import type { EquippedItemsMap } from '../../models/Avatar';
 import type { Item } from '../../models/Item';
 import { CHARACTER_PREVIEW } from '../../models/avatarConstants';
 import { CharacterPlaceholder } from '~/features/character/session/components/CharacterPlaceholder';
-import { GREY } from '~/shared/styles';
+import { cardShadow, GREY } from '~/shared/styles';
 import { characterService } from '~/features/character/session/services/CharacterService';
 import { useCharacterBootstrap } from '~/features/character/session/hooks';
 import { useCharacterStore } from '~/stores/character/characterStore';
@@ -152,7 +152,7 @@ export const AvatarPreview: React.FC<Props> = ({ equippedItems, hairColor }) => 
         setActiveViewport({
           owner: 'avatar',
           frame: { x, y, width, height },
-          borderRadius: 16,
+          borderRadius: CHARACTER_PREVIEW.BORDER_RADIUS,
         });
       });
     });
@@ -208,8 +208,9 @@ export const AvatarPreview: React.FC<Props> = ({ equippedItems, hairColor }) => 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    ...cardShadow,
     height: CHARACTER_PREVIEW.HEIGHT,
-    borderRadius: 16,
+    borderRadius: CHARACTER_PREVIEW.BORDER_RADIUS,
     backgroundColor: 'transparent',
     overflow: 'hidden',
   },

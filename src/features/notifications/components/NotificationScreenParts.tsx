@@ -2,6 +2,7 @@ import { TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Text } from '~/shared/components/typography';
+import { ActionButton } from '~/shared/components/ui/ActionButton';
 import { GREY } from '~/shared/styles';
 import { useAppTranslation } from '~/i18n';
 import { styles } from './notificationStyles';
@@ -23,7 +24,7 @@ export function Header({ title, settings = false }: { title: string; settings?: 
         <TouchableOpacity
           accessibilityLabel={translate('알림 설정')}
           accessibilityRole="button"
-          style={styles.icon}
+          style={[styles.icon, styles.settingsIcon]}
           onPress={() => router.push('/user/notification-settings')}
         >
           <Ionicons name="settings-outline" size={22} color={GREY[900]} />
@@ -49,9 +50,7 @@ export function Retry({ onPress }: { onPress: () => void }) {
   return (
     <View style={styles.message}>
       <Text>{translate('알림을 불러오지 못했어요.')}</Text>
-      <TouchableOpacity onPress={onPress} accessibilityRole="button" style={styles.button}>
-        <Text>{translate('다시 시도')}</Text>
-      </TouchableOpacity>
+      <ActionButton onPress={onPress} label={translate('다시 시도')} />
     </View>
   );
 }

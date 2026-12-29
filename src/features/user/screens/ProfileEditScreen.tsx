@@ -20,9 +20,9 @@ import { useScreenLifetime } from '~/shared/hooks/useScreenLifetime';
 import { getSessionSnapshot, isSessionCurrent } from '~/features/auth/stores/authStore';
 import { useAuth } from '~/features/auth/hooks/useAuth';
 import { Text, NativeTextInput as TextInput } from '~/shared/components/typography';
-import { getAndroidFontStyle } from '~/shared/components/typography/fontUtils';
+import { getPlatformFontStyle } from '~/shared/components/typography/fontUtils';
 import { useMediaPicker } from '~/shared/hooks';
-import { GREY, PRIMARY } from '~/shared/styles';
+import { GREY, PRIMARY, RED, UI, headerTitleStyle } from '~/shared/styles';
 import { useUserStore } from '~/stores/user/userStore';
 import { useProfileImageSource } from '../hooks/useProfileImageSource';
 import { buildFullImageUrl } from '../models/UserDataDto';
@@ -41,6 +41,10 @@ export const ProfileEditScreen: React.FC = () => {
   const { user: currentUser, refreshUserData } = useAuth();
 
   const [nickname, setNickname] = useState(currentUser?.nickname || '');
+  const [validateNickname, setValidateNickname] = useState(false);
+  const nicknameChanged = nickname.trim() !== currentUser?.nickname;
+  const invalidNickname = nicknameChanged && nickname.trim().length < 2;
+  const nicknameError = validateNickname && invalidNickname;
   const [selectedImage, setSelectedImage] = useState<ImagePickerAsset | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const savingRef = useRef(false);
@@ -84,7 +88,6 @@ export const ProfileEditScreen: React.FC = () => {
    */
   const handleSave = async () => {
     if (savingRef.current) return;
-    const nicknameChanged = nickname.trim() !== currentUser?.nickname;
     const imageChanged = selectedImage !== null;
 
     if (!nicknameChanged && !imageChanged) {
@@ -93,8 +96,8 @@ export const ProfileEditScreen: React.FC = () => {
     }
 
     // 닉네임 유효성 검사
-    if (nicknameChanged && nickname.trim().length < 2) {
-      Alert.alert(t('알림'), t('닉네임은 2자 이상이어야 합니다.'));
+    if (invalidNickname) {
+      setValidateNickname(true);
       return;
     }
 
@@ -159,7 +162,6 @@ export const ProfileEditScreen: React.FC = () => {
 
     const isScreenCurrent = captureLifetime();
     const session = getSessionSnapshot();
-    const nicknameChanged = nickname.trim() !== currentUser?.nickname;
     const imageChanged = selectedImage !== null;
 
     if (nicknameChanged || imageChanged) {
@@ -231,7 +233,11 @@ export const ProfileEditScreen: React.FC = () => {
           <View style={styles.inputSection}>
             <Text style={styles.inputLabel}>{t('닉네임')}</Text>
             <TextInput
-              style={[styles.textInput, getAndroidFontStyle(styles.textInput)]}
+              style={[
+                styles.textInput,
+                getPlatformFontStyle(styles.textInput),
+                nicknameError && styles.invalidInput,
+              ]}
               value={nickname}
               onChangeText={setNickname}
               placeholder={t('닉네임을 입력하세요')}
@@ -240,7 +246,18 @@ export const ProfileEditScreen: React.FC = () => {
               autoCorrect={false}
               editable={!isLoading}
             />
-            <Text style={styles.charCount}>{nickname.length}/20</Text>
+            <View style={styles.inputFeedback}>
+              {nicknameError && (
+                <Text
+                  style={styles.inputError}
+                  accessibilityRole="alert"
+                  accessibilityLiveRegion="polite"
+                >
+                  {t('닉네임은 2자 이상이어야 합니다.')}
+                </Text>
+              )}
+              <Text style={styles.charCount}>{nickname.length}/20</Text>
+            </View>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -251,54 +268,51 @@ export const ProfileEditScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: GREY.WHITE,
+    backgroundColor: UI.background,
   },
   keyboardView: {
     flex: 1,
   },
   header: {
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: GREY[100],
+    minHeight: UI.headerHeight,
+    justifyContent: 'center',
+    gap: UI.space,
+    paddingHorizontal: UI.padding,
   },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
+    gap: UI.space,
   },
   headerButton: {
     padding: 4,
     minWidth: 44,
+    minHeight: 44,
+    justifyContent: 'center',
     alignItems: 'center',
   },
   headerTitle: {
+    ...headerTitleStyle,
     flexShrink: 1,
-    textAlign: 'center',
-    fontSize: 17,
-    fontWeight: '600',
-    fontFamily: 'Pretendard',
-    color: GREY[900],
   },
   saveButtonText: {
     fontSize: 16,
     fontWeight: '600',
     fontFamily: 'Pretendard',
-    color: PRIMARY[500],
+    color: PRIMARY[950],
   },
   content: {
     flex: 1,
   },
   contentContainer: {
     alignItems: 'center',
-    paddingTop: 32,
-    paddingHorizontal: 20,
+    paddingTop: UI.gap,
+    paddingHorizontal: UI.margin,
   },
   imageContainer: {
     position: 'relative',
-    marginBottom: 32,
+    marginBottom: UI.gap,
   },
   profileImage: {
     width: 120,
@@ -324,7 +338,8 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   inputLabel: {
-    fontSize: 14,
+    fontSize: UI.label,
+    lineHeight: 18,
     fontWeight: '500',
     fontFamily: 'Pretendard',
     color: GREY[700],
@@ -333,19 +348,35 @@ const styles = StyleSheet.create({
   textInput: {
     borderWidth: 1,
     borderColor: GREY[200],
-    borderRadius: 8,
+    borderRadius: UI.radius,
     paddingHorizontal: 16,
-    paddingVertical: 14,
-    fontSize: 16,
+    minHeight: UI.height,
+    paddingVertical: UI.space,
+    fontSize: UI.body,
     fontFamily: 'Pretendard',
     color: GREY[900],
     backgroundColor: GREY.WHITE,
   },
-  charCount: {
-    fontSize: 12,
+  invalidInput: {
+    borderColor: RED[600],
+  },
+  inputFeedback: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    alignItems: 'baseline',
+    marginTop: UI.space,
+    gap: UI.space,
+  },
+  inputError: {
+    flex: 1,
+    fontSize: UI.label,
     fontFamily: 'Pretendard',
-    color: GREY[400],
+    color: RED[600],
+  },
+  charCount: {
+    fontSize: UI.label,
+    fontFamily: 'Pretendard',
+    color: GREY[700],
     textAlign: 'right',
-    marginTop: 4,
   },
 });

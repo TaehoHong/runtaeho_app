@@ -22,7 +22,7 @@ import { NativeText as Text } from '~/shared/components/typography';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaView, SafeAreaProvider } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { GREY } from '~/shared/styles';
+import { cardStyle, GREY, UI } from '~/shared/styles';
 import { getSessionSnapshot, isSessionCurrent } from '~/features/auth/stores/authStore';
 import { useScreenLifetime } from '~/shared/hooks/useScreenLifetime';
 import type { ShareResult, ShareRunningData } from '../../models/types';
@@ -39,7 +39,6 @@ interface ShareEditorScreenProps {
   runningData: ShareRunningData;
 }
 
-const PREVIEW_CORNER_RADIUS = 16;
 const EXPORT_CORNER_RADIUS = 0;
 // 기본 포즈·표시 버튼과 미리보기 상하 여백. 낮은 화면에서는 조작부가 절반을 넘지 않게 한다.
 const CONTROLS_AND_PADDING = 256;
@@ -249,6 +248,7 @@ const ShareEditorContent: React.FC<ShareEditorScreenProps> = ({ runningData }) =
                   accessibilityState={{ disabled: operation !== null, busy: operation === 'reset' }}
                   disabled={operation !== null}
                 >
+                  <Ionicons name="refresh" size={14} color={GREY[700]} accessible={false} />
                   <Text style={styles.resetButtonText}>{translate('초기화')}</Text>
                 </TouchableOpacity>
               </View>
@@ -278,7 +278,7 @@ const ShareEditorContent: React.FC<ShareEditorScreenProps> = ({ runningData }) =
                 onCharacterRotationChange={updateCharacterRotation}
                 characterTransform={characterTransform}
                 avatarVisible={avatarVisible}
-                cornerRadius={PREVIEW_CORNER_RADIUS}
+                cornerRadius={UI.radius}
               />
               {isLoading && (
                 <View style={styles.previewLoadingOverlay}>
@@ -299,27 +299,33 @@ const ShareEditorContent: React.FC<ShareEditorScreenProps> = ({ runningData }) =
               {!isLoading && (
                 <>
                   {/* 포즈 선택 + 타임라인 슬라이더 */}
-                  <PoseSelector
-                    selectedPose={selectedPose}
-                    onSelect={setSelectedPose}
-                    disabled={operation !== null}
-                    sliderValue={animationTime}
-                    onSliderChange={setAnimationTime}
-                  />
+                  <View style={styles.controlCard}>
+                    <PoseSelector
+                      selectedPose={selectedPose}
+                      onSelect={setSelectedPose}
+                      disabled={operation !== null}
+                      sliderValue={animationTime}
+                      onSliderChange={setAnimationTime}
+                    />
+                  </View>
 
                   {/* 기록 항목 표시/숨김 토글 */}
-                  <StatVisibilityToggle
-                    statElements={statElements}
-                    onToggle={toggleStatVisibility}
-                    avatarVisible={avatarVisible}
-                    onAvatarToggle={toggleAvatarVisibility}
-                  />
+                  <View style={styles.controlCard}>
+                    <StatVisibilityToggle
+                      statElements={statElements}
+                      onToggle={toggleStatVisibility}
+                      avatarVisible={avatarVisible}
+                      onAvatarToggle={toggleAvatarVisibility}
+                    />
+                  </View>
 
                   {/* 배경 선택 */}
-                  <BackgroundSelector
-                    selectedBackground={selectedBackground}
-                    onSelect={setSelectedBackground}
-                  />
+                  <View style={styles.controlCard}>
+                    <BackgroundSelector
+                      selectedBackground={selectedBackground}
+                      onSelect={setSelectedBackground}
+                    />
+                  </View>
                 </>
               )}
             </ScrollView>
@@ -383,7 +389,7 @@ const ShareEditorContent: React.FC<ShareEditorScreenProps> = ({ runningData }) =
 };
 
 const HEADER_SAFE_AREA_STYLE: ViewStyle = {
-  backgroundColor: GREY.WHITE,
+  backgroundColor: UI.background,
 };
 
 const styles = StyleSheet.create({
@@ -405,10 +411,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: GREY[100],
-    backgroundColor: GREY.WHITE,
+    minHeight: UI.headerHeight,
+    backgroundColor: UI.background,
   },
   closeButton: {
     width: 40,
@@ -434,36 +438,46 @@ const styles = StyleSheet.create({
     marginLeft: 'auto',
   },
   resetButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: UI.space,
+    minHeight: 44,
   },
   resetButtonText: {
-    fontSize: 14,
-    color: GREY[500],
-    fontFamily: 'Pretendard-Regular',
+    fontSize: UI.body,
+    color: GREY[700],
+    fontFamily: 'Pretendard-Medium',
   },
   scrollView: {
     flex: 1,
-    backgroundColor: 'transparent',
+    backgroundColor: UI.background,
   },
   scrollContent: {
-    paddingBottom: 16,
+    paddingHorizontal: UI.margin,
+    paddingBottom: UI.gap,
+    gap: UI.gap,
+  },
+  controlCard: {
+    ...cardStyle,
+    borderWidth: 1,
+    borderColor: '#F3F4F6',
   },
   actionsSafeArea: {
     backgroundColor: GREY.WHITE,
   },
   previewContainer: {
-    marginVertical: 12,
+    marginVertical: UI.gap,
   },
   previewLoadingOverlay: {
     ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 16,
+    gap: UI.gap,
     backgroundColor: 'rgba(249, 250, 251, 0.92)',
   },
   loadingText: {
-    fontSize: 14,
+    fontSize: UI.body,
     color: GREY[500],
     fontFamily: 'Pretendard-Regular',
   },
@@ -503,7 +517,7 @@ const styles = StyleSheet.create({
     backgroundColor: GREY[100],
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: UI.space,
   },
   exportLoadingText: {
     fontSize: 13,

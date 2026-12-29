@@ -90,7 +90,8 @@ jest.mock('~/shared/components/ui', () => {
 it('identifies the selected shoe in the deletion confirmation and cancel does not delete', () => {
   render(<ShoesListScreen />);
   fireEvent.press(screen.getByRole('button', { name: 'Adidas Second 삭제' }));
-  expect(screen.getByText(/Adidas Second.*신발을 삭제하면/s)).toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'Adidas Second' })).toBeOnTheScreen();
+  expect(screen.getByText('신발을 삭제하면 복구할 수 없어요!')).toBeOnTheScreen();
   fireEvent.press(screen.getByText('취소'));
   expect(mockDelete).not.toHaveBeenCalled();
   expect(mockDisable).not.toHaveBeenCalled();
@@ -121,8 +122,12 @@ it('archives only the selected shoe after confirmation', async () => {
 it('restores only the chosen stored shoe after confirmation', async () => {
   render(<StoredShoesListScreen />);
   expect(screen.queryByText('Nike First')).toBeNull();
-  fireEvent.press(screen.getByRole('button', { name: 'Brooks Stored 보관함에서 꺼내기' }));
-  expect(screen.getByText(/Brooks Stored.*신발 보관함에서 꺼내시겠어요/s)).toBeOnTheScreen();
+  const actions = screen.getAllByRole('button', { name: /^Brooks Stored / });
+  expect(actions[0]).toHaveAccessibleName('Brooks Stored 보관함에서 꺼내기');
+  expect(actions[1]).toHaveAccessibleName('Brooks Stored 삭제');
+  fireEvent.press(actions[0]!);
+  expect(screen.getByRole('header', { name: 'Brooks Stored' })).toBeOnTheScreen();
+  expect(screen.getByText('신발 보관함에서 꺼내시겠어요?')).toBeOnTheScreen();
   expect(mockEnable).not.toHaveBeenCalled();
   fireEvent.press(screen.getByText('확인'));
   await waitFor(() => expect(mockEnable).toHaveBeenCalledWith(4));
@@ -133,7 +138,8 @@ it('restores only the chosen stored shoe after confirmation', async () => {
 it('deletes the chosen stored shoe only after confirming', async () => {
   render(<StoredShoesListScreen />);
   fireEvent.press(screen.getByRole('button', { name: 'Brooks Stored 삭제' }));
-  expect(screen.getByText(/Brooks Stored.*신발을 삭제하면 복구할 수 없어요/s)).toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'Brooks Stored' })).toBeOnTheScreen();
+  expect(screen.getByText('신발을 삭제하면 복구할 수 없어요!')).toBeOnTheScreen();
   fireEvent.press(screen.getByText('취소'));
   expect(mockDelete).not.toHaveBeenCalled();
   fireEvent.press(screen.getByRole('button', { name: 'Brooks Stored 삭제' }));
@@ -158,7 +164,8 @@ it('keeps the next stored-shoe confirmation open when an earlier restore finishe
   await act(async () => {
     finishRestore();
   });
-  expect(screen.getByText(/Brooks Stored.*신발 보관함에서 꺼내시겠어요/s)).toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'Brooks Stored' })).toBeOnTheScreen();
+  expect(screen.getByText('신발 보관함에서 꺼내시겠어요?')).toBeOnTheScreen();
 });
 
 it.each([
@@ -197,7 +204,7 @@ it.each([
     'stored',
     StoredShoesListScreen,
     'Brooks Stored 보관함에서 꺼내기',
-    /Brooks Stored.*신발 보관함에서 꺼내시겠어요/s,
+    '신발 보관함에서 꺼내시겠어요?',
   ],
 ] as const)(
   'keeps %s confirmation text and actions readable at large font scale',
@@ -246,6 +253,7 @@ it.each([
   async (List, getDialogProps, shoeName, nextAction) => {
     render(<List />);
     fireEvent.press(screen.getByRole('button', { name: `${shoeName} 삭제` }));
+    expect(screen.getByText('해당 신발을 영구 삭제 하시겠어요?')).toBeOnTheScreen();
     const submitDeletion = getDialogProps().onConfirm;
     fireEvent.press(screen.getByRole('button', { name: '취소' }));
 

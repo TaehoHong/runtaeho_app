@@ -6,7 +6,7 @@ import {
   Platform,
   useWindowDimensions,
 } from 'react-native';
-import { getFontFamily, getAndroidFontStyle, fontStyles } from './fontUtils';
+import { getFontFamily, getPlatformFontStyle, fontStyles } from './fontUtils';
 
 /** Match Android input frames to native content after live font changes. */
 export const NativeTextInput: React.FC<TextInputProps> = ({
@@ -60,7 +60,7 @@ export const TextInput: React.FC<TextInputProps> = ({ style, ...props }) => {
         fontStyles.default,
         { fontFamily },
         style,
-        getAndroidFontStyle({ ...flatStyle, fontFamily: flatStyle?.fontFamily ?? fontFamily }),
+        getPlatformFontStyle({ ...flatStyle, fontFamily: flatStyle?.fontFamily ?? fontFamily }),
       ]}
     />
   );

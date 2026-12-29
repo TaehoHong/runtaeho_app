@@ -4,7 +4,7 @@ import { Modal, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAppTranslation } from '~/i18n';
 import { Text } from '~/shared/components/typography';
-import { GREY } from '~/shared/styles';
+import { GREY, UI, headerTitleStyle } from '~/shared/styles';
 import { TermsWebContent } from '../../components/TermsWebContent';
 
 interface TermsDetailModalProps {
@@ -41,32 +41,24 @@ export const TermsDetailModal: React.FC<TermsDetailModalProps> = ({ url, title, 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: GREY.WHITE,
+    backgroundColor: UI.background,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: GREY.WHITE,
-    borderBottomWidth: 1,
-    borderBottomColor: GREY[100],
+    paddingHorizontal: UI.padding,
+    minHeight: UI.headerHeight,
+    backgroundColor: UI.background,
   },
   headerButton: {
-    padding: 4,
-    minWidth: 44,
+    width: 44,
     minHeight: 44,
     justifyContent: 'center',
-    alignItems: 'center',
+    alignItems: 'flex-start',
   },
   headerTitle: {
-    flex: 1,
-    fontSize: 17,
-    fontWeight: '600',
-    fontFamily: 'Pretendard',
-    color: GREY[900],
-    textAlign: 'center',
-    marginHorizontal: 8,
+    ...headerTitleStyle,
+    flexShrink: 1,
   },
 });

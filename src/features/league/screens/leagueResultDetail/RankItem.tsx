@@ -9,7 +9,7 @@ import { NativeText as Text } from '~/shared/components/typography';
 import { Image } from 'expo-image';
 import { listAvatarStyle } from '~/features/character/components/listAvatarStyle';
 import { useAvatarThumbnail } from '~/features/character/skia/useAvatarThumbnail';
-import { PRIMARY, GREY } from '~/shared/styles';
+import { UI, PRIMARY, GREY } from '~/shared/styles';
 import { formatDistance, type LeagueParticipant } from '../../models/League';
 import { buildFullImageUrl } from '~/features/user/models/UserDataDto';
 
@@ -22,7 +22,7 @@ interface RankItemProps {
   hideRank?: boolean;
 }
 
-export const RANK_ITEM_HEIGHT = 56;
+export const RANK_ITEM_HEIGHT = UI.height;
 export const LARGE_RANK_LINE_HEIGHT = 20;
 
 export const RankItem = ({
@@ -35,7 +35,6 @@ export const RankItem = ({
 }: RankItemProps) => {
   const t = useAppTranslation();
   const isMe = participant.isMe;
-  const meText = resultRow || friendRow ? styles.resultTextMe : styles.textMe;
   const displayName = isMe ? t('나') : (participant.nickname ?? t('익명'));
   const distanceFormatted = formatDistance(participant.distance);
   const thumbnail = useAvatarThumbnail(participant.avatar);
@@ -46,7 +45,7 @@ export const RankItem = ({
     <>
       {/* 순위 */}
       {!hideRank && (
-        <Text style={[styles.rank, resultRow && styles.resultRank, isMe && meText]}>
+        <Text style={[styles.rank, resultRow && styles.resultRank, isMe && styles.textMe]}>
           {participant.rank}
         </Text>
       )}
@@ -64,7 +63,13 @@ export const RankItem = ({
 
       {/* 이름 */}
       <Text
-        style={[styles.name, isMe && meText, expanded && styles.expandedText]}
+        style={[
+          styles.name,
+          resultRow && styles.resultName,
+          isMe && styles.textMe,
+          isMe && styles.nameMe,
+          expanded && styles.expandedText,
+        ]}
         numberOfLines={expanded ? 2 : resultRow ? 1 : undefined}
       >
         {displayName}
@@ -77,15 +82,20 @@ export const RankItem = ({
       style={[
         styles.container,
         expanded && styles.containerExpanded,
-        resultRow && styles.resultRow,
         isMe && styles.containerMe,
+        resultRow && styles.resultRow,
         friendRow ? styles.friendRow : { height: rowHeight },
       ]}
     >
       {expanded ? <View style={styles.identityRow}>{identity}</View> : identity}
       {/* 거리 */}
       <Text
-        style={[styles.distance, isMe && meText, expanded && styles.expandedText]}
+        style={[
+          styles.distance,
+          resultRow && styles.resultDistance,
+          isMe && styles.textMe,
+          expanded && styles.expandedText,
+        ]}
         numberOfLines={expanded && !friendRow ? 1 : undefined}
         adjustsFontSizeToFit={expanded && !friendRow}
       >
@@ -99,23 +109,22 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: GREY.WHITE,
-    paddingHorizontal: 10,
-    paddingVertical: 12,
+    paddingHorizontal: UI.space,
+    paddingVertical: UI.space,
     height: RANK_ITEM_HEIGHT,
-    gap: 12,
+    gap: UI.space,
   },
   containerExpanded: {
     flexDirection: 'column',
     alignItems: 'stretch',
     justifyContent: 'center',
-    gap: 8,
-    marginHorizontal: 20,
+    gap: UI.space,
+    marginHorizontal: UI.margin,
   },
   identityRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: UI.space,
   },
   expandedText: {
     lineHeight: LARGE_RANK_LINE_HEIGHT,
@@ -123,14 +132,14 @@ const styles = StyleSheet.create({
   },
   containerMe: {
     backgroundColor: PRIMARY[50],
-    borderRadius: 4,
+    borderRadius: UI.radius,
   },
   rank: {
-    fontSize: 16,
+    fontSize: UI.body,
     fontFamily: 'Pretendard-Bold',
     fontWeight: '700',
     color: GREY[500],
-    minWidth: 24,
+    minWidth: 18,
     textAlign: 'center',
   },
   avatarContainer: {
@@ -143,7 +152,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   avatarContainerMe: {
-    backgroundColor: PRIMARY[600],
+    backgroundColor: UI.accent,
   },
   avatarImage: {
     width: 32,
@@ -152,37 +161,40 @@ const styles = StyleSheet.create({
     backgroundColor: GREY[300],
   },
   avatarInitial: {
-    fontSize: 14,
+    fontSize: UI.body,
     fontFamily: 'Pretendard-Bold',
     fontWeight: '700',
-    color: PRIMARY[600],
+    color: UI.accent,
   },
   avatarInitialMe: {
     color: GREY.WHITE,
   },
   name: {
-    fontSize: 14,
-    fontFamily: 'Pretendard-SemiBold',
-    fontWeight: '600',
+    fontSize: UI.body,
+    fontFamily: 'Pretendard-Regular',
+    fontWeight: '400',
     color: GREY[900],
     flex: 1,
   },
   distance: {
-    fontSize: 14,
+    fontSize: UI.body,
     fontFamily: 'Pretendard-Bold',
     fontWeight: '700',
     color: GREY[900],
   },
   textMe: {
-    color: PRIMARY[600],
+    color: PRIMARY[950],
   },
   resultRow: {
-    paddingHorizontal: 16,
+    paddingLeft: UI.space,
+    paddingRight: 12,
     paddingVertical: 4,
     marginHorizontal: 0,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: GREY[100],
+    borderRadius: UI.radius,
   },
+  resultName: { fontSize: UI.body, fontFamily: 'Pretendard-Medium', fontWeight: '500' },
+  nameMe: { fontFamily: 'Pretendard-Bold', fontWeight: '700' },
+  resultDistance: { fontSize: UI.body },
   friendRow: {
     paddingHorizontal: 12,
     minHeight: RANK_ITEM_HEIGHT,
@@ -191,10 +203,7 @@ const styles = StyleSheet.create({
   },
   resultRank: {
     color: GREY[900],
-    minWidth: 10,
-    textAlign: 'left',
-  },
-  resultTextMe: {
-    color: PRIMARY[950],
+    minWidth: 20,
+    fontSize: UI.body,
   },
 });

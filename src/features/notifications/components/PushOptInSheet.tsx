@@ -1,21 +1,21 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { Alert, Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isSessionCurrent, type SessionSnapshot } from '~/features/auth/stores/authStore';
 import { t as translateNow, useAppTranslation } from '~/i18n';
 import { queryKeys } from '~/services/queryClient';
 import { Text } from '~/shared/components/typography';
-import { GREY, PRIMARY } from '~/shared/styles';
+import { ActionButton } from '~/shared/components/ui/ActionButton';
+import {
+  cardStyle,
+  dialogTitleStyle,
+  GREY,
+  sheetHandleStyle,
+  sheetStyle,
+  UI,
+} from '~/shared/styles';
 import { enablePush } from '../services/pushOptIn';
 
 interface PushOptInSheetProps {
@@ -57,13 +57,14 @@ export function PushOptInSheet({ session, onClose }: PushOptInSheetProps) {
     <Modal transparent animationType="slide" statusBarTranslucent onRequestClose={skip}>
       <View style={styles.overlay}>
         <View
-          style={[styles.sheet, { paddingBottom: Math.max(bottom, 20) }]}
+          style={[styles.sheet, { paddingBottom: Math.max(bottom, UI.margin) + UI.space }]}
           accessibilityViewIsModal
           onAccessibilityEscape={skip}
         >
           <ScrollView contentContainerStyle={styles.content} bounces={false}>
+            <View style={sheetHandleStyle} />
             <Text
-              style={styles.title}
+              style={dialogTitleStyle}
               accessibilityRole="header"
               lineBreakStrategyIOS="hangul-word"
             >
@@ -77,27 +78,20 @@ export function PushOptInSheet({ session, onClose }: PushOptInSheetProps) {
               </View>
             </View>
             <Text style={styles.reminder}>{t('며칠 쉬면 다시 달릴 시간도 알려드려요.')}</Text>
-            <Pressable
-              style={({ pressed }) => [styles.button, (pressed || isEnabling) && styles.inactive]}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: isEnabling, busy: isEnabling }}
-              disabled={isEnabling}
-              onPress={() => void enable()}
-            >
-              {isEnabling ? (
-                <ActivityIndicator color={GREY[900]} />
-              ) : (
-                <Text style={styles.buttonText}>{t('알림 받기')}</Text>
-              )}
-            </Pressable>
-            <Pressable
-              style={styles.skip}
-              accessibilityRole="button"
-              disabled={isEnabling}
-              onPress={skip}
-            >
-              <Text style={styles.skipText}>{t('나중에 하기')}</Text>
-            </Pressable>
+            <View style={styles.actions}>
+              <ActionButton
+                label={t('알림 받기')}
+                busy={isEnabling}
+                spinner
+                onPress={() => void enable()}
+              />
+              <ActionButton
+                variant="muted"
+                label={t('나중에 하기')}
+                disabled={isEnabling}
+                onPress={skip}
+              />
+            </View>
           </ScrollView>
         </View>
       </View>
@@ -106,46 +100,28 @@ export function PushOptInSheet({ session, onClose }: PushOptInSheetProps) {
 }
 
 const styles = StyleSheet.create({
-  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0, 0, 0, 0.45)' },
-  sheet: {
-    maxHeight: '88%',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    backgroundColor: GREY.WHITE,
-  },
-  content: { paddingHorizontal: 24, paddingTop: 28 },
-  title: { fontSize: 21, lineHeight: 28, fontWeight: '700', color: GREY[900], textAlign: 'center' },
+  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: UI.backdrop },
+  sheet: { ...sheetStyle, maxHeight: '88%' },
+  content: { paddingHorizontal: UI.margin },
   preview: {
+    ...cardStyle,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    padding: 14,
-    marginTop: 22,
-    borderRadius: 20,
-    backgroundColor: GREY[100],
+    gap: UI.space,
+    paddingVertical: 15,
+    marginTop: 15,
+    backgroundColor: UI.background,
   },
   icon: { width: 42, height: 42, borderRadius: 10 },
   previewText: { flex: 1 },
-  previewTitle: { fontSize: 15, lineHeight: 20, fontWeight: '700', color: GREY[900] },
-  previewBody: { fontSize: 14, lineHeight: 19, color: GREY[800] },
+  previewTitle: { fontSize: UI.body, lineHeight: 20, fontWeight: '600', color: GREY[900] },
+  previewBody: { fontSize: UI.body, lineHeight: 20, color: GREY[800] },
   reminder: {
-    fontSize: 14,
+    fontSize: UI.body,
     lineHeight: 20,
     color: GREY[700],
     textAlign: 'center',
-    marginTop: 14,
-    marginBottom: 24,
+    marginVertical: UI.gap,
   },
-  button: {
-    minHeight: 56,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 12,
-    backgroundColor: PRIMARY[600],
-  },
-  buttonText: { fontSize: 17, fontWeight: '700', color: GREY[900] },
-  skip: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
-  skipText: { fontSize: 15, fontWeight: '500', color: GREY[700] },
-  inactive: { opacity: 0.5 },
+  actions: { gap: UI.space },
 });

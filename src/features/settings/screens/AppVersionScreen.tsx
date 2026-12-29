@@ -4,10 +4,10 @@ import * as Application from 'expo-application';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import React from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { TopScreenSafeAreaView } from '~/shared/components';
 import { Text } from '~/shared/components/typography';
-import { GREY } from '~/shared/styles';
+import { GREY, UI, headerTitleStyle } from '~/shared/styles';
 import { systemInfoManager } from '~/shared/utils/SystemInfoManager';
 
 // 앱 아이콘 이미지
@@ -36,15 +36,20 @@ export const AppVersionScreen: React.FC = () => {
     <TopScreenSafeAreaView style={styles.container}>
       {/* 헤더 */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={handleBack} style={styles.backButton}>
+        <TouchableOpacity
+          onPress={handleBack}
+          style={styles.headerButton}
+          accessibilityRole="button"
+          accessibilityLabel={t('뒤로 가기')}
+        >
           <Ionicons name="chevron-back" size={24} color={GREY[900]} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('버전 정보')}</Text>
-        <View style={styles.headerRight} />
+        <View style={styles.headerButton} />
       </View>
 
       {/* 컨텐츠 */}
-      <View style={styles.content}>
+      <ScrollView contentContainerStyle={styles.content}>
         {/* 앱 아이콘 */}
         <View style={styles.iconContainer}>
           <Image
@@ -70,7 +75,7 @@ export const AppVersionScreen: React.FC = () => {
           <Text style={styles.copyrightText}>Copyright {currentYear} RunTaeho</Text>
           <Text style={styles.copyrightText}>All Rights Reserved</Text>
         </View>
-      </View>
+      </ScrollView>
     </TopScreenSafeAreaView>
   );
 };
@@ -84,68 +89,66 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: GREY.WHITE,
+    paddingHorizontal: UI.padding,
+    minHeight: UI.headerHeight,
+    backgroundColor: UI.background,
   },
-  backButton: {
-    padding: 4,
+  headerButton: {
+    width: 44,
+    minHeight: 44,
+    justifyContent: 'center',
+    alignItems: 'flex-start',
   },
   headerTitle: {
-    fontSize: 16,
-    fontWeight: '500',
-    fontFamily: 'Pretendard',
-    color: GREY[900],
-  },
-  headerRight: {
-    width: 32,
+    ...headerTitleStyle,
+    flexShrink: 1,
   },
   content: {
-    flex: 1,
+    flexGrow: 1,
     alignItems: 'center',
-    justifyContent: 'center',
+    paddingTop: 156,
     paddingHorizontal: 40,
-    paddingBottom: 100,
+    paddingBottom: UI.margin,
   },
   iconContainer: {
-    width: 160,
-    height: 160,
-    borderRadius: 32,
+    width: 80,
+    height: 80,
+    borderRadius: 20,
     backgroundColor: GREY.WHITE,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 4,
     overflow: 'hidden',
-    marginBottom: 32,
+    marginBottom: UI.gap,
   },
   appIcon: {
     width: '100%',
     height: '100%',
   },
   versionText: {
-    fontSize: 18,
-    fontWeight: '500',
+    fontSize: UI.title,
+    lineHeight: 26,
+    fontWeight: '600',
     fontFamily: 'Pretendard',
-    color: GREY[700],
+    color: GREY[900],
+    textAlign: 'center',
     marginBottom: 8,
   },
   buildText: {
-    fontSize: 14,
+    fontSize: UI.label,
+    lineHeight: 18,
     fontWeight: '400',
     fontFamily: 'Pretendard',
-    color: GREY[500],
-    marginBottom: 40,
+    color: GREY[700],
+    textAlign: 'center',
+    marginBottom: UI.gap,
   },
   copyrightContainer: {
     alignItems: 'center',
   },
   copyrightText: {
-    fontSize: 12,
+    fontSize: UI.label,
     fontWeight: '400',
     fontFamily: 'Pretendard',
-    color: GREY[400],
+    color: GREY[600],
+    textAlign: 'center',
     lineHeight: 18,
   },
 });

@@ -19,8 +19,8 @@ import { SwipeablePeriodChart } from './components/SwipeablePeriodChart';
 import { RunningRecordList } from './components/RunningRecordList';
 import { StatisticsSummaryCard } from './components/StatisticsSummaryCard';
 import { StatisticsErrorBoundary } from './components/StatisticsErrorBoundary';
-import { PRIMARY, GREY } from '~/shared/styles';
-import { getMainTabBarScrollContentPaddingBottom } from '~/shared/utils/safeAreaPolicy';
+import { GREY, UI } from '~/shared/styles';
+import { getMainTabBarHeight } from '~/shared/utils/safeAreaPolicy';
 import { useStatisticsRefresh } from './useStatisticsRefresh';
 
 export function StatisticsScreen() {
@@ -39,6 +39,7 @@ export function StatisticsScreen() {
     isBackgroundFetching,
     hasError,
     hasValidData,
+    showEmptyPeriod,
     error,
     handleRefresh,
     currentPeriodRange,
@@ -76,7 +77,7 @@ export function StatisticsScreen() {
     if (isLoading && !hasValidData) {
       return (
         <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={PRIMARY[600]} />
+          <ActivityIndicator size="large" color={UI.accent} />
           <Text style={styles.loadingText}>{t('통계를 불러오는 중...')}</Text>
         </View>
       );
@@ -99,21 +100,19 @@ export function StatisticsScreen() {
         <DateFilterTabs selected={selectedPeriod} onSelect={onPeriodChange} />
 
         {/* 선택 기간 총 거리 요약 */}
-        {isEmpty ? (
-          <StatisticsSummaryCard runCount={0} totalDistance={0} averagePace={0} />
-        ) : (
-          summary && (
-            <StatisticsSummaryCard
-              runCount={summary.runCount}
-              totalDistance={summary.totalDistance}
-              averagePace={summary.averagePace || 0}
-            />
-          )
+        {!(showEmptyPeriod && selectedPeriod === Period.YEAR) && (
+          <StatisticsSummaryCard
+            runCount={summary?.runCount ?? 0}
+            totalDistance={summary?.totalDistance ?? 0}
+            averagePace={summary?.averagePace ?? 0}
+            distanceOnly={showEmptyPeriod && selectedPeriod === Period.WEEK}
+          />
         )}
 
         {/* 기간별 차트 (스와이프 가능) */}
         <SwipeablePeriodChart
-          data={isEmpty ? [] : chartData}
+          data={chartData}
+          showEmptyPeriod={showEmptyPeriod}
           comparisonData={prevChartData}
           period={selectedPeriod}
           isEmpty={isEmpty}
@@ -138,7 +137,7 @@ export function StatisticsScreen() {
         <RunningRecordList
           startDate={currentPeriodRange.startDate}
           endDate={currentPeriodRange.endDate}
-          emptyMessage={t('선택한 기간에 러닝 기록이 없어요.')}
+          emptyMessage={showEmptyPeriod ? null : t('선택한 기간에 러닝 기록이 없어요.')}
         />
       </>
     );
@@ -147,12 +146,12 @@ export function StatisticsScreen() {
   return (
     <View style={styles.screen} testID="statistics-screen">
       <StatisticsErrorBoundary onRetry={handleRefresh}>
-        <SafeAreaView style={styles.safeArea}>
+        <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
           <ScrollView
             style={styles.container}
             contentContainerStyle={[
               styles.scrollContent,
-              { paddingBottom: getMainTabBarScrollContentPaddingBottom(insets.bottom, fontScale) },
+              { paddingBottom: getMainTabBarHeight(insets.bottom, fontScale) + 20 },
             ]}
             refreshControl={
               <RefreshControl refreshing={isManualRefreshing} onRefresh={handleManualRefresh} />
@@ -191,19 +190,19 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     marginTop: 16,
-    fontSize: 16,
+    fontSize: UI.body,
     fontWeight: '500',
     color: GREY[500],
   },
   errorText: {
-    fontSize: 18,
+    fontSize: UI.title,
     fontWeight: '600',
     color: GREY[900],
     marginBottom: 8,
     textAlign: 'center',
   },
   errorSubText: {
-    fontSize: 14,
+    fontSize: UI.body,
     fontWeight: '500',
     color: GREY[500],
     textAlign: 'center',

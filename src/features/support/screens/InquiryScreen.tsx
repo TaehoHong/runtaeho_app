@@ -1,24 +1,26 @@
+import { SupportHeader } from '../components/SupportHeader';
 import { t as translateNow, useAppTranslation } from '~/i18n';
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import type { Href } from 'expo-router';
 import React, { useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
+  type LayoutChangeEvent,
   Platform,
   ScrollView,
   StyleSheet,
-  TouchableOpacity,
+  type TextInput as NativeInput,
   View,
 } from 'react-native';
-import { TopScreenSafeAreaView } from '~/shared/components';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text, TextInput } from '~/shared/components/typography';
-import { GREY, PRIMARY, RED } from '~/shared/styles';
+import { ActionButton } from '~/shared/components/ui/ActionButton';
+import { CONTACT } from '~/shared/constants';
+import { UI, cardStyle, GREY, RED } from '~/shared/styles';
 import { useScreenLifetime } from '~/shared/hooks/useScreenLifetime';
 import { getSessionSnapshot, isSessionCurrent } from '~/features/auth/stores/authStore';
-import { validateInquiry } from '../models/Inquiry';
+import { validateInquiry, type InquiryValidationError } from '../models/Inquiry';
 import { inquiryService } from '../api/inquiryApi';
 
 export const InquiryScreen: React.FC = () => {
@@ -28,15 +30,34 @@ export const InquiryScreen: React.FC = () => {
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [replyEmail, setReplyEmail] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState<InquiryValidationError | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
+  const scrollRef = useRef<ScrollView>(null);
+  const fields = {
+    title: useRef<NativeInput>(null),
+    content: useRef<NativeInput>(null),
+    replyEmail: useRef<NativeInput>(null),
+  };
+  const fieldTops = useRef({ title: 0, content: 0, replyEmail: 0 });
+
+  function fieldProps(field: InquiryValidationError['field']) {
+    return {
+      ref: fields[field],
+      error: error?.field === field ? t(error.message) : '',
+      onLayout: (event: LayoutChangeEvent) => {
+        fieldTops.current[field] = event.nativeEvent.layout.y;
+      },
+    };
+  }
 
   const submit = async () => {
     if (submittingRef.current) return;
-    const message = validateInquiry(content, replyEmail, title);
-    if (message) {
-      setError(message);
+    const issue = validateInquiry(content, replyEmail, title);
+    if (issue) {
+      setError(issue);
+      fields[issue.field].current?.focus();
+      scrollRef.current?.scrollTo({ y: fieldTops.current[issue.field], animated: true });
       return;
     }
 
@@ -45,7 +66,7 @@ export const InquiryScreen: React.FC = () => {
     const isCurrent = () => isScreenCurrent() && isSessionCurrent(session);
     if (!isCurrent()) return;
     submittingRef.current = true;
-    setError('');
+    setError(null);
     setSubmitting(true);
     try {
       const result = await inquiryService.submit(
@@ -75,13 +96,14 @@ export const InquiryScreen: React.FC = () => {
   };
 
   return (
-    <TopScreenSafeAreaView style={styles.container}>
-      <Header title={t('1:1 문의')} onBack={() => router.back()} />
+    <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={styles.container}>
+      <SupportHeader title={t('1:1 문의')} onBack={() => router.back()} />
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView
+          ref={scrollRef}
           style={styles.flex}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
@@ -90,8 +112,11 @@ export const InquiryScreen: React.FC = () => {
             <Field
               label={t('제목')}
               value={title}
+              {...fieldProps('title')}
               onChangeText={(value) => {
-                if (!submittingRef.current) setTitle(value);
+                if (submittingRef.current) return;
+                setTitle(value);
+                if (error?.field === 'title') setError(null);
               }}
               editable={!submitting}
               placeholder={t('문의 제목을 입력해주세요.')}
@@ -101,8 +126,11 @@ export const InquiryScreen: React.FC = () => {
             <Field
               label={t('문의 내용')}
               value={content}
+              {...fieldProps('content')}
               onChangeText={(value) => {
-                if (!submittingRef.current) setContent(value);
+                if (submittingRef.current) return;
+                setContent(value);
+                if (error?.field === 'content') setError(null);
               }}
               editable={!submitting}
               placeholder={t('궁금한 점을 자세히 적어주세요.')}
@@ -114,8 +142,11 @@ export const InquiryScreen: React.FC = () => {
             <Field
               label={t('답변 받을 이메일')}
               value={replyEmail}
+              {...fieldProps('replyEmail')}
               onChangeText={(value) => {
-                if (!submittingRef.current) setReplyEmail(value);
+                if (submittingRef.current) return;
+                setReplyEmail(value);
+                if (error?.field === 'replyEmail') setError(null);
               }}
               editable={!submitting}
               placeholder="email@example.com"
@@ -123,59 +154,21 @@ export const InquiryScreen: React.FC = () => {
               autoCapitalize="none"
             />
           </View>
-          {error ? (
-            <Text accessibilityRole="alert" style={styles.error}>
-              {t(error)}
-            </Text>
-          ) : null}
+          <Text style={styles.hours}>{CONTACT.OPERATING_HOURS}</Text>
         </ScrollView>
         <View style={styles.footer}>
-          <TouchableOpacity
-            style={[styles.submitButton, submitting && styles.disabled]}
-            onPress={submit}
-            disabled={submitting}
-            accessibilityRole="button"
-            accessibilityLabel={t('문의 보내기')}
-            accessibilityState={{ disabled: submitting, busy: submitting }}
-            activeOpacity={0.8}
-          >
-            {submitting ? (
-              <ActivityIndicator size="small" color={GREY[900]} />
-            ) : (
-              <Text style={styles.submitText}>{t('문의 보내기')}</Text>
-            )}
-          </TouchableOpacity>
+          <ActionButton label={t('문의 보내기')} onPress={submit} busy={submitting} spinner />
         </View>
       </KeyboardAvoidingView>
-    </TopScreenSafeAreaView>
-  );
-};
-
-interface HeaderProps {
-  title: string;
-  onBack: () => void;
-}
-
-const Header: React.FC<HeaderProps> = ({ title, onBack }) => {
-  const t = useAppTranslation();
-  return (
-    <View style={styles.header}>
-      <TouchableOpacity
-        onPress={onBack}
-        style={styles.backButton}
-        accessibilityRole="button"
-        accessibilityLabel={t('뒤로 가기')}
-      >
-        <Ionicons name="chevron-back" size={24} color={GREY[900]} />
-      </TouchableOpacity>
-      <Text style={styles.headerTitle}>{title}</Text>
-      <View style={styles.headerRight} />
-    </View>
+    </SafeAreaView>
   );
 };
 
 interface FieldProps {
   label: string;
+  ref: React.Ref<NativeInput>;
+  onLayout: (event: LayoutChangeEvent) => void;
+  error: string;
   value: string;
   onChangeText: (value: string) => void;
   placeholder: string;
@@ -188,15 +181,21 @@ interface FieldProps {
   textAlignVertical?: 'top';
 }
 
-const Field: React.FC<FieldProps> = ({ label, inputStyle, ...props }) => (
-  <View style={styles.field}>
+const Field: React.FC<FieldProps> = ({ label, error, onLayout, inputStyle, ...props }) => (
+  <View style={styles.field} onLayout={onLayout}>
     <Text style={styles.label}>{label}</Text>
     <TextInput
       style={[styles.input, inputStyle]}
       accessibilityLabel={label}
-      placeholderTextColor={GREY[400]}
+      accessibilityHint={error}
+      placeholderTextColor={GREY[600]}
       {...props}
     />
+    {error ? (
+      <Text accessibilityRole="alert" style={styles.error}>
+        {error}
+      </Text>
+    ) : null}
   </View>
 );
 
@@ -208,50 +207,25 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: GREY[50],
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: GREY.WHITE,
-  },
-  backButton: {
-    width: 44,
-    minHeight: 44,
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    fontSize: 16,
-    fontWeight: '500',
-    color: GREY[900],
-  },
-  headerRight: {
-    width: 44,
-  },
   content: {
-    paddingHorizontal: 20,
+    paddingHorizontal: UI.margin,
     paddingTop: 16,
     paddingBottom: 24,
   },
-  card: {
-    backgroundColor: GREY.WHITE,
-    borderRadius: 16,
-    paddingHorizontal: 16,
-  },
+  card: { ...cardStyle, paddingVertical: 0 },
   field: {
     paddingVertical: 14,
   },
   label: {
-    fontSize: 13,
+    fontSize: UI.label,
     fontWeight: '600',
-    color: GREY[900],
+    color: GREY[700],
     marginBottom: 8,
   },
   input: {
     minHeight: 24,
     padding: 0,
-    fontSize: 14,
+    fontSize: UI.body,
     fontWeight: '400',
     color: GREY[900],
   },
@@ -264,30 +238,17 @@ const styles = StyleSheet.create({
     backgroundColor: GREY[100],
   },
   error: {
-    marginTop: 12,
-    fontSize: 12,
+    marginTop: 8,
+    lineHeight: 16,
+    fontSize: UI.label,
     fontWeight: '500',
     color: RED.DEFAULT,
   },
-  footer: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 24,
-    backgroundColor: GREY[50],
+  hours: {
+    marginTop: UI.gap,
+    marginHorizontal: UI.padding,
+    fontSize: UI.label,
+    color: GREY[700],
   },
-  submitButton: {
-    height: 52,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: PRIMARY[600],
-  },
-  disabled: {
-    opacity: 0.6,
-  },
-  submitText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: GREY[900],
-  },
+  footer: { paddingHorizontal: UI.margin, paddingVertical: 12 },
 });

@@ -13,6 +13,7 @@ import type { Avatar } from '../models/Avatar';
 import { HAIR_COLORS } from '../models/avatarConstants';
 import { AvatarScreen } from '../screens/avatar/AvatarScreen';
 import { renderWithProviders } from '~/test-utils/renderWithProviders';
+import { Icon } from '~/shared/components/ui';
 import { createUser } from '~/features/user/models/User';
 import { getSessionSnapshot, useAuthStore } from '~/features/auth/stores/authStore';
 import { Alert, FlatList, Modal } from 'react-native';
@@ -628,6 +629,12 @@ it('keeps multi-part selections visible and opens their categories from the fixe
     ).toBeTruthy();
     expect(screen.getByText('2,000 P')).toBeTruthy();
     fireEvent.press(screen.getByText('구매 후 적용'));
+    const modal = within(getVisibleModal());
+    expect(modal.getAllByLabelText('1,000 P')).toHaveLength(2);
+    expect(modal.UNSAFE_getAllByType(Icon).map((icon) => icon.props.name)).toEqual([
+      'point',
+      'point',
+    ]);
     expect(screen.getByText('-2,000 P')).toBeTruthy();
     expect(screen.getByText('500 P')).toBeTruthy();
     expect(avatarService.purchaseItems).not.toHaveBeenCalled();

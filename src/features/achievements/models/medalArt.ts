@@ -164,7 +164,7 @@ function buildDisc() {
 const DISC = buildDisc();
 
 /** Coloured layers from back to front. Stage 0 is a locked medal. */
-export function getMedalLayers(code: string, stage: number) {
+export function getMedalLayers(code: string, stage: number, lockedIconColor = LOCKED.icon) {
   const colors = stage > 0 ? TIERS[Math.min(stage, TIERS.length) - 1]! : LOCKED;
   const icon = ICONS[code] ?? TROPHY;
   const layers = [
@@ -173,6 +173,9 @@ export function getMedalLayers(code: string, stage: number) {
     { color: colors.light, path: DISC.light },
   ];
   if (stage > 0) layers.push({ color: colors.rim, path: dotsPath(icon, '#', 4, 5) });
-  layers.push({ color: colors.icon, path: dotsPath(icon, '#', 4, 4) });
+  layers.push({
+    color: stage > 0 ? colors.icon : lockedIconColor,
+    path: dotsPath(icon, '#', 4, 4),
+  });
   return layers;
 }

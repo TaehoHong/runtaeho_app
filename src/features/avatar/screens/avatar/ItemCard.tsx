@@ -9,7 +9,7 @@ import type { Item } from '../../models/Item';
 import { GRID_LAYOUT } from '../../models/avatarConstants';
 import { ItemStatus } from '../../models/Item';
 import { resolveAvatarItemImage } from '~/features/avatar/utils/avatarItemImageResolver';
-import { BLUE, GREY, PRIMARY } from '~/shared/styles';
+import { BLUE, GREY, PRIMARY, UI } from '~/shared/styles';
 import { useAppTranslation } from '~/i18n';
 import { getNumberFontStyle } from '~/shared/components/typography/fontUtils';
 import { Icon } from '~/shared/components/ui';
@@ -66,7 +66,7 @@ export const AvatarItemCard: React.FC<Props> = ({
       accessibilityLabel={`${item.displayName ?? item.name}, ${book ? (isOwned ? t('보유') : t('미획득')) : label}`}
       accessibilityState={{ selected: isSelected }}
     >
-      <View style={[styles.card, { backgroundColor }]}>
+      <View style={[styles.card, { backgroundColor, aspectRatio: book ? 1 : 60.6 / 54 }]}>
         {!book && isEquipped && (
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.equippedTint]} />
         )}
@@ -79,19 +79,15 @@ export const AvatarItemCard: React.FC<Props> = ({
           ]}
         />
         {itemImage && <ItemImage source={itemImage} gray={book && !isOwned} />}
-        {isSelected && <SelectionCheck />}
+        {isSelected && !isEquipped && <SelectionCheck inset />}
       </View>
       {!book && (
         <View style={styles.caption}>
-          {isPaid && <Icon name="point" size={cardWidth < 60 ? 12 : 14} />}
+          {isPaid && <Icon name="point" size={12} />}
           <Text
             numberOfLines={1}
             adjustsFontSizeToFit
-            style={[
-              styles.captionText,
-              cardWidth < 60 && styles.small,
-              (isPaid || isEquipped) && styles.boldText,
-            ]}
+            style={[styles.captionText, !isPaid && styles.status]}
           >
             {isPaid ? item.point.toLocaleString() : label}
           </Text>
@@ -106,16 +102,15 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   outline: {
-    borderRadius: 14,
+    borderRadius: UI.radius,
   },
   equippedTint: {
-    borderRadius: 14,
+    borderRadius: UI.radius,
     backgroundColor: BLUE.SECONDARY,
     opacity: 0.1,
   },
   card: {
-    aspectRatio: 1,
-    borderRadius: 14,
+    borderRadius: UI.radius,
     justifyContent: 'center',
     alignItems: 'center',
     position: 'relative',
@@ -124,8 +119,7 @@ const styles = StyleSheet.create({
   caption: {
     alignSelf: 'center',
     maxWidth: '100%',
-    minHeight: 20,
-    marginTop: 4,
+    minHeight: 22,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -133,14 +127,11 @@ const styles = StyleSheet.create({
   },
   captionText: {
     flexShrink: 1,
-    fontSize: 13,
+    fontSize: UI.label,
     lineHeight: 18,
     color: GREY[900],
-    ...getNumberFontStyle('600'),
+    ...getNumberFontStyle('500'),
     textAlign: 'center',
   },
-  small: { fontSize: 11 },
-  boldText: {
-    ...getNumberFontStyle('700'),
-  },
+  status: { color: GREY[700] },
 });

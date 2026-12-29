@@ -1,16 +1,10 @@
-import {
-  Modal,
-  ScrollView,
-  StyleSheet,
-  TouchableOpacity,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useForceUpdateModalDismissal } from '~/features/forceUpdate/contexts/ForceUpdateProvider';
 import { useAppTranslation } from '~/i18n';
 import { Text } from '~/shared/components/typography';
-import { GREY, RED } from '~/shared/styles';
+import { DialogActions } from '~/shared/components/ui/DialogActions';
+import { dialogStyle, dialogTitleStyle, GREY, UI } from '~/shared/styles';
 
 interface Props {
   visible: boolean;
@@ -20,10 +14,8 @@ interface Props {
 
 export function DiscardChangesModal({ visible, onContinue, onDiscard }: Props) {
   const t = useAppTranslation();
-  const { fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const onDismiss = useForceUpdateModalDismissal(visible, onContinue);
-  const stacked = fontScale > 1.3;
 
   return (
     <Modal
@@ -41,22 +33,11 @@ export function DiscardChangesModal({ visible, onContinue, onDiscard }: Props) {
             </Text>
             <Text style={styles.message}>{t('아직 적용하지 않은 변경사항이 있어요.')}</Text>
           </ScrollView>
-          <View style={[styles.actions, stacked && styles.stacked]}>
-            <TouchableOpacity
-              accessibilityRole="button"
-              onPress={onContinue}
-              style={[styles.button, !stacked && styles.expand]}
-            >
-              <Text style={styles.label}>{t('계속 꾸미기')}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              accessibilityRole="button"
-              onPress={onDiscard}
-              style={[styles.button, styles.discard, !stacked && styles.expand]}
-            >
-              <Text style={[styles.label, styles.discardLabel]}>{t('버리기')}</Text>
-            </TouchableOpacity>
-          </View>
+          <DialogActions
+            cancel={{ label: t('계속 꾸미기'), onPress: onContinue }}
+            confirm={{ label: t('버리기'), onPress: onDiscard }}
+            variant="danger"
+          />
         </View>
       </View>
     </Modal>
@@ -66,42 +47,25 @@ export function DiscardChangesModal({ visible, onContinue, onDiscard }: Props) {
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: UI.backdrop,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: UI.margin,
   },
   card: {
-    width: 324,
-    maxWidth: '90%',
+    ...dialogStyle,
     maxHeight: '100%',
-    backgroundColor: GREY.WHITE,
     borderRadius: 16,
-    padding: 20,
-    paddingTop: 24,
-    gap: 24,
+    gap: UI.margin,
   },
   body: { flexGrow: 0, flexShrink: 1 },
-  title: { color: GREY[900], fontSize: 16, lineHeight: 24, fontWeight: '700', textAlign: 'center' },
+  title: dialogTitleStyle,
   message: {
     color: GREY[600],
-    fontSize: 14,
+    fontSize: UI.title,
     lineHeight: 22,
-    fontWeight: '500',
+    fontWeight: '400',
     textAlign: 'center',
-    marginTop: 8,
+    marginTop: 10,
   },
-  actions: { flexDirection: 'row', gap: 8 },
-  stacked: { flexDirection: 'column' },
-  button: {
-    borderRadius: 8,
-    backgroundColor: GREY[50],
-    minHeight: 48,
-    justifyContent: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 12,
-  },
-  expand: { flex: 1 },
-  discard: { backgroundColor: RED[400] },
-  label: { color: GREY[800], fontSize: 14, lineHeight: 20, fontWeight: '600', textAlign: 'center' },
-  discardLabel: { color: GREY.WHITE },
 });

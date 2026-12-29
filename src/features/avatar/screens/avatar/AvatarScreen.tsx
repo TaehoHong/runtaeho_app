@@ -16,7 +16,7 @@ import { DiscardChangesModal } from './DiscardChangesModal';
 import { InsufficientPointsAlert } from './InsufficientPointsAlert';
 import { PurchaseModal } from './PurchaseModal';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { GREY, RED } from '~/shared/styles';
+import { GREY, RED, UI } from '~/shared/styles';
 import { useScreenLifetime } from '~/shared/hooks/useScreenLifetime';
 import {
   getSessionSnapshot,
@@ -104,6 +104,7 @@ const AvatarViewContent: React.FC<AvatarViewProps> = ({ onClose }) => {
           }}
         />
         {/* Character Character Preview */}
+        <View style={styles.previewGap} />
         <View style={styles.previewRow}>
           <View style={styles.previewSideMask} />
           <AvatarPreview
@@ -183,7 +184,7 @@ const styles = StyleSheet.create({
   error: {
     color: RED[300],
     backgroundColor: GREY[50],
-    paddingHorizontal: 20,
+    paddingHorizontal: UI.margin,
     paddingVertical: 12,
   },
   container: {
@@ -193,6 +194,7 @@ const styles = StyleSheet.create({
   safeAreaInset: {
     backgroundColor: GREY[50],
   },
+  previewGap: { height: UI.gap, backgroundColor: UI.background },
   previewRow: {
     flexDirection: 'row',
     alignItems: 'stretch',

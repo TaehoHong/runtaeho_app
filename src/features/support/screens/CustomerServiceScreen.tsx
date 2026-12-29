@@ -1,12 +1,13 @@
+import { SupportHeader } from '../components/SupportHeader';
 import { useAppTranslation } from '~/i18n';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React from 'react';
-import { Linking, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { TopScreenSafeAreaView } from '~/shared/components';
 import { Text } from '~/shared/components/typography';
 import { CONTACT } from '~/shared/constants';
-import { GREY, PRIMARY } from '~/shared/styles';
+import { UI, cardStyle, GREY, PRIMARY } from '~/shared/styles';
 
 /**
  * 메뉴 아이템 타입
@@ -68,28 +69,13 @@ export const CustomerServiceScreen: React.FC = () => {
     },
   ];
 
-  const handleBack = () => {
-    router.back();
-  };
-
   return (
     <TopScreenSafeAreaView style={styles.container}>
       {/* 헤더 */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          onPress={handleBack}
-          style={styles.backButton}
-          accessibilityRole="button"
-          accessibilityLabel={t('뒤로 가기')}
-        >
-          <Ionicons name="chevron-back" size={24} color={GREY[900]} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>{t('고객센터')}</Text>
-        <View style={styles.headerRight} />
-      </View>
+      <SupportHeader title={t('고객센터')} onBack={() => router.back()} />
 
       {/* 메인 컨텐츠 */}
-      <View style={styles.content}>
+      <ScrollView contentContainerStyle={styles.content}>
         {/* 메뉴 리스트 */}
         <View style={styles.menuSection}>
           {menuItems.map((item, index) => (
@@ -101,7 +87,7 @@ export const CustomerServiceScreen: React.FC = () => {
             >
               {/* 아이콘 */}
               <View style={[styles.iconContainer, { backgroundColor: item.iconBackgroundColor }]}>
-                <Ionicons name={item.icon} size={20} color={PRIMARY[600]} />
+                <Ionicons name={item.icon} size={20} color={PRIMARY[950]} />
               </View>
 
               {/* 텍스트 */}
@@ -128,6 +114,7 @@ export const CustomerServiceScreen: React.FC = () => {
           <TouchableOpacity
             style={styles.contactItem}
             onPress={handleEmailPress}
+            accessibilityRole="link"
             activeOpacity={0.7}
           >
             <Ionicons name="mail-outline" size={20} color={GREY[500]} />
@@ -135,17 +122,13 @@ export const CustomerServiceScreen: React.FC = () => {
               <Text style={styles.contactLabel}>{t('이메일 문의')}</Text>
               <Text style={styles.contactValue}>{CONTACT.EMAIL}</Text>
             </View>
+            <Ionicons name="chevron-forward" size={20} color={GREY[300]} />
           </TouchableOpacity>
         </View>
 
         {/* 운영 시간 안내 */}
-        <View style={styles.operatingHoursContainer}>
-          <View style={styles.operatingHoursContent}>
-            <Ionicons name="time-outline" size={16} color={PRIMARY[700]} />
-            <Text style={styles.operatingHoursText}>{CONTACT.OPERATING_HOURS}</Text>
-          </View>
-        </View>
-      </View>
+        <Text style={styles.operatingHoursText}>{CONTACT.OPERATING_HOURS}</Text>
+      </ScrollView>
     </TopScreenSafeAreaView>
   );
 };
@@ -155,40 +138,17 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: GREY[50],
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: GREY.WHITE,
-  },
-  backButton: {
-    padding: 4,
-  },
-  headerTitle: {
-    fontSize: 16,
-    fontWeight: '500',
-    fontFamily: 'Pretendard',
-    color: GREY[900],
-  },
-  headerRight: {
-    width: 32,
-  },
   content: {
-    flex: 1,
     paddingTop: 16,
-    paddingHorizontal: 20,
+    paddingBottom: 24,
+    paddingHorizontal: UI.margin,
   },
-  menuSection: {
-    backgroundColor: GREY.WHITE,
-    borderRadius: 16,
-    paddingHorizontal: 16,
-  },
+  menuSection: cardStyle,
   menuItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 16,
+    minHeight: UI.height,
+    paddingVertical: 3,
   },
   menuItemBorder: {
     borderBottomWidth: 1,
@@ -197,10 +157,10 @@ const styles = StyleSheet.create({
   iconContainer: {
     width: 40,
     height: 40,
-    borderRadius: 12,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 12,
+    marginRight: UI.space,
   },
   menuTextContainer: {
     flex: 1,
@@ -208,16 +168,16 @@ const styles = StyleSheet.create({
   menuTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: UI.space,
   },
   menuTitle: {
-    fontSize: 14,
+    fontSize: UI.body,
     fontWeight: '600',
     fontFamily: 'Pretendard',
     color: GREY[900],
   },
   newBadge: {
-    backgroundColor: PRIMARY[600],
+    backgroundColor: UI.accent,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
@@ -229,14 +189,9 @@ const styles = StyleSheet.create({
     color: GREY.WHITE,
     letterSpacing: 0.4,
   },
-  contactSection: {
-    backgroundColor: GREY.WHITE,
-    borderRadius: 16,
-    padding: 16,
-    marginTop: 16,
-  },
+  contactSection: { ...cardStyle, marginTop: UI.gap },
   contactSectionTitle: {
-    fontSize: 14,
+    fontSize: UI.title,
     fontWeight: '600',
     fontFamily: 'Pretendard',
     color: GREY[900],
@@ -244,42 +199,30 @@ const styles = StyleSheet.create({
   },
   contactItem: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
+    minHeight: 44,
     gap: 12,
   },
   contactTextContainer: {
     flex: 1,
   },
   contactLabel: {
-    fontSize: 12,
-    fontWeight: '400',
-    fontFamily: 'Pretendard',
-    color: GREY[500],
-  },
-  contactValue: {
-    fontSize: 14,
+    fontSize: UI.body,
     fontWeight: '500',
     fontFamily: 'Pretendard',
     color: GREY[900],
+  },
+  contactValue: {
+    fontSize: UI.body,
+    fontWeight: '400',
+    fontFamily: 'Pretendard',
+    color: GREY[700],
     marginTop: 4,
   },
-  operatingHoursContainer: {
-    marginTop: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: PRIMARY[50],
-    borderRadius: 12,
-  },
-  operatingHoursContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
   operatingHoursText: {
-    fontSize: 12,
-    fontWeight: '500',
-    fontFamily: 'Pretendard',
-    color: PRIMARY[700],
+    marginTop: UI.gap,
+    marginHorizontal: 16,
+    fontSize: UI.label,
+    color: GREY[700],
   },
 });

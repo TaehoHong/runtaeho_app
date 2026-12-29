@@ -15,7 +15,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { t, useAppTranslation } from '~/i18n';
 import { TopScreenSafeAreaView } from '~/shared/components';
 import { Text } from '~/shared/components/typography';
-import { GREY } from '~/shared/styles';
+import { cardStyle, GREY, headerTitleStyle, UI } from '~/shared/styles';
 import {
   getSessionSnapshot,
   isSessionCurrent,
@@ -173,7 +173,9 @@ function ActivityConnectionRow({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={provider.name}
-        accessibilityHint={connected ? t('연결 해제 확인') : t(provider.messages.loginHint)}
+        accessibilityHint={
+          disabled ? undefined : connected ? t('연결 해제 확인') : t(provider.messages.loginHint)
+        }
         accessibilityValue={{
           text: query.isPending ? t('연결 상태 불러오는 중') : (status ?? t('연결 안 됨')),
         }}
@@ -202,6 +204,8 @@ function ActivityConnectionRow({
         <View accessible={false} importantForAccessibility="no-hide-descendants">
           {busy || query.isPending || disconnecting ? (
             <ActivityIndicator color={GREY[700]} />
+          ) : disabled ? null : connected ? (
+            <Text style={styles.actionLabel}>{t('연결 해제')}</Text>
           ) : (
             <Ionicons name="chevron-forward" size={20} color={GREY[700]} />
           )}
@@ -245,43 +249,41 @@ function ActivityConnectionRow({
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: GREY[50] },
   header: {
-    minHeight: 56,
-    paddingHorizontal: 12,
+    minHeight: UI.headerHeight,
+    paddingHorizontal: 4,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
   back: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { flexShrink: 1, fontSize: 16, fontWeight: '500', color: GREY[900] },
+  headerTitle: { ...headerTitleStyle, flexShrink: 1 },
   content: {
     width: '100%',
     maxWidth: 640,
     alignSelf: 'center',
     padding: 20,
-    paddingTop: 12,
-    gap: 12,
+    paddingTop: UI.gap,
+    gap: UI.gap,
   },
   appRow: {
     minHeight: 88,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
-    backgroundColor: GREY.WHITE,
-    borderRadius: 8,
-    padding: 16,
+    gap: UI.gap,
+    ...cardStyle,
   },
   appIcon: { width: 44, height: 44 },
   appLabels: { flex: 1, gap: 2 },
-  appName: { fontSize: 16, lineHeight: 22, fontWeight: '600', color: GREY[900] },
-  status: { fontSize: 14, lineHeight: 22, fontWeight: '500', color: GREY[600] },
+  appName: { fontSize: UI.title, lineHeight: 22, fontWeight: '600', color: GREY[900] },
+  status: { fontSize: UI.body, lineHeight: 22, fontWeight: '500', color: GREY[600] },
   feedback: { gap: 4 },
   textButton: {
-    minHeight: 48,
+    minHeight: UI.height,
     alignSelf: 'flex-start',
     justifyContent: 'center',
     paddingHorizontal: 16,
   },
-  actionLabel: { fontSize: 14, fontWeight: '500', color: GREY[700] },
+  actionLabel: { fontSize: UI.body, fontWeight: '600', color: GREY[700] },
   pressed: { opacity: 0.7 },
   disabled: { opacity: 0.45 },
 });

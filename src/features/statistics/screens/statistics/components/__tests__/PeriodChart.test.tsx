@@ -1,8 +1,10 @@
 import React from 'react';
-import { act, render, screen } from '@testing-library/react-native';
+import { act, render, screen, within } from '@testing-library/react-native';
 import { Period } from '~/features/statistics/models';
 import { PeriodChart } from '~/features/statistics/screens/statistics/components/PeriodChart';
-import { PRIMARY } from '~/shared/styles';
+import { UI } from '~/shared/styles';
+import { DateFilterTabs } from '../DateFilterTabs';
+import { StatisticsSummaryCard } from '../StatisticsSummaryCard';
 import { Dimensions, Platform } from 'react-native';
 
 jest.mock('react-native-svg', () => {
@@ -29,6 +31,20 @@ jest.mock('react-native-svg', () => {
 });
 
 describe('PeriodChart', () => {
+  it('uses the same solid two-point shadow for the period tabs, summary and chart', () => {
+    const surface = {
+      backgroundColor: '#FFFFFF',
+      borderRadius: 8,
+      boxShadow: '0px 2px 0px #EDEDED',
+    };
+    render(<DateFilterTabs selected={Period.WEEK} onSelect={jest.fn()} />);
+    expect(screen.root).toHaveStyle(surface);
+    render(<StatisticsSummaryCard totalDistance={5120} averagePace={300} runCount={1} />);
+    expect(screen.root).toHaveStyle({ ...surface, padding: 16, marginHorizontal: 20 });
+    render(<PeriodChart data={[]} period={Period.WEEK} isEmpty />);
+    expect(screen.root).toHaveStyle({ ...surface, marginVertical: 16, marginHorizontal: 20 });
+  });
+
   const originalPlatformOS = Platform.OS;
 
   afterEach(() => {
@@ -36,12 +52,9 @@ describe('PeriodChart', () => {
     Object.defineProperty(Platform, 'OS', { configurable: true, value: originalPlatformOS });
   });
 
-  it.each([
-    ['ios', '600', '500'],
-    ['android', 'normal', 'normal'],
-  ] as const)(
+  it.each(['ios', 'android'] as const)(
     'uses bundled Pretendard for %s date and axis numbers',
-    (platform, titleWeight, axisWeight) => {
+    (platform) => {
       Object.defineProperty(Platform, 'OS', { configurable: true, value: platform });
       render(
         <PeriodChart
@@ -52,11 +65,13 @@ describe('PeriodChart', () => {
         />,
       );
 
-      expect(screen.getByText('2026년 6월')).toHaveProp('fontFamily', 'Pretendard-SemiBold');
-      expect(screen.getByText('2026년 6월')).toHaveProp('fontWeight', titleWeight);
-      expect(screen.getByText('2026년 6월')).toHaveProp('fontSize', 18);
+      expect(screen.getByText('2026년 6월')).toHaveStyle({
+        fontFamily: 'Pretendard-SemiBold',
+        fontWeight: 'normal',
+        fontSize: 18,
+      });
       expect(screen.getByText('0.0')).toHaveProp('fontFamily', 'Pretendard-Medium');
-      expect(screen.getByText('0.0')).toHaveProp('fontWeight', axisWeight);
+      expect(screen.getByText('0.0')).toHaveProp('fontWeight', 'normal');
       expect(screen.getByText('0.0')).toHaveProp('fontSize', 10);
     },
   );
@@ -237,13 +252,13 @@ describe('PeriodChart', () => {
     expect(dashedPaths).toHaveLength(2);
   });
 
-  it('keeps the comparison delta away from the right-axis unit label', () => {
+  it('groups the month and days on the left and keeps the difference on the same row', () => {
     render(
       <PeriodChart
         data={[
           {
-            datetime: '2026-06-22T00:00:00.000Z',
-            distance: 7000,
+            datetime: '2026-12-21T00:00:00.000Z',
+            distance: 18000,
             durationSec: 2400,
             paceSec: 0.34,
             speed: 10,
@@ -252,7 +267,7 @@ describe('PeriodChart', () => {
         ]}
         comparisonData={[
           {
-            datetime: '2026-06-15T00:00:00.000Z',
+            datetime: '2026-12-14T00:00:00.000Z',
             distance: 2000,
             durationSec: 900,
             paceSec: 0.45,
@@ -262,19 +277,20 @@ describe('PeriodChart', () => {
         ]}
         period={Period.WEEK}
         isEmpty={false}
-        referenceDate={new Date('2026-06-25T00:00:00.000Z')}
+        referenceDate={new Date('2026-12-25T00:00:00.000Z')}
       />,
     );
 
-    expect(screen.getByText('지난주보다 +5.0 km')).toHaveProp('x', 16);
-    expect(screen.getByText('지난주보다 +5.0 km')).toHaveProp('textAnchor', 'start');
+    const heading = screen.getByTestId('period-chart-heading');
+    expect(heading).toHaveStyle({ flexDirection: 'row', left: 16, right: 56, gap: 5 });
+    const row = within(heading);
+    expect(row.getByText('12월')).toBeVisible();
+    const range = row.getByText('21~27일');
+    const delta = row.getByText('+16 km');
+    expect(delta).toHaveStyle({ marginLeft: 'auto', textAlign: 'right' });
+    expect(range).toHaveProp('numberOfLines', 1);
+    expect(delta).toHaveProp('numberOfLines', 1);
     expect(screen.getByText('누적 km')).toHaveProp('textAnchor', 'end');
-    expect(screen.getByText('22일~28일').props.y).toBeLessThanOrEqual(
-      screen.getByText('누적 km').props.y - 20,
-    );
-    expect(screen.getByText('22일~28일').props.x).toBeLessThanOrEqual(
-      screen.getByText('누적 km').props.x - 60,
-    );
   });
 
   it('extends the current period cumulative trend line to today when there are no runs today', () => {
@@ -319,7 +335,7 @@ describe('PeriodChart', () => {
 
     const currentTrendPath = screen
       .getAllByTestId('period-chart-path')
-      .find((path) => path.props.stroke === PRIMARY[600] && path.props.fill === 'none');
+      .find((path) => path.props.stroke === UI.accent && path.props.fill === 'none');
 
     expect(currentTrendPath?.props.d.match(/\bL\b/g)).toHaveLength(2);
   });
@@ -357,7 +373,7 @@ describe('PeriodChart', () => {
     expect(screen.queryByText('이번 누적')).toBeNull();
     expect(screen.queryByText('직전 누적')).toBeNull();
     expect(screen.queryByText('누적 km')).toBeNull();
-    expect(screen.queryByText('지난달보다 +1.0 km')).toBeNull();
+    expect(screen.queryByText('+1 km')).toBeNull();
     expect(screen.getAllByTestId('period-chart-path')).toHaveLength(1);
   });
 
@@ -420,13 +436,16 @@ describe('PeriodChart', () => {
     expect(screen.getAllByTestId('period-chart-path').length).toBeGreaterThanOrEqual(2);
   });
 
-  it('renders a period-aware total-distance delta badge', () => {
+  it.each([
+    [Period.MONTH, 5000, '+2 km', '2026년 6월'],
+    [Period.YEAR, 1200, '-1.8 km', '2026년'],
+  ] as const)('aligns the difference with the %s title', (period, distance, expected, title) => {
     render(
       <PeriodChart
         data={[
           {
             datetime: '2026-06-01T00:00:00.000Z',
-            distance: 5000,
+            distance,
             durationSec: 1800,
             paceSec: 0.36,
             speed: 10,
@@ -443,12 +462,14 @@ describe('PeriodChart', () => {
             calories: 0,
           },
         ]}
-        period={Period.MONTH}
+        period={period}
         isEmpty={false}
         referenceDate={new Date('2026-06-01T00:00:00.000Z')}
       />,
     );
 
-    expect(screen.getByText('지난달보다 +2.0 km')).toBeTruthy();
+    const row = within(screen.getByTestId('period-chart-heading'));
+    expect(row.getByText(title)).toBeVisible();
+    expect(row.getByText(expected)).toHaveStyle({ marginLeft: 'auto' });
   });
 });

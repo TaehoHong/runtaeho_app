@@ -1,10 +1,10 @@
+import { SupportHeader } from '../components/SupportHeader';
 import { t as translateNow, useAppTranslation } from '~/i18n';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { Href } from 'expo-router';
 import React, { useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
   Platform,
@@ -13,10 +13,11 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { TopScreenSafeAreaView } from '~/shared/components';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text, TextInput } from '~/shared/components/typography';
+import { ActionButton } from '~/shared/components/ui/ActionButton';
 import { SystemInfoManager } from '~/shared/utils/SystemInfoManager';
-import { GREY, PRIMARY, RED } from '~/shared/styles';
+import { UI, cardStyle, GREY, RED } from '~/shared/styles';
 import { useScreenLifetime } from '~/shared/hooks/useScreenLifetime';
 import { getSessionSnapshot, isSessionCurrent } from '~/features/auth/stores/authStore';
 import { inquiryService } from '../api/inquiryApi';
@@ -39,9 +40,9 @@ export const ErrorInquiryScreen: React.FC = () => {
 
   const submit = async () => {
     if (submittingRef.current) return;
-    const message = validateInquiry(content, replyEmail);
-    if (message) {
-      setError(message);
+    const issue = validateInquiry(content, replyEmail);
+    if (issue) {
+      setError(issue.message);
       return;
     }
 
@@ -81,8 +82,8 @@ export const ErrorInquiryScreen: React.FC = () => {
   };
 
   return (
-    <TopScreenSafeAreaView style={styles.container}>
-      <Header title={t('오류 문의')} onBack={() => router.back()} />
+    <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={styles.container}>
+      <SupportHeader title={t('오류 문의')} onBack={() => router.back()} />
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -117,32 +118,32 @@ export const ErrorInquiryScreen: React.FC = () => {
               keyboardType="email-address"
               autoCapitalize="none"
             />
+            <View style={styles.line} />
+            <TouchableOpacity
+              style={styles.checkRow}
+              onPress={() => {
+                if (!submittingRef.current) setSendInfo((value) => !value);
+              }}
+              disabled={submitting}
+              activeOpacity={0.8}
+              testID="diagnostics-toggle"
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: sendInfo, disabled: submitting }}
+            >
+              <View style={[styles.checkbox, sendInfo && styles.checkboxOn]}>
+                {sendInfo && <Ionicons name="checkmark" size={15} color={GREY[900]} />}
+              </View>
+              <View style={styles.checkText}>
+                <Text style={styles.checkTitle}>{t('진단 정보 함께 보내기')}</Text>
+                <Text style={styles.checkDesc}>
+                  {t('앱 버전, 기기 정보, 오류 코드, 발생 화면만 포함돼요.')}
+                </Text>
+                <Text style={styles.checkDesc}>
+                  {t('위치 기록, 운동 기록, 개인정보는 보내지 않아요.')}
+                </Text>
+              </View>
+            </TouchableOpacity>
           </View>
-
-          <TouchableOpacity
-            style={styles.checkRow}
-            onPress={() => {
-              if (!submittingRef.current) setSendInfo((value) => !value);
-            }}
-            disabled={submitting}
-            activeOpacity={0.8}
-            testID="diagnostics-toggle"
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: sendInfo, disabled: submitting }}
-          >
-            <View style={[styles.checkbox, sendInfo && styles.checkboxOn]}>
-              {sendInfo && <Ionicons name="checkmark" size={15} color={GREY[900]} />}
-            </View>
-            <View style={styles.checkText}>
-              <Text style={styles.checkTitle}>{t('진단 정보 함께 보내기')}</Text>
-              <Text style={styles.checkDesc}>
-                {t('앱 버전, 기기 정보, 오류 코드, 발생 화면만 포함돼요.')}
-              </Text>
-              <Text style={styles.checkDesc}>
-                {t('위치 기록, 운동 기록, 개인정보는 보내지 않아요.')}
-              </Text>
-            </View>
-          </TouchableOpacity>
 
           {error ? (
             <Text accessibilityRole="alert" style={styles.error}>
@@ -151,24 +152,10 @@ export const ErrorInquiryScreen: React.FC = () => {
           ) : null}
         </ScrollView>
         <View style={styles.footer}>
-          <TouchableOpacity
-            style={[styles.submitButton, submitting && styles.disabled]}
-            onPress={submit}
-            disabled={submitting}
-            accessibilityRole="button"
-            accessibilityLabel={t('오류 문의 보내기')}
-            accessibilityState={{ disabled: submitting, busy: submitting }}
-            activeOpacity={0.8}
-          >
-            {submitting ? (
-              <ActivityIndicator size="small" color={GREY[900]} />
-            ) : (
-              <Text style={styles.submitText}>{t('오류 문의 보내기')}</Text>
-            )}
-          </TouchableOpacity>
+          <ActionButton label={t('오류 문의 보내기')} onPress={submit} busy={submitting} spinner />
         </View>
       </KeyboardAvoidingView>
-    </TopScreenSafeAreaView>
+    </SafeAreaView>
   );
 };
 
@@ -202,29 +189,6 @@ const first = (value?: string | string[]): string | undefined => {
   return Array.isArray(value) ? value[0] : value;
 };
 
-interface HeaderProps {
-  title: string;
-  onBack: () => void;
-}
-
-const Header: React.FC<HeaderProps> = ({ title, onBack }) => {
-  const t = useAppTranslation();
-  return (
-    <View style={styles.header}>
-      <TouchableOpacity
-        onPress={onBack}
-        style={styles.backButton}
-        accessibilityRole="button"
-        accessibilityLabel={t('뒤로 가기')}
-      >
-        <Ionicons name="chevron-back" size={24} color={GREY[900]} />
-      </TouchableOpacity>
-      <Text style={styles.headerTitle}>{title}</Text>
-      <View style={styles.headerRight} />
-    </View>
-  );
-};
-
 interface FieldProps {
   label: string;
   value: string;
@@ -244,7 +208,7 @@ const Field: React.FC<FieldProps> = ({ label, inputStyle, ...props }) => (
     <TextInput
       style={[styles.input, inputStyle]}
       accessibilityLabel={label}
-      placeholderTextColor={GREY[400]}
+      placeholderTextColor={GREY[600]}
       {...props}
     />
   </View>
@@ -258,50 +222,25 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: GREY[50],
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: GREY.WHITE,
-  },
-  backButton: {
-    width: 44,
-    minHeight: 44,
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    fontSize: 16,
-    fontWeight: '500',
-    color: GREY[900],
-  },
-  headerRight: {
-    width: 44,
-  },
   content: {
-    paddingHorizontal: 20,
+    paddingHorizontal: UI.margin,
     paddingTop: 16,
     paddingBottom: 24,
   },
-  card: {
-    backgroundColor: GREY.WHITE,
-    borderRadius: 16,
-    paddingHorizontal: 16,
-  },
+  card: { ...cardStyle, paddingVertical: 0 },
   field: {
     paddingVertical: 14,
   },
   label: {
-    fontSize: 13,
+    fontSize: UI.label,
     fontWeight: '600',
-    color: GREY[900],
+    color: GREY[700],
     marginBottom: 8,
   },
   input: {
     minHeight: 24,
     padding: 0,
-    fontSize: 14,
+    fontSize: UI.body,
     fontWeight: '400',
     color: GREY[900],
   },
@@ -315,10 +254,7 @@ const styles = StyleSheet.create({
   },
   checkRow: {
     flexDirection: 'row',
-    backgroundColor: GREY.WHITE,
-    borderRadius: 16,
-    padding: 16,
-    marginTop: 16,
+    paddingVertical: 16,
   },
   checkbox: {
     width: 22,
@@ -331,49 +267,30 @@ const styles = StyleSheet.create({
     marginRight: 10,
   },
   checkboxOn: {
-    borderColor: PRIMARY[600],
-    backgroundColor: PRIMARY[600],
+    borderColor: UI.accent,
+    backgroundColor: UI.accent,
   },
   checkText: {
     flex: 1,
   },
   checkTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: GREY[900],
-    marginBottom: 4,
+    fontSize: UI.body,
+    fontWeight: '600',
+    color: GREY[700],
+    lineHeight: 22,
+    marginBottom: 8,
   },
   checkDesc: {
-    fontSize: 12,
+    fontSize: UI.label,
     fontWeight: '400',
-    color: GREY[500],
+    color: GREY[700],
     lineHeight: 18,
   },
   error: {
     marginTop: 12,
-    fontSize: 12,
+    fontSize: UI.label,
     fontWeight: '500',
     color: RED.DEFAULT,
   },
-  footer: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 24,
-    backgroundColor: GREY[50],
-  },
-  submitButton: {
-    height: 52,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: PRIMARY[600],
-  },
-  disabled: {
-    opacity: 0.6,
-  },
-  submitText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: GREY[900],
-  },
+  footer: { paddingHorizontal: UI.margin, paddingVertical: 12 },
 });

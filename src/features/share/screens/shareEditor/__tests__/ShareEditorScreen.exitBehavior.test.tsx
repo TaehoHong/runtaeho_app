@@ -218,7 +218,7 @@ describe('ShareEditorScreen exit behavior', () => {
         characterTransform: { x: 0.5, y: 0.9, scale: 1 },
       }),
     );
-    expect(mockSharePreviewCanvas.mock.calls[0]?.[0]?.cornerRadius).toBe(16);
+    expect(mockSharePreviewCanvas.mock.calls[0]?.[0]?.cornerRadius).toBe(8);
 
     fireEvent.press(screen.getByTestId('share-editor-close-button'));
 
@@ -277,7 +277,7 @@ describe('ShareEditorScreen exit behavior', () => {
     await waitFor(() => {
       expect(mockSetActiveViewport).toHaveBeenCalledWith(
         expect.objectContaining({
-          borderRadius: 16,
+          borderRadius: 8,
         }),
       );
     });

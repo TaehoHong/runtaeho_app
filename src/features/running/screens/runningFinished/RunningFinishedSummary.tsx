@@ -31,7 +31,7 @@ export function RunningFinishedSummary({
         durationSec={durationSec}
         heartRate={heartRate}
       />
-      <MainDistanceCard distanceMeters={distanceMeters} />
+      <MainDistanceCard distanceMeters={distanceMeters} finished />
     </>
   );
 }

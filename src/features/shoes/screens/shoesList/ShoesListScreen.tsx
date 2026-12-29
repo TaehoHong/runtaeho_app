@@ -9,7 +9,6 @@ import {
   RefreshControl,
   StyleSheet,
   TouchableOpacity,
-  useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -17,7 +16,8 @@ import { SwipeListView } from 'react-native-swipe-list-view';
 import { TopScreenSafeAreaView } from '~/shared/components';
 import { Text } from '~/shared/components/typography';
 import { Icon } from '~/shared/components/ui';
-import { GREY, PRIMARY, RED } from '~/shared/styles';
+import { ActionButton } from '~/shared/components/ui/ActionButton';
+import { cardStyle, headerTitleStyle, UI, GREY, PRIMARY, RED } from '~/shared/styles';
 import { RunningStatusFormat } from '~/shared/utils/formatters';
 import type { ShoeViewModel } from '../../models/Shoe';
 import { ShoeListFooter } from '../../components/ShoeListFooter';
@@ -31,7 +31,7 @@ import { OwnedShoeActionDialog, type OwnedShoeConfirmation } from './OwnedShoeAc
 /**
  * 신발 목록 화면
  */
-const SWIPE_ACTIONS_WIDTH = 183; // 세 버튼과 두 간격
+const SWIPE_ACTIONS_WIDTH = 3 * (57 + UI.space);
 
 interface ShoesListViewProps {
   onClose?: () => void;
@@ -255,6 +255,7 @@ const Header: React.FC<HeaderProps> = ({ onClose, onAddPress }) => {
         <TouchableOpacity
           onPress={onClose}
           style={styles.backButton}
+          hitSlop={10}
           accessibilityRole="button"
           accessibilityLabel={t('뒤로 가기')}
         >
@@ -267,6 +268,7 @@ const Header: React.FC<HeaderProps> = ({ onClose, onAddPress }) => {
       <TouchableOpacity
         onPress={onAddPress}
         style={styles.addButton}
+        hitSlop={10}
         accessibilityRole="button"
         accessibilityLabel={t('신발 추가')}
       >
@@ -298,8 +300,8 @@ const MainShoeCard: React.FC<MainShoeCardProps> = ({ shoe }) => {
         <Text style={styles.mainShoeBrand}>{shoe.brand}</Text>
         <Text style={styles.mainShoeModel}>{shoe.model}</Text>
         <View style={styles.mainShoeDistance}>
-          <Text style={styles.mainShoeDistanceLabel}>{t('누적 거리')}</Text>
-          <Text style={styles.mainShoeDistanceValue}>
+          <Text style={styles.mainShoeDistanceText}>{t('누적 거리')}</Text>
+          <Text style={styles.mainShoeDistanceText}>
             {RunningStatusFormat.distance(shoe.totalDistance, { fractionDigits: 1 })}
           </Text>
         </View>
@@ -340,7 +342,6 @@ interface ShoeCardProps {
 
 const ShoeCard: React.FC<ShoeCardProps> = ({ shoe, onPress, isOpen, swipeAnimatedValue }) => {
   const t = useAppTranslation();
-  const { width } = useWindowDimensions();
   return (
     <TouchableOpacity
       style={styles.shoeItemContent}
@@ -353,7 +354,7 @@ const ShoeCard: React.FC<ShoeCardProps> = ({ shoe, onPress, isOpen, swipeAnimate
         style={[
           styles.shoeItemInner,
           {
-            width: width - 64 - (isOpen ? SWIPE_ACTIONS_WIDTH : 0),
+            marginRight: isOpen ? SWIPE_ACTIONS_WIDTH : 0,
             transform: [
               {
                 translateX:
@@ -437,7 +438,7 @@ const HiddenActionButtons: React.FC<HiddenActionButtonsProps> = ({
         accessibilityRole="button"
         accessibilityLabel={t('{{shoeName}} 대표 신발로 설정', { shoeName })}
       >
-        <Icon name="confirm" size={24} />
+        <Icon name="confirm" size={24} tintColor={PRIMARY[950]} />
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -446,7 +447,7 @@ const HiddenActionButtons: React.FC<HiddenActionButtonsProps> = ({
         accessibilityRole="button"
         accessibilityLabel={t('{{shoeName}} 보관', { shoeName })}
       >
-        <Icon name="store" size={24} />
+        <Icon name="store" size={24} tintColor={GREY[800]} />
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -455,7 +456,7 @@ const HiddenActionButtons: React.FC<HiddenActionButtonsProps> = ({
         accessibilityRole="button"
         accessibilityLabel={t('{{shoeName}} 삭제', { shoeName })}
       >
-        <Icon name="treshcan" size={24} />
+        <Icon name="treshcan" size={24} tintColor={RED[600]} />
       </TouchableOpacity>
     </Animated.View>
   );
@@ -469,13 +470,9 @@ const EmptyState: React.FC<{ onAddPress: () => void }> = ({ onAddPress }) => {
   return (
     <View style={styles.emptyState}>
       <Text style={styles.emptyStateText}>{t('보유한 신발이 없어요.')}</Text>
-      <TouchableOpacity
-        style={styles.emptyAddButton}
-        onPress={onAddPress}
-        accessibilityRole="button"
-      >
-        <Text style={styles.emptyAddButtonText}>{t('신발 추가')}</Text>
-      </TouchableOpacity>
+      <View style={styles.emptyAddButton}>
+        <ActionButton label={t('신발 추가')} onPress={onAddPress} />
+      </View>
     </View>
   );
 };
@@ -507,7 +504,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: 16,
-    minHeight: 56,
+    minHeight: UI.headerHeight,
   },
   backButton: {
     width: 24,
@@ -515,15 +512,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'flex-start',
   },
-  headerTitle: {
-    flex: 1,
-    textAlign: 'center',
-    fontSize: 16,
-    fontWeight: '500',
-    color: GREY[900],
-    fontFamily: 'Pretendard',
-    lineHeight: 24,
-  },
+  headerTitle: { ...headerTitleStyle, flex: 1 },
   addButton: {
     width: 24,
     height: 24,
@@ -533,22 +522,19 @@ const styles = StyleSheet.create({
 
   // ===== 대표 신발 카드 =====
   mainShoeCard: {
+    ...cardStyle,
     flexDirection: 'row',
-    backgroundColor: GREY.WHITE,
-    marginHorizontal: 20,
-    marginTop: 24,
-    marginBottom: 0,
-    padding: 12,
-    borderRadius: 8,
-    gap: 12,
+    marginHorizontal: UI.margin,
+    marginTop: UI.gap,
+    gap: UI.gap,
   },
   mainShoeImageContainer: {
     width: 130,
     minHeight: 81,
-    alignSelf: 'flex-start',
+    alignSelf: 'center',
     paddingVertical: 4,
     backgroundColor: GREY[50],
-    borderRadius: 8,
+    borderRadius: UI.radius,
     justifyContent: 'center',
     alignItems: 'center',
     gap: 4,
@@ -556,22 +542,19 @@ const styles = StyleSheet.create({
   mainShoeInfo: {
     flex: 1,
     justifyContent: 'center',
-    gap: 4,
+    gap: UI.space,
   },
   mainShoeBrand: {
-    fontSize: 10,
-    fontWeight: '600',
+    fontSize: 13,
+    fontWeight: '500',
     color: GREY[500],
-    fontFamily: 'Pretendard',
-    lineHeight: 14,
-    letterSpacing: 0.4,
+    lineHeight: 16,
   },
   mainShoeModel: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: 18,
+    fontWeight: '700',
     color: GREY[900],
-    fontFamily: 'Pretendard',
-    lineHeight: 18,
+    lineHeight: 22,
   },
   mainShoeDistance: {
     flexDirection: 'row',
@@ -580,21 +563,11 @@ const styles = StyleSheet.create({
     gap: 4,
     marginTop: 0,
   },
-  mainShoeDistanceLabel: {
-    fontSize: 10,
-    fontWeight: '500',
-    color: GREY[300],
-    fontFamily: 'Pretendard',
-    lineHeight: 14,
-    letterSpacing: 0.4,
-  },
-  mainShoeDistanceValue: {
-    fontSize: 10,
-    fontWeight: '500',
-    color: GREY[300],
-    fontFamily: 'Pretendard',
-    lineHeight: 14,
-    letterSpacing: 0.4,
+  mainShoeDistanceText: {
+    fontSize: UI.body,
+    fontWeight: '400',
+    color: GREY[700],
+    lineHeight: 18,
   },
 
   // ===== 섹션 헤더 =====
@@ -604,19 +577,19 @@ const styles = StyleSheet.create({
     gap: 4,
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    marginTop: 24,
+    paddingHorizontal: UI.margin,
+    marginTop: UI.gap,
     marginBottom: 16,
   },
   sectionTitle: {
-    fontSize: 16,
+    fontSize: UI.title,
     fontWeight: '600',
     color: GREY[900],
     fontFamily: 'Pretendard',
-    lineHeight: 24,
+    lineHeight: 20,
   },
   sectionLink: {
-    fontSize: 12,
+    fontSize: UI.label,
     fontWeight: '500',
     color: GREY[600],
     fontFamily: 'Pretendard',
@@ -626,33 +599,29 @@ const styles = StyleSheet.create({
   // ===== 신발 리스트 아이템 =====
   shoeItemContent: {
     overflow: 'hidden',
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    gap: 12,
-    backgroundColor: GREY.WHITE,
-    minHeight: 76,
-    marginBottom: 8,
-    marginHorizontal: 20,
-    borderRadius: 8,
+    paddingBottom: UI.gap,
+    marginHorizontal: UI.margin,
   },
   shoeItemInner: {
+    ...cardStyle,
+    minHeight: 52 + 2 * UI.padding,
     flexDirection: 'row',
-    gap: 12,
+    gap: UI.gap,
   },
   hiddenActionsContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-end',
     flex: 1,
-    marginBottom: 8,
+    marginBottom: UI.gap,
     marginRight: 20,
-    gap: 6,
+    gap: UI.space,
   },
   shoeItemImageContainer: {
     width: 52,
     height: 52,
     backgroundColor: GREY[50],
-    borderRadius: 8,
+    borderRadius: UI.radius,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -662,7 +631,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   shoeItemName: {
-    fontSize: 14,
+    fontSize: UI.body,
     fontWeight: '600',
     color: GREY[900],
     fontFamily: 'Pretendard',
@@ -676,36 +645,35 @@ const styles = StyleSheet.create({
   },
   shoeItemDistanceValue: {
     flexShrink: 1,
-    fontSize: 10,
+    fontSize: UI.label,
     fontWeight: '500',
-    color: GREY[300],
+    color: GREY[700],
     fontFamily: 'Pretendard',
-    lineHeight: 14,
-    letterSpacing: 0.4,
+    lineHeight: 16,
   },
 
   // ===== 액션 버튼 =====
   actionButtonMain: {
     width: 57,
     height: '100%',
-    backgroundColor: PRIMARY[600],
-    borderRadius: 8,
+    backgroundColor: PRIMARY[50],
+    borderRadius: UI.radius,
     justifyContent: 'center',
     alignItems: 'center',
   },
   actionButtonStorage: {
     width: 57,
     height: '100%',
-    backgroundColor: GREY[600],
-    borderRadius: 8,
+    backgroundColor: GREY[100],
+    borderRadius: UI.radius,
     justifyContent: 'center',
     alignItems: 'center',
   },
   actionButtonDelete: {
     width: 57,
     height: '100%',
-    backgroundColor: RED[400],
-    borderRadius: 8,
+    backgroundColor: RED[50],
+    borderRadius: UI.radius,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -720,18 +688,9 @@ const styles = StyleSheet.create({
 
   // ===== 빈 상태 =====
   emptyAddButton: {
-    marginTop: 20,
-    minHeight: 48,
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 8,
-    backgroundColor: PRIMARY[600],
-    justifyContent: 'center',
-  },
-  emptyAddButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: GREY.WHITE,
+    marginTop: UI.gap,
+    minWidth: 120,
+    maxWidth: '100%',
   },
   emptyState: {
     flex: 1,
@@ -741,9 +700,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 40,
   },
   emptyStateText: {
-    fontSize: 14,
-    fontWeight: '400',
-    color: GREY[300],
+    fontSize: UI.body,
+    fontWeight: '500',
+    color: GREY[700],
     fontFamily: 'Pretendard',
     textAlign: 'center',
     lineHeight: 24,

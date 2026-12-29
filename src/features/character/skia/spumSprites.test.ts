@@ -63,6 +63,36 @@ describe('buildSpumSprites', () => {
     expect(fringe()).toEqual(front);
   });
 
+  it('centers the wardrobe pose on the track and fits every animated frame', async () => {
+    const runtime = new JsCharacterRuntime({ sprout: true });
+    const height = 192;
+    const wardrobe = (width: number) =>
+      buildSpumSprites({
+        runtime,
+        manifest: SPUM_RUNTIME_MANIFEST,
+        canvasSize: { width, height },
+        track: 'avatar',
+      });
+    await runtime.setCharacterMotion('IDLE');
+    for (const width of [280, 335, 412]) {
+      const { matrix, clipRect } = wardrobe(width).find((sprite) => sprite.key === 'shoe')!;
+      expect(matrix[2] + (clipRect.x + clipRect.width / 2) * matrix[0]).toBeCloseTo(width / 2);
+      expect(matrix[5] + (clipRect.y + clipRect.height) * matrix[4]).toBeCloseTo(162);
+    }
+    for (const motion of Object.keys(MOTIONS) as (keyof typeof MOTIONS)[]) {
+      await runtime.setCharacterMotion(motion);
+      const { frames } = MOTIONS[motion];
+      for (let i = 0; i < frames; i++) {
+        await runtime.setAnimationNormalizedTime(i / frames);
+        for (const { matrix, clipRect } of wardrobe(280)) {
+          const top = matrix[5] + clipRect.y * matrix[4];
+          expect(top).toBeGreaterThan(0);
+          expect(top + clipRect.height * matrix[4]).toBeLessThan(height);
+        }
+      }
+    }
+  });
+
   it('keeps the runner on the track without changing the shared editor camera or clothing', async () => {
     const runtime = new JsCharacterRuntime({ sprout: true });
     await runtime.setCharacterPosition(0.25, 0.6);

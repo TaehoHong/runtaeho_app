@@ -1,6 +1,6 @@
 import { useAppLanguage, useAppTranslation } from '~/i18n';
 import React from 'react';
-import { GREY } from '~/shared/styles';
+import { GREY, UI } from '~/shared/styles';
 import { View, StyleSheet } from 'react-native';
 import { Text } from '~/shared/components/typography';
 import { useRunning } from '../../contexts/RunningContext';
@@ -9,6 +9,7 @@ import { RunningStatusFormat } from '~/shared/utils/formatters';
 interface StatItemProps {
   title: string;
   subtitle: string;
+  accessibilityLabel?: string;
 }
 
 interface DetailedStatisticsCardProps {
@@ -17,12 +18,18 @@ interface DetailedStatisticsCardProps {
   heartRate?: number | null;
 }
 
-const StateItemCompactView: React.FC<StatItemProps> = ({ title, subtitle }) => {
+const StateItemCompactView: React.FC<StatItemProps> = ({ title, subtitle, accessibilityLabel }) => {
   useAppLanguage();
   return (
     <View style={styles.statItem}>
       <Text style={styles.statSubtitle}>{subtitle}</Text>
-      <Text style={styles.statTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+      <Text
+        style={styles.statTitle}
+        accessibilityLabel={accessibilityLabel}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.7}
+      >
         {title}
       </Text>
     </View>
@@ -56,7 +63,7 @@ export const DetailedStatisticsCard: React.FC<DetailedStatisticsCardProps> = ({
     );
   }
 
-  const heartRateText = RunningStatusFormat.heartRate(resolvedHeartRate);
+  const heartRateText = RunningStatusFormat.heartRate(resolvedHeartRate, { includeUnit: false });
   const paceText = RunningStatusFormat.paceFromMetersAndSeconds(
     resolvedDistance,
     resolvedDurationSec,
@@ -66,7 +73,11 @@ export const DetailedStatisticsCard: React.FC<DetailedStatisticsCardProps> = ({
   return (
     <View style={styles.container}>
       <View style={styles.row}>
-        <StateItemCompactView title={heartRateText} subtitle={t('심박')} />
+        <StateItemCompactView
+          title={heartRateText}
+          subtitle={t('심박')}
+          accessibilityLabel={RunningStatusFormat.heartRate(resolvedHeartRate)}
+        />
 
         <StateItemCompactView title={paceText} subtitle={t('페이스')} />
 
@@ -78,12 +89,14 @@ export const DetailedStatisticsCard: React.FC<DetailedStatisticsCardProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    paddingVertical: 0,
+    marginTop: 16,
+    marginHorizontal: 16,
   },
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
+    gap: UI.space,
   },
   statItem: {
     flex: 1,
@@ -92,13 +105,17 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   statSubtitle: {
-    fontSize: 16,
+    fontSize: UI.label,
+    lineHeight: 16,
     fontWeight: '400',
-    color: GREY[700],
+    color: GREY[500],
   },
   statTitle: {
-    maxWidth: '100%',
+    width: '114%',
+    textAlign: 'center',
     fontSize: 27,
+    lineHeight: 33,
+    letterSpacing: -0.6,
     fontWeight: '600',
     color: '#000000',
   },

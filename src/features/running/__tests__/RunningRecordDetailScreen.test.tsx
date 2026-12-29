@@ -266,7 +266,6 @@ describe('RunningRecordDetailScreen', () => {
     ['the selected shoe is removed', { shoes: [tempoShoe] }],
     ['the list becomes empty', { shoes: [] }],
     ['loading restarts with cached shoes', { shoes: [dailyShoe], isLoadingShoes: true }],
-    ['loading fails with cached shoes', { shoes: [dailyShoe], hasError: true }],
   ])('disables saving when %s', async (_condition, nextList) => {
     const mutateAsync = jest.fn().mockResolvedValue(baseRecord);
     mockUseUpdateRunningRecordShoe.mockReturnValue({ mutateAsync, reset: jest.fn() });
@@ -285,6 +284,31 @@ describe('RunningRecordDetailScreen', () => {
       await sheet.props.onSave();
     });
     expect(mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it('retries a failed shoe lookup without saving a cached selection, then restores the save action', async () => {
+    const retry = jest.fn();
+    const mutateAsync = jest.fn();
+    mockUseUpdateRunningRecordShoe.mockReturnValue({ mutateAsync, reset: jest.fn() });
+    mockUseShoeList.mockReturnValue({ shoes: [dailyShoe] });
+    const view = renderWithProviders(<RunningRecordDetailScreen />);
+    fireEvent.press(screen.getByText('신발 선택'));
+    fireEvent.press(screen.getByText('Daily'));
+
+    mockUseShoeList.mockReturnValue({ shoes: [dailyShoe], hasError: true, retry });
+    view.rerender(<RunningRecordDetailScreen />);
+    expect(screen.queryByText('변경하기')).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: '다시 시도' }));
+    expect(retry).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await screen.UNSAFE_getByType(ShoeChangeBottomSheet).props.onSave();
+    });
+    expect(mutateAsync).not.toHaveBeenCalled();
+
+    mockUseShoeList.mockReturnValue({ shoes: [dailyShoe] });
+    view.rerender(<RunningRecordDetailScreen />);
+    expect(screen.queryByText('다시 시도')).toBeNull();
+    expect(screen.getByRole('button', { name: '변경하기' })).toBeEnabled();
   });
 
   it('submits only once when save is pressed again before pending renders', async () => {
@@ -480,7 +504,7 @@ describe('RunningRecordDetailScreen', () => {
     const headerStyle = StyleSheet.flatten(header?.props.style);
 
     expect(headerStyle?.position).toBeUndefined();
-    expect(headerStyle?.backgroundColor).toBe('#F7F8F6');
+    expect(headerStyle?.backgroundColor).toBe('#FAFAFA');
   });
 
   it('forces the route map to use the light standard map style', () => {

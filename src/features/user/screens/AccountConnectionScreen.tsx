@@ -5,12 +5,19 @@ import { useAppTranslation } from '~/i18n';
  */
 
 import React from 'react';
-import { StyleSheet, TouchableOpacity, View, ActivityIndicator, ScrollView } from 'react-native';
+import {
+  StyleSheet,
+  TouchableOpacity,
+  View,
+  ActivityIndicator,
+  ScrollView,
+  Platform,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import { TopScreenSafeAreaView } from '~/shared/components';
 import { Text } from '~/shared/components/typography';
-import { GREY } from '~/shared/styles';
-import { AuthProviderType, getAuthProviderInfo } from '~/features/auth/models';
+import { GREY, UI, cardStyle, headerTitleStyle } from '~/shared/styles';
+import { AuthProviderType, getAuthProviderInfo, supportsSignIn } from '~/features/auth/models';
 import { useAccountConnection } from '../hooks/useAccountConnection';
 import { getConnectionButtonColor, AccountConnectionStatus } from '../models/UserAccount';
 import { Ionicons } from '@expo/vector-icons';
@@ -107,6 +114,9 @@ const AccountItem: React.FC<AccountItemProps> = ({
   const buttonColor = getConnectionButtonColor(
     isConnected ? AccountConnectionStatus.CONNECTED : AccountConnectionStatus.NONE,
   );
+  const locked = isConnected && !canDisconnect;
+  const unavailable = !isConnected && !supportsSignIn(provider, Platform.OS);
+  const actionLabel = isConnected ? t('연결 해제') : t('연결하기');
 
   return (
     <View style={styles.accountItem}>
@@ -115,41 +125,28 @@ const AccountItem: React.FC<AccountItemProps> = ({
         {email && <Text style={styles.accountEmail}>{email}</Text>}
       </View>
 
-      {isConnected ? (
-        <TouchableOpacity
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel={`${providerName} ${actionLabel}`}
+        accessibilityState={{ disabled: locked || isLoading, busy: isLoading }}
+        onPress={isConnected ? onDisconnect : onConnect}
+        disabled={locked || isLoading}
+      >
+        <View
           style={[
-            styles.actionButton,
-            { backgroundColor: buttonColor },
-            (!canDisconnect || isLoading) && styles.buttonDisabled,
+            styles.buttonFace,
+            { backgroundColor: locked || unavailable || isLoading ? GREY[100] : buttonColor },
           ]}
-          onPress={onDisconnect}
-          disabled={!canDisconnect || isLoading}
         >
           {isLoading ? (
             <ActivityIndicator size="small" color={GREY[600]} />
           ) : (
-            <Text style={[styles.buttonText, !canDisconnect && styles.buttonTextDisabled]}>
-              {t('연결 해제')}
+            <Text style={[styles.buttonText, locked && styles.buttonTextDisabled]}>
+              {actionLabel}
             </Text>
           )}
-        </TouchableOpacity>
-      ) : (
-        <TouchableOpacity
-          style={[
-            styles.actionButton,
-            { backgroundColor: buttonColor },
-            isLoading && styles.buttonDisabled,
-          ]}
-          onPress={onConnect}
-          disabled={isLoading}
-        >
-          {isLoading ? (
-            <ActivityIndicator size="small" color={GREY[600]} />
-          ) : (
-            <Text style={styles.buttonText}>{t('연결하기')}</Text>
-          )}
-        </TouchableOpacity>
-      )}
+        </View>
+      </TouchableOpacity>
     </View>
   );
 };
@@ -163,38 +160,35 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: '#fff',
-    borderBottomWidth: 1,
-    borderBottomColor: GREY[100],
+    paddingHorizontal: UI.padding,
+    minHeight: UI.headerHeight,
+    backgroundColor: UI.background,
   },
   backButton: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     justifyContent: 'center',
     alignItems: 'flex-start',
   },
   headerTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: GREY[900],
-    fontFamily: 'Pretendard',
+    ...headerTitleStyle,
   },
   headerRight: {
-    width: 40,
+    width: 44,
   },
   content: {
     flex: 1,
   },
   section: {
-    paddingHorizontal: 20,
-    paddingTop: 24,
+    paddingHorizontal: UI.margin,
+    paddingTop: UI.gap,
   },
   accountList: {
-    gap: 20,
+    gap: UI.gap,
   },
   accountItem: {
+    ...cardStyle,
+    gap: UI.space,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -203,37 +197,33 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   accountProvider: {
-    fontSize: 14,
+    fontSize: UI.body,
     fontWeight: '500',
     color: GREY[900],
     fontFamily: 'Pretendard',
-    marginBottom: 4,
+    marginBottom: UI.space,
   },
   accountEmail: {
-    fontSize: 12,
+    fontSize: UI.label,
     fontWeight: '400',
     color: GREY[600],
     fontFamily: 'Pretendard',
   },
-  actionButton: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 4,
-    minWidth: 80,
+  buttonFace: {
+    minHeight: UI.height,
+    paddingHorizontal: UI.space,
+    borderRadius: UI.radius,
+    minWidth: 89,
     alignItems: 'center',
     justifyContent: 'center',
-    height: 32,
-  },
-  buttonDisabled: {
-    opacity: 0.5,
   },
   buttonText: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: GREY[700],
+    fontSize: UI.body,
+    fontWeight: '600',
+    color: GREY[900],
     fontFamily: 'Pretendard',
   },
   buttonTextDisabled: {
-    color: GREY[500],
+    color: GREY[600],
   },
 });

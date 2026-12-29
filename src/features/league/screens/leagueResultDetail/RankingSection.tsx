@@ -10,24 +10,21 @@ import { t, useAppLanguage } from '~/i18n';
  */
 
 import { useRef, useState, useCallback } from 'react';
-import { Ionicons } from '@expo/vector-icons';
 import {
   Animated,
   FlatList,
   RefreshControl,
   StyleSheet,
-  TouchableOpacity,
   useWindowDimensions,
   View,
 } from 'react-native';
 import { NativeText as Text } from '~/shared/components/typography';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from 'expo-router';
-import { GREY, PRIMARY } from '~/shared/styles';
-import { RunningStatusFormat } from '~/shared/utils/formatters';
+import { cardShadow, GREY, UI } from '~/shared/styles';
 import type { LeagueParticipant } from '../../models/League';
 import { useRankMovement } from './useRankMovement';
 import { LARGE_RANK_LINE_HEIGHT, RANK_ITEM_HEIGHT, RankItem } from './RankItem';
+import { RankingRulesButton } from './RankingRulesButton';
 
 interface RankingSectionProps {
   participants: LeagueParticipant[];
@@ -51,11 +48,9 @@ export const RankingSection = ({
   const { fontScale } = useWindowDimensions();
   const expanded = fontScale > 1.3;
   // Two name lines plus one distance line, with the same height used by rank animations.
-  const compactRowHeight = isResult ? 47 : RANK_ITEM_HEIGHT;
   const rowHeight = expanded
     ? 3 * Math.ceil(LARGE_RANK_LINE_HEIGHT * fontScale) + 32
-    : compactRowHeight;
-  const [showRules, setShowRules] = useState(false);
+    : RANK_ITEM_HEIGHT;
   const [headerHeight, setHeaderHeight] = useState(0);
   const hasPageHeader = pageHeader != null;
   const {
@@ -153,22 +148,12 @@ export const RankingSection = ({
               },
             ]}
           >
-            {expanded ? (
-              <RankItem
-                participant={{ ...participant, rank: myCurrentRank }}
-                expanded
-                rowHeight={rowHeight}
-              />
-            ) : (
-              <View style={styles.animatedMeContent}>
-                <Text style={styles.animatedRank}>{myCurrentRank}</Text>
-                <View style={styles.animatedAvatar} />
-                <Text style={styles.animatedName}>{t('나')}</Text>
-                <Text style={styles.animatedDistance}>
-                  {RunningStatusFormat.distance(participant.distance)}
-                </Text>
-              </View>
-            )}
+            <RankItem
+              participant={{ ...participant, rank: myCurrentRank }}
+              expanded={expanded}
+              rowHeight={rowHeight}
+              resultRow={isResult}
+            />
           </Animated.View>
         );
       }
@@ -259,23 +244,8 @@ export const RankingSection = ({
     <View style={styles.header}>
       <View style={styles.headingRow}>
         <Text style={styles.title}>{t('순위표')}</Text>
-        <TouchableOpacity
-          style={styles.rulesButton}
-          onPress={() => setShowRules((value) => !value)}
-          accessibilityRole="button"
-          accessibilityLabel={t('순위 집계 안내')}
-          accessibilityState={{ expanded: showRules }}
-        >
-          <Ionicons name="information-circle-outline" size={20} color={GREY[600]} />
-        </TouchableOpacity>
+        <RankingRulesButton />
       </View>
-      {showRules && (
-        <Text style={styles.description}>
-          {t(
-            '업로드 시각이 아닌 실제 러닝 종료 시각으로 집계해요. 시즌을 넘겨 달리면 종료한 시즌에 전체 거리가 반영돼요.',
-          )}
-        </Text>
-      )}
     </View>
   );
 
@@ -283,6 +253,7 @@ export const RankingSection = ({
     <View
       style={[
         styles.container,
+        !isResult && !hasPageHeader && styles.board,
         hasPageHeader && styles.containerExpanded,
         isResult && styles.resultContainer,
       ]}
@@ -315,20 +286,11 @@ export const RankingSection = ({
               <RefreshControl
                 refreshing={isRefreshing}
                 onRefresh={onRefresh}
-                tintColor={PRIMARY[600]}
+                tintColor={UI.accent}
               />
             ) : undefined
           }
         />
-
-        {/* 하단 스크롤 힌트 (fade-out 그라데이션) */}
-        {!isResult && (
-          <LinearGradient
-            colors={['rgba(255, 255, 255, 0)', 'rgba(255, 255, 255, 1)']}
-            style={styles.bottomFade}
-            pointerEvents="none"
-          />
-        )}
       </View>
     </View>
   );
@@ -338,13 +300,20 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: GREY.WHITE,
-    marginHorizontal: 16,
-    marginTop: 23,
-    borderRadius: 8,
+    marginHorizontal: UI.margin,
+    marginTop: UI.gap,
+    borderRadius: UI.radius,
     marginBottom: 100,
   },
+  board: {
+    ...cardShadow,
+    maxHeight: 46 + 5 * RANK_ITEM_HEIGHT + UI.padding,
+    paddingBottom: UI.padding,
+  },
   header: {
-    padding: 16,
+    paddingLeft: UI.padding,
+    paddingRight: 4,
+    paddingTop: 2,
     alignItems: 'center',
   },
   headingRow: {
@@ -352,12 +321,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-  },
-  rulesButton: {
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   containerExpanded: {
     marginHorizontal: 0,
@@ -369,95 +332,36 @@ const styles = StyleSheet.create({
     marginHorizontal: 0,
     marginTop: 0,
     marginBottom: 0,
-    backgroundColor: GREY.WHITE,
+    backgroundColor: UI.background,
   },
   resultHeading: {
-    paddingHorizontal: 16,
-    paddingTop: 4,
+    fontSize: UI.title,
+    fontFamily: 'Pretendard-Bold',
+    fontWeight: '700',
+    lineHeight: 26,
     paddingBottom: 8,
   },
   title: {
-    fontSize: 16,
-    fontFamily: 'Pretendard-SemiBold',
-    fontWeight: '600',
+    fontSize: UI.title,
+    fontFamily: 'Pretendard-Bold',
+    fontWeight: '700',
     color: GREY[900],
-  },
-  description: {
-    fontSize: 14,
-    fontFamily: 'Pretendard-Medium',
-    fontWeight: '500',
-    color: GREY[700],
-    marginTop: 8,
-    textAlign: 'center',
   },
   listContainer: {
     flex: 1,
     position: 'relative',
   },
   listContent: {
-    paddingHorizontal: 16,
-    paddingBottom: 40,
+    paddingHorizontal: UI.padding,
   },
   listContentExpanded: {
     paddingHorizontal: 0,
-  },
-  bottomFade: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: 40,
-    borderBottomLeftRadius: 8,
-    borderBottomRightRadius: 8,
+    paddingBottom: UI.padding,
   },
   animatedItem: {
     zIndex: 10,
   },
   displacedItem: {
     zIndex: 5,
-  },
-  animatedMeContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: PRIMARY[50],
-    paddingHorizontal: 10,
-    paddingVertical: 12,
-    height: 56,
-    gap: 12,
-    borderRadius: 4,
-    borderWidth: 2,
-    borderColor: PRIMARY[600],
-    shadowColor: PRIMARY[900],
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 6,
-    elevation: 8,
-  },
-  animatedRank: {
-    fontSize: 16,
-    fontFamily: 'Pretendard-Bold',
-    fontWeight: '700',
-    color: PRIMARY[600],
-    minWidth: 24,
-    textAlign: 'center',
-  },
-  animatedAvatar: {
-    width: 32,
-    height: 32,
-    backgroundColor: PRIMARY[600],
-    borderRadius: 4,
-  },
-  animatedName: {
-    fontSize: 14,
-    fontFamily: 'Pretendard-SemiBold',
-    fontWeight: '600',
-    color: PRIMARY[600],
-    flex: 1,
-  },
-  animatedDistance: {
-    fontSize: 14,
-    fontFamily: 'Pretendard-Bold',
-    fontWeight: '700',
-    color: PRIMARY[600],
   },
 });

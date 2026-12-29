@@ -10,7 +10,7 @@ import { t, useAppLanguage } from '~/i18n';
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Animated } from 'react-native';
 import { Period } from '../../../models/types';
-import { PRIMARY, GREY } from '~/shared/styles';
+import { cardShadow, GREY, UI } from '~/shared/styles';
 
 interface DateFilterTabsProps {
   selected: Period;
@@ -67,6 +67,8 @@ export const DateFilterTabs: React.FC<DateFilterTabsProps> = ({ selected, onSele
           <TouchableOpacity
             key={tab.value}
             style={styles.tab}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: isSelected }}
             onPress={() => onSelect(tab.value)}
             activeOpacity={0.7}
           >
@@ -82,23 +84,18 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignSelf: 'center',
-    marginTop: 16,
-    marginBottom: 16,
-    borderRadius: 21,
+    ...cardShadow,
+    marginVertical: UI.gap,
+    borderRadius: UI.radius,
     backgroundColor: GREY.WHITE,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 2,
     position: 'relative',
   },
   slidingBackground: {
     position: 'absolute',
     width: 80,
     bottom: 0,
-    backgroundColor: PRIMARY[600],
-    borderRadius: 24,
+    backgroundColor: UI.accent,
+    borderRadius: UI.radius,
     left: 0,
     top: 0,
   },
@@ -112,12 +109,12 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   tabText: {
-    fontSize: 14,
-    fontWeight: '500',
+    fontSize: UI.body,
+    fontWeight: '400',
     color: GREY[500],
   },
   tabTextSelected: {
-    color: GREY.WHITE,
+    color: GREY[900],
     fontWeight: '600',
   },
 });

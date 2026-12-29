@@ -1,6 +1,6 @@
 import { useAppTranslation } from '~/i18n';
 import React from 'react';
-import { GREY } from '~/shared/styles';
+import { GREY, UI } from '~/shared/styles';
 import { View, StyleSheet } from 'react-native';
 import { Text } from '~/shared/components/typography';
 import { useRunning } from '../../contexts/RunningContext';
@@ -31,11 +31,14 @@ export const StatsView: React.FC<StatsViewProps> = ({ paceType = 'average' }) =>
   const t = useAppTranslation();
   const { elapsedTime, stats } = useRunning();
 
-  const heartRate = RunningStatusFormat.heartRate(stats.bpm);
+  const heartRate = RunningStatusFormat.heartRate(stats.bpm, { includeUnit: false });
+  const heartRateLabel = RunningStatusFormat.heartRate(stats.bpm);
 
   // 페이스 타입에 따라 순간/평균 페이스 선택
   const paceData = paceType === 'instant' ? stats.instantPace : stats.pace;
-  const pace = RunningStatusFormat.paceFromSecondsPerKm(paceData.totalSeconds);
+  const pace = RunningStatusFormat.paceFromSecondsPerKm(paceData.totalSeconds, {
+    includeUnit: false,
+  });
   const runningTime = RunningStatusFormat.duration(elapsedTime);
 
   return (
@@ -45,11 +48,13 @@ export const StatsView: React.FC<StatsViewProps> = ({ paceType = 'average' }) =>
         <Text style={styles.statLabel}>{t('심박')}</Text>
         <Text
           style={styles.statValue}
+          accessibilityLabel={heartRateLabel}
           numberOfLines={1}
           adjustsFontSizeToFit
           minimumFontScale={0.7}
         >
           {heartRate}
+          {heartRate !== heartRateLabel && <Text style={styles.statUnit}> bpm</Text>}
         </Text>
       </View>
 
@@ -58,11 +63,13 @@ export const StatsView: React.FC<StatsViewProps> = ({ paceType = 'average' }) =>
         <Text style={styles.statLabel}>{t('페이스')}</Text>
         <Text
           style={styles.statValue}
+          accessibilityLabel={RunningStatusFormat.paceFromSecondsPerKm(paceData.totalSeconds)}
           numberOfLines={1}
           adjustsFontSizeToFit
           minimumFontScale={0.7}
         >
           {pace}
+          <Text style={styles.statUnit}>/km</Text>
         </Text>
       </View>
 
@@ -88,25 +95,29 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     width: '100%',
-    paddingHorizontal: 16,
-    gap: 8,
+    gap: UI.space,
   },
   statItem: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 0,
     flex: 1,
   },
   statLabel: {
-    fontSize: 12,
-    fontWeight: '400', // Figma: Pretendard SemiBold
+    fontSize: UI.label,
+    fontWeight: '400',
+    lineHeight: 16,
     color: GREY[500],
     marginBottom: 6,
+  },
+  statUnit: {
+    fontSize: UI.label,
+    fontWeight: '500',
+    letterSpacing: 0,
   },
   statValue: {
     maxWidth: '100%',
     fontSize: 27,
+    lineHeight: 33,
     fontWeight: '600',
     color: '#000000',
     letterSpacing: -0.5,

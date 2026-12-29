@@ -122,6 +122,41 @@ const summaryFor = (statisticType: Period, datetime: string, distance: number): 
   chartData: [{ distance, datetime, durationSec: 600, paceSec: 600 / distance }],
 });
 
+it.each([
+  [Period.WEEK, false, true],
+  [Period.YEAR, false, true],
+  [Period.YEAR, true, false],
+  [Period.MONTH, true, true],
+] as const)('chooses the empty %s view with older records=%s', async (period, hasHistory, compact) => {
+  const client = createTestQueryClient();
+  const reference = new Date(2026, 0, 15);
+  jest.mocked(statisticsService.getStatisticsSummary).mockResolvedValue({
+    ...summaryFor(period, '2026-01-15', 1000),
+    runningCount: 0,
+    chartData: [],
+    totalDistance: 0,
+  });
+  const history = jest.mocked(runningService.getRunningRecords).mockClear();
+  history.mockResolvedValue({
+    content: hasHistory
+      ? [{ id: 9, distance: 1000, durationSec: 300, steps: null, cadence: null, heartRate: null,
+          calorie: 60, startTimestamp: 1628390400 }]
+      : [],
+    hasNext: false,
+  });
+  const { result, unmount } = renderHook(() => useStatisticsViewModel(period, reference), {
+    wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+  });
+
+  if (period !== Period.MONTH) {
+    await waitFor(() => expect(history).toHaveBeenCalledWith({ size: 1 }));
+  }
+  await waitFor(() => expect(result.current.showEmptyPeriod).toBe(compact));
+  if (period === Period.MONTH) expect(history).not.toHaveBeenCalled();
+  unmount();
+  client.clear();
+});
+
 it('waits for last week rather than comparing the new week with last month', async () => {
   const client = createTestQueryClient();
   const reference = new Date(2026, 0, 15);

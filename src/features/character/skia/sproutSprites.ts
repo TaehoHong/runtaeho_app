@@ -26,8 +26,9 @@ export function buildSproutSprites(
   const frame = clip.start + Math.min(clip.frames - 1, Math.floor(normalizedTime * clip.frames));
   const sprout = sheet.items.Hair[slots.Hair] === 'Normal_Hair9';
   const undyedStarter = sprout && !avatar.hairColor;
-  // Shallow wardrobe and league panels retain their static backdrop and smaller camera.
-  const river = track && scene.edge >= scene.side * 0.78;
+  // The wardrobe keeps the static track, even in a narrow split-screen window.
+  const wardrobe = track === 'avatar';
+  const river = !wardrobe && track && scene.edge >= scene.side * 0.78;
   const layers = {
     track: river ? sheet.track[frame] : null,
     body: sheet.body[frame],
@@ -39,11 +40,14 @@ export function buildSproutSprites(
     effects: undyedStarter ? sheet.starterFx[frame] : sheet.fx[color]![frame],
   };
   // Use one pixel grid for the 96×104 river and the runner on the track.
-  const scale = river
-    ? getRiverScale(scene.side + 2 * scene.x, scene.side + scene.y)
-    : track
-      ? Math.max(1, Math.round(scene.edge / 92))
-      : (scene.side * transform.scale) / 168;
+  // The idle pose spans rows 10–54. A 64px view centers it with room for tall hats.
+  const scale = wardrobe
+    ? scene.edge / 64
+    : river
+      ? getRiverScale(scene.side + 2 * scene.x, scene.side + scene.y)
+      : track
+        ? Math.max(1, Math.round(scene.edge / 92))
+        : (scene.side * transform.scale) / 168;
   const riverX = Math.round(scene.x + scene.side / 2 - 48 * scale);
   const riverY = Math.round(scene.y + scene.side - 104 * scale);
   const left = river
@@ -51,11 +55,13 @@ export function buildSproutSprites(
     : track
       ? scene.x + scene.side / 2 - 28 * scale
       : scene.x + scene.side * transform.x - 28 * scale;
-  const top = river
-    ? riverY + 38 * scale
-    : track
-      ? scene.y + scene.side - scene.edge * 0.12 - 54 * scale
-      : scene.y + scene.side * transform.y - 54 * scale;
+  const top = wardrobe
+    ? scene.y + scene.side - scene.edge
+    : river
+      ? riverY + 38 * scale
+      : track
+        ? scene.y + scene.side - scene.edge * 0.12 - 54 * scale
+        : scene.y + scene.side * transform.y - 54 * scale;
   const sprites: SpumSprite[] = [];
   Object.entries(layers).forEach(([key, cell], order) => {
     if (!cell) return;

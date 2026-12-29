@@ -9,6 +9,8 @@ import type { Item } from '../../models/Item';
 import { GRID_LAYOUT } from '../../models/avatarConstants';
 import { AvatarItemCard } from './ItemCard';
 
+import { UI } from '~/shared/styles';
+
 interface Props {
   items: readonly Item[];
   hairColor: string;
@@ -50,7 +52,7 @@ export const ItemsGrid: React.FC<Props> = ({
           onPress={() => onSelectItem(item)}
         />
       )}
-      columnWrapperStyle={styles.row}
+      columnWrapperStyle={[styles.row, !book && styles.shopRow]}
       contentContainerStyle={styles.content}
       ListHeaderComponent={header}
       ListFooterComponent={footer}
@@ -75,6 +77,9 @@ const styles = StyleSheet.create({
   },
   row: {
     columnGap: GRID_LAYOUT.ITEM_SPACING,
-    marginBottom: 12,
+    marginBottom: UI.gap,
+  },
+  shopRow: {
+    marginBottom: UI.space,
   },
 });

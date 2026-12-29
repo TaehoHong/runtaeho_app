@@ -9,9 +9,10 @@ import { useShareEntryTransitionStore } from '~/features/share/stores/shareEntry
 import { useShareStore } from '~/features/share/stores/shareStore';
 import { useActiveShoeChoices } from '~/features/shoes/hooks/useActiveShoeChoices';
 import { useAppTranslation } from '~/i18n';
+import { ActionButton } from '~/shared/components/ui/ActionButton';
 import { Text } from '~/shared/components/typography';
 import { useScreenLifetime } from '~/shared/hooks/useScreenLifetime';
-import { GREY, PRIMARY } from '~/shared/styles';
+import { cardStyle, GREY, headerTitleStyle, UI } from '~/shared/styles';
 import { formatRecordDate } from '~/shared/utils/dateUtils';
 import { RunningStatusFormat } from '~/shared/utils/formatters';
 import { calculateAveragePace } from '../../models/RunningRecord';
@@ -27,8 +28,6 @@ import { KilometerSplitsList } from './KilometerSplitsList';
 import { RouteMapHero } from './RouteMapHero';
 import { ShoeChangeBottomSheet } from './ShoeChangeBottomSheet';
 import { RunningRecordSummary } from './RunningRecordSummary';
-
-const HEADER_BAR_HEIGHT = 52;
 
 export function RunningRecordDetailScreen() {
   const params = useLocalSearchParams<{ id?: string }>();
@@ -207,7 +206,7 @@ function RunningRecordDetailContent({ recordId }: { recordId: number }) {
       <View style={styles.screen}>
         <Header title={t('러닝 기록')} topInset={insets.top} onBack={() => router.back()} />
         <View style={styles.centerState}>
-          <ActivityIndicator size="large" color={PRIMARY[600]} />
+          <ActivityIndicator size="large" color={UI.accent} />
         </View>
       </View>
     );
@@ -223,26 +222,20 @@ function RunningRecordDetailContent({ recordId }: { recordId: number }) {
           </View>
           <Text style={styles.failureTitle}>{t('기록을 불러오지 못했어요')}</Text>
         </View>
-        <TouchableOpacity
-          onPress={() => router.back()}
-          style={styles.failureButton}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.failureButtonText}>{t('이전 화면으로')}</Text>
-        </TouchableOpacity>
+        <View style={[styles.failureButton, { bottom: insets.bottom + 12 }]}>
+          <ActionButton label={t('이전 화면으로')} onPress={() => router.back()} />
+        </View>
       </View>
     );
   }
 
-  const variant = showMap ? 'route' : 'noMap';
   const recordContent = (
     <>
       <Text style={styles.dateText}>{formatRecordDate(record.startTimestamp, t)}</Text>
-      <RunningRecordSummary record={record} variant={variant} />
-      <ConnectedShoeCard record={record} variant={variant} onPress={handleOpenShoeSheet} />
+      <RunningRecordSummary record={record} />
+      <ConnectedShoeCard record={record} onPress={handleOpenShoeSheet} />
       <KilometerSplitsList
         splits={kilometerSplits}
-        variant={variant}
         isLoading={Boolean(itemsQuery.isLoading)}
         isError={Boolean(itemsQuery.isError)}
       />
@@ -305,17 +298,15 @@ interface HeaderProps {
 function Header({ title, topInset, onBack, onShare, isWaitingForRoute = false }: HeaderProps) {
   const t = useAppTranslation();
   return (
-    <View
-      style={[styles.header, { minHeight: topInset + HEADER_BAR_HEIGHT, paddingTop: topInset }]}
-    >
+    <View style={[styles.header, { minHeight: topInset + UI.headerHeight, paddingTop: topInset }]}>
       <TouchableOpacity
         onPress={onBack}
-        style={styles.headerButton}
+        style={[styles.headerButton, styles.backButton]}
         activeOpacity={0.7}
         accessibilityRole="button"
         accessibilityLabel={t('이전 화면으로')}
       >
-        <Ionicons name="chevron-back" size={28} color={GREY[900]} />
+        <Ionicons name="chevron-back" size={24} color={GREY[900]} />
       </TouchableOpacity>
       <Text
         style={styles.headerTitle}
@@ -351,14 +342,14 @@ function Header({ title, topInset, onBack, onShare, isWaitingForRoute = false }:
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: '#F7F8F6',
+    backgroundColor: UI.background,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    backgroundColor: '#F7F8F6',
+    paddingHorizontal: UI.padding,
+    backgroundColor: UI.background,
   },
   headerButton: {
     width: 44,
@@ -366,13 +357,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerTitle: {
-    flexShrink: 1,
-    fontSize: 16,
-    lineHeight: 22,
-    fontWeight: '600',
-    color: GREY[900],
-  },
+  backButton: { alignItems: 'flex-start' },
+  headerTitle: { ...headerTitleStyle, flexShrink: 1 },
   scrollView: {
     flex: 1,
   },
@@ -380,29 +366,25 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
   },
   routeContent: {
-    paddingTop: 24,
+    paddingTop: UI.gap,
   },
   noMapScrollContent: {
-    paddingTop: 24,
+    paddingTop: UI.gap,
     paddingBottom: 40,
   },
   centerState: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 24,
+    paddingHorizontal: UI.margin,
   },
   failureCard: {
-    height: 95,
-    marginHorizontal: 24,
-    marginTop: 23,
-    borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#E1E6DF',
-    backgroundColor: GREY.WHITE,
+    ...cardStyle,
+    minHeight: 95,
+    marginHorizontal: UI.margin,
+    marginTop: UI.gap,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 18,
   },
   failureIcon: {
     width: 40,
@@ -420,33 +402,21 @@ const styles = StyleSheet.create({
   },
   failureTitle: {
     marginLeft: 16,
-    fontSize: 17,
+    flexShrink: 1,
+    fontSize: UI.title,
     lineHeight: 24,
     fontWeight: '600',
     color: '#202020',
   },
   failureButton: {
     position: 'absolute',
-    left: 24,
-    right: 24,
-    bottom: 31,
-    height: 53,
-    borderRadius: 14,
-    backgroundColor: PRIMARY[600],
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  failureButtonText: {
-    fontSize: 16,
-    lineHeight: 22,
-    fontWeight: '600',
-    color: GREY.WHITE,
+    left: UI.margin,
+    right: UI.margin,
   },
   dateText: {
-    marginHorizontal: 24,
-    fontSize: 16,
-    lineHeight: 22,
-    fontWeight: '500',
+    marginHorizontal: UI.margin,
+    fontSize: UI.label,
+    fontWeight: '400',
     color: '#657067',
   },
 });

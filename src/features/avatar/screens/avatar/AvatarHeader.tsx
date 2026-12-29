@@ -8,7 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Icon } from '~/shared/components/ui';
-import { GREY } from '~/shared/styles';
+import { GREY, headerTitleStyle, UI } from '~/shared/styles';
 import { getNumberFontStyle } from '~/shared/components/typography/fontUtils';
 
 interface Props {
@@ -58,28 +58,22 @@ export const AvatarHeader: React.FC<Props> = ({ onClose, points, book, onBook })
 };
 
 const styles = StyleSheet.create({
-  navigation: { flexDirection: 'row' },
+  navigation: { flexDirection: 'row', marginLeft: -16, gap: 2 },
   container: {
-    height: 56,
+    minHeight: UI.headerHeight,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
+    paddingHorizontal: UI.margin,
     backgroundColor: GREY[50],
   },
   backButton: {
     width: 48,
     height: 48,
-    marginLeft: -4,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  title: {
-    fontSize: 16,
-    fontWeight: '500',
-    color: GREY[900],
-    textAlign: 'center',
-  },
+  title: headerTitleStyle,
   titleContainer: {
     position: 'absolute',
     left: 0,
@@ -88,10 +82,10 @@ const styles = StyleSheet.create({
   pointsContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: UI.space,
   },
   pointsText: {
-    fontSize: 14,
+    fontSize: UI.body,
     ...getNumberFontStyle('600'),
     color: GREY[900],
   },

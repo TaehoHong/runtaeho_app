@@ -1,33 +1,43 @@
 import { StyleSheet, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { useAppTranslation } from '~/i18n';
 import { Text } from '~/shared/components/typography';
-import { GREY, PRIMARY } from '~/shared/styles';
+import { cardStyle, GREY, PRIMARY, UI } from '~/shared/styles';
 import { Icon } from '~/shared/components/ui';
 import { RunningStatusFormat } from '~/shared/utils/formatters';
 import type { RunningRecord } from '../../models/RunningRecord';
 
 interface ConnectedShoeCardProps {
   record: RunningRecord;
-  variant: 'route' | 'noMap';
   onPress: () => void;
 }
 
-export function ConnectedShoeCard({ record, variant, onPress }: ConnectedShoeCardProps) {
+export function ConnectedShoeCard({ record, onPress }: ConnectedShoeCardProps) {
   const t = useAppTranslation();
   const { fontScale } = useWindowDimensions();
   const connectedShoe = record.connectedShoe ?? null;
   const isConnected = connectedShoe !== null;
 
   return (
-    <View
-      style={[
-        styles.connectedShoeCard,
-        variant === 'route' ? styles.connectedShoeCardRoute : styles.connectedShoeCardNoMap,
-        fontScale > 1.3 && styles.connectedShoeCardStacked,
-      ]}
-    >
+    <View style={[styles.connectedShoeCard, fontScale > 1.3 && styles.connectedShoeCardStacked]}>
       <View style={styles.connectedShoeIconBox}>
-        <Icon name="shoe" size={37} />
+        {isConnected ? (
+          <Svg
+            width={36}
+            height={36}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke={UI.accent}
+            strokeWidth={1.8}
+            strokeLinecap="round"
+            accessible={false}
+          >
+            <Path d="M4 13c0-1.8-1-2.8-1-5 0-3.5 2-6 4.5-6C9.3 2 10 3.5 10 5.5c0 3-2 5.5-2 7.5v3a2 2 0 0 1-4 0Z M4 13h4" />
+            <Path d="M20 17c0-1.8 1-2.8 1-5 0-3.5-2-6-4.5-6C14.7 6 14 7.5 14 9.5c0 3 2 5.5 2 7.5v3a2 2 0 0 0 4 0Z M16 17h4" />
+          </Svg>
+        ) : (
+          <Icon name="shoe" size={37} />
+        )}
       </View>
       <View style={[styles.connectedShoeInfo, fontScale > 1.3 && styles.connectedShoeInfoStacked]}>
         {connectedShoe ? (
@@ -57,10 +67,7 @@ export function ConnectedShoeCard({ record, variant, onPress }: ConnectedShoeCar
         )}
       </View>
       <TouchableOpacity
-        style={[
-          styles.connectedShoeAction,
-          isConnected ? styles.connectedShoeChangeAction : styles.connectedShoeSelectAction,
-        ]}
+        style={styles.connectedShoeAction}
         onPress={onPress}
         activeOpacity={0.8}
         accessibilityRole="button"
@@ -75,14 +82,12 @@ export function ConnectedShoeCard({ record, variant, onPress }: ConnectedShoeCar
 
 const styles = StyleSheet.create({
   connectedShoeCard: {
-    marginHorizontal: 16,
+    ...cardStyle,
+    marginHorizontal: UI.margin,
+    marginTop: UI.margin,
     minHeight: 112,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 0.5,
     borderColor: GREY[200],
-    borderRadius: 8,
-    backgroundColor: GREY.WHITE,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
     flexDirection: 'row',
     alignItems: 'center',
   },
@@ -91,18 +96,12 @@ const styles = StyleSheet.create({
     alignItems: 'stretch',
     gap: 14,
   },
-  connectedShoeCardRoute: {
-    marginTop: 20,
-  },
-  connectedShoeCardNoMap: {
-    marginTop: 24,
-  },
   connectedShoeIconBox: {
     width: 58,
     height: 64,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: GREY[200],
-    borderRadius: 8,
+    borderRadius: UI.radius,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: GREY[50],
@@ -110,30 +109,31 @@ const styles = StyleSheet.create({
   connectedShoeInfo: {
     flex: 1,
     minWidth: 0,
-    marginLeft: 14,
+    marginLeft: UI.space,
   },
   connectedShoeInfoStacked: {
     flex: 0,
     marginLeft: 0,
   },
   connectedShoeBrandRow: {
-    minHeight: 20,
+    minHeight: 22,
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
   },
   connectedShoeBrand: {
-    fontSize: 12,
+    fontSize: 13,
     lineHeight: 18,
     fontWeight: '500',
     color: '#657067',
   },
   connectedShoeMainBadge: {
-    minHeight: 20,
-    marginLeft: 7,
+    minHeight: 22,
+    minWidth: 58,
+    marginLeft: UI.space,
     paddingHorizontal: 6,
     paddingVertical: 2,
-    borderRadius: 10,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: PRIMARY[50],
@@ -146,41 +146,36 @@ const styles = StyleSheet.create({
   },
   connectedShoeModel: {
     marginTop: 4,
-    fontSize: 14,
-    lineHeight: 19,
-    fontWeight: '600',
+    fontSize: 18,
+    lineHeight: 22,
+    fontWeight: '700',
     color: GREY[900],
   },
   connectedShoeDistance: {
     marginTop: 6,
-    fontSize: 12,
+    fontSize: UI.body,
     lineHeight: 17,
     fontWeight: '500',
     color: '#657067',
   },
   connectedShoeEmptyTitle: {
-    fontSize: 14,
+    fontSize: UI.body,
     lineHeight: 17,
     fontWeight: '600',
     color: GREY[900],
   },
   connectedShoeAction: {
     minHeight: 44,
-    paddingHorizontal: 12,
+    minWidth: 72,
+    paddingHorizontal: UI.space,
     paddingVertical: 8,
-    borderRadius: 8,
+    borderRadius: UI.radius,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: PRIMARY[50],
   },
-  connectedShoeChangeAction: {
-    minWidth: 50,
-  },
-  connectedShoeSelectAction: {
-    minWidth: 72,
-  },
   connectedShoeActionText: {
-    fontSize: 12,
+    fontSize: UI.label,
     lineHeight: 15,
     fontWeight: '600',
     color: PRIMARY[950],

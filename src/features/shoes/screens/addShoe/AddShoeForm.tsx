@@ -1,10 +1,11 @@
 import { useAppTranslation } from '~/i18n';
 import React, { useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useScreenLifetime } from '~/shared/hooks/useScreenLifetime';
 import { getSessionSnapshot, isSessionCurrent } from '~/features/auth/stores/authStore';
 import { Text } from '~/shared/components/typography';
-import { PRIMARY, GREY, RED } from '~/shared/styles';
+import { ActionButton } from '~/shared/components/ui/ActionButton';
+import { RED, UI } from '~/shared/styles';
 import { ShoeFormField } from '../../components/ShoeFormField';
 import { ShoeFormLayout } from '../../components/ShoeFormLayout';
 import { createAddShoeDto, validateShoe, type ShoeValidationErrorKey } from '../../models/Shoe';
@@ -44,7 +45,7 @@ export function AddShoeForm({ entry, onClose, onSuccess }: AddShoeFormProps) {
 
   const isTargetDistanceValid = isShoeTargetDistanceInputValid(targetDistance);
   const targetDistanceError =
-    entry === 'list' && targetDistance !== '' && !isTargetDistanceValid
+    targetDistance !== '' && !isTargetDistanceValid
       ? t('목표 거리는 숫자로만 입력이 가능해요.')
       : undefined;
 
@@ -92,7 +93,19 @@ export function AddShoeForm({ entry, onClose, onSuccess }: AddShoeFormProps) {
   };
 
   return (
-    <ShoeFormLayout title={t('신발 추가')} onClose={onClose}>
+    <ShoeFormLayout
+      title={t('신발 추가')}
+      onClose={onClose}
+      footer={
+        <ActionButton
+          label={t('신발 저장하기')}
+          onPress={handleSubmit}
+          disabled={!isFormValid}
+          busy={isAddingShoe || isSubmitting}
+          spinner
+        />
+      }
+    >
       {/* 브랜드 입력 */}
       <ShoeFormField
         label={t('브랜드')}
@@ -133,23 +146,6 @@ export function AddShoeForm({ entry, onClose, onSuccess }: AddShoeFormProps) {
           ))}
         </View>
       )}
-
-      {/* 저장 버튼 */}
-      <TouchableOpacity
-        style={[styles.submitButton, !isFormValid && styles.submitButtonDisabled]}
-        onPress={handleSubmit}
-        accessibilityRole="button"
-        accessibilityLabel={t('신발 저장하기')}
-        accessibilityState={{ busy: isAddingShoe || isSubmitting }}
-        disabled={!isFormValid || isAddingShoe || isSubmitting}
-        activeOpacity={entry === 'route' ? 0.7 : undefined}
-      >
-        {entry === 'route' && (isAddingShoe || isSubmitting) ? (
-          <ActivityIndicator color={GREY.WHITE} />
-        ) : (
-          <Text style={styles.submitButtonText}>{t('신발 저장하기')}</Text>
-        )}
-      </TouchableOpacity>
     </ShoeFormLayout>
   );
 }
@@ -160,31 +156,10 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   errorText: {
-    fontSize: 12,
+    fontSize: UI.label,
     fontWeight: '400',
     color: RED[400],
     fontFamily: 'Pretendard',
     lineHeight: 16,
-  },
-
-  // ===== 저장 버튼 =====
-  submitButton: {
-    minHeight: 56,
-    paddingVertical: 16,
-    backgroundColor: PRIMARY[600],
-    borderRadius: 8,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: 12,
-  },
-  submitButtonDisabled: {
-    backgroundColor: GREY[200],
-  },
-  submitButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: GREY.WHITE,
-    fontFamily: 'Pretendard',
-    lineHeight: 24,
   },
 });

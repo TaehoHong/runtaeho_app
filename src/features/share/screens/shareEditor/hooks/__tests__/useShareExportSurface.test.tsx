@@ -209,7 +209,7 @@ describe('useShareExportSurface', () => {
 
     expect(mockSetActiveViewport).toHaveBeenCalledWith({
       owner: 'share',
-      borderRadius: 16,
+      borderRadius: 8,
       frame: { x: 16, y: 148, width: 398, height: 497.66668701171875 },
     });
   });
@@ -253,7 +253,7 @@ describe('useShareExportSurface', () => {
 
     expect(mockSetActiveViewport).toHaveBeenCalledWith({
       owner: 'share',
-      borderRadius: 16,
+      borderRadius: 8,
       frame: { x: 16, y: 148, width: 398, height: 497.66668701171875 },
     });
   });

@@ -2,7 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppLanguage, useAppTranslation } from '~/i18n';
-import { GREY, PRIMARY } from '~/shared/styles';
+import { GREY, PRIMARY, UI } from '~/shared/styles';
 import type { AvatarViewModel } from '../../hooks/useAvatarViewModel';
 import {
   defaultItemListFilter,
@@ -98,7 +98,7 @@ export function CatalogPanel({
       <Text style={s.bold}>{t('다시 시도')}</Text>
     </Pressable>
   ) : list.isPending || list.isFetchingNextPage ? (
-    <ActivityIndicator color={PRIMARY[600]} />
+    <ActivityIndicator color={UI.accent} />
   ) : list.hasNextPage ? (
     <Pressable
       accessibilityRole="button"
@@ -164,7 +164,7 @@ export function CatalogPanel({
           </Pressable>
         ) : (
           <View style={s.progress}>
-            <ActivityIndicator color={PRIMARY[600]} />
+            <ActivityIndicator color={UI.accent} />
           </View>
         ))}
       {!book && (
@@ -259,7 +259,7 @@ export function CatalogPanel({
               {grades.map((g) => (
                 <View key={g} style={s.legendItem}>
                   <View style={[s.dot, { backgroundColor: gradeColors[g] }]} />
-                  <Text style={s.text}>{t(gradeNames[g])}</Text>
+                  <Text style={s.legendText}>{t(gradeNames[g])}</Text>
                 </View>
               ))}
             </View>
@@ -285,7 +285,7 @@ export function CatalogPanel({
 }
 const s = StyleSheet.create({
   panel: { flex: 1, minHeight: 0, backgroundColor: GREY[50] },
-  progress: { paddingHorizontal: 20, paddingVertical: 16, gap: 12 },
+  progress: { paddingHorizontal: UI.margin, paddingVertical: 16, gap: 12 },
   summary: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -304,7 +304,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     paddingLeft: 20,
     paddingRight: 10,
-    gap: 8,
+    gap: UI.space,
     paddingTop: 8,
   },
   control: {
@@ -315,7 +315,7 @@ const s = StyleSheet.create({
     gap: 4,
   },
   pill: {
-    borderRadius: 12,
+    borderRadius: UI.radius,
     borderWidth: 1,
     borderColor: GREY[200],
     paddingHorizontal: 10,
@@ -332,9 +332,10 @@ const s = StyleSheet.create({
   },
   sort: { marginLeft: 'auto', flexShrink: 1, paddingLeft: 4 },
   layout: { width: 44 },
-  text: { fontSize: 13, color: GREY[900], flexShrink: 1 },
-  bold: { fontSize: 15, fontWeight: '600', color: GREY[900] },
-  secondary: { fontSize: 13, color: GREY[700] },
+  text: { fontSize: UI.body, fontWeight: '600', color: GREY[900], flexShrink: 1 },
+  bold: { fontSize: UI.body, fontWeight: '600', color: GREY[900] },
+  secondary: { fontSize: UI.label, color: GREY[700] },
+  legendText: { fontSize: UI.label, color: GREY[900] },
   legend: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 16 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   empty: { alignItems: 'center', paddingVertical: 32, gap: 12 },

@@ -9,10 +9,10 @@ const mockUnmount = jest.fn();
 jest.mock('../CharacterView', () => ({
   CharacterView: ({
     renderingEnabled = true,
-    fixedTrack,
+    track,
   }: {
     renderingEnabled?: boolean;
-    fixedTrack?: boolean;
+    track?: string;
   }) => {
     const React = require('react');
     const { View } = require('react-native');
@@ -23,7 +23,7 @@ jest.mock('../CharacterView', () => ({
     return (
       <View
         testID="engine"
-        accessibilityState={{ selected: fixedTrack }}
+        accessibilityHint={track}
         accessibilityLabel={renderingEnabled ? 'rendering' : 'paused'}
       />
     );
@@ -57,11 +57,13 @@ describe('global Character rendering lifetime', () => {
 
   it('isolates running, avatar and league from editor backgrounds', () => {
     const view = render(<GlobalCharacterHost />);
-    const active = () => view.getByTestId('engine').props.accessibilityState.selected;
-    expect(active()).toBe(true);
+    const active = () => view.getByTestId('engine').props.accessibilityHint;
+    expect(active()).toBe('running');
     for (const owner of ['share', 'avatar', 'league', 'running'] as const) {
       act(() => useCharacterStore.getState().setActiveViewport({ ...viewport, owner }));
-      expect(active()).toBe(owner !== 'share');
+      expect(active()).toBe(
+        owner === 'share' ? undefined : owner === 'avatar' ? 'avatar' : 'running',
+      );
     }
     expect(mockMount).toHaveBeenCalledTimes(1);
   });

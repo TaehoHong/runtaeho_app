@@ -7,7 +7,7 @@ import { FriendInviteLinkHandler } from '~/features/follow/FriendInviteLinkHandl
 import { McpLinkHandler } from '~/features/mcp/McpLinkHandler';
 import { NotificationProvider } from '~/features/notifications/NotificationProvider';
 import { LanguageProvider } from '~/i18n/LanguageProvider';
-import { Image, Platform, StyleSheet, View } from 'react-native';
+import { Image, Platform, StatusBar, StyleSheet, View } from 'react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '~/services/queryClient';
 import { AuthProvider, AuthRouteContext } from '~/providers/AuthProvider';
@@ -176,6 +176,7 @@ function RootLayout() {
                   >
                     <ThemeProvider value={navigationTheme}>
                       <View style={{ flex: 1, backgroundColor: GREY.WHITE }}>
+                        {Platform.OS === 'android' && <StatusBar barStyle="dark-content" />}
                         <GlobalCharacterHost />
                         <RootStack />
                         {isShareEntryTransitionActive && (

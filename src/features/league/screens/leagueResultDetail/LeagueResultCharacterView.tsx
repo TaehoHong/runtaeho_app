@@ -1,17 +1,15 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import { useFocusEffect } from 'expo-router/react-navigation';
-import { View, StyleSheet, useWindowDimensions } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { CharacterLoadingState } from '~/features/character/session/components/CharacterLoadingState';
 import { useCharacterStore } from '~/stores/character/characterStore';
 import { LeagueResultStatus } from '../../models/League';
 import { useLeagueResultAnimation } from '../../hooks/useLeagueResultAnimation';
+import { useResultSceneLayout } from './resultSceneLayout';
 
 interface LeagueResultCharacterViewProps {
   resultStatus: LeagueResultStatus;
 }
-
-const SCENE_HEIGHT = 280;
-const VISIBLE_SCENE_HEIGHT = 220;
 
 /**
  * 리그 결과 캐릭터 뷰 컴포넌트
@@ -19,8 +17,7 @@ const VISIBLE_SCENE_HEIGHT = 220;
 export const LeagueResultCharacterView: React.FC<LeagueResultCharacterViewProps> = ({
   resultStatus,
 }) => {
-  const { height: windowHeight } = useWindowDimensions();
-  const visibleHeight = Math.min(VISIBLE_SCENE_HEIGHT, Math.round(windowHeight * 0.4));
+  const { sceneHeight, cameraWidth, cameraHeight, bottomCrop } = useResultSceneLayout();
   const characterViewportRef = useRef<View>(null);
   const viewportSyncTokenRef = useRef(0);
   const isViewportFocusedRef = useRef(false);
@@ -68,13 +65,17 @@ export const LeagueResultCharacterView: React.FC<LeagueResultCharacterViewProps>
 
         setActiveViewport({
           owner: 'league',
-          // Crop the top of the existing scene without scaling the character.
-          frame: { x, y: y + height - SCENE_HEIGHT, width, height: SCENE_HEIGHT },
+          frame: {
+            x,
+            y: y + height - cameraHeight + bottomCrop,
+            width: cameraWidth,
+            height: cameraHeight,
+          },
           borderRadius: 0,
         });
       });
     });
-  }, [setActiveViewport]);
+  }, [setActiveViewport, cameraWidth, cameraHeight, bottomCrop]);
 
   useFocusEffect(
     useCallback(() => {
@@ -100,7 +101,7 @@ export const LeagueResultCharacterView: React.FC<LeagueResultCharacterViewProps>
   }, [isCharacterStarted, syncCharacterViewport]);
 
   return (
-    <View style={[styles.container, { height: visibleHeight }]}>
+    <View style={[styles.container, { height: sceneHeight }]}>
       <CharacterLoadingState isLoading={!isCharacterReady} variant="league" minDisplayTime={300}>
         <View
           ref={characterViewportRef}

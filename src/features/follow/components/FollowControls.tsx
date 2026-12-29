@@ -5,70 +5,45 @@ import { listAvatarStyle } from '~/features/character/components/listAvatarStyle
 import { useAvatarThumbnail } from '~/features/character/skia/useAvatarThumbnail';
 import { useAppTranslation } from '~/i18n';
 import { Text } from '~/shared/components/typography';
-import { GREY, PRIMARY } from '~/shared/styles';
+import { DialogActions } from '~/shared/components/ui/DialogActions';
+import { dialogStyle, dialogTitleStyle, GREY, UI } from '~/shared/styles';
 import type { RunnerSummary } from '../models/Follow';
-
-type ActionTone = 'text' | 'muted' | 'quiet' | 'primary' | 'neutral';
-
-export function FollowAction({
-  label,
-  onPress,
-  disabled,
-  tone = 'text',
-}: {
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-  tone?: ActionTone;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.action,
-        styles[tone],
-        (pressed || disabled) && styles.inactive,
-      ]}
-    >
-      <Text
-        style={[
-          styles.actionText,
-          (tone === 'primary' || tone === 'neutral') && styles.ink,
-          tone === 'muted' && styles.mutedText,
-        ]}
-      >
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
 
 export function FollowTabs<T extends string>({
   tabs,
+  variant = 'friends',
   selected,
   onSelect,
 }: {
   tabs: readonly { value: T; label: string }[];
+  variant?: 'friends' | 'league';
   selected: T;
   onSelect: (value: T) => void;
 }) {
+  const league = variant === 'league';
   return (
-    <View style={styles.tabs} accessibilityRole="tablist">
+    <View style={[styles.tabs, league && styles.leagueTabs]} accessibilityRole="tablist">
       {tabs.map(({ value, label }) => (
         <Pressable
           key={value}
           accessibilityRole="tab"
           accessibilityState={{ selected: selected === value }}
           onPress={() => onSelect(value)}
-          style={styles.tab}
+          style={[styles.tab, league && styles.leagueTab]}
         >
-          <Text style={[styles.tabLabel, selected === value && styles.tabLabelSelected]}>
+          <Text
+            style={[
+              styles.tabLabel,
+              league && styles.leagueLabel,
+              selected === value && styles.tabLabelSelected,
+              league && selected === value && styles.leagueSelected,
+            ]}
+          >
             {label}
           </Text>
-          {selected === value && <View style={styles.underline} />}
+          {selected === value && (
+            <View style={[styles.underline, league && styles.leagueUnderline]} />
+          )}
         </Pressable>
       ))}
     </View>
@@ -104,7 +79,10 @@ export function FollowStatus({
 }) {
   return (
     <View style={styles.status}>
-      <Text style={styles.statusTitle} accessibilityRole={announce ? 'alert' : undefined}>
+      <Text
+        style={[styles.statusTitle, announce && styles.errorTitle]}
+        accessibilityRole={announce ? 'alert' : undefined}
+      >
         {title}
       </Text>
       {detail && <Text style={styles.detail}>{detail}</Text>}
@@ -139,27 +117,25 @@ export function FollowConfirmation({
         <ScrollView contentContainerStyle={styles.dialogScroll} bounces={false}>
           <View style={styles.dialog} accessibilityViewIsModal onAccessibilityEscape={onCancel}>
             {children}
-            <Text accessibilityRole="header" style={styles.statusTitle}>
+            <Text accessibilityRole="header" style={dialogTitleStyle}>
               {title}
             </Text>
-            <Text style={styles.detail}>{message}</Text>
+            <Text style={styles.dialogBody}>{message}</Text>
             {error && (
-              <Text accessibilityRole="alert" style={styles.detail}>
+              <Text accessibilityRole="alert" style={styles.dialogBody}>
                 {error}
               </Text>
             )}
             <View style={styles.actions}>
-              <View style={styles.dialogAction}>
-                <FollowAction tone="neutral" label={t('취소')} disabled={busy} onPress={onCancel} />
-              </View>
-              <View style={styles.dialogAction}>
-                <FollowAction
-                  tone="primary"
-                  label={busy ? t('처리 중...') : action}
-                  disabled={busy}
-                  onPress={onConfirm}
-                />
-              </View>
+              <DialogActions
+                cancel={{ label: t('취소'), disabled: busy, onPress: onCancel }}
+                confirm={{
+                  label: busy ? t('처리 중...') : action,
+                  busy,
+                  disabled: busy,
+                  onPress: onConfirm,
+                }}
+              />
             </View>
           </View>
         </ScrollView>
@@ -171,66 +147,48 @@ export function FollowConfirmation({
 const styles = StyleSheet.create({
   tabs: {
     flexDirection: 'row',
-    backgroundColor: GREY.WHITE,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    backgroundColor: UI.background,
+    borderBottomWidth: 1,
     borderBottomColor: GREY[100],
   },
+  leagueTabs: { backgroundColor: GREY.WHITE },
   tab: {
     flex: 1,
-    minHeight: 48,
+    minHeight: UI.height,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 8,
+    paddingHorizontal: UI.space,
     paddingVertical: 10,
   },
-  tabLabel: { color: GREY[600], fontSize: 16, textAlign: 'center' },
-  tabLabelSelected: { color: GREY[900], fontWeight: '700' },
+  tabLabel: { color: GREY[700], fontSize: UI.body, textAlign: 'center' },
+  leagueTab: { paddingHorizontal: 0 },
+  tabLabelSelected: { color: GREY[900], fontWeight: '600' },
+  leagueLabel: { color: GREY[600], fontSize: UI.title },
+  leagueSelected: { fontWeight: '700' },
+  leagueUnderline: { width: '100%' },
   underline: {
     position: 'absolute',
     bottom: 0,
     width: 76,
     height: 3,
-    backgroundColor: PRIMARY[700],
+    backgroundColor: UI.accent,
   },
-  action: {
-    minWidth: 44,
-    minHeight: 44,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  actionText: { color: PRIMARY[950], fontSize: 14, fontWeight: '700', textAlign: 'center' },
-  text: { paddingHorizontal: 0 },
-  muted: { paddingHorizontal: 0 },
-  quiet: { backgroundColor: PRIMARY[50], minWidth: 116 },
-  primary: { backgroundColor: PRIMARY[600] },
-  neutral: { backgroundColor: GREY[100] },
-  ink: { color: GREY[900] },
-  mutedText: { color: GREY[700], fontWeight: '400' },
-  inactive: { opacity: 0.55 },
   avatar: { backgroundColor: GREY[100], overflow: 'hidden' },
   status: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 20,
+    paddingHorizontal: UI.margin,
     paddingVertical: 24,
-    gap: 12,
+    gap: UI.space,
   },
-  statusTitle: { color: GREY[900], fontSize: 18, fontWeight: '700', textAlign: 'center' },
-  detail: { color: GREY[700], fontSize: 14, textAlign: 'center' },
-  statusAction: { marginTop: 12 },
-  overlay: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.42)' },
-  dialogScroll: { flexGrow: 1, justifyContent: 'center', padding: 24 },
-  dialog: {
-    alignItems: 'center',
-    padding: 20,
-    borderRadius: 12,
-    backgroundColor: GREY.WHITE,
-    gap: 14,
-  },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 9, alignSelf: 'stretch', marginTop: 10 },
-  dialogAction: { flexGrow: 1, flexBasis: 110 },
+  statusTitle: { color: GREY[700], fontSize: UI.body, textAlign: 'center' },
+  errorTitle: { color: GREY[900], fontSize: UI.title, fontWeight: '600' },
+  detail: { color: GREY[700], fontSize: UI.body, textAlign: 'center' },
+  statusAction: { marginTop: UI.space, alignSelf: 'stretch' },
+  overlay: { flex: 1, backgroundColor: UI.backdrop },
+  dialogScroll: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: UI.margin },
+  dialog: { ...dialogStyle, alignItems: 'center', borderRadius: 12, gap: 10 },
+  dialogBody: { color: GREY[700], fontSize: UI.title, lineHeight: 24, textAlign: 'center' },
+  actions: { alignSelf: 'stretch', marginTop: 10 },
 });

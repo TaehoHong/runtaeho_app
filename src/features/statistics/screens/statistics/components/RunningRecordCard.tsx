@@ -12,7 +12,7 @@ import type { RunningRecord } from '../../../../running/models';
 import { formatDuration, calculateAveragePace } from '../../../../running/models';
 import { formatRecordDate } from '~/shared/utils/dateUtils';
 import { RunningStatusFormat } from '~/shared/utils/formatters';
-import { GREY } from '~/shared/styles';
+import { cardStyle, GREY, UI } from '~/shared/styles';
 import { getNumberFontStyle } from '~/shared/components/typography/fontUtils';
 import {
   getRunningRecordSourceLabel,
@@ -51,6 +51,7 @@ const RunningRecordCardComponent: React.FC<RunningRecordCardProps> = ({ record }
     >
       <View style={styles.cardHeader}>
         <Text style={styles.cardDate}>{dateString}</Text>
+        {!stacked && <RunningRecordSource record={record} variant="inline" />}
       </View>
 
       <View style={[styles.cardStats, stacked && styles.cardStatsStacked]}>
@@ -74,7 +75,7 @@ const RunningRecordCardComponent: React.FC<RunningRecordCardProps> = ({ record }
           </Text>
         </View>
       </View>
-      <RunningRecordSource record={record} />
+      {stacked && <RunningRecordSource record={record} />}
     </TouchableOpacity>
   );
 };
@@ -83,24 +84,26 @@ export const RunningRecordCard = memo(RunningRecordCardComponent);
 
 const styles = StyleSheet.create({
   card: {
-    marginBottom: 8,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    backgroundColor: GREY.WHITE,
-    borderRadius: 8,
+    ...cardStyle,
+    marginBottom: UI.gap,
   },
   cardHeader: {
-    marginBottom: 8,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: UI.space,
+    marginBottom: UI.space,
   },
   cardDate: {
-    fontSize: 12,
+    fontSize: UI.label,
     ...getNumberFontStyle('500'),
     color: GREY[700],
     lineHeight: 17,
   },
   cardStats: {
     flexDirection: 'row',
-    gap: 8,
+    gap: UI.space,
   },
   statBox: {
     flexGrow: 1,
@@ -114,7 +117,7 @@ const styles = StyleSheet.create({
   durationBox: { flexGrow: 0.9 },
   cardStatsStacked: {
     flexDirection: 'column',
-    gap: 16,
+    gap: UI.gap,
   },
   statBoxStacked: {
     flexGrow: 0,
@@ -122,7 +125,7 @@ const styles = StyleSheet.create({
   },
   statValue: {
     flexShrink: 1,
-    fontSize: 16,
+    fontSize: UI.body,
     ...getNumberFontStyle('600'),
     color: GREY[900],
     lineHeight: 24,

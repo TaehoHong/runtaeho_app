@@ -13,7 +13,8 @@ import { Text } from '~/shared/components/typography';
 import { useScreenLifetime } from '~/shared/hooks/useScreenLifetime';
 import { SessionSupersededError } from '~/utils/storage/errors';
 import { useEffect, useState, useMemo, useRef } from 'react';
-import { View, StyleSheet, ScrollView, Dimensions, Alert, ActivityIndicator } from 'react-native';
+import { View, StyleSheet, ScrollView, Alert, ActivityIndicator } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useUserStore } from '~/stores/user/userStore';
 import { ShoeSnapCarousel } from '../../components/ShoeSnapCarousel';
@@ -24,12 +25,9 @@ import { useRunning } from '../../contexts/RunningContext';
 import { buildFinishedRunSummary } from '../../models/finishedRunSummary';
 import { confirmFinishedRun } from '../../services/confirmFinishedRun';
 import { useActiveShoeChoices } from '~/features/shoes/hooks/useActiveShoeChoices';
-import { useBottomActionOffset } from '~/shared/hooks';
-import { GREY } from '~/shared/styles';
+import { GREY, UI } from '~/shared/styles';
 import { RunningFinishedSummary } from './RunningFinishedSummary';
 import { useFinishedRunShare } from './useFinishedRunShare';
-
-const { width } = Dimensions.get('window');
 
 /**
  * 러닝 완료 화면
@@ -38,7 +36,7 @@ const { width } = Dimensions.get('window');
 export function RunningFinishedScreen() {
   const translate = useAppTranslation();
   const captureScreen = useScreenLifetime();
-  const scrollContentPaddingBottom = useBottomActionOffset(32);
+  const insets = useSafeAreaInsets();
   const {
     currentRecord,
     wasRunTooShort,
@@ -179,13 +177,7 @@ export function RunningFinishedScreen() {
 
   return (
     <View style={styles.container}>
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={[
-          styles.scrollContent,
-          { paddingBottom: scrollContentPaddingBottom },
-        ]}
-      >
+      <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
         <RunningFinishedSummary
           distanceMeters={finalSummary.distanceMeters}
           durationSec={finalSummary.durationSec}
@@ -224,16 +216,16 @@ export function RunningFinishedScreen() {
         ) : (
           <AddShoeCard />
         )}
-
-        {/* 버튼 영역 */}
-        <View style={styles.buttonRow}>
-          {!wasRunTooShort && <ShareButton onPress={handleShare} disabled={isUpdating} />}
+      </ScrollView>
+      <View style={[styles.buttonRow, { paddingBottom: insets.bottom + 12 }]}>
+        {!wasRunTooShort && <ShareButton onPress={handleShare} disabled={isUpdating} />}
+        <View style={styles.confirmAction}>
           <CompleteButton
             onPress={handleComplete}
             disabled={isUpdating || isWaitingForShoeChoices}
           />
         </View>
-      </ScrollView>
+      </View>
       {pushOfferSession && (
         <PushOptInSheet session={pushOfferSession} onClose={handlePushOfferClose} />
       )}
@@ -243,7 +235,6 @@ export function RunningFinishedScreen() {
 
 const styles = StyleSheet.create({
   container: {
-    width: width,
     flex: 1,
     justifyContent: 'flex-start',
   },
@@ -252,11 +243,12 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   scrollContent: {
-    gap: 16,
+    flexGrow: 1,
     paddingHorizontal: 16,
   },
   shoeCarousel: {
-    paddingVertical: 12,
+    marginTop: 'auto',
+    marginHorizontal: -16,
   },
   loadingContainer: {
     paddingVertical: 40,
@@ -265,8 +257,13 @@ const styles = StyleSheet.create({
   },
   buttonRow: {
     flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: 12,
+    paddingHorizontal: UI.margin,
+    paddingTop: 12,
+  },
+  confirmAction: {
+    flex: 2,
     justifyContent: 'center',
-    gap: 24,
-    marginTop: 24,
   },
 });

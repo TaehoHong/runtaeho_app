@@ -1,11 +1,11 @@
 import { useAppLanguage, useAppTranslation } from '~/i18n';
 import React, { useRef, useEffect, useCallback } from 'react';
-import { PRIMARY, GREY } from '~/shared/styles';
+import { cardShadow, PRIMARY, GREY, UI } from '~/shared/styles';
 import {
   View,
   StyleSheet,
   ScrollView,
-  Dimensions,
+  useWindowDimensions,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   TouchableOpacity,
@@ -14,13 +14,6 @@ import { Text } from '~/shared/components/typography';
 import { Icon } from '~/shared/components/ui/Icon';
 import { RunningStatusFormat } from '~/shared/utils/formatters';
 import type { Shoe } from '~/features/shoes/models';
-
-const { width: screenWidth } = Dimensions.get('window');
-const CARD_WIDTH = 204; // 204 (content) + 4 (borderWidth 2px * 2)
-const CARD_GAP = 20;
-const INTERVAL = CARD_WIDTH + CARD_GAP;
-const BUCKET = INTERVAL; // each item occupies a fixed bucket
-const bucketSidePadding = Math.round((screenWidth - BUCKET) / 2);
 
 export interface ShoeSnapCarouselProps {
   shoes: Shoe[];
@@ -40,6 +33,12 @@ export const ShoeSnapCarousel: React.FC<ShoeSnapCarouselProps> = ({
   disabled = false,
 }) => {
   useAppLanguage();
+  const { width } = useWindowDimensions();
+  const detail = variant === 'recordDetail';
+  const inset = UI.margin;
+  const cardWidth = Math.min(detail ? 215 : 282, width - 2 * inset);
+  const gap = detail ? 12 : 16;
+  const interval = cardWidth + gap;
   const scrollViewRef = useRef<ScrollView>(null);
 
   const scrollToShoe = useCallback(
@@ -50,11 +49,11 @@ export const ShoeSnapCarousel: React.FC<ShoeSnapCarouselProps> = ({
       }
 
       scrollViewRef.current?.scrollTo({
-        x: targetIndex * BUCKET,
+        x: targetIndex * interval,
         animated,
       });
     },
-    [shoes],
+    [shoes, interval],
   );
 
   useEffect(() => {
@@ -68,7 +67,7 @@ export const ShoeSnapCarousel: React.FC<ShoeSnapCarouselProps> = ({
       if (disabled) return;
 
       const scrollX = event.nativeEvent.contentOffset.x;
-      const index = Math.round(scrollX / BUCKET);
+      const index = Math.round(scrollX / interval);
       if (index >= 0 && index < shoes.length) {
         const shoeId = shoes[index]?.id;
         if (shoeId !== undefined && shoeId !== selectedShoeId) {
@@ -76,7 +75,7 @@ export const ShoeSnapCarousel: React.FC<ShoeSnapCarouselProps> = ({
         }
       }
     },
-    [disabled, shoes, selectedShoeId, onShoeSelect],
+    [disabled, shoes, selectedShoeId, onShoeSelect, interval],
   );
 
   const handleCardPress = useCallback(
@@ -99,15 +98,21 @@ export const ShoeSnapCarousel: React.FC<ShoeSnapCarouselProps> = ({
       ref={scrollViewRef}
       horizontal
       showsHorizontalScrollIndicator={false}
-      contentContainerStyle={[{ paddingHorizontal: bucketSidePadding }]}
-      snapToInterval={INTERVAL}
+      style={styles.list}
+      contentContainerStyle={{
+        gap,
+        paddingLeft: inset,
+        paddingRight: width - cardWidth - inset,
+        paddingBottom: detail ? 0 : 2,
+      }}
+      snapToInterval={interval}
       decelerationRate="fast"
       scrollEnabled={!disabled}
       onScroll={handleScroll}
       scrollEventThrottle={16}
     >
       {shoes.map((shoe, index) => (
-        <View key={shoe.id} style={styles.itemContainer}>
+        <View key={shoe.id} style={{ width: cardWidth }}>
           <ShoeSelectionCard
             shoe={shoe}
             isActive={shoe.id === selectedShoeId}
@@ -156,35 +161,31 @@ const ShoeSelectionCard: React.FC<ShoeSelectionCardProps> = ({
       accessibilityLabel={label}
       accessibilityState={{ selected: isActive, disabled }}
     >
-      <View style={[styles.shoeCard, isActive && styles.shoeCardActive]}>
-        {/* 신발 이미지 */}
-        {/* <View style={styles.verticalGuide}/> */}
-        <View style={[styles.shoeImageContainer, isRecordDetail && styles.detailImageContainer]}>
-          <Icon name="shoe" size={64} />
-          {!isRecordDetail && <Text style={styles.shoeImageText}>{t('Image Coming Soon')}</Text>}
-        </View>
-
-        {/* 신발 정보 */}
+      <View
+        style={[
+          styles.shoeCard,
+          isRecordDetail && styles.detailCard,
+          isActive && (isRecordDetail ? styles.detailActive : styles.shoeCardActive),
+        ]}
+      >
+        <Icon name="shoe" size={isRecordDetail ? 42 : 40} />
         <View style={styles.shoeInfo}>
-          {/* 브랜드명과 "현재 착용" 배지 */}
           <View style={styles.shoeHeader}>
-            <Text style={[styles.shoeBrand, isRecordDetail && styles.detailSecondary]}>
-              {shoe.brand}
-            </Text>
+            {isRecordDetail ? (
+              <Text style={styles.shoeBrand}>{shoe.brand}</Text>
+            ) : (
+              <Text style={styles.shoeModel}>
+                {shoe.brand} {shoe.model}
+              </Text>
+            )}
             {isMain && (
-              <View style={[styles.badge, isRecordDetail && styles.detailBadge]}>
-                <Text style={[styles.badgeText, isRecordDetail && styles.detailBadgeText]}>
-                  {t('현재 착용')}
-                </Text>
+              <View style={styles.badge}>
+                <Text style={styles.badgeText}>{t('현재 착용')}</Text>
               </View>
             )}
           </View>
-
-          {/* 모델명 */}
-          <Text style={styles.shoeModel}>{shoe.model}</Text>
-
-          {/* 누적 거리 (meters → km 변환) */}
-          <Text style={[styles.shoeDistance, isRecordDetail && styles.detailSecondary]}>
+          {isRecordDetail && <Text style={styles.detailModel}>{shoe.model}</Text>}
+          <Text style={[styles.shoeDistance, isRecordDetail && styles.detailDistance]}>
             {t('누적 거리 ')}
             {distance}
           </Text>
@@ -195,100 +196,81 @@ const ShoeSelectionCard: React.FC<ShoeSelectionCardProps> = ({
 };
 
 const styles = StyleSheet.create({
-  detailImageContainer: {
-    height: 126,
-  },
-  detailSecondary: {
-    fontSize: 12,
-    lineHeight: 18,
-    color: '#657067',
-    fontWeight: '500',
-  },
-  detailBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-  },
-  detailBadgeText: {
-    fontSize: 11,
-    lineHeight: 16,
-    color: PRIMARY[950],
-  },
-  itemContainer: {
-    width: INTERVAL,
-    alignItems: 'center',
-  },
+  list: { flexGrow: 0 },
   shoeCard: {
-    width: CARD_WIDTH,
-    backgroundColor: GREY.WHITE,
-    borderRadius: 8,
-    overflow: 'hidden',
-    borderWidth: 2,
-    borderColor: 'transparent',
-  },
-  shoeCardActive: {
-    borderColor: PRIMARY[700],
-  },
-  shoeImageContainer: {
-    height: 113,
-    margin: 12,
-    backgroundColor: GREY[50],
-    borderRadius: 6,
-    justifyContent: 'center',
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    minHeight: 74,
+    ...cardShadow,
+    padding: 14,
+    gap: UI.gap,
+    backgroundColor: GREY.WHITE,
+    borderRadius: UI.radius,
+    borderWidth: 2,
+    borderColor: GREY[200],
   },
-  shoeImageText: {
-    fontSize: 13,
-    color: GREY[700],
-    fontWeight: '400',
-    fontFamily: 'Cafe24Proup',
+  detailCard: {
+    minHeight: 171,
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    boxShadow: 'none',
+    padding: 14,
+    gap: UI.space,
   },
+  shoeCardActive: { borderColor: PRIMARY[700] },
+  detailActive: { borderColor: UI.accent },
   shoeInfo: {
-    padding: 12,
+    flexShrink: 1,
+    alignSelf: 'stretch',
+    justifyContent: 'center',
     gap: 4,
   },
   shoeHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    width: '100%',
-    marginBottom: 2,
+    flexWrap: 'wrap',
+    gap: 6,
   },
   shoeBrand: {
-    fontSize: 10,
-    color: GREY[500],
-    fontWeight: '600',
+    color: '#657067',
+    fontSize: 13,
+    fontWeight: '500',
   },
   badge: {
+    minWidth: 58,
+    minHeight: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: PRIMARY[50],
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 24,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    borderRadius: 12,
   },
   badgeText: {
-    fontSize: 8,
-    color: PRIMARY[800],
+    fontSize: 11,
+    lineHeight: 16,
+    color: PRIMARY[950],
     fontWeight: '500',
   },
   shoeModel: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: 16,
+    fontWeight: '700',
     color: GREY[900],
-    marginBottom: 4,
+  },
+  detailModel: {
+    fontSize: 18,
+    lineHeight: 24,
+    fontWeight: '700',
+    color: '#102318',
   },
   shoeDistance: {
-    fontSize: 10,
-    color: GREY[300],
+    fontSize: UI.body,
+    lineHeight: 18,
+    color: '#657067',
     fontWeight: '500',
   },
-  verticalGuide: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    left: '50%',
-    width: 1,
-    backgroundColor: 'blue',
-    opacity: 0.3,
-    zIndex: 9999,
+  detailDistance: {
+    fontSize: UI.body,
+    lineHeight: 21,
   },
 });

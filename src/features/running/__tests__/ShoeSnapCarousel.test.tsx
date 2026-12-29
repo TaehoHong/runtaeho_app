@@ -8,6 +8,38 @@ jest.mock('~/shared/components/ui/Icon', () => ({
   Icon: () => null,
 }));
 
+it.each(['default', 'recordDetail'] as const)(
+  'selects the shoe at each %s snap position',
+  (variant) => {
+    const shoes = Array.from({ length: 5 }, (_, i) => ({
+      id: i + 1,
+      brand: 'Nike',
+      model: 'Pegasus ' + (i + 1),
+      totalDistance: 1200,
+      isMain: i === 0,
+      isEnabled: true,
+    }));
+    const onShoeSelect = jest.fn();
+    renderWithProviders(
+      <ShoeSnapCarousel
+        shoes={shoes}
+        selectedShoeId={1}
+        mainShoeId={1}
+        onShoeSelect={onShoeSelect}
+        variant={variant}
+      />,
+    );
+    const list = screen.UNSAFE_getByType(ScrollView);
+    fireEvent.scroll(list, {
+      nativeEvent: { contentOffset: { x: list.props.snapToInterval * 4, y: 0 } },
+    });
+    expect(onShoeSelect).toHaveBeenCalledWith(5);
+    expect(
+      screen.getByRole('button', { name: /Nike Pegasus 1, 현재 착용, 누적 거리 1.2 km/ }),
+    ).toBeOnTheScreen();
+  },
+);
+
 it('locks the detail carousel’s card presses and scroll selection while saving', () => {
   const shoes = [
     { id: 7, brand: 'Nike', model: 'Pegasus', totalDistance: 1200, isMain: true, isEnabled: true },

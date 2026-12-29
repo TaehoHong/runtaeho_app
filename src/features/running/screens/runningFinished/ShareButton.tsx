@@ -5,10 +5,10 @@ import { useAppTranslation } from '~/i18n';
  */
 
 import React from 'react';
-import { StyleSheet, TouchableOpacity, Platform } from 'react-native';
-import { NativeText as Text } from '~/shared/components/typography';
+import { StyleSheet, TouchableOpacity } from 'react-native';
+import { Text } from '~/shared/components/typography';
 import { Ionicons } from '@expo/vector-icons';
-import { PRIMARY, GREY } from '~/shared/styles';
+import { PRIMARY, GREY, UI } from '~/shared/styles';
 
 interface ShareButtonProps {
   /** 버튼 클릭 콜백 */
@@ -31,9 +31,9 @@ export const ShareButton: React.FC<ShareButtonProps> = ({ onPress, disabled = fa
     >
       <Ionicons
         accessible={false}
-        name="share-social"
+        name="share-social-outline"
         size={18}
-        color={disabled ? GREY[400] : PRIMARY[600]}
+        color={disabled ? GREY[400] : PRIMARY[950]}
       />
       <Text style={[styles.buttonText, disabled && styles.buttonTextDisabled]}>
         {t('공유하기')}
@@ -44,37 +44,26 @@ export const ShareButton: React.FC<ShareButtonProps> = ({ onPress, disabled = fa
 
 const styles = StyleSheet.create({
   button: {
-    width: 90,
-    height: 46,
-    borderRadius: 8,
+    flex: 1,
+    paddingHorizontal: UI.space,
+    minHeight: UI.height,
+    borderRadius: UI.radius,
     backgroundColor: GREY.WHITE,
-    borderWidth: 2,
-    borderColor: PRIMARY[600],
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    // 그림자 (iOS)
-    shadowColor: PRIMARY[600],
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    // 그림자 (Android)
-    ...Platform.select({
-      android: {
-        elevation: 3,
-      },
-    }),
   },
   buttonDisabled: {
     opacity: 0.5,
-    borderColor: GREY[300],
   },
   buttonText: {
-    fontSize: 14,
+    fontSize: UI.body,
     fontWeight: '600',
-    color: PRIMARY[600],
-    fontFamily: 'Pretendard-SemiBold',
+    color: PRIMARY[950],
+    flexShrink: 1,
+    lineHeight: 20,
+    textAlign: 'center',
   },
   buttonTextDisabled: {
     color: GREY[400],

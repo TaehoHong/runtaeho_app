@@ -9,7 +9,7 @@ import { useAppTranslation } from '~/i18n';
 
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { GREY } from '~/shared/styles';
+import { GREY, UI } from '~/shared/styles';
 
 interface EmptyStateProps {
   message?: string;
@@ -31,11 +31,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 40,
-    paddingHorizontal: 20,
+    paddingHorizontal: UI.margin,
   },
   message: {
-    fontSize: 16,
-    color: GREY[400],
+    fontSize: UI.body,
+    color: GREY[700],
     textAlign: 'center',
   },
 });

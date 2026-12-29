@@ -1,10 +1,12 @@
 import { useAppTranslation } from '~/i18n';
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, StyleSheet, ActivityIndicator } from 'react-native';
+import { Text } from '~/shared/components/typography';
+import { ActionButton } from '~/shared/components/ui/ActionButton';
 import { UpdateStatus } from '../models/UpdateState';
 import { useUpdateStore } from '../stores/updateStore';
 import { useUpdateDownload } from '../hooks/useUpdateDownload';
-import { PRIMARY, GREY } from '~/shared/styles/colors';
+import { GREY, UI } from '~/shared/styles';
 import { getNumberFontStyle } from '~/shared/components/typography/fontUtils';
 
 interface UpdateBannerProps {
@@ -44,9 +46,7 @@ export function UpdateBanner({ visible = true }: UpdateBannerProps) {
             <Text style={styles.title}>{t('업데이트 준비 완료')}</Text>
             <Text style={styles.subtitle}>{t('지금 적용하시겠습니까?')}</Text>
           </View>
-          <TouchableOpacity style={styles.button} onPress={handlePress}>
-            <Text style={styles.buttonText}>{t('재시작')}</Text>
-          </TouchableOpacity>
+          <ActionButton label={t('재시작')} onPress={handlePress} />
         </>
       );
     }
@@ -58,7 +58,7 @@ export function UpdateBanner({ visible = true }: UpdateBannerProps) {
             <Text style={styles.title}>{t('업데이트 다운로드 중...')}</Text>
             <Text style={[styles.subtitle, getNumberFontStyle()]}>{Math.round(progress)}%</Text>
           </View>
-          <ActivityIndicator size="small" color={GREY.WHITE} />
+          <ActivityIndicator size="small" color={UI.accent} />
         </>
       );
     }
@@ -74,9 +74,7 @@ export function UpdateBanner({ visible = true }: UpdateBannerProps) {
             </Text>
           )}
         </View>
-        <TouchableOpacity style={styles.button} onPress={handlePress}>
-          <Text style={styles.buttonText}>{t('업데이트')}</Text>
-        </TouchableOpacity>
+        <ActionButton label={t('업데이트')} onPress={handlePress} />
       </>
     );
   };
@@ -95,10 +93,10 @@ export function UpdateBanner({ visible = true }: UpdateBannerProps) {
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: PRIMARY[700],
+    backgroundColor: UI.background,
     paddingTop: 8,
     paddingBottom: 8,
-    paddingHorizontal: 16,
+    paddingHorizontal: UI.margin,
   },
   content: {
     flexDirection: 'row',
@@ -107,40 +105,29 @@ const styles = StyleSheet.create({
   },
   textContainer: {
     flex: 1,
-    marginRight: 12,
+    marginRight: UI.space,
   },
   title: {
-    color: GREY.WHITE,
-    fontSize: 14,
+    color: GREY[900],
+    fontSize: UI.body,
     fontWeight: '600',
   },
   subtitle: {
-    color: GREY.WHITE,
-    fontSize: 12,
+    color: GREY[900],
+    fontSize: UI.label,
     opacity: 0.8,
     marginTop: 2,
   },
-  button: {
-    backgroundColor: GREY.WHITE,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-  },
-  buttonText: {
-    color: PRIMARY[700],
-    fontSize: 13,
-    fontWeight: '600',
-  },
   progressBarContainer: {
     height: 3,
-    backgroundColor: 'rgba(255, 255, 255, 0.3)',
+    backgroundColor: GREY[200],
     borderRadius: 1.5,
     marginTop: 8,
     overflow: 'hidden',
   },
   progressBar: {
     height: '100%',
-    backgroundColor: GREY.WHITE,
+    backgroundColor: UI.accent,
     borderRadius: 1.5,
   },
 });

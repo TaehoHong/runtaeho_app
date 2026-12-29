@@ -24,31 +24,24 @@ export const PointInfoBar: React.FC<PointInfoBarProps> = ({
 }) => {
   const t = useAppTranslation();
   return (
-    <View style={[styles.container]}>
+    <View style={styles.container}>
       {/* 획득 포인트 */}
-      <View style={styles.section}>
-        <Text style={styles.label}>{isSettlementPending ? t('정산 예정') : t('획득 포인트')}</Text>
-        <View style={styles.pointContainer}>
-          {/* 포인트 아이콘 - 임시로 동그라미 사용 */}
-          <Icon name="point" size={16} />
-          <View style={styles.earnedPointsWrapper}>
-            <Text style={styles.earnedPointsValue}>
-              {RunningStatusFormat.points(earnedPoints, { signed: !isSettlementPending })}
-            </Text>
-          </View>
-        </View>
+      <View style={[styles.section, isSettlementPending && styles.pending]}>
+        <Text style={[styles.label, isSettlementPending && styles.pendingLabel]}>
+          {isSettlementPending ? t('정산 예정') : t('획득 포인트')}
+        </Text>
+        {!isSettlementPending && <Icon name="point" size={16} />}
+        <Text style={styles.earnedPointsValue}>
+          {RunningStatusFormat.points(earnedPoints, { signed: !isSettlementPending })}
+        </Text>
       </View>
 
-      {/* 보유 포인트 */}
       <View style={styles.section}>
         <Text style={styles.label}>{t('보유 포인트')}</Text>
-        <View style={styles.pointContainer}>
-          {/* 포인트 아이콘 - 임시로 동그라미 사용 */}
-          <Icon name="point" size={16} />
-          <Text style={styles.totalPointsValue}>
-            {RunningStatusFormat.points(totalPoints, { useGrouping: true })}
-          </Text>
-        </View>
+        {!isSettlementPending && <Icon name="point" size={16} />}
+        <Text style={[styles.totalPointsValue, isSettlementPending && styles.pendingBalance]}>
+          {RunningStatusFormat.points(totalPoints, { useGrouping: true })}
+        </Text>
       </View>
     </View>
   );
@@ -56,63 +49,50 @@ export const PointInfoBar: React.FC<PointInfoBarProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: GREY[500],
+    backgroundColor: GREY.WHITE,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 14,
-    paddingLeft: 32,
-    paddingRight: 32,
-    alignSelf: 'stretch',
-    height: 44,
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    gap: 12,
+    minHeight: 44,
     marginHorizontal: -16,
   },
   section: {
+    flex: 1,
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 8,
+    justifyContent: 'center',
+    gap: 5,
   },
   label: {
     fontFamily: 'Pretendard',
     fontSize: 12,
     fontWeight: '600',
     lineHeight: 16,
-    color: GREY.WHITE,
+    color: GREY[700],
   },
-  pointContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  pointIcon: {
-    width: 16,
-    height: 16,
+  pending: {
+    backgroundColor: PRIMARY[50],
     borderRadius: 8,
-    backgroundColor: PRIMARY[500],
-    alignItems: 'center',
-    justifyContent: 'center',
+    minHeight: 32,
   },
-  iconText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: GREY.WHITE,
-  },
-  earnedPointsWrapper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
+  pendingLabel: { fontSize: 13, color: PRIMARY[950] },
+  pendingBalance: { color: GREY[900] },
   earnedPointsValue: {
-    fontSize: 13,
+    fontSize: 16,
     ...getNumberFontStyle('700'),
-    lineHeight: 14,
-    color: PRIMARY[500],
     letterSpacing: -0.3,
+    lineHeight: 20,
+    color: PRIMARY[950],
   },
   totalPointsValue: {
-    fontSize: 13,
+    fontSize: 14,
     ...getNumberFontStyle('700'),
-    lineHeight: 14,
-    color: PRIMARY[500],
     letterSpacing: -0.3,
+    lineHeight: 20,
+    color: PRIMARY[950],
   },
 });

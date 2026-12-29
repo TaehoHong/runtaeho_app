@@ -6,11 +6,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isSessionCurrent, type SessionSnapshot } from '~/features/auth/stores/authStore';
 import { useAppTranslation } from '~/i18n';
 import { Text } from '~/shared/components/typography';
-import { GREY, PRIMARY, RED } from '~/shared/styles';
+import { ActionButton } from '~/shared/components/ui/ActionButton';
+import { dialogTitleStyle, GREY, RED, sheetHandleStyle, sheetStyle, UI } from '~/shared/styles';
 import { followApi, type Invitation } from '../api/followApi';
 import { forgetInvite } from '../services/friendInvite';
 import { invalidateFriends } from '../queries/followQueries';
-import { FollowAction, RunnerAvatar } from './FollowControls';
+import { RunnerAvatar } from './FollowControls';
 
 type InviteState =
   | { type: 'loading' | 'self' | 'unavailable' | 'error' }
@@ -140,16 +141,16 @@ export function InviteSheet({
           disabled={busy}
         />
         <View
-          style={[styles.sheet, { paddingBottom: Math.max(bottom, 20) }]}
+          style={[styles.sheet, { paddingBottom: Math.max(bottom, UI.margin) + UI.space }]}
           accessibilityViewIsModal
           onAccessibilityEscape={close}
         >
-          <View style={styles.handle} />
+          <View style={[sheetHandleStyle, state.type === 'ready' && styles.readyHandle]} />
           {state.type === 'loading' && (
-            <ActivityIndicator style={styles.loading} color={PRIMARY[600]} />
+            <ActivityIndicator style={styles.loading} color={UI.accent} />
           )}
           {message && (
-            <Text style={styles.title} accessibilityRole="alert">
+            <Text style={[dialogTitleStyle, styles.unavailable]} accessibilityRole="alert">
               {message}
             </Text>
           )}
@@ -157,7 +158,7 @@ export function InviteSheet({
             <>
               <RunnerAvatar runner={state.invitation.inviter} size={84} />
               <View style={styles.copy}>
-                <Text style={styles.title} accessibilityRole="header">
+                <Text style={dialogTitleStyle} accessibilityRole="header">
                   {t('{{name}}님과 친구가 될까요?', { name: state.invitation.inviter.nickname })}
                 </Text>
                 <Text style={styles.detail}>{t('수락하면 서로 팔로우해요.')}</Text>
@@ -174,22 +175,20 @@ export function InviteSheet({
           {state.type !== 'loading' && (
             <View style={styles.actions}>
               {state.type === 'ready' ? (
-                <FollowAction
-                  tone="primary"
+                <ActionButton
                   label={t(busy ? '처리 중...' : '수락')}
                   onPress={() => void finish('accept')}
-                  disabled={busy}
+                  busy={busy}
                 />
               ) : (
-                <FollowAction
-                  tone="primary"
+                <ActionButton
                   label={t(state.type === 'error' ? '다시 시도' : '확인')}
                   onPress={state.type === 'error' ? retry : close}
                 />
               )}
               {(state.type === 'ready' || state.type === 'error') && (
-                <FollowAction
-                  tone="muted"
+                <ActionButton
+                  variant="muted"
                   label={t(failed === 'dismiss' ? '다시 시도' : '나중에')}
                   onPress={failed === 'dismiss' ? () => void finish('dismiss') : close}
                   disabled={busy}
@@ -205,28 +204,18 @@ export function InviteSheet({
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'flex-end' },
-  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0, 0, 0, 0.45)' },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: UI.backdrop },
   sheet: {
+    ...sheetStyle,
     minHeight: 250,
     alignItems: 'center',
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
-    backgroundColor: GREY.WHITE,
-    paddingTop: 10,
-    paddingHorizontal: 20,
-    gap: 20,
+    paddingHorizontal: UI.margin,
   },
-  handle: { width: 42, height: 4, borderRadius: 2, backgroundColor: GREY[200] },
+  readyHandle: { marginBottom: UI.margin },
   loading: { flex: 1 },
-  copy: { alignItems: 'center', gap: 6 },
-  title: {
-    color: GREY[900],
-    fontSize: 20,
-    lineHeight: 28,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  detail: { color: GREY[700], fontSize: 14, textAlign: 'center' },
-  error: { color: RED.DEFAULT, fontSize: 14, textAlign: 'center' },
-  actions: { alignSelf: 'stretch', marginTop: 'auto', gap: 8 },
+  unavailable: { marginVertical: 'auto', paddingVertical: UI.gap },
+  copy: { alignItems: 'center', gap: 5, marginTop: UI.gap },
+  detail: { color: GREY[700], fontSize: UI.body, lineHeight: 22, textAlign: 'center' },
+  error: { color: RED.DEFAULT, fontSize: UI.body, textAlign: 'center', marginTop: UI.space },
+  actions: { alignSelf: 'stretch', marginTop: UI.margin, gap: UI.space },
 });

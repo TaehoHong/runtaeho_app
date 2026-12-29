@@ -9,12 +9,26 @@ import { t, useAppLanguage } from '~/i18n';
  */
 
 import { useEffect, useRef, useMemo, useState } from 'react';
-import { Animated, AppState, StyleSheet, View, Easing } from 'react-native';
+import {
+  Animated,
+  AppState,
+  Easing,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NativeText as Text } from '~/shared/components/typography';
 import { useIsFocused } from 'expo-router/react-navigation';
 import { Image } from 'expo-image';
 import { TIER_IMAGES } from '~/shared/constants/images';
-import { GREY } from '~/shared/styles';
+import { cardStyle, GREY, UI } from '~/shared/styles';
+import {
+  getMainTabBarScrollContentPaddingBottom,
+  getTopScreenEdgesForPlatform,
+} from '~/shared/utils/safeAreaPolicy';
 import { LeagueTierType } from '../../models/League';
 
 // 티어 이미지 목록 (개수 변경 가능)
@@ -43,7 +57,7 @@ const SLOT_CONFIGS = {
   width: [40, 55, 80, 55, 40],
   height: [25, 35, 51, 35, 25],
   opacity: [0.4, 0.7, 1.0, 0.7, 0.4],
-  x: [-100, -60, 0, 60, 100],
+  x: [-139, -79.5, 0, 79.5, 139],
 } as const;
 
 // 애니메이션 설정
@@ -83,8 +97,8 @@ const getSlotValue = (slotPos: number, values: readonly number[], offScreen: num
  * X 위치 값 반환
  */
 const getX = (slot: number): number => {
-  if (slot < 0) return -150;
-  if (slot >= VISIBLE_SLOTS) return 150;
+  if (slot < 0) return -180;
+  if (slot >= VISIBLE_SLOTS) return 180;
   return SLOT_CONFIGS.x[slot] ?? 0;
 };
 
@@ -173,6 +187,10 @@ const TierItem = ({
 
 export const LeagueNotJoinedView = () => {
   useAppLanguage();
+  const { fontScale } = useWindowDimensions();
+  const { bottom } = useSafeAreaInsets();
+  const parentInset = getTopScreenEdgesForPlatform(Platform.OS).includes('bottom') ? bottom : 0;
+  const paddingBottom = getMainTabBarScrollContentPaddingBottom(bottom, fontScale) - parentInset;
   const focused = useIsFocused();
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
   const active = focused && foreground;
@@ -251,16 +269,23 @@ export const LeagueNotJoinedView = () => {
   }, [active, scrollAnim]);
 
   return (
-    <Animated.View
-      style={[
-        styles.container,
-        {
-          opacity: fadeAnim,
-          transform: [{ translateY }],
-        },
-      ]}
-    >
-      <View style={styles.card}>
+    <ScrollView contentContainerStyle={[styles.container, { paddingBottom }]}>
+      <Animated.View
+        style={[
+          styles.card,
+          {
+            opacity: fadeAnim,
+            transform: [{ translateY }],
+          },
+        ]}
+      >
+        <Text style={styles.title}>{t('러닝을 기록하여 리그에 참여하세요!')}</Text>
+        <Text style={styles.description}>
+          {t('매주 다른 러너들과 경쟁하고')}
+          {'\n'}
+          {t('승격하여 더 높은 티어에 도전하세요')}
+        </Text>
+
         {/* 티어 이미지 캐러셀 */}
         <View style={styles.carouselContainer}>
           {ALL_TIERS.map((tier, index) => (
@@ -272,47 +297,34 @@ export const LeagueNotJoinedView = () => {
             />
           ))}
         </View>
-
-        {/* 안내 텍스트 */}
-        <Text style={styles.title}>{t('러닝을 기록하여 리그에 참여하세요!')}</Text>
-        <Text style={styles.description}>
-          {t('매주 다른 러너들과 경쟁하고')}
-          {'\n'}
-          {t('승격하여 더 높은 티어에 도전하세요')}
-        </Text>
-      </View>
-    </Animated.View>
+      </Animated.View>
+    </ScrollView>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
+    flexGrow: 1,
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: GREY[50],
-    padding: 16,
-    minHeight: 400,
+    padding: UI.margin,
   },
   card: {
-    backgroundColor: GREY.WHITE,
-    borderRadius: 16,
-    paddingVertical: 40,
-    paddingHorizontal: 24,
+    ...cardStyle,
+    minHeight: 300,
+    paddingVertical: 32,
+    justifyContent: 'center',
     alignItems: 'center',
     width: '100%',
-    maxWidth: 343,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
   },
   carouselContainer: {
     position: 'relative',
     width: '100%',
+    maxWidth: 280,
+    overflow: 'hidden',
     height: 80,
-    marginBottom: 24,
+    marginTop: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -326,18 +338,18 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   title: {
-    fontSize: 20,
+    fontSize: UI.title,
     fontFamily: 'Pretendard-Bold',
     fontWeight: '700',
     color: GREY[900],
     textAlign: 'center',
-    marginBottom: 12,
+    marginBottom: UI.space,
   },
   description: {
-    fontSize: 14,
+    fontSize: UI.body,
     fontFamily: 'Pretendard-Regular',
     fontWeight: '400',
-    color: GREY[500],
+    color: GREY[600],
     textAlign: 'center',
     lineHeight: 22,
   },

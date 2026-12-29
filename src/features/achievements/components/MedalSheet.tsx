@@ -2,7 +2,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTranslation } from '~/i18n';
 import { Text } from '~/shared/components/typography';
-import { GREY, PRIMARY } from '~/shared/styles';
+import { GREY, PRIMARY, sheetHandleStyle, sheetStyle, UI } from '~/shared/styles';
 import {
   describeCategory,
   formatAchievementValue,
@@ -35,9 +35,10 @@ export function MedalSheet({ category, onClose }: MedalSheetProps) {
         />
         <View style={styles.sheet} accessibilityViewIsModal onAccessibilityEscape={onClose}>
           <ScrollView
-            contentContainerStyle={{ paddingBottom: Math.max(bottom, 20) }}
+            contentContainerStyle={{ paddingBottom: Math.max(bottom, UI.margin) + UI.space }}
             bounces={false}
           >
+            <View style={sheetHandleStyle} />
             <View style={styles.medal}>
               <PixelMedal code={code} stage={achieved} dot={7} />
             </View>
@@ -92,8 +93,7 @@ export function MedalSheet({ category, onClose }: MedalSheetProps) {
             </ScrollView>
             {titleStage?.title && (
               <Text style={styles.title}>
-                {goal(titleStage.goal)} · {t('칭호')}{' '}
-                <Text style={styles.titleName}>{t(titleStage.title)}</Text>
+                {goal(titleStage.goal)} · {t('칭호')} {t(titleStage.title)}
               </Text>
             )}
           </ScrollView>
@@ -105,55 +105,62 @@ export function MedalSheet({ category, onClose }: MedalSheetProps) {
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'flex-end' },
-  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0, 0, 0, 0.45)' },
-  sheet: {
-    maxHeight: '88%',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    overflow: 'hidden',
-    backgroundColor: GREY.WHITE,
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: UI.backdrop },
+  sheet: { ...sheetStyle, maxHeight: '88%' },
+  medal: { alignItems: 'center', marginTop: 1 },
+  name: {
+    fontSize: UI.body,
+    lineHeight: 22,
+    fontWeight: '500',
+    color: GREY[700],
+    textAlign: 'center',
+    marginTop: 6,
   },
-  medal: { alignItems: 'center', paddingTop: 28 },
-  name: { fontSize: 15, lineHeight: 22, color: GREY[700], textAlign: 'center', marginTop: 14 },
   value: { fontSize: 28, lineHeight: 36, fontWeight: '700', color: GREY[900], textAlign: 'center' },
   minimumDistance: {
-    fontSize: 12,
-    lineHeight: 18,
-    color: GREY[600],
+    fontSize: UI.body,
+    lineHeight: 23,
+    color: GREY[700],
     textAlign: 'center',
-    marginTop: 4,
+    marginBottom: 4,
   },
-  progress: { paddingHorizontal: 24, marginTop: 18, gap: 8 },
-  bar: { height: 12, backgroundColor: GREY[100] },
-  fill: { height: '100%', backgroundColor: PRIMARY[600] },
-  next: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
-  nextGoal: { flexShrink: 1, fontSize: 14, color: GREY[700] },
-  reward: { fontSize: 14, fontWeight: '700', color: PRIMARY[950] },
+  progress: { paddingHorizontal: UI.margin, marginTop: UI.gap, gap: 4 },
+  bar: { height: 10, borderRadius: UI.radius, overflow: 'hidden', backgroundColor: GREY[100] },
+  fill: { height: '100%', backgroundColor: UI.accent },
+  next: { flexDirection: 'row', justifyContent: 'space-between', gap: UI.space },
+  nextGoal: {
+    flexShrink: 1,
+    fontSize: UI.body,
+    fontWeight: '500',
+    lineHeight: 28,
+    color: GREY[700],
+  },
+  reward: { fontSize: UI.body, lineHeight: 28, fontWeight: '700', color: PRIMARY[950] },
   complete: {
-    fontSize: 15,
+    fontSize: UI.body,
     fontWeight: '600',
     color: PRIMARY[950],
     textAlign: 'center',
-    marginTop: 12,
+    marginTop: UI.gap,
   },
-  stages: { marginTop: 22, backgroundColor: CABINET.wall },
+  stages: { marginTop: 17, backgroundColor: CABINET.wall },
   stagesContent: {
     flexGrow: 1,
     justifyContent: 'center',
-    gap: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    gap: 12,
+    paddingHorizontal: UI.padding,
+    paddingVertical: 12,
   },
-  stage: { minWidth: 46, alignItems: 'center', gap: 6 },
-  stageGoal: { fontSize: 13, fontWeight: '700', color: GREY.WHITE },
+  stage: { minWidth: 46, alignItems: 'center', gap: 3 },
+  stageGoal: { fontSize: UI.label, lineHeight: 22, fontWeight: '700', color: GREY.WHITE },
   stageLocked: { color: CABINET.dimText },
   title: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: GREY[700],
+    fontSize: UI.body,
+    lineHeight: 26,
+    fontWeight: '600',
+    color: GREY[900],
     textAlign: 'center',
-    paddingHorizontal: 24,
-    marginTop: 16,
+    paddingHorizontal: UI.margin,
+    marginTop: 13,
   },
-  titleName: { fontWeight: '700', color: GREY[900] },
 });

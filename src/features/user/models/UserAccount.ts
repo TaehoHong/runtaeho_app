@@ -1,4 +1,5 @@
 import { AuthProviderType } from '../../auth/models/AuthType';
+import { GREY, UI } from '~/shared/styles';
 
 /**
  * 연결 계정 모델
@@ -23,10 +24,10 @@ export enum AccountConnectionStatus {
 
 export const AccountConnectionConfig = {
   [AccountConnectionStatus.CONNECTED]: {
-    buttonColor: '#7ae87a',
+    buttonColor: GREY[100],
   },
   [AccountConnectionStatus.NONE]: {
-    buttonColor: '#d9d9d9',
+    buttonColor: UI.accent,
   },
 } as const;
 

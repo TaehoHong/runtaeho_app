@@ -10,7 +10,7 @@ import { Alert, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text } from '~/shared/components/typography';
 import { Icon } from '~/shared/components/ui';
-import { GREY, PRIMARY } from '~/shared/styles';
+import { GREY, PRIMARY, UI, headerTitleStyle, cardStyle } from '~/shared/styles';
 import { getSessionSnapshot, isSessionCurrent } from '~/features/auth/stores/authStore';
 import { useScreenLifetime } from '~/shared/hooks/useScreenLifetime';
 import { systemInfoManager } from '~/shared/utils/SystemInfoManager';
@@ -28,7 +28,6 @@ const APP_ICON = require('assets/images/icon.png');
 /**
  * 앱 정보 화면
  * - 앱 버전 정보
- * - 오픈소스 라이선스
  * - 문의하기
  */
 export const AppInfoScreen: React.FC = () => {
@@ -111,13 +110,6 @@ export const AppInfoScreen: React.FC = () => {
   };
 
   /**
-   * 오픈소스 라이선스 보기
-   */
-  const handleOpenSourceLicenses = () => {
-    router.push('/user/licenses');
-  };
-
-  /**
    * 뒤로가기
    */
   const handleBack = () => {
@@ -167,23 +159,8 @@ export const AppInfoScreen: React.FC = () => {
             </View>
             <View style={styles.menuItemRight}>
               <Text style={styles.menuItemSubtext}>{SUPPORT_EMAIL}</Text>
-              <Icon name="chevron" size={16} />
+              <Icon name="chevron" size={16} tintColor={GREY[600]} />
             </View>
-          </TouchableOpacity>
-
-          <View style={styles.divider} />
-
-          {/* 오픈소스 라이선스 */}
-          <TouchableOpacity
-            style={styles.menuItem}
-            accessibilityRole="button"
-            onPress={handleOpenSourceLicenses}
-          >
-            <View style={styles.menuItemLeft}>
-              <Ionicons name="document-text-outline" size={20} color={GREY[700]} />
-              <Text style={styles.menuItemText}>{translate('오픈소스 라이선스')}</Text>
-            </View>
-            <Icon name="chevron" size={16} />
           </TouchableOpacity>
         </View>
 
@@ -205,35 +182,30 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: GREY.WHITE,
-    borderBottomWidth: 1,
-    borderBottomColor: GREY[100],
+    paddingHorizontal: UI.padding,
+    minHeight: UI.headerHeight,
+    backgroundColor: UI.background,
   },
   headerButton: {
-    padding: 4,
-    minWidth: 44,
+    width: 44,
     minHeight: 44,
     justifyContent: 'center',
-    alignItems: 'center',
+    alignItems: 'flex-start',
   },
   headerTitle: {
-    fontSize: 17,
-    fontWeight: '600',
-    fontFamily: 'Pretendard',
-    color: GREY[900],
+    ...headerTitleStyle,
+    flexShrink: 1,
   },
   content: {
     flex: 1,
   },
   contentContainer: {
-    paddingTop: 32,
+    paddingTop: UI.gap,
     paddingBottom: 40,
   },
   appInfoSection: {
     alignItems: 'center',
-    marginBottom: 32,
+    marginBottom: UI.gap,
   },
   appIconContainer: {
     width: 80,
@@ -250,29 +222,28 @@ const styles = StyleSheet.create({
     height: 80,
   },
   appName: {
-    fontSize: 20,
+    fontSize: UI.title,
     fontWeight: '700',
     fontFamily: 'Pretendard',
     color: GREY[900],
-    marginBottom: 4,
+    marginBottom: UI.space,
   },
   appVersion: {
-    fontSize: 14,
+    fontSize: UI.label,
     fontFamily: 'Pretendard',
-    color: GREY[500],
+    color: GREY[700],
   },
   menuCard: {
-    marginHorizontal: 20,
-    backgroundColor: GREY.WHITE,
-    borderRadius: 12,
-    overflow: 'hidden',
+    ...cardStyle,
+    paddingVertical: 0,
+    marginHorizontal: UI.margin,
   },
   menuItem: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 16,
+    minHeight: UI.height,
+    paddingVertical: UI.space,
   },
   menuItemLeft: {
     flexDirection: 'row',
@@ -280,31 +251,28 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   menuItemRight: {
+    flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: UI.space,
   },
   menuItemText: {
-    fontSize: 15,
+    fontSize: UI.body,
     fontWeight: '500',
     fontFamily: 'Pretendard',
     color: GREY[800],
   },
   menuItemSubtext: {
-    fontSize: 13,
+    flexShrink: 1,
+    fontSize: UI.label,
     fontFamily: 'Pretendard',
-    color: GREY[400],
-  },
-  divider: {
-    height: 1,
-    backgroundColor: GREY[100],
-    marginHorizontal: 16,
+    color: GREY[700],
   },
   copyright: {
-    fontSize: 12,
+    fontSize: UI.label,
     fontFamily: 'Pretendard',
-    color: GREY[400],
+    color: GREY[600],
     textAlign: 'center',
-    marginTop: 32,
+    marginTop: UI.gap,
   },
 });

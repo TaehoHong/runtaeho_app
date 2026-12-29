@@ -1,13 +1,11 @@
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useBottomActionOffset } from '~/shared/hooks';
-import { useAppTranslation } from '~/i18n';
-import { Text } from '~/shared/components/typography';
-import { GREY } from '~/shared/styles';
+import { useAppLanguage } from '~/i18n';
 import {
   getRunningRejectionMessage,
   RunningValidationError,
 } from '../../services/runningRejection';
-import { CompleteButton } from '../runningFinished/CompleteButton';
+import { RunningSaveErrorModal } from './RunningSaveErrorModal';
 import { useRunning } from '../../contexts/RunningContext';
 import { MainDistanceCard } from '../../components/MainDistanceCard';
 import { PauseButton } from './PauseButton';
@@ -21,36 +19,35 @@ interface RunningTrackingPanelProps {
 }
 
 export function RunningTrackingPanel({ phase, onStop }: RunningTrackingPanelProps) {
+  useAppLanguage();
   const { currentRecord, pauseRunning, resumeRunning, isEnding, endRejection, resetRunning } =
     useRunning();
-  const t = useAppTranslation();
-  const buttonBottom = useBottomActionOffset(42);
+  const bottomClearance = useBottomActionOffset(42);
   const isActive = phase === 'active';
 
   if (endRejection) {
     return (
-      <View style={[styles.container, styles.rejected]}>
-        <Text accessibilityRole="header" style={styles.rejectedTitle}>
-          {t('저장 실패')}
-        </Text>
-        <Text accessibilityRole="alert" style={styles.rejectedMessage}>
-          {getRunningRejectionMessage(new RunningValidationError(endRejection))}
-        </Text>
-        <CompleteButton onPress={resetRunning} disabled={isEnding} />
-      </View>
+      <RunningSaveErrorModal
+        message={getRunningRejectionMessage(new RunningValidationError(endRejection))}
+        onConfirm={resetRunning}
+        disabled={isEnding}
+        requireConfirmation
+      />
     );
   }
 
   return (
-    <View testID={`running-${phase}-container`} style={styles.container}>
+    <ScrollView
+      testID={`running-${phase}-container`}
+      style={styles.container}
+      contentContainerStyle={[styles.content, { paddingBottom: bottomClearance }]}
+      bounces={false}
+    >
       <View testID={`running-${phase}-stats-section`} style={styles.statsSection}>
         <StatsView paceType={isActive ? 'instant' : 'average'} />
       </View>
       <MainDistanceCard />
-      <View
-        testID={`running-${phase}-button-container`}
-        style={[styles.buttonContainer, { bottom: buttonBottom }]}
-      >
+      <View testID={`running-${phase}-button-container`} style={styles.buttonContainer}>
         {isActive ? (
           <PauseButton disabled={isEnding} onPress={pauseRunning} />
         ) : (
@@ -60,34 +57,26 @@ export function RunningTrackingPanel({ phase, onStop }: RunningTrackingPanelProp
         )}
         <StopButton disabled={isEnding} onPress={onStop} />
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    paddingTop: 16,
-    paddingHorizontal: 16,
   },
-  rejected: { alignItems: 'center', justifyContent: 'center' },
-  rejectedTitle: { color: GREY[800], fontSize: 18, fontWeight: '700' },
-  rejectedMessage: {
-    color: GREY[800],
-    fontSize: 15,
-    lineHeight: 22,
-    textAlign: 'center',
-    padding: 16,
+  content: {
+    paddingTop: 26,
+    paddingHorizontal: 32,
   },
   statsSection: {
-    marginBottom: 16,
+    marginBottom: 34,
   },
   buttonContainer: {
-    position: 'absolute',
-    left: 58,
-    right: 58,
+    marginTop: 34,
+    gap: 96,
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
     alignItems: 'center',
   },
 });

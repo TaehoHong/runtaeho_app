@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useAppTranslation } from '~/i18n';
-import { GREY, PRIMARY } from '~/shared/styles';
+import { AppSwitch } from '~/shared/components/ui/AppSwitch';
+import { GREY, UI } from '~/shared/styles';
 
 interface ChartTrendOptionsProps {
   showButton: boolean;
@@ -57,14 +58,11 @@ export function ChartTrendOptions({ showButton, enabled, onChange }: ChartTrendO
             <View style={styles.optionText}>
               <Text style={styles.optionTitle}>{t('추세 비교')}</Text>
             </View>
-            <Switch
+            <AppSwitch
               testID="chart-trend-comparison-switch"
               accessibilityLabel={t('추세 비교')}
               value={enabled}
               onValueChange={onChange}
-              trackColor={{ false: GREY[200], true: PRIMARY[200] }}
-              thumbColor={enabled ? PRIMARY[600] : GREY.WHITE}
-              ios_backgroundColor={GREY[200]}
             />
           </View>
         </View>
@@ -99,10 +97,10 @@ const styles = StyleSheet.create({
     top: CHART_OPTIONS_BUTTON_TOP + 44,
     right: CHART_OPTIONS_BUTTON_RIGHT,
     width: 184,
-    borderRadius: 8,
+    borderRadius: UI.radius,
     backgroundColor: GREY.WHITE,
-    paddingHorizontal: 12,
-    paddingBottom: 10,
+    paddingHorizontal: UI.padding,
+    paddingBottom: UI.space,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.14,
@@ -124,28 +122,30 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    minHeight: 42,
+    minHeight: UI.height,
   },
   optionsTitle: {
-    fontSize: 14,
-    lineHeight: 18,
-    fontWeight: '800',
+    fontSize: UI.title,
+    lineHeight: 20,
+    fontWeight: '600',
+    flexShrink: 1,
     color: GREY[900],
   },
   optionsCloseButton: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: UI.height,
+    height: UI.height,
+    borderRadius: UI.height / 2,
+    marginRight: -UI.space,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: GREY[50],
   },
   optionRow: {
-    minHeight: 44,
+    minHeight: UI.height,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 16,
+    gap: UI.gap,
     borderTopWidth: 1,
     borderTopColor: GREY[100],
   },
@@ -153,9 +153,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   optionTitle: {
-    fontSize: 13,
+    fontSize: UI.body,
     lineHeight: 18,
-    fontWeight: '700',
+    fontWeight: '500',
     color: GREY[900],
   },
 });

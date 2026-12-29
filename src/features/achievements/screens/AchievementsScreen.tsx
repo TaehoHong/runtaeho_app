@@ -14,8 +14,9 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useAppTranslation } from '~/i18n';
 import { fitDot, PixelNumber } from '~/shared/components/pixel/PixelNumber';
 import { Text } from '~/shared/components/typography';
+import { ActionButton } from '~/shared/components/ui/ActionButton';
 import { ICONS } from '~/shared/constants/images';
-import { GREY, PRIMARY } from '~/shared/styles';
+import { GREY, headerTitleStyle, PRIMARY, UI } from '~/shared/styles';
 import { MedalSheet } from '../components/MedalSheet';
 import { NewAchievementsBanner } from '../components/NewAchievementsBanner';
 import { PixelMedal } from '../components/PixelMedal';
@@ -71,7 +72,10 @@ export function AchievementsScreen() {
         </View>
       </View>
       {data ? (
-        <ScrollView style={styles.cabinet} contentContainerStyle={{ paddingBottom: bottom }}>
+        <ScrollView
+          style={styles.cabinet}
+          contentContainerStyle={{ paddingTop: 21, paddingBottom: bottom }}
+        >
           {news && (
             <View style={styles.news}>
               <NewAchievementsBanner result={news} session={session} />
@@ -86,13 +90,7 @@ export function AchievementsScreen() {
           {isError ? (
             <>
               <Text style={styles.statusText}>{t('업적을 불러오지 못했어요')}</Text>
-              <Pressable
-                style={styles.retry}
-                accessibilityRole="button"
-                onPress={() => void refetch()}
-              >
-                <Text style={styles.retryText}>{t('다시 시도')}</Text>
-              </Pressable>
+              <ActionButton label={t('다시 시도')} onPress={() => void refetch()} />
             </>
           ) : (
             <ActivityIndicator color={CABINET.gold} />
@@ -111,7 +109,7 @@ interface ShelfProps {
 
 function Shelf({ medals, onOpen }: ShelfProps) {
   const { width } = useWindowDimensions();
-  const dot = fitDot(Math.min(8, (width / PER_SHELF - 24) / MEDAL_SIZE));
+  const dot = fitDot(Math.min(8, (width / PER_SHELF - 23) / MEDAL_SIZE));
   return (
     <View>
       <View style={styles.shelf}>
@@ -169,7 +167,7 @@ function ShelfMedal({ category, dot, onOpen }: ShelfMedalProps) {
           </Text>
         ) : null}
       </View>
-      <PixelMedal code={code} stage={achieved} dot={dot} />
+      <PixelMedal code={code} stage={achieved} dot={dot} lockedIconColor={CABINET.dimText} />
     </Pressable>
   );
 }
@@ -191,35 +189,38 @@ function StageMarks({ category }: { category: AchievementCategory }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: GREY[50] },
-  header: { minHeight: 52, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 },
-  headerSide: { width: 84, minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
-  headerCount: { alignItems: 'flex-end' },
-  heading: { flex: 1, fontSize: 17, fontWeight: '700', color: GREY[900], textAlign: 'center' },
-  count: { fontSize: 15, fontWeight: '700', color: PRIMARY[950] },
+  screen: { flex: 1, backgroundColor: UI.background },
+  header: {
+    minHeight: UI.headerHeight,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: UI.space,
+  },
+  headerSide: { width: 84, minHeight: 44, justifyContent: 'center', paddingHorizontal: UI.space },
+  headerCount: { alignItems: 'flex-end', paddingRight: UI.margin - UI.space },
+  heading: { ...headerTitleStyle, flex: 1 },
+  count: { fontSize: UI.body, fontWeight: '700', color: PRIMARY[950] },
   cabinet: { flex: 1, backgroundColor: CABINET.wall },
-  news: { paddingTop: 20, paddingHorizontal: 16 },
-  status: { alignItems: 'center', justifyContent: 'center', gap: 12 },
-  statusText: { fontSize: 16, color: GREY.WHITE },
-  retry: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 20 },
-  retryText: { fontSize: 15, fontWeight: '700', color: CABINET.gold },
-  shelf: { flexDirection: 'row', paddingHorizontal: 12, paddingTop: 20 },
+  news: { paddingHorizontal: UI.padding },
+  status: { justifyContent: 'center', gap: UI.gap, paddingHorizontal: UI.margin },
+  statusText: { fontSize: UI.title, color: GREY.WHITE, textAlign: 'center' },
+  shelf: { flexDirection: 'row', paddingHorizontal: 12, paddingTop: 14 },
   slot: { flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
   pressed: { opacity: 0.75 },
-  amount: { minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  amount: { minHeight: 25, flexDirection: 'row', alignItems: 'center', gap: 4 },
   unit: { fontSize: 13, fontWeight: '700' },
   plank: {
-    minHeight: 15,
+    minHeight: 14,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
-    borderTopWidth: 5,
+    borderTopWidth: 4,
     borderTopColor: CABINET.woodLight,
     backgroundColor: CABINET.wood,
   },
-  plankShadow: { height: 5, backgroundColor: CABINET.woodDark },
+  plankShadow: { height: 4, backgroundColor: CABINET.woodDark },
   marks: { flex: 1, flexDirection: 'row', justifyContent: 'center', gap: 3, paddingVertical: 2 },
-  mark: { width: 7, height: 6, backgroundColor: CABINET.slot },
+  mark: { width: 6, height: 6, backgroundColor: CABINET.slot },
   markLit: { backgroundColor: CABINET.gold },
   runner: { width: RUNNER_SIZE, height: RUNNER_SIZE, marginBottom: -14, overflow: 'hidden' },
   runnerStrip: { width: RUNNER_SIZE * RUNNER_FRAMES, height: RUNNER_SIZE },

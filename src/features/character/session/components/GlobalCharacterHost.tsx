@@ -134,6 +134,8 @@ export const GlobalCharacterHost: React.FC = () => {
     return null;
   }
 
+  const owner = resolvedViewport?.owner;
+  const track = owner === 'avatar' ? 'avatar' : owner && owner !== 'share' ? 'running' : undefined;
   return (
     <View
       ref={overlayRef}
@@ -149,7 +151,7 @@ export const GlobalCharacterHost: React.FC = () => {
         style={[styles.host, hostStyle]}
       >
         <CharacterView
-          fixedTrack={!!resolvedViewport && resolvedViewport.owner !== 'share'}
+          track={track}
           style={styles.characterView}
           reattachToken={reattachToken}
           renderingEnabled={
