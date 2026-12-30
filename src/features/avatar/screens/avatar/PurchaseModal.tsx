@@ -7,10 +7,19 @@ import { useAppTranslation } from '~/i18n';
  */
 
 import React from 'react';
-import { Image, type ImageSourcePropType, Modal, StyleSheet, Text, View } from 'react-native';
+import {
+  Image,
+  type ImageSourcePropType,
+  Modal,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import type { Item } from '../../models/Item';
 import { getCategoryDisplayName } from '../../models/avatarConstants';
 import { resolveAvatarItemImage } from '~/features/avatar/utils/avatarItemImageResolver';
+import { paymentLabel, paymentOptions } from '../../models/itemPurchase';
 import { Icon } from '~/shared/components/ui';
 import { DialogActions } from '~/shared/components/ui/DialogActions';
 import { dialogTitleStyle, GREY, PRIMARY, RED, UI } from '~/shared/styles';
@@ -21,6 +30,12 @@ interface Props {
   items: readonly Item[];
   hairColor: string;
   totalPrice: number;
+  paidTotal: number;
+  paidBalance: number | undefined;
+  retryBalance: (() => void) | undefined;
+  paidItemIds: ReadonlySet<number>;
+  canConfirm: boolean;
+  onSelectPayment: (itemId: number, paid: boolean) => void;
   currentPoints: number;
   remainingPoints: number;
   onConfirm: () => void;
@@ -33,6 +48,12 @@ export const PurchaseModal: React.FC<Props> = ({
   items,
   hairColor,
   totalPrice,
+  paidTotal,
+  paidBalance,
+  retryBalance,
+  paidItemIds,
+  canConfirm,
+  onSelectPayment,
   currentPoints,
   remainingPoints,
   onConfirm,
@@ -71,6 +92,7 @@ export const PurchaseModal: React.FC<Props> = ({
           <View style={styles.itemsContainer}>
             {items.map((item) => {
               const itemImage = getItemImage(item);
+              const options = paymentOptions(item);
               return (
                 <View key={item.id} style={styles.itemRow}>
                   <View style={styles.itemImageContainer}>
@@ -78,13 +100,40 @@ export const PurchaseModal: React.FC<Props> = ({
                   </View>
                   <Text style={styles.itemName}>{getCategoryDisplayName(item.itemType.id)}</Text>
                   <View style={styles.itemPriceContainer}>
-                    <Icon name="point" size={24} />
-                    <Text
-                      style={styles.itemPrice}
-                      accessibilityLabel={`${item.point.toLocaleString()} P`}
-                    >
-                      {item.point.toLocaleString()}
-                    </Text>
+                    {options.map((option) => {
+                      const paid = option.paymentMethod === 'PAID_CURRENCY';
+                      const label = paymentLabel(option, t);
+                      if (options.length === 1 && option.paymentMethod === 'POINT') {
+                        return (
+                          <View key={item.id} style={styles.pointPrice}>
+                            <Icon name="point" size={24} />
+                            <Text style={styles.itemPrice} accessibilityLabel={label}>
+                              {option.price.toLocaleString()}
+                            </Text>
+                          </View>
+                        );
+                      }
+                      if (options.length === 1)
+                        return (
+                          <Text key={item.id} style={styles.itemPrice}>
+                            {label}
+                          </Text>
+                        );
+                      const selected = paidItemIds.has(item.id) === paid;
+                      return (
+                        <TouchableOpacity
+                          key={option.paymentMethod}
+                          accessibilityRole="radio"
+                          accessibilityState={{ checked: selected }}
+                          accessibilityLabel={`${item.displayName ?? item.name}, ${label}`}
+                          disabled={isLoading}
+                          style={[styles.option, selected && styles.selectedOption]}
+                          onPress={() => onSelectPayment(item.id, paid)}
+                        >
+                          <Text style={styles.itemPrice}>{label}</Text>
+                        </TouchableOpacity>
+                      );
+                    })}
                   </View>
                 </View>
               );
@@ -101,7 +150,9 @@ export const PurchaseModal: React.FC<Props> = ({
             </View>
 
             <View style={styles.pointRow}>
-              <Text style={styles.pointLabel}>{t('총 구매 금액')}</Text>
+              <Text style={styles.pointLabel}>
+                {paidTotal > 0 ? t('사용할 포인트') : t('총 구매 금액')}
+              </Text>
               <Text style={[styles.pointValue, styles.pointDecrease]}>
                 {totalPrice > 0 ? '-' : ''}
                 {totalPrice.toLocaleString()} P
@@ -116,6 +167,40 @@ export const PurchaseModal: React.FC<Props> = ({
                 {remainingPoints.toLocaleString()} P
               </Text>
             </View>
+            {remainingPoints < 0 && (
+              <Text style={styles.pointDecrease}>{t('포인트가 부족합니다.')}</Text>
+            )}
+            {paidTotal > 0 && (
+              <>
+                <View style={styles.divider} />
+                <View style={styles.pointRow}>
+                  <Text style={styles.pointLabel}>{t('보유 유료 재화')}</Text>
+                  <Text style={styles.pointValue}>{paidBalance?.toLocaleString() ?? '—'}</Text>
+                </View>
+                <View style={styles.pointRow}>
+                  <Text style={styles.pointLabel}>{t('사용할 유료 재화')}</Text>
+                  <Text style={styles.pointValue}>-{paidTotal.toLocaleString()}</Text>
+                </View>
+                <View style={styles.pointRow}>
+                  <Text style={styles.pointLabel}>{t('잔여 유료 재화')}</Text>
+                  <Text style={styles.pointValue}>
+                    {paidBalance === undefined ? '—' : (paidBalance - paidTotal).toLocaleString()}
+                  </Text>
+                </View>
+                {retryBalance && (
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    onPress={retryBalance}
+                    style={styles.option}
+                  >
+                    <Text style={styles.itemPrice}>{t('유료 재화 잔액 다시 조회')}</Text>
+                  </TouchableOpacity>
+                )}
+                {paidBalance !== undefined && paidBalance < paidTotal && (
+                  <Text style={styles.pointDecrease}>{t('유료 재화가 부족합니다.')}</Text>
+                )}
+              </>
+            )}
           </View>
         </DialogScrollBody>
         <DialogActions
@@ -123,6 +208,7 @@ export const PurchaseModal: React.FC<Props> = ({
           confirm={{
             label: t('구매 후 적용'),
             onPress: onConfirm,
+            disabled: !canConfirm,
             busy: isLoading,
             spinner: true,
           }}
@@ -164,11 +250,18 @@ const styles = StyleSheet.create({
     height: '100%',
     resizeMode: 'contain',
   },
-  itemPriceContainer: {
-    flexDirection: 'row',
+  itemPriceContainer: { gap: 4 },
+  pointPrice: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  option: {
+    borderRadius: UI.radius,
+    borderWidth: 1,
+    borderColor: GREY[250],
+    paddingHorizontal: UI.gap,
+    minHeight: 44,
+    justifyContent: 'center',
     alignItems: 'center',
-    gap: 4,
   },
+  selectedOption: { borderColor: PRIMARY[500], backgroundColor: PRIMARY[50] },
   itemName: {
     flex: 1,
     color: GREY[900],

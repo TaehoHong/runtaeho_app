@@ -82,7 +82,7 @@ export const avatarService = {
    * 아이템 구매
    *
    * 백엔드 API: POST /api/v1/user-items
-   * Request Body: { itemIds: number[] }
+   * 결제 수단과 표시 가격을 함께 전달한다. 구버전 카탈로그는 itemIds를 사용한다.
    */
   purchaseItems: async (
     request: PurchaseItemsRequest,
@@ -91,7 +91,7 @@ export const avatarService = {
     await withAvatarVersion((headers) =>
       apiClient.post(
         API_ENDPOINTS.USER_ITEMS.PURCHASE_ITEMS,
-        { itemIds: request.itemIds },
+        request.items ? { items: request.items } : { itemIds: request.itemIds },
         { sessionSnapshot, headers },
       ),
     );

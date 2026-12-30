@@ -41,7 +41,7 @@ export const API_CONFIG = {
   DEFAULT_HEADERS: {
     'Content-Type': 'application/json',
     Accept: 'application/json',
-    'X-Avatar-Assets': 'sprout-11-shoes',
+    'X-Avatar-Assets': environment === 'develop' ? 'sprout-12-store' : 'sprout-11-shoes',
   },
 
   // Token Refresh 설정

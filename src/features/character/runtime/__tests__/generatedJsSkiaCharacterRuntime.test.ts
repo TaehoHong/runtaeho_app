@@ -104,13 +104,16 @@ describe('generated JS Skia character runtime registration', () => {
     }
   });
 
-  it.each(['solar', 'aurora', 'rally', 'morning'])(
+  it.each(['solar', 'aurora', 'rally', 'morning', 'mooncat', 'strawberry', 'golden'])(
     'equips %s items from the sprout atlas',
     async (theme) => {
       const runtime = getGeneratedJsSkiaCharacterRuntime();
       const items = ['Hair', 'Cloth', 'Pant', 'Shoe'].map((part, index) => ({
         id: 100 + index,
-        name: theme + '-' + ['hair', 'top', 'bottom', 'shoes'][index],
+        name:
+          theme === 'golden' && index === 0
+            ? 'Normal_Hair9'
+            : theme + '-' + ['hair', 'top', 'bottom', 'shoes'][index],
         itemType: { id: index + 1, name: part.toUpperCase() },
         point: 1000,
         unityFilePath: 'Assets/05.Resource/' + part + '/',

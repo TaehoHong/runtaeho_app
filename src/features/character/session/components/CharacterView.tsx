@@ -7,6 +7,7 @@ import { CharacterBridge } from '../bridge/CharacterBridge';
 
 interface CharacterViewProps extends ViewProps {
   track?: 'running' | 'avatar' | undefined;
+  backgroundSource?: number | undefined;
   renderingEnabled?: boolean;
   onCharacterReady?: (event: CharacterReadyEvent) => void;
   onCharacterError?: (error: Error) => void;
@@ -15,6 +16,7 @@ interface CharacterViewProps extends ViewProps {
 
 export function CharacterView({
   track,
+  backgroundSource,
   renderingEnabled = true,
   reattachToken = 0,
   onCharacterReady,
@@ -58,6 +60,7 @@ export function CharacterView({
     <View {...viewProps} onLayout={handleLayout} collapsable={false}>
       {size.width > 0 && size.height > 0 && (
         <SpumCharacterSurface
+          backgroundSource={backgroundSource}
           track={track}
           width={size.width}
           height={size.height}

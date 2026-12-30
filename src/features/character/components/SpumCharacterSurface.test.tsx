@@ -15,6 +15,7 @@ jest.mock('../generated/spum-runtime-atlas-assets.generated', () => ({
 }));
 
 const mockImageLoads = jest.fn();
+const mockSceneImage = jest.fn();
 const mockGroup = jest.fn();
 const mockDrawAsPicture = jest.fn();
 const mockImage = { width: () => 1024, height: () => 1024 };
@@ -42,6 +43,7 @@ jest.mock('@shopify/react-native-skia', () => {
       XYWHRect: (x: number, y: number, width: number, height: number) => ({ x, y, width, height }),
     },
     useCanvasRef: () => mockCanvasRef,
+    useImage: (source: number) => mockSceneImage(source),
     loadData: async (source: number) => {
       mockImageLoads(source);
       return mockImage;
@@ -63,6 +65,27 @@ describe('SpumCharacterSurface', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockImageLoads.mockReset();
+  });
+
+  it.each([
+    [390, 420],
+    [320, 200],
+    [300, 440],
+  ])('loads the selected track only for the running scene at %i × %i', async (width, height) => {
+    mockSceneImage.mockReturnValue(mockImage);
+    const props = {
+      runtime: new JsCharacterRuntime({ sprout: true }),
+      width,
+      height,
+      backgroundSource: 99,
+      autoAdvanceAnimation: false,
+      registerCaptureProvider: false,
+    };
+    const view = render(<SpumCharacterSurface {...props} track="running" />);
+    await waitFor(() => expect(mockSceneImage).toHaveBeenCalledWith(99));
+    mockSceneImage.mockClear();
+    view.rerender(<SpumCharacterSurface {...props} track="login" />);
+    expect(mockSceneImage).not.toHaveBeenCalled();
   });
 
   it('preserves the custom background when returning from the running tab', async () => {

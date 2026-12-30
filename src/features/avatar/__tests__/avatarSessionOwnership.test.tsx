@@ -710,6 +710,28 @@ describe('automatic replacement of expired items', () => {
     await i18n.changeLanguage('ko');
   });
 
+  it('removes refunded equipment on foreground without an expiry write or notification', async () => {
+    gate = { method: 'get', url: API_ENDPOINTS.AVATAR.MAIN, response: deferred() };
+    gate.response.resolve({ ...expired, nextExpiryInMs: null });
+    setup(() => useAvatarExpiry(true));
+    await waitFor(() => expect(useUserStore.getState().equippedItems).toEqual({}));
+    expect(requests.map(({ method }) => method)).toEqual(['get']);
+    expect(Alert.alert).not.toHaveBeenCalled();
+    expect(checkVersion).not.toHaveBeenCalled();
+  });
+
+  it('keeps a more recent save when an older outfit read finishes late', async () => {
+    gate = { method: 'get', url: API_ENDPOINTS.AVATAR.MAIN, response: deferred() };
+    setup(() => useAvatarExpiry(true));
+    await waitFor(() => expect(requests).toHaveLength(1));
+    await act(async () => {
+      useUserStore.setState({ equippedItems: { 1: nextHair }, hairColor: '#445566' });
+      gate!.response.resolve({ ...expired, nextExpiryInMs: null });
+    });
+    expect(useUserStore.getState().equippedItems).toEqual({ 1: nextHair });
+    expect(useUserStore.getState().hairColor).toBe('#445566');
+  });
+
   it('checks again at the expiry time and only then sends a versioned request and one notice', async () => {
     await i18n.changeLanguage('ja');
     apiClient.defaults.adapter = async (config) => {

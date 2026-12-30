@@ -13,8 +13,10 @@ import {
   MipmapMode,
   Skia,
   useCanvasRef,
+  useImage,
   type SkImage,
 } from '@shopify/react-native-skia';
+import { fitRunningTrack, runningTrackFrame, type SpriteFrame } from '../skia/runningBackgrounds';
 import { SPUM_RUNTIME_MANIFEST } from '../generated/spumRuntimeManifests';
 import {
   CHARACTER_ATLASES,
@@ -27,7 +29,6 @@ import {
   buildSpumSprites,
   getSpumSceneFrame,
   type BuildSpumSpritesOptions,
-  type SpumSprite,
 } from '../skia/spumSprites';
 import {
   getGeneratedJsSkiaCharacterRuntime,
@@ -43,6 +44,7 @@ const NEAREST_SAMPLING = {
 
 export interface SpumCharacterSurfaceProps {
   track?: BuildSpumSpritesOptions['track'];
+  backgroundSource?: number | undefined;
   autoAdvanceAnimation?: boolean;
   width: number;
   height: number;
@@ -71,7 +73,7 @@ async function loadSceneImages(source: number) {
 const isAtlasAssetPath = (bundledPath: string): bundledPath is CharacterAtlasPath =>
   Object.prototype.hasOwnProperty.call(CHARACTER_ATLASES, bundledPath);
 
-const SpumSpriteView: React.FC<{ sprite: SpumSprite; image: SkImage }> = ({ sprite, image }) => {
+const SpumSpriteView: React.FC<{ sprite: SpriteFrame; image: SkImage }> = ({ sprite, image }) => {
   const matrix = useMemo(() => {
     const skMatrix = Skia.Matrix();
     // row-major 3×3 — 아틀라스 텍셀 좌표 → 캔버스 좌표 완전 아핀
@@ -114,8 +116,9 @@ function buildScene(
   height: number,
   track?: BuildSpumSpritesOptions['track'],
 ) {
-  const { background, transform } = runtime.getState();
+  const { background, transform, motion } = runtime.getState();
   return {
+    moving: motion === 'MOVE',
     background: track ? null : background,
     transform: track ? { ...transform, rotation: 0 } : transform,
     scene: getSpumSceneFrame(width, height),
@@ -128,14 +131,41 @@ function buildScene(
   };
 }
 
+function RunningTrack({
+  source,
+  track,
+  fallback,
+  moving,
+  elapsedMs,
+}: {
+  source: number;
+  track: SpriteFrame;
+  fallback: SkImage | undefined;
+  moving: boolean;
+  elapsedMs: number;
+}) {
+  const image = useImage(source);
+  if (!image) return fallback ? <SpumSpriteView image={fallback} sprite={track} /> : null;
+  return <SpumSpriteView image={image} sprite={runningTrackFrame(track, moving, elapsedMs)} />;
+}
+
 function SpumScene({
   background,
+  moving,
+  backgroundSource,
+  elapsedMs = 0,
   transform,
   scene,
   sprites,
   images,
   photoImage,
-}: ReturnType<typeof buildScene> & { images: SceneImages | null; photoImage: SkImage | null }) {
+}: ReturnType<typeof buildScene> & {
+  images: SceneImages | null;
+  photoImage: SkImage | null;
+  backgroundSource?: number | undefined;
+  elapsedMs?: number;
+}) {
+  const track = sprites[0]?.key === 'track' ? sprites[0] : undefined;
   const backgroundImage = background?.type === 'photo' ? photoImage : images?.river;
   const backgroundColor = background?.type === 'color' ? background.value : null;
   const rotationRadians = (transform.rotation * Math.PI) / 180;
@@ -145,7 +175,7 @@ function SpumScene({
         <Fill color={backgroundColor} />
       ) : (
         backgroundImage &&
-        sprites[0]?.key !== 'track' && (
+        !track && (
           <SkiaImage
             image={backgroundImage}
             x={scene.x}
@@ -164,15 +194,26 @@ function SpumScene({
           }}
           transform={[{ rotate: rotationRadians }]}
         >
-          {sprites.map((sprite) =>
-            isAtlasAssetPath(sprite.bundledPath) ? (
-              <SpumSpriteView
-                key={sprite.key}
-                sprite={sprite}
-                image={images.atlases[sprite.bundledPath]}
-              />
-            ) : null,
+          {backgroundSource != null && (
+            <RunningTrack
+              key={backgroundSource}
+              source={backgroundSource}
+              track={track ?? fitRunningTrack(scene.side + 2 * scene.x, scene.side + scene.y)}
+              fallback={
+                track && isAtlasAssetPath(track.bundledPath)
+                  ? images.atlases[track.bundledPath]
+                  : undefined
+              }
+              moving={moving}
+              elapsedMs={elapsedMs}
+            />
           )}
+          {sprites.map((sprite) => {
+            if (sprite === track && backgroundSource != null) return null;
+            if (!isAtlasAssetPath(sprite.bundledPath)) return null;
+            const image = images.atlases[sprite.bundledPath];
+            return <SpumSpriteView key={sprite.key} sprite={sprite} image={image} />;
+          })}
         </Group>
       )}
     </>
@@ -225,6 +266,7 @@ export async function captureSpumScenePicture({
 
 export const SpumCharacterSurface: React.FC<SpumCharacterSurfaceProps> = ({
   track,
+  backgroundSource,
   autoAdvanceAnimation = true,
   width,
   height,
@@ -361,7 +403,13 @@ export const SpumCharacterSurface: React.FC<SpumCharacterSurfaceProps> = ({
       testID="spum-character-character-surface"
     >
       <Canvas ref={canvasRef} style={[styles.canvas, { width, height }]}>
-        <SpumScene {...scene} images={images} photoImage={photoImage} />
+        <SpumScene
+          {...scene}
+          images={images}
+          photoImage={photoImage}
+          backgroundSource={track === 'running' ? backgroundSource : undefined}
+          elapsedMs={renderTick * RENDER_POLL_INTERVAL_MS}
+        />
       </Canvas>
     </View>
   );

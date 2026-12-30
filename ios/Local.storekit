@@ -1,0 +1,157 @@
+{
+  "identifier" : "16F7C230",
+  "nonRenewingSubscriptions" : [],
+  "products" : [
+    {
+      "displayPrice" : "1100",
+      "familyShareable" : false,
+      "internalID" : "1000000001",
+      "localizations" : [
+        {
+          "description" : "Local StoreKit test only",
+          "displayName" : "RunTaeho QA",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "로컬 테스트 전용",
+          "displayName" : "RunTaeho QA",
+          "locale" : "ko_KR"
+        }
+      ],
+      "productID" : "com.runtaeho.runtaeho.dev.local.storekit",
+      "referenceName" : "Local QA",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "3000",
+      "familyShareable" : false,
+      "internalID" : "1000000002",
+      "localizations" : [
+        {
+          "description" : "별 30개 충전",
+          "displayName" : "별 30개",
+          "locale" : "ko_KR"
+        }
+      ],
+      "productID" : "star_30",
+      "referenceName" : "별 30개",
+      "type" : "Consumable"
+    },
+    {
+      "displayPrice" : "9900",
+      "familyShareable" : false,
+      "internalID" : "1000000003",
+      "localizations" : [
+        {
+          "description" : "별 120개 충전",
+          "displayName" : "별 120개",
+          "locale" : "ko_KR"
+        }
+      ],
+      "productID" : "star_120",
+      "referenceName" : "별 120개",
+      "type" : "Consumable"
+    },
+    {
+      "displayPrice" : "19800",
+      "familyShareable" : false,
+      "internalID" : "1000000004",
+      "localizations" : [
+        {
+          "description" : "별 270개 충전",
+          "displayName" : "별 270개",
+          "locale" : "ko_KR"
+        }
+      ],
+      "productID" : "star_270",
+      "referenceName" : "별 270개",
+      "type" : "Consumable"
+    },
+    {
+      "displayPrice" : "54000",
+      "familyShareable" : false,
+      "internalID" : "1000000005",
+      "localizations" : [
+        {
+          "description" : "별 810개 충전",
+          "displayName" : "별 810개",
+          "locale" : "ko_KR"
+        }
+      ],
+      "productID" : "star_810",
+      "referenceName" : "별 810개",
+      "type" : "Consumable"
+    },
+    {
+      "displayPrice" : "3000",
+      "familyShareable" : false,
+      "internalID" : "1000000006",
+      "localizations" : [
+        {
+          "description" : "한강 야경 러닝 배경",
+          "displayName" : "한강 야경",
+          "locale" : "ko_KR"
+        }
+      ],
+      "productID" : "background_han_night",
+      "referenceName" : "한강 야경",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "3900",
+      "familyShareable" : false,
+      "internalID" : "1000000007",
+      "localizations" : [
+        {
+          "description" : "배너 광고 영구 제거",
+          "displayName" : "광고 제거",
+          "locale" : "ko_KR"
+        }
+      ],
+      "productID" : "ad_removal",
+      "referenceName" : "광고 제거",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "9900",
+      "familyShareable" : false,
+      "internalID" : "1000000008",
+      "localizations" : [
+        {
+          "description" : "황금 새싹 상의·하의·신발과 배너 광고 영구 제거",
+          "displayName" : "태호군 서포터 팩",
+          "locale" : "ko_KR"
+        }
+      ],
+      "productID" : "supporter_pack",
+      "referenceName" : "태호군 서포터 팩",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "6000",
+      "familyShareable" : false,
+      "internalID" : "1000000009",
+      "localizations" : [
+        {
+          "description" : "광고 제거 보유자에게 황금 새싹 상의·하의·신발 추가",
+          "displayName" : "태호군 서포터 팩 업그레이드",
+          "locale" : "ko_KR"
+        }
+      ],
+      "productID" : "supporter_pack_upgrade",
+      "referenceName" : "태호군 서포터 팩 업그레이드",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_failTransactionsEnabled" : false,
+    "_locale" : "ko_KR",
+    "_storefront" : "KOR",
+    "_storeKitErrors" : []
+  },
+  "subscriptionGroups" : [],
+  "version" : {
+    "major" : 2,
+    "minor" : 0
+  }
+}

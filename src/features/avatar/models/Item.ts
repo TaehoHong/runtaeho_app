@@ -12,6 +12,7 @@ export const ItemTypeId = {
   CLOTH: 2,
   PANTS: 3,
   SHOE: 4,
+  BACKGROUND: 5,
 } as const;
 
 export type ItemTypeIdValue = (typeof ItemTypeId)[keyof typeof ItemTypeId];
@@ -20,8 +21,8 @@ export type ItemTypeIdValue = (typeof ItemTypeId)[keyof typeof ItemTypeId];
  * 아이템 카테고리 모델 (백엔드 ItemType 엔티티)
  */
 export interface ItemType {
-  id: number; // 1, 2, 3, 4
-  name: string; // "머리", "상의", "하의", "신발"
+  id: number;
+  name: string;
 }
 
 /**
@@ -48,6 +49,8 @@ export interface Item {
   description?: string | null;
   catalogNumber?: string;
   isFree?: boolean;
+  purchaseMethod?: 'POINT' | 'POINT_OR_PAID_CURRENCY' | 'PAID_CURRENCY' | 'CASH' | null;
+  paidCurrencyPrice?: number | null;
   collection?: string;
   setName?: string;
   acquisitionEnded?: boolean;
@@ -81,8 +84,16 @@ export interface UserItem {
 /**
  * 아이템 구매 요청
  */
+export interface ItemPayment {
+  itemId: number;
+  paymentMethod: 'POINT' | 'PAID_CURRENCY' | null;
+  price: number;
+}
+
 export interface PurchaseItemsRequest {
   readonly itemIds: readonly number[];
+  readonly items?: readonly ItemPayment[];
+  readonly itemTypeId?: number;
 }
 
 /**

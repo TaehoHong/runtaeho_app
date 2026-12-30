@@ -4,6 +4,7 @@ import { isSessionCurrent, type SessionSnapshot } from '~/features/auth/stores/a
 import { useUserStore } from '~/stores/user/userStore';
 import { AvatarVersionBlockedError } from '../api/avatarVersion';
 import { avatarService } from '../api/avatarApi';
+import type { PurchaseItemsRequest } from '../models/Item';
 import type { Avatar, EquippedItemsMap } from '../models/Avatar';
 import { getCategoryDisplayName } from '../models/avatarConstants';
 import { usePurchaseItems, useUpdateEquippedItems } from '../queries/avatarQueries';
@@ -11,7 +12,7 @@ import { usePurchaseItems, useUpdateEquippedItems } from '../queries/avatarQueri
 interface SelectionCommit {
   items: EquippedItemsMap;
   hairColor: string;
-  purchaseItemIds?: readonly number[];
+  purchaseRequest?: PurchaseItemsRequest;
   onPurchased?: (items: EquippedItemsMap) => void;
 }
 
@@ -35,17 +36,18 @@ export function useAvatarSelectionCommit(avatarId: number, session: SessionSnaps
     async ({
       items,
       hairColor,
-      purchaseItemIds,
+      purchaseRequest,
       onPurchased,
     }: SelectionCommit): Promise<CommitFailure | undefined> => {
       if (inFlight.current || !isSessionCurrent(session)) return;
       inFlight.current = session;
       setIsSaving(true);
-      let stage: CommitFailure = purchaseItemIds?.length ? 'purchase' : 'equip';
+      let stage: CommitFailure = purchaseRequest?.itemIds.length ? 'purchase' : 'equip';
       try {
         let equipped = items;
-        if (purchaseItemIds?.length) {
-          await purchase.mutateAsync({ itemIds: purchaseItemIds, sessionSnapshot: session });
+        if (purchaseRequest?.itemIds.length) {
+          const purchaseItemIds = purchaseRequest.itemIds;
+          await purchase.mutateAsync({ ...purchaseRequest, sessionSnapshot: session });
           if (!isSessionCurrent(session)) return;
           stage = 'equip-after-purchase';
           setPurchasedIds((previous) => new Set([...previous, ...purchaseItemIds]));

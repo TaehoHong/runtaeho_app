@@ -10,10 +10,20 @@ import { Text } from '~/shared/components/typography';
 /** Local QA entry: runtaeho-dev://qa?scenario=populated . No production login path. */
 export default function QaEntry() {
   const { scenario = 'populated' } = useLocalSearchParams<{ scenario: string }>();
+  if (!UI_QA_ENABLED) return <Redirect href="/auth/login" />;
+  if (scenario === 'billing') {
+    const { BillingQaScreen } =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      require('~/features/billing/screens/BillingQaScreen') as typeof import('~/features/billing/screens/BillingQaScreen');
+    return <BillingQaScreen />;
+  }
+  return <SessionQa scenario={scenario} />;
+}
+
+function SessionQa({ scenario }: { scenario: string }) {
   const { completeLogin, logout } = useAuth();
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    if (!UI_QA_ENABLED) return;
     let active = true;
     void (async () => {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -39,7 +49,6 @@ export default function QaEntry() {
       active = false;
     };
   }, [scenario, completeLogin, logout]);
-  if (!UI_QA_ENABLED) return <Redirect href="/auth/login" />;
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
       {error ? <Text>{error}</Text> : <ActivityIndicator />}

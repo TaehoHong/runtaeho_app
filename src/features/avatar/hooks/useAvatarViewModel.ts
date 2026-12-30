@@ -25,6 +25,8 @@ import {
   ITEM_CATEGORIES,
   type HairColor,
 } from '../models/avatarConstants';
+import { usePaidCurrencyBalance } from '~/features/wallet/queries/paidCurrencyQueries';
+import { itemCheckout } from '../models/itemPurchase';
 import { ItemStatus, type Item } from '../models/Item';
 
 // ===================================
@@ -66,6 +68,12 @@ export interface AvatarViewModel {
   readonly shouldShowPurchaseButton: boolean;
   readonly itemsToPurchase: readonly Item[];
   readonly totalPurchasePrice: number;
+  readonly paidTotal: number;
+  readonly paidBalance: number | undefined;
+  readonly retryBalance: (() => void) | undefined;
+  readonly paidItemIds: ReadonlySet<number>;
+  readonly canConfirmPurchase: boolean;
+  selectPayment: (itemId: number, paid: boolean) => void;
   readonly remainingPoints: number;
   readonly showPurchaseModal: boolean;
   readonly showInsufficientPointsAlert: boolean;
@@ -209,10 +217,34 @@ export function useAvatarViewModel(): AvatarViewModel {
 
   const shouldShowPurchaseButton = itemsToPurchase.length > 0;
 
-  // 총 구매 가격
-  const totalPurchasePrice = useMemo(() => {
-    return itemsToPurchase.reduce((sum, item) => sum + (item.point || 0), 0);
-  }, [itemsToPurchase]);
+  const [paidItemIds, setPaidItemIds] = useState<ReadonlySet<number>>(() => new Set());
+  const checkout = useMemo(
+    () => itemCheckout(itemsToPurchase, paidItemIds),
+    [itemsToPurchase, paidItemIds],
+  );
+  const { points: totalPurchasePrice, paidCurrency: paidTotal } = checkout;
+  const wallet = usePaidCurrencyBalance(
+    viewSession,
+    showPurchaseModal && (checkout.hasChoice || paidTotal > 0),
+  );
+  const paidBalance = wallet.isSuccess ? wallet.data : undefined;
+  const canConfirmPurchase =
+    checkout.available &&
+    totalPoint >= totalPurchasePrice &&
+    (paidTotal === 0 || (paidBalance !== undefined && paidBalance >= paidTotal));
+
+  const selectPayment = useCallback((itemId: number, paid: boolean) => {
+    setPaidItemIds((current) => {
+      const next = new Set(current);
+      if (paid) next.add(itemId);
+      else next.delete(itemId);
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!showPurchaseModal) setPaidItemIds(new Set());
+  }, [showPurchaseModal, viewSession]);
 
   // 잔여 포인트
   const remainingPoints = totalPoint - totalPurchasePrice;
@@ -310,12 +342,12 @@ export function useAvatarViewModel(): AvatarViewModel {
   const attemptPurchase = useCallback(() => {
     if (hasCommitInProgress()) return;
     setActionError(null);
-    if (totalPoint < totalPurchasePrice) {
+    if (totalPoint < totalPurchasePrice && !checkout.hasChoice) {
       setShowInsufficientPointsAlert(true);
       return;
     }
     setShowPurchaseModal(true);
-  }, [hasCommitInProgress, totalPoint, totalPurchasePrice]);
+  }, [checkout.hasChoice, hasCommitInProgress, totalPoint, totalPurchasePrice]);
 
   const confirmPurchase = useCallback(async () => {
     if (hasCommitInProgress() || !isSessionCurrent(viewSession) || itemsToPurchase.length === 0)
@@ -325,11 +357,17 @@ export function useAvatarViewModel(): AvatarViewModel {
       setShowInsufficientPointsAlert(true);
       return;
     }
+    if (!canConfirmPurchase) return;
     setActionError(null);
     const failure = await commitSelection({
       items: pendingEquippedItems,
       hairColor: pendingHairColor,
-      purchaseItemIds: itemsToPurchase.map((item) => item.id),
+      purchaseRequest: {
+        itemIds: itemsToPurchase.map((item) => item.id),
+        ...(itemsToPurchase.some((item) => item.purchaseMethod !== undefined)
+          ? { items: checkout.payments }
+          : {}),
+      },
       onPurchased: (ownedSelection) => {
         setDraftItems(ownedSelection);
         setShowPurchaseModal(false);
@@ -344,6 +382,8 @@ export function useAvatarViewModel(): AvatarViewModel {
     clearDraft,
     commitSelection,
     hasCommitInProgress,
+    canConfirmPurchase,
+    checkout.payments,
     itemsToPurchase,
     pendingEquippedItems,
     pendingHairColor,
@@ -411,6 +451,12 @@ export function useAvatarViewModel(): AvatarViewModel {
     shouldShowPurchaseButton,
     itemsToPurchase,
     totalPurchasePrice,
+    paidTotal,
+    paidBalance,
+    retryBalance: wallet.isError ? () => void wallet.refetch() : undefined,
+    paidItemIds,
+    canConfirmPurchase,
+    selectPayment,
     remainingPoints,
     showPurchaseModal,
     showInsufficientPointsAlert,

@@ -17,7 +17,9 @@ const MIN_HOST_SIZE = 1;
  * 앱 전체에서 SPUM 렌더링 표면을 하나만 유지하는 전역 host.
  * 실제 노출 위치는 characterStore.activeViewport가 결정한다.
  */
-export const GlobalCharacterHost: React.FC = () => {
+export const GlobalCharacterHost: React.FC<{ backgroundSource?: number | undefined }> = ({
+  backgroundSource,
+}) => {
   const activeViewport = useCharacterStore((state) => state.activeViewport);
   const isRendererReady = useCharacterStore((state) => state.isRendererReady);
   const isAvatarReady = useCharacterStore((state) => state.isAvatarReady);
@@ -151,6 +153,7 @@ export const GlobalCharacterHost: React.FC = () => {
         style={[styles.host, hostStyle]}
       >
         <CharacterView
+          backgroundSource={resolvedViewport?.owner === 'running' ? backgroundSource : undefined}
           track={track}
           style={styles.characterView}
           reattachToken={reattachToken}

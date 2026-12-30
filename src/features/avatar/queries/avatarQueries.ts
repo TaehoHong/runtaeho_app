@@ -11,6 +11,7 @@
  * - useXxxMutation: 변경 (Mutation)
  */
 
+import { paidCurrencyKey } from '~/features/wallet/queries/paidCurrencyQueries';
 import {
   hashKey,
   infiniteQueryOptions,
@@ -222,10 +223,12 @@ async function purchaseOrVerifyOwnership(
     let cursor: number | null = null;
     if (!missing.size) throw error;
     while (missing.size) {
-      const page: AvatarItemPage = await avatarService.getItems(
-        { ownership: 'OWNED', language, cursor },
-        session,
-      );
+      const page: AvatarItemPage = request.itemTypeId
+        ? await avatarService.getCatalogItems(
+            { itemTypeId: request.itemTypeId, ownership: 'OWNED', language, cursor },
+            session,
+          )
+        : await avatarService.getItems({ ownership: 'OWNED', language, cursor }, session);
       if (!isSessionCurrent(session)) throw new SessionSupersededError();
       for (const item of page.content) {
         if (item.isOwned) missing.delete(item.id);
@@ -266,10 +269,14 @@ async function reconcilePurchase(
     });
   }
   void queryClient.invalidateQueries(sessionLists);
-  void queryClient.invalidateQueries({ queryKey: queryKeys.point.all });
+  if (request.items?.some((item) => item.paymentMethod === 'PAID_CURRENCY')) {
+    void queryClient.invalidateQueries({ queryKey: paidCurrencyKey(sessionSnapshot) });
+  }
   void queryClient.invalidateQueries({
     queryKey: avatarQueryKeys.catalogProgress(sessionSnapshot),
   });
+  if (request.items && !request.items.some((item) => item.paymentMethod === 'POINT')) return;
+  void queryClient.invalidateQueries({ queryKey: queryKeys.point.all });
   // 포인트 동기화 (재시도 로직: 실패 시 최대 3회 재시도)
   const MAX_RETRIES = 3;
   const RETRY_DELAY_MS = 1000;
@@ -320,9 +327,12 @@ export function usePurchaseItems(): UseMutationResult<void, Error, PurchaseOpera
     mutationFn: ({ sessionSnapshot, ...request }) =>
       purchaseOrVerifyOwnership(request, sessionSnapshot, language),
     onSuccess: (_, request) => reconcilePurchase(queryClient, request),
-    onError: (error, { sessionSnapshot }) => {
+    onError: (error, { sessionSnapshot, items }) => {
       if (error instanceof AvatarVersionBlockedError) return;
       if (!sessionSnapshot || !isSessionCurrent(sessionSnapshot)) return;
+      if (items?.some((item) => item.paymentMethod === 'PAID_CURRENCY')) {
+        void queryClient.invalidateQueries({ queryKey: paidCurrencyKey(sessionSnapshot) });
+      }
       // A lost response may have committed. Refresh ownership and the wallet without retrying payment.
       void queryClient.invalidateQueries({
         queryKey: avatarQueryKeys.sessionItems(sessionSnapshot),

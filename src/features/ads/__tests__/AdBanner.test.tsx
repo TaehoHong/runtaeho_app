@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import Constants from 'expo-constants';
 import { AppState, type AppStateStatus } from 'react-native';
 import { AdBanner } from '../AdBanner';
+import { BillingContext } from '~/features/billing/BillingContext';
 
 let mockFocused = true;
 let mockReady = true;
@@ -45,6 +46,25 @@ describe('AdBanner visibility', () => {
     });
   });
   afterEach(() => jest.restoreAllMocks());
+
+  it('waits for account ownership and removes only banners covered by a valid purchase', () => {
+    const banner = (ownedProductCodes: string[], connecting = false) => (
+      <BillingContext.Provider
+        value={{ billing: null, connecting, ownedProductCodes, reconnect: jest.fn() }}
+      >
+        <AdBanner />
+      </BillingContext.Provider>
+    );
+    const view = render(banner([], true));
+    expect(mockMount).not.toHaveBeenCalled();
+    view.rerender(banner(['AD_REMOVAL', 'SUPPORTER_PACK_UPGRADE']));
+    expect(screen.queryByTestId('native-banner')).toBeNull();
+    view.rerender(banner(['SUPPORTER_PACK_UPGRADE']));
+    expect(screen.getByTestId('native-banner')).toBeTruthy();
+    view.rerender(banner(['SUPPORTER_PACK']));
+    expect(screen.queryByTestId('native-banner')).toBeNull();
+    expect(mockDrop).toHaveBeenCalledTimes(1);
+  });
 
   it('does not request ads before consent or behind another screen', () => {
     mockReady = false;

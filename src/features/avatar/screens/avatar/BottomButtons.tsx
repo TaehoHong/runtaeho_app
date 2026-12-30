@@ -17,6 +17,7 @@ interface Props {
   hasChanges: boolean;
   shouldShowPurchase: boolean;
   totalPurchasePrice?: number;
+  paidTotal?: number;
   selectedItems: readonly Item[];
   hairColor: string;
   onSelectItem: (item: Item) => void;
@@ -29,6 +30,7 @@ export const BottomButtons: React.FC<Props> = ({
   hasChanges,
   shouldShowPurchase,
   totalPurchasePrice = 0,
+  paidTotal = 0,
   selectedItems,
   hairColor,
   onSelectItem,
@@ -68,7 +70,16 @@ export const BottomButtons: React.FC<Props> = ({
             {shouldShowPurchase && <Text style={styles.summaryLabel}>{t('총 구매 금액')}</Text>}
             <Text style={styles.totalPrice}>
               {shouldShowPurchase
-                ? `${totalPurchasePrice.toLocaleString()} P`
+                ? [
+                    totalPurchasePrice || !paidTotal
+                      ? `${totalPurchasePrice.toLocaleString()} P`
+                      : null,
+                    paidTotal
+                      ? t('유료 재화 {{amount}}', { amount: paidTotal.toLocaleString() })
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join('\n')
                 : hasChanges
                   ? t('추가 비용 없음')
                   : t('적용 완료')}

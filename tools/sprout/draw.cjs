@@ -71,6 +71,7 @@ function draw(layer, item, dye, pose, frame) {
     R,
     J,
     ...track.palette(shoes ? 'pant' : layer, dyes[dye]),
+    ...hair?.palette,
   };
   const a = new Uint32Array(56 * 56),
     index = (x, y) => (y + 8) * 56 + x + 4;

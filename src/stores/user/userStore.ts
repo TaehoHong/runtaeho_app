@@ -74,6 +74,7 @@ interface UserState {
 
   // Avatar 정보
   avatarId: number;
+  runningBackground: { userId: number; itemId: number } | null;
   equippedItems: EquippedItemsMap; // ItemType을 key로 하는 맵
   hairColor: string; // 헤어 색상 (HEX 형식: "#FFFFFF")
 
@@ -137,6 +138,7 @@ export const useUserStore = create<UserState>()(
       totalPoint: 0,
       profileImgUrl: null,
       avatarId: 0,
+      runningBackground: null,
       haveRunningRecord: false,
       equippedItems: {} as EquippedItemsMap,
       hairColor: '', // 백엔드 동기화 전에는 빈 값 유지
@@ -208,6 +210,7 @@ export const useUserStore = create<UserState>()(
           totalPoint: 0,
           profileImgUrl: null,
           avatarId: 0,
+          runningBackground: null,
           equippedItems: {} as EquippedItemsMap,
           hairColor: '',
           userPreferences: defaultPreferences,
@@ -472,6 +475,7 @@ export const useUserStore = create<UserState>()(
           currentUser: null,
           totalPoint: 0,
           avatarId: 0,
+          runningBackground: null,
           equippedItems: {} as EquippedItemsMap,
           userPreferences: defaultPreferences,
           appLaunchCount: 0,
@@ -552,6 +556,7 @@ export const useUserStore = create<UserState>()(
         currentUser: state.currentUser,
         totalPoint: state.totalPoint,
         avatarId: state.avatarId,
+        runningBackground: state.runningBackground,
         equippedItems: state.equippedItems,
         hairColor: state.hairColor,
         userPreferences: state.userPreferences,

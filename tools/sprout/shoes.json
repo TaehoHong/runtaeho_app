@@ -204,5 +204,45 @@
       "###.####"
     ],
     "sole": "W"
+  },
+  "strawberry-shoes": {
+    "name": "딸기 운동화",
+    "colors": "fa3454 95214a 69da66",
+    "runner": [
+      "...####.",
+      "..#JJQR#",
+      ".#WQWQQ#",
+      "#QQWQYR#",
+      "#WWWWWR#",
+      "###.####"
+    ],
+    "sole": "W"
+  },
+  "mooncat-shoes": {
+    "name": "달빛 러닝화",
+    "colors": "57499b 282250 31f9ff",
+    "runner": [
+      "...##...",
+      "..#QQ##.",
+      "..#WJRQ#",
+      ".#QJJYR#",
+      "#RJQQRR#",
+      "#JJWWJJ#",
+      "####.###"
+    ],
+    "sole": "J"
+  },
+  "golden-shoes": {
+    "name": "황금 새싹 신발",
+    "colors": "fff9ec f2ac29 07b77d",
+    "runner": [
+      "..#####.",
+      "..#QRRQ#",
+      ".#QQJJQ#",
+      "#QQJRRQ#",
+      "#RRRRRR#",
+      "########"
+    ],
+    "sole": "W"
   }
 }

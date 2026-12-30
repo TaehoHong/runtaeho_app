@@ -11,6 +11,7 @@ import { useUserStore } from '~/stores/user/userStore';
 import { avatarService } from '../api/avatarApi';
 import type { Avatar } from '../models/Avatar';
 import { avatarQueryKeys } from '../queries/avatarQueries';
+import { refreshMainAvatar } from '../services/refreshMainAvatar';
 import { notifyExpiredItems } from '../utils/notifyExpiredItems';
 
 export function useAvatarExpiry(enabled: boolean) {
@@ -39,8 +40,8 @@ export function useAvatarExpiry(enabled: boolean) {
       clearTimeout(timer);
       checking = true;
       try {
-        const avatar = await avatarService.getMainAvatar(session);
-        if (!matches(avatar) || avatar.nextExpiryInMs == null) return;
+        const avatar = await refreshMainAvatar(session);
+        if (!current() || avatar?.nextExpiryInMs == null) return;
         if (avatar.nextExpiryInMs > 0) return schedule(avatar.nextExpiryInMs);
         if (AppState.currentState !== 'active') return;
         const saved = await avatarService.replaceExpired(avatarId, session);

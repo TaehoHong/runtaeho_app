@@ -252,6 +252,8 @@ PODS:
     - ExpoModulesCore
   - ExpoHaptics (56.0.3):
     - ExpoModulesCore
+  - ExpoIap (6.8.3):
+    - ExpoModulesCore
   - ExpoImage (56.0.13):
     - ExpoModulesCore
     - libavif/libdav1d
@@ -3701,6 +3703,7 @@ DEPENDENCIES:
   - ExpoFont (from `../node_modules/expo-font/ios`)
   - ExpoGlassEffect (from `../node_modules/expo-glass-effect/ios`)
   - ExpoHaptics (from `../node_modules/expo-haptics/ios`)
+  - ExpoIap (from `../node_modules/expo-iap/ios`)
   - ExpoImage (from `../node_modules/expo-image/ios`)
   - ExpoImageManipulator (from `../node_modules/expo-image-manipulator/ios`)
   - ExpoImagePicker (from `../node_modules/expo-image-picker/ios`)
@@ -3892,6 +3895,8 @@ EXTERNAL SOURCES:
     :path: "../node_modules/expo-glass-effect/ios"
   ExpoHaptics:
     :path: "../node_modules/expo-haptics/ios"
+  ExpoIap:
+    :path: "../node_modules/expo-iap/ios"
   ExpoImage:
     :path: "../node_modules/expo-image/ios"
   ExpoImageManipulator:
@@ -4161,6 +4166,7 @@ SPEC CHECKSUMS:
   ExpoFont: fac52e4d28848a270f198ec8d7bfa45dde9752c6
   ExpoGlassEffect: d810f0fc327071aa61d129ec2ec5618b60d18707
   ExpoHaptics: 4f104baed863f132c390b802ea2f59ecc55b99a5
+  ExpoIap: 4d10e2b7b33929f4f9cdf748c594f2e94d59edcf
   ExpoImage: 0d8537be24889a83ad0b9295bb1f9a65708ecb0f
   ExpoImageManipulator: e32b5caddda0957bc134c2ee97b8c693a0e230a9
   ExpoImagePicker: 448fb311180b60bfa629e97bc1c93a3903f53270
@@ -4300,6 +4306,6 @@ SPEC CHECKSUMS:
   UMAppLoader: 0fef21c4b19a111eb2912c46fbc7c6a04c242513
   Yoga: 2fe23f676416a73cb4be2c15929e352c9395b9cf
 
-PODFILE CHECKSUM: 5d4d39533922d82a8cc71524f65d3e5c24ab9c40
+PODFILE CHECKSUM: fe0ac757de6ac2fe1c9fdd7a31427912240378c5
 
 COCOAPODS: 1.16.2

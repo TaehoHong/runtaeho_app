@@ -3,6 +3,7 @@ import { SPUM_RUNTIME_ATLAS_MANIFEST, SPUM_RUNTIME_MANIFEST } from '../generated
 import sheet from '../generated/sprout.generated.json';
 import { MOTIONS } from '../runtime/CharacterMotion';
 import { JsCharacterRuntime } from '../runtime';
+import { fitRunningTrack, runningTrackFrame } from './runningBackgrounds';
 import { buildSpumSprites, getSpumSceneFrame } from './spumSprites';
 
 const CANVAS = { width: 256, height: 256 };
@@ -91,6 +92,44 @@ describe('buildSpumSprites', () => {
         }
       }
     }
+  });
+
+  it.each([
+    [320, 200],
+    [300, 440],
+  ])('fills a %i × %i running view without a default track', (width, height) => {
+    const { matrix, clipRect } = runningTrackFrame(fitRunningTrack(width, height), true, 3100);
+    const left = matrix[2] + clipRect.x * matrix[0];
+    const top = matrix[5] + clipRect.y * matrix[4];
+    expect(matrix[0]).toEqual(matrix[4]);
+    expect(2 * left + clipRect.width * matrix[0]).toBeCloseTo(width);
+    expect(top + clipRect.height * matrix[4]).toBeCloseTo(height);
+    expect(Math.max(left, top)).toBeCloseTo(0);
+  });
+
+  it('aligns all animated background frames with the original track without moving the runner', () => {
+    const runtime = new JsCharacterRuntime({ sprout: true });
+    const [track] = buildSpumSprites({
+      runtime,
+      manifest: SPUM_RUNTIME_MANIFEST,
+      canvasSize: { width: 400, height: 430 },
+      track: 'running',
+    });
+    expect(track!.key).toBe('track');
+    const origin = ({ matrix, clipRect }: ReturnType<typeof runningTrackFrame>) => [
+      matrix[2] + clipRect.x * matrix[0],
+      matrix[5] + clipRect.y * matrix[4],
+    ];
+    const frames = new Set<string>();
+    for (const moving of [false, true]) {
+      for (let frame = 0; frame < 32; frame++) {
+        const scene = runningTrackFrame(track!, moving, frame * (moving ? 100 : 160));
+        expect(origin(scene)).toEqual(origin(track!));
+        frames.add(JSON.stringify(scene.clipRect));
+      }
+    }
+    expect(frames.size).toBe(64);
+    expect(runningTrackFrame(track!, true, 3200)).toEqual(runningTrackFrame(track!, true, 0));
   });
 
   it('keeps the runner on the track without changing the shared editor camera or clothing', async () => {

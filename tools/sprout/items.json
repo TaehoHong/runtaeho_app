@@ -344,6 +344,79 @@
         "BBBBBBBB"
       ],
       "accent": "pocket"
+    },
+    "strawberry-top": {
+      "colors": "ffdee3 972343 f73056",
+      "sleeve": "short",
+      "front": [
+        ".....######.....",
+        "...#XBCAAACB#...",
+        "..#ABXBCBCWAAA#.",
+        ".#AAABXBWWAAAA#.",
+        ".#CCWABXBBBBBC#.",
+        ".#BBWAABWWWWWW#.",
+        "..##WAABWCAACW#.",
+        "...#WAABWWCCWW#.",
+        "...#CCCBWWWWWW#.",
+        "...############."
+      ],
+      "runChest": [
+        "XCBCACBA",
+        "BXBAAAAC",
+        "ABXBBBBB",
+        "AABWWWWW",
+        "CCBWCACW",
+        "BBBWWCWW"
+      ]
+    },
+    "mooncat-top": {
+      "colors": "312956 8461e3 24fcfa",
+      "sleeve": "long",
+      "front": [
+        "....########....",
+        "..##BCCBBCCB##..",
+        ".#BCBAAAAAABCB#.",
+        ".#AACBAAAABCAA#.",
+        ".#BAAWCAACWAAB#.",
+        ".#CAABWCCWBAAC#.",
+        ".#AAABAWWABAAA#.",
+        ".#CCBAABBAABCC#.",
+        ".#BB#CCBBCC#BB#.",
+        "..##.######.##.."
+      ],
+      "runChest": [
+        "BCCBBCCB",
+        "ABAAABCA",
+        "AACAAWAA",
+        "AAWCCBAA",
+        "BAAWWAAB",
+        "BCCBBCCB"
+      ]
+    },
+    "golden-top": {
+      "colors": "fff9dd d39631 0db17d",
+      "sleeve": "short",
+      "front": [
+        "...####..####...",
+        "...#CCC##CCC#...",
+        "..#AACCBBCCAA#..",
+        ".#AAAACCCCAAAA#.",
+        ".#CAAAXAAXAAAC#.",
+        ".#BAAAAXXAAAAB#.",
+        ".###AAABAAAA###.",
+        "...#AAABBAAA#...",
+        "...#CCCCCCCC#...",
+        "...##########..."
+      ],
+      "runChest": [
+        "AACCACCA",
+        "AAACCCAA",
+        "AAXAAXAA",
+        "AAAXXAAA",
+        "AAABAAAA",
+        "CCCCCCCC"
+      ],
+      "accent": "collar"
     }
   },
   "Pant": {
@@ -584,6 +657,51 @@
         ".####..####."
       ],
       "trim": "sock"
+    },
+    "strawberry-bottom": {
+      "colors": "d92c50 962048 ffda75",
+      "short": true,
+      "style": "short",
+      "front": [
+        ".##########.",
+        ".#RRQQQQRR#.",
+        "#WWWQQQQQJQ#",
+        "#WJWQ##QQJQ#",
+        "#WWWQ##QQQQ#",
+        "#RJR#..#RJR#",
+        "####....####"
+      ],
+      "trim": "court"
+    },
+    "mooncat-bottom": {
+      "colors": "474076 201d42 ba84ff",
+      "short": false,
+      "style": "taper",
+      "front": [
+        ".##########.",
+        ".#RRRJJRRR#.",
+        "#JQQQQQQQQJ#",
+        "#VJQQRRQQJV#",
+        "#RVJQ##QJVR#",
+        ".#RQQ##QQR#.",
+        ".#JV#..#VJ#.",
+        ".####..####."
+      ],
+      "trim": "trail"
+    },
+    "golden-bottom": {
+      "colors": "058470 114359 ffcc42",
+      "short": true,
+      "style": "short",
+      "front": [
+        ".##########.",
+        ".#JJJJJJJJ#.",
+        "#JQQQRRQQQJ#",
+        "#JQQQ##QQQJ#",
+        "#QJR#..#RJQ#",
+        "####....####"
+      ],
+      "trim": "court"
     }
   }
 }

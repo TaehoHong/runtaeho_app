@@ -20,6 +20,8 @@ import { pedometerService } from '../services/sensors/PedometerService';
 import { DEFAULT_RUNNING_STATS, type PaceSnapshot } from '../models/RunningStats';
 
 const mockEndRunning = jest.fn();
+jest.mock('~/features/auth/services/activityLog', () => ({ reportActivityLog: jest.fn() }));
+
 jest.mock('~/features/running/queries/runningQueries', () => ({
   useStartRunning: () => ({ mutateAsync: async () => ({ id: 404, startTimestamp: 1735689600 }) }),
   useEndRunning: () => ({ mutateAsync: mockEndRunning }),

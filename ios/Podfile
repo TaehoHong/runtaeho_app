@@ -11,7 +11,8 @@ ENV['RCT_USE_RN_DEP'] = '0'
 ENV['RCT_USE_PREBUILT_RNCORE'] = '0'
 ENV['RCT_HERMES_V1_ENABLED'] = '0'
 ENV['EXPO_USE_PRECOMPILED_MODULES'] = '0'
-platform :ios, podfile_properties['ios.deploymentTarget'] || '16.4'
+ios_target = podfile_properties['ios.deploymentTarget'] || '16.4'
+platform :ios, ios_target
 
 prepare_react_native_project!
 
@@ -51,6 +52,14 @@ target 'app' do
       :mac_catalyst_enabled => false,
       :ccache_enabled => podfile_properties['apple.ccacheEnabled'] == 'true',
     )
+    # Xcode 27 rejects older pod deployment targets when running the Local simulator.
+    installer.pods_project.targets.each do |target|
+      debug = target.build_configurations.find { |config| config.name == 'Debug' }
+      version = debug&.build_settings&.fetch('IPHONEOS_DEPLOYMENT_TARGET', nil)
+      next unless version && Gem::Version.new(version) < Gem::Version.new(ios_target)
+
+      debug.build_settings['IPHONEOS_DEPLOYMENT_TARGET[sdk=iphonesimulator*]'] = ios_target
+    end
   end
 end
 

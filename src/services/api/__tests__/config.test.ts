@@ -1,6 +1,6 @@
 it('declares the bundled Sprout catalog to the API', () => {
   const { API_CONFIG } = jest.requireActual<typeof import('../config')>('../config');
-  expect(API_CONFIG.DEFAULT_HEADERS['X-Avatar-Assets']).toBe('sprout-11-shoes');
+  expect(API_CONFIG.DEFAULT_HEADERS['X-Avatar-Assets']).toBe('sprout-12-store');
 });
 
 describe('release API logging', () => {
@@ -25,6 +25,12 @@ describe('release API logging', () => {
   });
 
   const loadConfig = () => jest.requireActual<typeof import('../config')>('../config').API_CONFIG;
+
+  it('keeps the released catalog while billing is development only', () => {
+    jest.isolateModules(() => {
+      expect(loadConfig().DEFAULT_HEADERS['X-Avatar-Assets']).toBe('sprout-11-shoes');
+    });
+  });
 
   it('requires an explicit profile for release binaries', () => {
     process.env = { ...process.env, EXPO_PUBLIC_ENV: undefined };

@@ -35,6 +35,8 @@ jest.mock('~/services/PermissionManager', () => ({
   },
 }));
 
+jest.mock('~/features/auth/services/activityLog', () => ({ reportActivityLog: jest.fn() }));
+
 jest.mock('~/features/running/queries/runningQueries', () => ({
   useStartRunning: () => ({ mutateAsync: mockStartRunning, isPending: false }),
   useEndRunning: () => ({ mutateAsync: mockEndRunning, isPending: false }),

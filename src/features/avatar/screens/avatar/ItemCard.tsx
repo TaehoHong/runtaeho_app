@@ -7,6 +7,7 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import type { Item } from '../../models/Item';
 import { GRID_LAYOUT } from '../../models/avatarConstants';
+import { paymentLabel, paymentOptions } from '../../models/itemPurchase';
 import { ItemStatus } from '../../models/Item';
 import { resolveAvatarItemImage } from '~/features/avatar/utils/avatarItemImageResolver';
 import { BLUE, GREY, PRIMARY, UI } from '~/shared/styles';
@@ -43,7 +44,8 @@ export const AvatarItemCard: React.FC<Props> = ({
   const itemImage = resolveAvatarItemImage(item, hairColor);
   const isEquipped = item.status === ItemStatus.EQUIPPED;
   const isOwned = isEquipped || item.isOwned;
-  const isPaid = !isOwned && item.point > 0;
+  const options = paymentOptions(item);
+  const isPaid = !isOwned && options.length === 1 && options[0]?.paymentMethod === 'POINT';
   const grade = item.grade && gradeColors[item.grade];
   const borderColor =
     grade ||
@@ -53,9 +55,8 @@ export const AvatarItemCard: React.FC<Props> = ({
     ? t('착용 중')
     : isOwned
       ? t('보유')
-      : item.point === 0
-        ? t('무료')
-        : `${item.point.toLocaleString()} P`;
+      : options.map((option) => paymentLabel(option, t)).join(' / ') ||
+        (item.purchaseMethod === 'CASH' ? t('현금 구매') : t('미획득'));
 
   return (
     <TouchableOpacity

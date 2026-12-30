@@ -7,6 +7,9 @@ import { useAuthStore } from '~/features/auth/stores/authStore';
 import { tokenRefreshInterceptor } from '~/services/TokenRefreshInterceptor';
 
 jest.mock('~/services/AppResetService', () => ({ resetAllAppData: jest.fn() }));
+jest.mock('expo-secure-store', () => ({
+  getItemAsync: jest.fn(), setItemAsync: jest.fn(), deleteItemAsync: jest.fn(),
+}));
 
 const request = (url: string, method = 'get', data?: unknown, params?: object) => qaAdapter({
   url, method, data, params, headers: new AxiosHeaders(),

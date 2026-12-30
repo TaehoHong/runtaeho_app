@@ -134,6 +134,7 @@ const AvatarViewContent: React.FC<AvatarViewProps> = ({ onClose }) => {
           hasChanges={viewModel.hasChanges}
           shouldShowPurchase={viewModel.shouldShowPurchaseButton}
           totalPurchasePrice={viewModel.totalPurchasePrice}
+          paidTotal={viewModel.paidTotal}
           selectedItems={
             viewModel.shouldShowPurchaseButton ? viewModel.itemsToPurchase : viewModel.changedItems
           }
@@ -162,6 +163,12 @@ const AvatarViewContent: React.FC<AvatarViewProps> = ({ onClose }) => {
         items={viewModel.itemsToPurchase}
         hairColor={viewModel.pendingHairColor}
         totalPrice={viewModel.totalPurchasePrice}
+        paidTotal={viewModel.paidTotal}
+        paidBalance={viewModel.paidBalance}
+        retryBalance={viewModel.retryBalance}
+        paidItemIds={viewModel.paidItemIds}
+        canConfirm={viewModel.canConfirmPurchase}
+        onSelectPayment={viewModel.selectPayment}
         currentPoints={viewModel.totalPoint}
         remainingPoints={viewModel.remainingPoints}
         onConfirm={viewModel.confirmPurchase}

@@ -8,6 +8,8 @@ import { pointService } from '~/features/point/api/pointApi';
 import { characterService } from '~/features/character/session/services/CharacterService';
 import { useUserStore } from '~/stores/user/userStore';
 import { createTestQueryClient } from '~/test-utils/queryClient';
+import { apiClient } from '~/services/api/client';
+import { paymentOptions } from '../models/itemPurchase';
 import { ItemStatus, type Item } from '../models/Item';
 import type { Avatar } from '../models/Avatar';
 import { HAIR_COLORS } from '../models/avatarConstants';
@@ -199,6 +201,59 @@ it('keeps shoes selectable in dressing and the book when progress fails', async 
   await waitFor(() =>
     expect(jest.mocked(avatarService.getCatalogItems).mock.lastCall?.[0].itemTypeId).toBe(4),
   );
+});
+
+it('does not treat a cash or grant-only item as free even at zero points', () => {
+  expect(paymentOptions({ ...hair, isFree: false, purchaseMethod: null })).toEqual([]);
+  expect(paymentOptions({ ...hair, isFree: false, purchaseMethod: 'CASH' })).toEqual([]);
+  expect(paymentOptions({ ...hair, isFree: true, purchaseMethod: null })).toEqual([
+    { itemId: hair.id, paymentMethod: null, price: 0 },
+  ]);
+  expect(
+    paymentOptions({ ...paidHair, purchaseMethod: 'PAID_CURRENCY', paidCurrencyPrice: 10 }),
+  ).toEqual([{ itemId: paidHair.id, paymentMethod: 'PAID_CURRENCY', price: 10 }]);
+});
+
+it('defaults to points even when short and only charges paid currency for a selected item', async () => {
+  const balance = jest.spyOn(apiClient, 'get').mockResolvedValue({ data: { balance: 100 } });
+  try {
+    const { result } = setup();
+    act(() => {
+      useUserStore.setState({ totalPoint: 1000 });
+      result.current.selectItem({
+        ...paidHair,
+        purchaseMethod: 'POINT_OR_PAID_CURRENCY',
+        paidCurrencyPrice: 30,
+      });
+      result.current.selectCategory(1);
+      result.current.selectItem({
+        ...paidCloth,
+        purchaseMethod: 'POINT_OR_PAID_CURRENCY',
+        paidCurrencyPrice: 40,
+      });
+    });
+    act(() => result.current.attemptPurchase());
+    await waitFor(() => expect(result.current.paidBalance).toBe(100));
+    expect(result.current.totalPurchasePrice).toBe(2000);
+    expect(result.current.paidTotal).toBe(0);
+    expect(result.current.canConfirmPurchase).toBe(false);
+    act(() => result.current.selectPayment(4, true));
+    expect(result.current.totalPurchasePrice).toBe(1000);
+    expect(result.current.paidTotal).toBe(40);
+    await act(async () => result.current.confirmPurchase());
+    expect(avatarService.purchaseItems).toHaveBeenCalledWith(
+      {
+        itemIds: [2, 4],
+        items: [
+          { itemId: 2, paymentMethod: 'POINT', price: 1000 },
+          { itemId: 4, paymentMethod: 'PAID_CURRENCY', price: 40 },
+        ],
+      },
+      getSessionSnapshot(),
+    );
+  } finally {
+    balance.mockRestore();
+  }
 });
 
 it('purchases selections from both categories', async () => {
@@ -518,6 +573,41 @@ it('allows spending the exact balance and excludes an item replaced by an owned 
   expect(result.current.remainingPoints).toBe(0);
   expect(result.current.showPurchaseModal).toBe(true);
   expect(result.current.showInsufficientPointsAlert).toBe(false);
+});
+
+it('disables only the paid option for a negative wallet and never silently switches currency', async () => {
+  const balance = jest.spyOn(apiClient, 'get').mockResolvedValue({ data: { balance: -70 } });
+  jest.mocked(avatarService.getItems).mockResolvedValue({
+    content: [{ ...paidHair, purchaseMethod: 'POINT_OR_PAID_CURRENCY', paidCurrencyPrice: 25 }],
+    cursor: null,
+    hasNext: false,
+  });
+  const view = renderWithProviders(<AvatarScreen onClose={jest.fn()} />);
+  try {
+    fireEvent.press(await screen.findByLabelText('New_Hair_02, 1,000 P / 별 25개'));
+    fireEvent.press(screen.getByText('구매 후 적용'));
+    const modal = within(getVisibleModal());
+    const point = modal.getByRole('radio', { name: 'New_Hair_02, 1,000 P' });
+    expect(point).toBeChecked();
+    fireEvent.press(modal.getByRole('radio', { name: 'New_Hair_02, 별 25개' }));
+    await modal.findByText('별이 부족합니다.');
+    expect(modal.getByRole('button', { name: '구매 후 적용' })).toBeDisabled();
+    expect(avatarService.purchaseItems).not.toHaveBeenCalled();
+    fireEvent.press(point);
+    fireEvent.press(modal.getByRole('button', { name: '구매 후 적용' }));
+    await waitFor(() =>
+      expect(avatarService.purchaseItems).toHaveBeenCalledWith(
+        {
+          itemIds: [2],
+          items: [{ itemId: 2, paymentMethod: 'POINT', price: 1000 }],
+        },
+        getSessionSnapshot(),
+      ),
+    );
+  } finally {
+    view.unmount();
+    balance.mockRestore();
+  }
 });
 
 function getVisibleModal() {

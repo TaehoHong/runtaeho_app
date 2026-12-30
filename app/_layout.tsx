@@ -3,6 +3,9 @@ import { useNavigationContainerRef } from 'expo-router';
 import { DefaultTheme, ThemeProvider } from 'expo-router/react-navigation';
 import { useContext, useEffect } from 'react';
 import { AdsProvider } from '~/features/ads/AdsProvider';
+import { useRunningBackgrounds } from '~/features/avatar/hooks/useRunningBackgrounds';
+import { BillingProvider, isBillingSupported } from '~/features/billing/BillingProvider';
+import { useUserStore } from '~/stores/user/userStore';
 import { FriendInviteLinkHandler } from '~/features/follow/FriendInviteLinkHandler';
 import { McpLinkHandler } from '~/features/mcp/McpLinkHandler';
 import { NotificationProvider } from '~/features/notifications/NotificationProvider';
@@ -39,6 +42,12 @@ const navigationTheme = {
   ...DefaultTheme,
   colors: { ...DefaultTheme.colors, background: 'transparent' },
 };
+
+function AppCharacterHost() {
+  const hasSelection = useUserStore((state) => !!state.runningBackground);
+  const { selected } = useRunningBackgrounds(hasSelection && isBillingSupported());
+  return <GlobalCharacterHost backgroundSource={selected?.source} />;
+}
 
 function RootStack() {
   const route = useContext(AuthRouteContext);
@@ -177,8 +186,10 @@ function RootLayout() {
                     <ThemeProvider value={navigationTheme}>
                       <View style={{ flex: 1, backgroundColor: GREY.WHITE }}>
                         {Platform.OS === 'android' && <StatusBar barStyle="dark-content" />}
-                        <GlobalCharacterHost />
-                        <RootStack />
+                        <BillingProvider>
+                          <AppCharacterHost />
+                          <RootStack />
+                        </BillingProvider>
                         {isShareEntryTransitionActive && (
                           <View
                             pointerEvents="none"
