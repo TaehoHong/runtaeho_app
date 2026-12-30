@@ -18,10 +18,11 @@ import com.runtaeho.watchsync.WatchStore
 import org.json.JSONObject
 
 class RunActivity : Activity() {
-    private enum class Page { HOME, RUN, SETTINGS, UNITS, LAYOUT, PICKER }
+    private enum class Page { HOME, RUN, PHONE, RESULT, SETTINGS, UNITS, LAYOUT, PICKER }
     private var page = Page.HOME
     private var selectedSlot = 0
     private var startRequested = false
+    private var summary: JSONObject? = null
     private var displayedRun: JSONObject? = null
     private lateinit var preferences: RunDisplayPreferences
     private lateinit var content: LinearLayout
@@ -52,6 +53,7 @@ class RunActivity : Activity() {
         displayedRun = store.read("active")
         page = savedInstanceState?.getString("page")?.let { name -> Page.entries.find { it.name == name } }
             ?: if (displayedRun == null) Page.HOME else Page.RUN
+        if (page == Page.RESULT || page == Page.PHONE) page = if (displayedRun == null) Page.HOME else Page.RUN
         selectedSlot = savedInstanceState?.getInt("slot", 0)?.coerceIn(0, 3) ?: 0
         startRequested = savedInstanceState?.getBoolean("startRequested") ?: false
         show(page)
@@ -60,6 +62,10 @@ class RunActivity : Activity() {
         WatchDataService.retry(this)
         if (displayedRun != null && hasActivityPermission())
             send("RECOVER")
+    }
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        WatchDataService.retry(applicationContext)
     }
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString("page", page.name); outState.putInt("slot", selectedSlot)
@@ -82,6 +88,7 @@ class RunActivity : Activity() {
     override fun onBackPressed() { navigateBack() }
     private fun navigateBack() {
         when (page) {
+            Page.RESULT -> dismissResult()
             Page.PICKER -> show(Page.LAYOUT)
             Page.UNITS, Page.LAYOUT -> show(Page.SETTINGS)
             Page.SETTINGS -> show(if (displayedRun == null) Page.HOME else Page.RUN)
@@ -94,7 +101,7 @@ class RunActivity : Activity() {
         avatarHost = null
         page = next; tiles.clear(); primary = null; end = null
         val round = resources.configuration.isScreenRound
-        val main = next == Page.HOME || next == Page.RUN
+        val main = next == Page.HOME || next == Page.RUN || next == Page.PHONE || next == Page.RESULT
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             if (main || next == Page.LAYOUT) {
@@ -107,30 +114,36 @@ class RunActivity : Activity() {
                 setPadding(side, dp(if (round) 24f * scale else 12f), side, dp(if (round) 28f * scale else 16f))
             }
         }
-        val scroll = ScrollView(this).apply { setBackgroundColor(dark); isFillViewport = true; addView(content) }
         status = text("", 11f, muted).apply { visibility = View.GONE }
         when (next) {
-            Page.HOME, Page.RUN -> {
+            Page.HOME, Page.RUN, Page.RESULT, Page.PHONE -> {
                 val isHome = next == Page.HOME
                 val width = resources.configuration.screenWidthDp
                 val compact = round && width < 192
                 val controls = LinearLayout(this).apply { gravity = Gravity.CENTER }
-                if (isHome) home(controls) else running(controls)
+                when (next) {
+                    Page.HOME -> home(controls)
+                    Page.RUN -> running(controls)
+                    else -> summaryView(controls)
+                }
                 setContentView(LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER_HORIZONTAL
                     setBackgroundColor(dark)
                     val inset = if (compact) 14f else if (round) width * .1f else 10f
                     setPadding(0, dp(if (compact) 5f else 8f), 0, dp(inset))
-                    addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+                    addView(content, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
                     val fraction = if (!round) .86f else if (isHome) .68f else .62f
-                    addView(controls, LinearLayout.LayoutParams(dp((width * fraction).coerceAtLeast(108f)), dp(48f)))
+                    if (next != Page.PHONE) addView(controls, LinearLayout.LayoutParams(dp((width * fraction).coerceAtLeast(108f)), dp(48f)))
                 })
             }
             Page.SETTINGS -> {
                 header("설정") { show(if (displayedRun == null) Page.HOME else Page.RUN) }
                 row("단위", preferences.unit) { show(Page.UNITS) }
                 row("러닝 화면", "›") { show(Page.LAYOUT) }
+                permissionRow("GPS 경로", Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+                permissionRow("심박 측정", if (Build.VERSION.SDK_INT >= 36) "android.permission.health.READ_HEART_RATE" else Manifest.permission.BODY_SENSORS)
+                if (Build.VERSION.SDK_INT >= 33) permissionRow("운동 알림", Manifest.permission.POST_NOTIFICATIONS)
             }
             Page.UNITS -> {
                 header("단위") { show(Page.SETTINGS) }
@@ -143,7 +156,7 @@ class RunActivity : Activity() {
             }
             Page.PICKER -> picker()
         }
-        if (!main) setContentView(scroll)
+        if (!main) setContentView(ScrollView(this).apply { setBackgroundColor(dark); isFillViewport = true; addView(content) })
         renderMetrics()
         if (next == Page.RUN || next == Page.LAYOUT) content.post { renderMetrics() }
         updateAvatar()
@@ -255,18 +268,65 @@ class RunActivity : Activity() {
             Toast.makeText(this, "설정을 저장하지 못했습니다", Toast.LENGTH_SHORT).show(); false
         }
     }
+    private fun summaryView(controls: LinearLayout) {
+        content.addView(status, params(18))
+        status.visibility = View.VISIBLE
+        tiles.add(text("", 26f, white).apply {
+            typeface = Typeface.DEFAULT_BOLD
+            maxLines = 1
+            setAutoSizeTextTypeUniformWithConfiguration(12, 26, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+        })
+        content.addView(tiles[0], params(42))
+        avatarHost = tiles[0]
+        val row = LinearLayout(this)
+        repeat(2) {
+            val tile = text("", 14f, white).apply {
+                maxLines = 2
+                setAutoSizeTextTypeUniformWithConfiguration(9, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+            }
+            tiles.add(tile)
+            row.addView(tile, LinearLayout.LayoutParams(0, dp(42f), 1f))
+        }
+        content.addView(row)
+        if (page == Page.RESULT) controls.addView(button("확인", true) { dismissResult() }.apply {
+            background = capsule(accent); fitControlLabel(16)
+        }, params(48))
+    }
+    private fun dismissResult() {
+        summary = null
+        show(Page.HOME)
+    }
     private fun refreshRecord() {
         try {
             val previous = displayedRun
             displayedRun = store.read("active")
-            if (page == Page.HOME && displayedRun != null) show(Page.RUN)
-            else if (page == Page.RUN && displayedRun == null) {
-                val completed = store.read("status")?.optString("completedSessionId")
-                if (!completed.isNullOrEmpty() && completed == previous?.optString("sessionId") &&
-                    previous.optString("ownerUserId") == WatchDataService.avatar?.owner) {
-                    celebrateUntil = SystemClock.uptimeMillis() + RunAvatarDrawable.Motion.FINISH.durationMs
+            if (displayedRun != null) {
+                if (page == Page.HOME || page == Page.PHONE || page == Page.RESULT) {
+                    summary = null
+                    show(Page.RUN)
                 }
-                show(Page.HOME)
+            } else if (page == Page.RUN) {
+                val completed = store.read("status")
+                if (completed != null && completed.has("durationMs") &&
+                    completed.optString("completedSessionId") == previous?.optString("sessionId") &&
+                    completed.optString("ownerUserId") == store.read("owner")?.optString("ownerUserId")) {
+                    summary = completed
+                    celebrateUntil = SystemClock.uptimeMillis() + RunAvatarDrawable.Motion.FINISH.durationMs
+                    show(Page.RESULT)
+                } else show(Page.HOME)
+            } else if (WatchDataService.phoneRun != null || summary != null) {
+                val owner = store.read("owner")?.optString("ownerUserId")
+                val phone = WatchDataService.phoneRun?.let { RunMetricDisplay.phoneSummary(it, owner, System.currentTimeMillis()) }
+                if (phone != null && phone.optString("state") != "finished") {
+                    summary = phone
+                    if (page != Page.PHONE) show(Page.PHONE)
+                } else if (page == Page.PHONE && phone != null && phone.optString("sessionId") == summary?.optString("sessionId")) {
+                    summary = phone
+                    celebrateUntil = SystemClock.uptimeMillis() + RunAvatarDrawable.Motion.FINISH.durationMs
+                    show(Page.RESULT)
+                } else if (page == Page.PHONE || (page == Page.RESULT && owner != summary?.optString("ownerUserId"))) {
+                    dismissResult()
+                }
             }
             updateAvatar()
             renderMetrics()
@@ -280,7 +340,7 @@ class RunActivity : Activity() {
             avatar?.stop()
             avatar = sheet?.let { RunAvatarDrawable(it) }
             val home = page == Page.HOME
-            val size = dp(if (home) 63f else 46f)
+            val size = dp(if (home) 63f else if (summary != null) 32f else 46f)
             avatar?.setBounds(0, 0, size, size)
             if (home) host.setCompoundDrawables(null, avatar, null, null)
             else host.setCompoundDrawables(avatar, null, null, null)
@@ -290,13 +350,25 @@ class RunActivity : Activity() {
             return
         }
         avatar?.play(when {
-            displayedRun?.optString("state") == "ACTIVE" -> RunAvatarDrawable.Motion.MOVE
-            page == Page.HOME && SystemClock.uptimeMillis() < celebrateUntil -> RunAvatarDrawable.Motion.FINISH
+            displayedRun?.optString("state") == "ACTIVE" || summary?.optString("state") == "running" -> RunAvatarDrawable.Motion.MOVE
+            page == Page.RESULT && SystemClock.uptimeMillis() < celebrateUntil -> RunAvatarDrawable.Motion.FINISH
             else -> RunAvatarDrawable.Motion.IDLE
         })
     }
 
     private fun renderMetrics() {
+        if (page == Page.PHONE || page == Page.RESULT) {
+            val record = summary ?: return
+            val now = System.currentTimeMillis()
+            status.text = if (page == Page.RESULT) "러닝 완료" else if (record.optString("state") == "paused") "일시정지" else "휴대폰 러닝"
+            status.setTextColor(accent)
+            listOf("distance", "duration", "averagePace").forEachIndexed { index, metric ->
+                val value = RunMetricDisplay.value(metric, record, preferences.unit, now)
+                tiles[index].text = if (index == 0) "${value.number} ${value.unit}" else "${value.label}\n${value.number}"
+                tiles[index].contentDescription = "${value.label} ${value.number} ${value.unit}"
+            }
+            return
+        }
         if (page == Page.RUN || page == Page.LAYOUT) {
             val now = System.currentTimeMillis()
             val record = if (page == Page.LAYOUT) previewRecord(now) else displayedRun
@@ -319,7 +391,6 @@ class RunActivity : Activity() {
                 }
                 val unitText = when {
                     slot != 0 || value.unit.isEmpty() -> ""
-                    pace -> " " + value.unit.removePrefix("min")
                     else -> " ${value.unit}"
                 }
                 val measuringPaint = Paint(view.paint)
@@ -373,7 +444,7 @@ class RunActivity : Activity() {
             status.visibility = View.VISIBLE
         } else if (page == Page.HOME) {
             status.text = if (startRequested && !hasActivityPermission()) "설정에서 신체 활동 권한을 허용해 주세요"
-                else store.read("status")?.optString("message") ?: ""
+                else store.read("status")?.takeUnless { it.has("completedSessionId") }?.optString("message") ?: ""
             status.visibility = if (status.text.isEmpty()) View.GONE else View.VISIBLE
         }
     }
@@ -407,18 +478,25 @@ class RunActivity : Activity() {
     private fun params(height: Int) = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(height.toFloat()))
     private fun dp(value: Float) = (value * resources.displayMetrics.density).toInt()
     private fun hasActivityPermission() = checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED
+    private fun permissionRow(title: String, vararg permissions: String) {
+        val granted = checkSelfPermission(permissions.first()) == PackageManager.PERMISSION_GRANTED
+        row(title, if (granted) "허용됨" else "허용") {
+            if (!granted) requestPermissions(permissions, 8)
+        }
+    }
     private fun requestStart() {
+        if ((store.read("owner")?.optLong("ownerUserId", 0L) ?: 0L) <= 0L) {
+            Toast.makeText(this, "휴대폰에서 로그인하고 워치를 연결해 주세요", Toast.LENGTH_SHORT).show()
+            return
+        }
         startRequested = true
-        val permissions = mutableListOf(Manifest.permission.ACTIVITY_RECOGNITION,
-            Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION,
-            if (Build.VERSION.SDK_INT >= 36) "android.permission.health.READ_HEART_RATE" else Manifest.permission.BODY_SENSORS)
-        if (Build.VERSION.SDK_INT >= 33) permissions.add(Manifest.permission.POST_NOTIFICATIONS)
-        val missing = permissions.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
-        if (missing.isEmpty()) startWithPermissions() else requestPermissions(missing.toTypedArray(), 7)
+        if (hasActivityPermission()) startWithPermissions()
+        else requestPermissions(arrayOf(Manifest.permission.ACTIVITY_RECOGNITION), 7)
     }
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 7) startWithPermissions()
+        if (requestCode == 7 && page == Page.HOME) startWithPermissions()
+        if (requestCode == 8 && page == Page.SETTINGS) show(Page.SETTINGS)
     }
     private fun startWithPermissions() {
         if (!hasActivityPermission()) { renderMetrics(); return }

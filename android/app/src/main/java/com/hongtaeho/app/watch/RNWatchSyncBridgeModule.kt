@@ -1,6 +1,9 @@
 package com.hongtaeho.app.watch
 
+import android.content.Intent
+import android.net.Uri
 import android.util.Base64
+import androidx.wear.remote.interactions.RemoteActivityHelper
 import com.facebook.react.bridge.*
 import com.facebook.react.modules.core.DeviceEventManagerModule
 import com.runtaeho.watchsync.AvatarSheet
@@ -18,6 +21,22 @@ class RNWatchSyncBridgeModule(private val context: ReactApplicationContext) : Re
         PhoneWatchDataService.retry(context)
     }
     override fun invalidate() { active = null; super.invalidate() }
+
+    @ReactMethod fun showPhoneRun(snapshot: ReadableMap, launch: Boolean, promise: Promise) {
+        val value = JSONObject(snapshot.toHashMap())
+        work(promise) {
+            val owner = WatchStore(context).read("owner")?.optString("ownerUserId")
+            if (!owner.isNullOrEmpty() && owner == value.optString("ownerUserId")) {
+                WatchTransport.put(context, "/phone-run", value)
+                if (launch) {
+                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("${context.packageName}://phone-run"))
+                        .addCategory(Intent.CATEGORY_BROWSABLE)
+                    RemoteActivityHelper(context, WatchTransport.executor).startRemoteActivity(intent, null)
+                }
+            }
+            null
+        }
+    }
 
     @ReactMethod fun setOwnerUserId(userId: String?, promise: Promise) = work(promise) {
         WatchStore(context).setOwner(userId)

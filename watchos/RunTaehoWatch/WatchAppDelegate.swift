@@ -1,7 +1,14 @@
 import WatchKit
+import HealthKit
 import WatchConnectivity
 
 final class WatchAppDelegate: NSObject, WKExtensionDelegate {
+  func handle(_ workoutConfiguration: HKWorkoutConfiguration) {
+    // The phone owns the workout. Wake the existing view without starting another recorder.
+    NotificationCenter.default.post(name: Self.phoneRunRequested, object: nil)
+  }
+  static let phoneRunRequested = Notification.Name("phoneRunRequested")
+
   func handle(_ backgroundTasks: Set<WKRefreshBackgroundTask>) {
     for task in backgroundTasks {
       if let connectivity = task as? WKWatchConnectivityRefreshBackgroundTask {

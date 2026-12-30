@@ -279,6 +279,8 @@ dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
     implementation("androidx.health.connect:connect-client:1.1.0")
+    implementation("androidx.wear:wear-remote-interactions:1.1.0")
+    compileOnly("com.google.guava:guava:32.0.0-jre")
     implementation("com.google.android.gms:play-services-wearable:20.0.1")
 
     def isGifEnabled = (findProperty('expo.gif.enabled') ?: "") == "true";

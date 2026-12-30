@@ -32,6 +32,17 @@ export interface WatchSyncAttempt {
 export interface WatchSyncNativeBridge extends NativeModule {
   isWatchSyncJobActive?(jobRunId: string): Promise<boolean>;
   finishWatchSyncJob?(jobRunId: string, outcome: WatchSyncOutcome): Promise<boolean>;
+  showPhoneRun?(
+    snapshot: {
+      ownerUserId: string;
+      sessionId: string;
+      state: 'running' | 'paused' | 'finished' | 'cleared';
+      distanceMeters: number;
+      elapsedSec: number;
+      updatedAtMs: number;
+    },
+    launch: boolean,
+  ): Promise<void>;
   setOwnerUserId(userId: string | null): Promise<void>;
   setAvatarSheet?(ownerUserId: string, pngBase64: string): Promise<void>;
   getPendingRecords(): Promise<CompletedRunningRequest[]>;

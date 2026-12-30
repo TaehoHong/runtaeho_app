@@ -7,8 +7,23 @@ struct WatchDisplaySettingsTests {
     selectionBoundsAndActivePreservation()
     try persistenceAndMalformedSettings()
     conversionsAndUnavailableMetrics()
+    phoneRunDisplay()
     try displayPreferencesDoNotChangeRecordedWire()
     print("WatchDisplaySettingsTests: cycling, favorites, persistence, conversion, freshness and SI wire invariants passed")
+  }
+  static func phoneRunDisplay() {
+    let now = Date(timeIntervalSince1970: 1000)
+    var data: [String: Any] = ["ownerUserId": "7", "sessionId": "s", "updatedAtMs": 1_000_000,
+      "state": "running", "elapsedSec": 300, "distanceMeters": 1000]
+    let later = now.addingTimeInterval(5)
+    assert(PhoneRun(data, owner: 8, now: now) == nil)
+    assert(PhoneRun(data, owner: 7, now: now.addingTimeInterval(61)) == nil)
+    assert(PhoneRun(data, owner: 7, now: now)?.values(at: later).elapsed == 305)
+    data["state"] = "paused"
+    let values = PhoneRun(data, owner: 7, now: now)!.values(at: later)
+    assert(values.elapsed == 300)
+    assert(values.display(.averagePace, unit: .kph, now: later).value == "5'00\"")
+    assert(values.display(.distance, unit: .kph, now: later).value == "1.00")
   }
   static func defaultsAndIndependentCycling() {
     var settings = WatchDisplaySettings()
@@ -99,10 +114,15 @@ struct WatchDisplaySettingsTests {
     assert(values.display(.speed, unit: .kph, now: now.addingTimeInterval(31)).value == "--")
     assert(values.display(.speed, unit: .kph, now: now.addingTimeInterval(-1)).value == "--")
     values.active = false
-    assert(values.display(.speed, unit: .kph, now: now).value == "--")
-    assert(values.display(.currentPace, unit: .kph, now: now).value == "--")
-    assert(values.display(.cadence, unit: .kph, now: now).value == "--")
+    values.pausedAt = now
+    let later = now.addingTimeInterval(90)
+    assert(values.display(.speed, unit: .kph, now: later).value == "14.4")
+    assert(values.display(.currentPace, unit: .kph, now: later).value == "4'10\"")
+    assert(values.display(.cadence, unit: .kph, now: later).value == "150")
+    assert(values.display(.heartRate, unit: .kph, now: later).value == "148")
     assert(values.display(.averagePace, unit: .mph, now: now).value == "10'00\"")
+    values.pausedAt = now.addingTimeInterval(31)
+    assert(values.display(.speed, unit: .kph, now: later).value == "--")
     values.active = true
     values.speed = WatchLiveSample(value: 0, timestamp: now)
     values.cadence = WatchLiveSample.cadence(stepsPerSecond: 0, timestamp: now)

@@ -31,6 +31,8 @@
 
 새 운동의 거리·속도는 Health Services 센서 추정값을 사용한다. `RunService`는 경로를 Android의 GPS 제공자에서 별도로 수집해 시스템 위치를 끄거나 켜도 같은 운동을 유지한다. 이전 빌드에서 이미 시작한 운동은 기존 Health Services 경로 표본을 계속 수집한다. 전환 재현 조건은 [README 검증 절차](../README.md#verification)를 따른다.
 
+`RunActivity`는 직접 시작할 때 신체 활동 권한을 요청한다. 위치·심박·알림 허용은 설정에서 시작한다. `RunMetricDisplay`는 일시정지 시점을 기준으로 표본 유효성을 검사한다. `RunService`의 로컬 완료 요약은 서버 확인과 독립적으로 표시한다. 전송 대기·완료 문구는 숨기며 오류는 유지한다. [폰에서 시작한 운동](../../src/features/watchSync/README.md#phone-run-display)은 `WatchDataService`와 `RunActivity`에서 표시하고 새 측정이나 업로드를 시작하지 않는다.
+
 현재 Kotlin/Java·Android Views 구조와 가까운 구현 스타일을 따른다. `RunService`의 측정 상태, 표시 클래스의 화면 값, 공통 저장/전송의 원본 기록을 구분한다. 공유 코드는 `shared/watchsync-android/`에서 소유하고 각 앱은 해당 소스·기존 계약에 연결한다.
 
 독립 Gradle 설정은 `settings.gradle`과 `app/build.gradle`, 폰과의 식별자/서명 관계는 [README의 Signing identity](../README.md)를 따른다. [개발 배포](../../scripts/deploy-store.sh)에서만 폰 버전과 코드를 전달해 Firebase용 워치 APK를 별도로 만든다. 화면 원본은 [워치 Figma 원본](../../../docs/04-design-rules.md)에서 작업 대상 프레임을 확인한다.
@@ -43,7 +45,7 @@
 | --- | --- | --- |
 | 독립 프로젝트·variant 빌드/린트 | [README — Verification](../README.md#verification) / [앱 Gradle](../app/build.gradle) | 독립 :app·프로필·공유 sourceSets |
 | 기록·표시 호스트 프로그램 | [run-host-regressions.sh](../run-host-regressions.sh) / [README의 입력 안내](../README.md#verification) | 컴파일 결과와 명시적 Android/Kotlin/org.json jar 경로 |
-| 러닝 화면 | 원형 180·192dp 에뮬레이터에서 홈·러닝 중·일시정지·설정 미리보기 확인 | 시작과 종료가 해당 상태의 첫 화면에 48dp 높이로 온전히 보인다. 대표 지표와 그 아래 세 지표를 각각 눌러 전환한다. |
+| 러닝 화면 | 원형 180·192dp 에뮬레이터에서 홈·러닝 중·일시정지·결과·폰 러닝·설정 미리보기 확인 | 시작과 종료가 해당 상태의 첫 화면에 48dp 높이로 온전히 보인다. 대표 지표와 그 아래 세 지표를 각각 눌러 전환한다. |
 
 호스트 하네스는 기본 `localDebug` 또는 `WATCH_TEST_VARIANT`가 가리키는 컴파일 결과를 참조한다. 입력·준비 명령은 위 원본을 따른다.
 

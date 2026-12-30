@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import { RunningState } from '~/stores/app/appStore';
 import { getSessionSnapshot, isSessionCurrent } from '~/features/auth/stores/authStore';
+import { watchSyncBridge } from '~/features/watchSync/watchSyncService';
 import type { EndRunningRecord } from '../../models/EndRunningRecord';
 import type { RunningRecord } from '../../models/RunningRecord';
 import {
@@ -61,6 +62,11 @@ export const useRunningLiveStatus = ({
     stats,
   });
 
+  const mirroredRun = useRef<{
+    sessionId: string;
+    session: ReturnType<typeof getSessionSnapshot>;
+  } | null>(null);
+
   const actionsRef = useRef({
     pauseRunning,
     resumeRunning,
@@ -86,6 +92,54 @@ export const useRunningLiveStatus = ({
       endRunning,
     };
   }, [endRunning, pauseRunning, resumeRunning]);
+
+  // Publish only committed state. A failed watch transfer must never block phone recording.
+  const watchSessionId = currentRecord
+    ? `${currentRecord.id}-${currentRecord.startTimestamp}`
+    : null;
+  useEffect(() => {
+    if (!watchSyncBridge?.showPhoneRun) return;
+    const live = runningLiveStatusService.isLiveState(runningState) && watchSessionId !== null;
+    const changed = live && mirroredRun.current?.sessionId !== watchSessionId;
+    if (changed) {
+      mirroredRun.current = { sessionId: watchSessionId, session: getSessionSnapshot() };
+    }
+    const target = mirroredRun.current;
+    if (!target) return;
+    const send = (launch: boolean) => {
+      const { currentRecord: record, distance, elapsedTime } = liveStateRef.current;
+      if (!target.session.userId || !isSessionCurrent(target.session)) return;
+      const finished =
+        runningState === RunningState.Finished && watchSessionId === target.sessionId;
+      const state = live
+        ? runningState === RunningState.Paused
+          ? 'paused'
+          : 'running'
+        : finished
+          ? 'finished'
+          : 'cleared';
+      void watchSyncBridge
+        ?.showPhoneRun?.(
+          {
+            ownerUserId: String(target.session.userId),
+            sessionId: target.sessionId,
+            state,
+            distanceMeters: finished && record ? record.distance : distance,
+            elapsedSec: Math.floor(finished && record ? record.durationSec : elapsedTime),
+            updatedAtMs: Date.now(),
+          },
+          launch,
+        )
+        .catch(() => {});
+    };
+    send(changed && runningState === RunningState.Running);
+    if (!live) {
+      mirroredRun.current = null;
+      return;
+    }
+    const timer = setInterval(() => send(false), UPDATE_THROTTLE_MS);
+    return () => clearInterval(timer);
+  }, [runningState, watchSessionId]);
 
   const persistSession = useCallback(
     async (snapshot: RunningLiveStatusSnapshot, record: RunningRecord) => {

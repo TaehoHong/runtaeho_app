@@ -10,6 +10,7 @@ import com.runtaeho.watchsync.AvatarSheet
 import com.runtaeho.watchsync.WatchRecords
 import com.runtaeho.watchsync.WatchStore
 import com.runtaeho.watchsync.WatchTransport
+import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 class WatchDataService : WearableListenerService() {
@@ -17,7 +18,7 @@ class WatchDataService : WearableListenerService() {
         val items = events.filter { it.type == DataEvent.TYPE_CHANGED }.map { it.dataItem.freeze() }
         WatchTransport.executor.execute {
             items.forEach { item ->
-                if (item.uri.path == WatchTransport.ROOT + "/owner") {
+                if (item.uri.path == WatchTransport.ROOT + "/owner" || item.uri.path == WatchTransport.ROOT + "/phone-run") {
                     // An older callback may be queued behind a scan or a newer account change.
                     try {
                         Tasks.await(Wearable.getDataClient(this).getDataItem(item.uri), 30, TimeUnit.SECONDS)
@@ -25,12 +26,14 @@ class WatchDataService : WearableListenerService() {
                     } catch (_: Exception) { Log.w("WatchSync", "Owner refresh deferred") }
                 } else receive(applicationContext, item)
             }
-            publish(applicationContext)
+            if (items.any { it.uri.path != WatchTransport.ROOT + "/phone-run" }) publish(applicationContext)
         }
     }
     override fun onPeerConnected(peer: Node) { retry(applicationContext) }
     override fun onCapabilityChanged(info: CapabilityInfo) { retry(applicationContext) }
     companion object {
+        @Volatile var phoneRun: JSONObject? = null
+            private set
         data class Avatar(val owner: String, val bitmap: Bitmap, val digest: String? = null)
         @Volatile var avatar: Avatar? = null
             private set
@@ -79,6 +82,9 @@ class WatchDataService : WearableListenerService() {
                 val store = WatchStore(context)
                 if (path == WatchTransport.ROOT + "/owner") {
                     receiveOwner(context, store, item)
+                } else if (path == WatchTransport.ROOT + "/phone-run") {
+                    val latest = WatchTransport.read(context, item) ?: return
+                    if (latest.optLong("updatedAtMs") >= (phoneRun?.optLong("updatedAtMs") ?: 0)) phoneRun = latest
                 } else if (path.startsWith(WatchTransport.ROOT + "/ack/")) {
                     val ack = WatchTransport.read(context, item) ?: return
                     val id = ack.optString("sessionId")

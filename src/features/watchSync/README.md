@@ -6,6 +6,23 @@ They store no login tokens and do not call the backend. Paired transport deliver
 immutable completed records to a durable native phone inbox before JavaScript
 receives an event. Phone receipt is not server completion.
 
+## Phone run display
+
+`useRunningLiveStatus` sends the linked owner, phone session ID, distance in
+meters, active seconds, state and update time via `showPhoneRun`. Updates are
+immediate on state changes and every five seconds while running or paused.
+The iPhone uses the existing WatchConnectivity application context. Android
+uses the replaceable `/runtaeho/watch/v1/phone-run` DataItem. Launch requests
+use HealthKit or RemoteActivityHelper. The launch URI carries no workout data.
+Automatic foreground presentation depends on OS and pairing state.
+
+The watch displays phone totals only for the linked account. Local recording
+takes precedence. The display advances time only while running, expires after
+60 seconds without an update, and shows results for a matching finish.
+No watch workout, upload, or ACK is generated for this view. Test on paired
+devices with both apps updated, including disconnected start, pause, resume,
+account changes, local recording conflicts and a single phone completion.
+
 ## Avatar delivery
 
 Pants and shoes occupy separate equipment slots. Changing only the shoe refreshes the phone-rendered sheet without changing the watch protocol.

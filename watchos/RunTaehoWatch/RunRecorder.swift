@@ -5,14 +5,16 @@ import CoreMotion
 import WatchConnectivity
 
 final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDelegate, CLLocationManagerDelegate, WCSessionDelegate {
-  private static let gpsWarning = "GPS 수신을 확인하세요."
+  static let gpsWarning = "GPS 수신을 확인하세요."
   @Published var record: RunCheckpoint?
   @Published var owner: Int64?
   @Published private(set) var avatar: WatchAvatar?
   @Published private(set) var completedAt: Date?
   @Published var errorMessage: String?
   @Published var finishing = false
-  @Published var lastServerSaved = false
+  @Published private(set) var phoneRun: PhoneRun?
+  @Published var result: WatchMetricValues?
+  private var pausedValues: WatchMetricValues?
   @Published private var liveSpeed: WatchLiveSample?
   @Published private var liveHeartRate: WatchLiveSample?
   @Published private var liveCadence: WatchLiveSample?
@@ -29,12 +31,7 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
   private var timer: Timer?
   private let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Runs")
   private var checkpoint: URL { directory.appendingPathComponent("active.json") }
-  var canStart: Bool { owner != nil && RunCheckpoint.canStart(at: checkpoint) }
-  var hasPendingRecords: Bool {
-    (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil).contains {
-      $0.pathExtension == "json" && $0.lastPathComponent != "active.json"
-    }) ?? false
-  }
+  var canStart: Bool { phoneRun == nil && result == nil && owner != nil && RunCheckpoint.canStart(at: checkpoint) }
   override init() {
     super.init()
     location.delegate = self
@@ -61,6 +58,7 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
     if WCSession.isSupported() { WCSession.default.delegate = self; WCSession.default.activate() }
     timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
       guard let self else { return }
+      if let run = self.phoneRun, Date().timeIntervalSince(run.updatedAt) > 60 { self.phoneRun = nil }
       if self.record != nil { self.persist() }
       self.transferPending()
     }
@@ -73,15 +71,27 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
     do { try JSONEncoder().encode(value).write(to: checkpoint, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]); record = value; return true }
     catch { errorMessage = "기록 저장 실패. 저장 공간을 확인하세요."; return false }
   }
+  func requestExtraMetrics() {
+    let calories = HKQuantityType(.activeEnergyBurned)
+    health.requestAuthorization(toShare: [calories], read: [calories, HKQuantityType(.heartRate)]) { success, _ in
+      if !success { DispatchQueue.main.async { self.errorMessage = "건강 권한을 확인하세요." } }
+    }
+  }
+  func requestCadence() {
+    guard CMPedometer.isCadenceAvailable() else { return }
+    let now = Date()
+    pedometer.queryPedometerData(from: now.addingTimeInterval(-1), to: now) { _, _ in
+      DispatchQueue.main.async { self.objectWillChange.send() }
+    }
+  }
   func start() {
     guard record == nil, !starting, canStart, let owner, owner > 0 else { return }
     starting = true
     clearLiveMetrics()
     measuredCalories = nil
     errorMessage = nil
-    lastServerSaved = false
-    let types: Set<HKSampleType> = [HKObjectType.workoutType(), HKSeriesType.workoutRoute(), HKQuantityType(.distanceWalkingRunning), HKQuantityType(.activeEnergyBurned)]
-    health.requestAuthorization(toShare: types, read: [HKQuantityType(.heartRate), HKQuantityType(.distanceWalkingRunning), HKQuantityType(.activeEnergyBurned)]) { [weak self] success, error in
+    let types: Set<HKSampleType> = [HKObjectType.workoutType(), HKSeriesType.workoutRoute(), HKQuantityType(.distanceWalkingRunning)]
+    health.requestAuthorization(toShare: types, read: [HKQuantityType(.distanceWalkingRunning)]) { [weak self] success, error in
       DispatchQueue.main.async {
         guard let self else { return }
         self.starting = false
@@ -102,12 +112,14 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
           guard self.persist() else { self.record = nil; return }
           workout.startActivity(with: now)
           builder.beginCollection(withStart: now) { success, _ in if !success { DispatchQueue.main.async { self.errorMessage = "운동 측정 시작 실패" } } }
-          self.location.requestWhenInUseAuthorization(); self.location.startUpdatingLocation()
+          if self.location.authorizationStatus == .notDetermined { self.location.requestWhenInUseAuthorization() }
+          self.location.startUpdatingLocation()
         } catch { self.errorMessage = "운동 측정을 시작하지 못했습니다." }
       }
     }
   }
   func metricValues(at now: Date) -> WatchMetricValues {
+    if let pausedValues { return pausedValues }
     let active = record?.activeSince != nil && !finishing && workout != nil
     return WatchMetricValues(elapsed: record?.elapsed(at: now) ?? 0,
       distanceMeters: record?.distanceMeasured == true ? record.map { Double($0.distance) } : nil,
@@ -115,6 +127,7 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
       calories: measuredCalories)
   }
   private func clearLiveMetrics() {
+    pausedValues = nil
     liveGeneration += 1
     liveSpeed = nil; liveHeartRate = nil; liveCadence = nil
     liveStartedAt = .distantFuture
@@ -123,7 +136,7 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
   private func startLiveMetrics(at date: Date) {
     clearLiveMetrics()
     liveStartedAt = date
-    guard CMPedometer.isCadenceAvailable() else { return }
+    guard CMPedometer.isCadenceAvailable(), CMPedometer.authorizationStatus() == .authorized else { return }
     let generation = liveGeneration
     pedometer.startUpdates(from: date) { [weak self] data, error in
       DispatchQueue.main.async {
@@ -177,8 +190,10 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
   @discardableResult private func finalizeRecord() -> Bool {
     guard let value = record else { finishing = false; return false }
     do {
+      var saved = false
       do {
         try value.completedData().write(to: directory.appendingPathComponent(value.sessionId + ".json"), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        saved = true
       } catch let error as RunCheckpoint.CompletionError {
         let reason = error == .distanceUnavailable ? "unmeasured" : "invalidtimeline"
         try JSONEncoder().encode(value).write(to: directory.appendingPathComponent(value.sessionId + "." + reason), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
@@ -188,8 +203,11 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
       }
       try FileManager.default.removeItem(at: checkpoint)
       if errorMessage == Self.gpsWarning { errorMessage = nil }
-      completedAt = value.ownerUserId == owner ? Date() : nil
-      record = nil; workout = nil; builder = nil; route = nil; finishing = false; lastServerSaved = false
+      if value.ownerUserId == owner && saved {
+        completedAt = Date()
+        result = WatchMetricValues(elapsed: value.durationSec, distanceMeters: Double(value.distance), active: false)
+      }
+      record = nil; workout = nil; builder = nil; route = nil; finishing = false
       transferPending()
       return true
     } catch { finishing = false; errorMessage = "기록 저장 실패. 다시 종료하세요."; return false }
@@ -221,9 +239,14 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
       guard self.record != nil, self.workout === workoutSession else { return }
       if self.finishing && toState == .ended { return } // finish() owns the final boundary.
       if toState == .paused || toState == .ended {
+        var frozen = self.metricValues(at: date)
+        frozen.active = false
+        frozen.pausedAt = date
         self.clearLiveMetrics()
         self.record?.pause(at: date)
         if let builder = self.builder { self.record?.activeSeconds = builder.elapsedTime(at: date); self.record?.durationSec = max(0, Int(builder.elapsedTime(at: date))) }
+        frozen.elapsed = self.record?.durationSec ?? frozen.elapsed
+        self.pausedValues = frozen
         self.record?.captureSegment(at: date, force: true)
         self.location.stopUpdatingLocation()
       }
@@ -272,8 +295,13 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
   }
   func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
     DispatchQueue.main.async {
-      if error != nil { self.errorMessage = "휴대폰 연결 대기 중" }
+      if error != nil { NSLog("[WatchSync] Phone connection deferred") }
       self.updateOwner(session.receivedApplicationContext); self.transferPending()
+    }
+  }
+  func refreshPhoneRun() {
+    if WCSession.isSupported(), WCSession.default.activationState == .activated {
+      updateOwner(WCSession.default.receivedApplicationContext)
     }
   }
   func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) { DispatchQueue.main.async { self.updateOwner(applicationContext) } }
@@ -287,7 +315,24 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
       completedAt = nil
       avatar = png.flatMap(WatchAvatar.init)
     }
-    if owner != nextOwner { owner = nextOwner }
+    if owner != nextOwner { result = nil; phoneRun = nil; owner = nextOwner }
+    if record == nil, let data = context["phoneRun"] as? [String: Any] {
+      if let next = PhoneRun(data, owner: owner, now: Date()) {
+        if next.state == "finished" {
+          if phoneRun?.sessionId == next.sessionId {
+            completedAt = Date()
+            result = next.values(at: Date())
+            phoneRun = nil
+          }
+        } else if next.updatedAt >= (phoneRun?.updatedAt ?? .distantPast) {
+          result = nil
+          phoneRun = next
+        }
+      } else if data["state"] as? String == "cleared", data["sessionId"] as? String == phoneRun?.sessionId {
+        phoneRun = nil
+      }
+    }
+    if previous?["ownerUserId"] as? String == value && previous?["avatarPNG"] as? Data == png { return }
     var cached: [String: Any] = ["ownerUserId": value]
     cached["avatarPNG"] = png
     defaults.set(cached, forKey: "watchOwnerContext")
@@ -304,7 +349,6 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
         guard let saved = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any],
           (saved["ownerUserId"] as? NSNumber)?.stringValue == owner, saved["sessionId"] as? String == id else { return }
         try FileManager.default.removeItem(at: url)
-        self.lastServerSaved = try !FileManager.default.contentsOfDirectory(at: self.directory, includingPropertiesForKeys: nil).contains { $0.pathExtension == "json" && $0.lastPathComponent != "active.json" }
       } catch { self.errorMessage = "동기화 확인 저장 실패" }
     }
   }

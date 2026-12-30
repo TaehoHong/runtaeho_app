@@ -33,11 +33,13 @@
 
 [RunCheckpoint](../RunTaehoWatch/RunCheckpoint.swift)는 복구한 운동을 일시정지 상태로 열고 재개 전에 측정한 좌표를 제외한다. 저장 폴더 목록을 읽지 못하거나 `active.json`이 남아 있으면 새 운동을 시작하지 않는다. 파일을 읽었으나 디코딩에 실패한 경우에만 원본을 `.unreadable`로 옮긴다.
 
-홈의 저장 대기 안내는 RunRecorder의 완료 `.json` 파일이 있을 때만 표시한다. 진행 중 체크포인트 `active.json`과 검토용 `.unmeasured`·`.invalidtimeline` 파일은 전송 대기로 표시하지 않으며, 서버 확인 후 완료 표시는 기존 ACK 상태를 따른다.
+`RunRecorder`는 워치 직접 시작 때 야외 운동·거리·경로에 필요한 건강 및 위치 권한을 요청한다. 심박·칼로리와 케이던스의 추가 권한 요청은 설정에서 시작한다. 일시정지 시 해당 시점에 유효한 값을 고정하고 재개 시 새 표본을 기다린다. 로컬 저장 성공 후 확인까지 거리·활동 시간·평균 페이스를 표시한다. 정상 전송 상태는 노출하지 않고 저장 오류와 복구 안내는 유지한다.
+
+폰에서 시작한 운동은 [동기화 계약](../../src/features/watchSync/README.md#phone-run-display)을 따라 `PhoneRun`으로 표시한다. 독립 운동과 업로드는 만들지 않는다.
 
 `RunRecorder`는 유효한 GPS 표본을 다시 받거나 운동을 저장하면 GPS 수신 안내를 지운다. GPS 상태 변화는 별도의 저장·전송 오류를 지우지 않는다.
 
-[페이스 강조형 원본](../../../docs/04-design-rules.md)과 대조할 때 `RunView`의 하단 조작은 스크롤 밖에 둔다. `WatchMetricGrid`와 설정 미리보기는 저장된 `top`을 크게, `middle`·`bottomLeft`·`bottomRight`를 그 아래 왼쪽부터 표시한다.
+[페이스 강조형 원본](../../../docs/04-design-rules.md)과 대조할 때 `RunView`의 홈·러닝·결과는 스크롤하지 않는다. 페이스의 단위는 min/km 또는 min/mi다. `WatchMetricGrid`와 설정 미리보기는 저장된 `top`을 크게, `middle`·`bottomLeft`·`bottomRight`를 그 아래 왼쪽부터 표시한다.
 
 ## Verification Map
 
@@ -47,7 +49,7 @@
 | --- | --- | --- |
 | 독립 빌드·프로필 | [README — Build and open](../README.md#build-and-open) / [프로필 확인 스크립트](../Tests/verify-built-profile.py) | scheme·SDK·산출물 Info.plist와 공통 프로필 대응 |
 | Swift 호스트 프로그램 | [README — Host regressions](../README.md#host-regressions) | RunCheckpoint·WatchDisplaySettings 동작과 아바타 프레임 순서·재생 시간 |
-| 러닝 화면 | 40mm 시뮬레이터에서 홈·러닝 중·일시정지·복구 안내 확인 | 시작과 종료가 해당 상태의 첫 화면에 44pt 높이로 온전히 보이고 긴 운동 시간이 하단 버튼과 겹치지 않는다. |
+| 러닝 화면 | 40mm 시뮬레이터에서 홈·러닝 중·일시정지·결과·폰 러닝·복구 안내 확인 | 시작과 종료가 해당 상태의 첫 화면에 44pt 높이로 온전히 보이고 긴 운동 시간이 하단 버튼과 겹치지 않는다. |
 | 폰 참조·버전 연계 | [README — Companion integration](../README.md#companion-integration) | 폰 프로젝트 참조·버전 설정 |
 
 ## 생성물과 환경 경로

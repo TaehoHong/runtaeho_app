@@ -97,6 +97,7 @@ struct WatchMetricValues {
   var elapsed: Int
   var distanceMeters: Double?
   var active: Bool
+  var pausedAt: Date?
   var speed: WatchLiveSample?
   var heartRate: WatchLiveSample?
   var cadence: WatchLiveSample?
@@ -112,7 +113,11 @@ struct WatchMetricValues {
       let rounded = Int(seconds.rounded())
       return Display(value: String(format: "%d'%02d\"", rounded / 60, rounded % 60), unit: unit.pace)
     }
-    let currentSpeed = active ? speed?.value(at: now) : nil
+    func reading(_ sample: WatchLiveSample?) -> Double? {
+      guard let time = active ? now : pausedAt else { return nil }
+      return sample?.value(at: time)
+    }
+    let currentSpeed = reading(speed)
     switch metric {
     case .distance: return number(distanceMeters.map { $0 / unit.metersPerDistance }, digits: 2, suffix: unit.distance)
     case .duration:
@@ -121,9 +126,39 @@ struct WatchMetricValues {
     case .currentPace: return pace(currentSpeed.flatMap { $0 > 0 ? unit.metersPerDistance / $0 : nil })
     case .averagePace: return pace(distanceMeters.flatMap { $0 > 0 && elapsed > 0 ? Double(elapsed) * unit.metersPerDistance / $0 : nil })
     case .speed: return number(currentSpeed.map { $0 * 3600 / unit.metersPerDistance }, digits: 1, suffix: unit.speed)
-    case .heartRate: return number(active ? heartRate?.value(at: now).flatMap { $0 > 0 ? $0 : nil } : nil, suffix: "bpm")
-    case .cadence: return number(active ? cadence?.value(at: now) : nil, suffix: "spm")
+    case .heartRate: return number(reading(heartRate).flatMap { $0 > 0 ? $0 : nil }, suffix: "bpm")
+    case .cadence: return number(reading(cadence), suffix: "spm")
     case .calories: return number(calories, suffix: "kcal")
     }
+  }
+}
+
+// A phone run is display-only and must never become a local checkpoint.
+struct PhoneRun {
+  let sessionId: String
+  let state: String
+  let updatedAt: Date
+  let distance: Double
+  let elapsed: Int
+
+  init?(_ data: [String: Any], owner: Int64?, now: Date) {
+    guard let owner, data["ownerUserId"] as? String == String(owner),
+      let id = data["sessionId"] as? String, !id.isEmpty,
+      let state = data["state"] as? String, ["running", "paused", "finished"].contains(state),
+      let timestamp = data["updatedAtMs"] as? NSNumber,
+      let meters = data["distanceMeters"] as? NSNumber, meters.doubleValue >= 0,
+      let seconds = data["elapsedSec"] as? NSNumber, seconds.intValue >= 0 else { return nil }
+    let date = Date(timeIntervalSince1970: timestamp.doubleValue / 1000)
+    guard (-5...60).contains(now.timeIntervalSince(date)) else { return nil }
+    sessionId = id
+    self.state = state
+    updatedAt = date
+    distance = meters.doubleValue
+    elapsed = seconds.intValue
+  }
+
+  func values(at now: Date) -> WatchMetricValues {
+    let delta = state == "running" ? max(0, Int(now.timeIntervalSince(updatedAt))) : 0
+    return WatchMetricValues(elapsed: elapsed + delta, distanceMeters: distance, active: false)
   }
 }

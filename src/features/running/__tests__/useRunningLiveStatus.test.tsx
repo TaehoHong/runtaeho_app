@@ -5,9 +5,15 @@ import { useRunningLiveStatus } from '../hooks/tracking/useRunningLiveStatus';
 import { DEFAULT_RUNNING_STATS } from '../models/RunningStats';
 import { runningLiveStatusService } from '../services/RunningLiveStatusService';
 
+const mockSessionCurrent = jest.fn(() => true);
+const mockShowPhoneRun = jest.fn().mockResolvedValue(undefined);
+jest.mock('~/features/watchSync/watchSyncService', () => ({
+  watchSyncBridge: { showPhoneRun: (...args: unknown[]) => mockShowPhoneRun(...args) },
+}));
+
 jest.mock('~/features/auth/stores/authStore', () => ({
   getSessionSnapshot: () => ({ userId: 1, generation: 0 }),
-  isSessionCurrent: () => true,
+  isSessionCurrent: () => mockSessionCurrent(),
 }));
 
 jest.mock('../services/RunningLiveStatusService', () => ({
@@ -75,6 +81,46 @@ describe('useRunningLiveStatus', () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
+  });
+
+  it('mirrors accepted states and final totals on the watch without starting a second workout', () => {
+    const record = createRecord();
+    const props = buildProps({
+      runningState: RunningState.Running, currentRecord: record, distance: 1234, elapsedTime: 345,
+    });
+    const { rerender } = renderHook(useRunningLiveStatus, { initialProps: props });
+    expect(mockShowPhoneRun).toHaveBeenCalledWith(expect.objectContaining({
+      ownerUserId: '1', state: 'running', distanceMeters: 1234, elapsedSec: 345,
+    }), true);
+    rerender({ ...props, runningState: RunningState.Paused });
+    expect(mockShowPhoneRun).toHaveBeenLastCalledWith(expect.objectContaining({ state: 'paused' }), false);
+    rerender({ ...props, runningState: RunningState.Finished,
+      currentRecord: { ...record, distance: 1300, durationSec: 360, endTimestamp: 1735689960 } });
+    expect(mockShowPhoneRun).toHaveBeenLastCalledWith(expect.objectContaining({
+      state: 'finished', distanceMeters: 1300, elapsedSec: 360,
+    }), false);
+    rerender(buildProps());
+    expect(mockShowPhoneRun).toHaveBeenCalledTimes(3);
+  });
+
+  it('refreshes watch totals without relaunching and stops sending on account change', () => {
+    jest.useFakeTimers();
+    try {
+      const props = buildProps({ runningState: RunningState.Running, currentRecord: createRecord() });
+      const { rerender, unmount } = renderHook(useRunningLiveStatus, { initialProps: props });
+      rerender({ ...props, distance: 200, elapsedTime: 75 });
+      act(() => { jest.advanceTimersByTime(5000); });
+      expect(mockShowPhoneRun).toHaveBeenLastCalledWith(
+        expect.objectContaining({ distanceMeters: 200, elapsedSec: 75 }), false
+      );
+      mockSessionCurrent.mockReturnValue(false);
+      act(() => { jest.advanceTimersByTime(5000); });
+      expect(mockShowPhoneRun).toHaveBeenCalledTimes(2);
+      unmount();
+    } finally {
+      mockSessionCurrent.mockReturnValue(true);
+      jest.useRealTimers();
+    }
   });
 
   it('starts native live status after startRunning succeeds', async () => {

@@ -7,6 +7,19 @@ object RunMetricDisplay {
     data class Value(val number: String, val unit: String, val label: String)
     // Screen-off Health Services samples may be batched; never label stale data as live.
     private const val LIVE_MAX_AGE_MS = 30000L
+    fun phoneSummary(data: JSONObject, owner: String?, now: Long): JSONObject? {
+        if (owner.isNullOrEmpty() || owner.toLongOrNull()?.let { it > 0 } != true ||
+            data.optString("ownerUserId") != owner || data.optString("sessionId").isEmpty()) return null
+        val age = now - data.optLong("updatedAtMs")
+        if (age !in -5000L..60000L) return null
+        val state = data.optString("state")
+        if (state !in setOf("running", "paused", "finished")) return null
+        val elapsed = nonnegative(data, "elapsedSec") ?: return null
+        val distance = nonnegative(data, "distanceMeters") ?: return null
+        return JSONObject().put("state", state).put("ownerUserId", owner).put("sessionId", data.getString("sessionId"))
+            .put("distance", distance).put("durationMs", elapsed.toLong() * 1000 + if (state == "running") age.coerceAtLeast(0) else 0)
+    }
+
     fun value(metric: String, record: JSONObject?, unit: String, now: Long): Value {
         val metersPerUnit = if (unit == "MPH") 1609.344 else 1000.0
         val distanceUnit = if (unit == "MPH") "mi" else "km"
@@ -38,10 +51,15 @@ object RunMetricDisplay {
         return (record.opt(key) as? Number)?.toDouble()?.takeIf { it.isFinite() && it >= 0 }
     }
     private fun live(record: JSONObject?, value: String, timestamp: String, available: String, now: Long): Double? {
-        if (record == null || record.optString("state") != "ACTIVE" || !record.optBoolean(available)) return null
+        if (record == null || !record.optBoolean(available)) return null
+        val reference = when (record.optString("state")) {
+            "ACTIVE" -> now
+            "PAUSED" -> record.optLong("pausedAtMs")
+            else -> return null
+        }
         val sampleTime = record.optLong(timestamp, Long.MIN_VALUE / 2)
         if (sampleTime < record.optLong("liveSinceEpochMs", record.optLong("startTimestamp") * 1000)) return null
-        val age = now - sampleTime
+        val age = reference - sampleTime
         if (age !in 0..LIVE_MAX_AGE_MS) return null
         return nonnegative(record, value)
     }

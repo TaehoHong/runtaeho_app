@@ -52,9 +52,21 @@ public final class DisplayRegressionTests {
             check(number("distance", record().put("distance", 0), "KPH").equals("0.00") && number("calories", record(), "KPH").equals("0"), "measured zero distance and calories retained");
             check(number("heartRate", record().put("heartRateLatest", 0), "KPH").equals("--") && number("cadence", record().put("cadenceLatest", 0), "KPH").equals("0"),
                 "zero heart rate unavailable and measured zero cadence retained");
-            check(number("speed", record().put("state", "PAUSED"), "KPH").equals("--") &&
-                number("currentPace", record().put("state", "PAUSED"), "KPH").equals("--") &&
-                number("cadence", record().put("state", "PAUSED"), "KPH").equals("--"), "paused live metrics unavailable");
+            JSONObject phone = new JSONObject().put("state", "running").put("sessionId", "s").put("ownerUserId", "7")
+                .put("distanceMeters", 1000).put("elapsedSec", 300).put("updatedAtMs", NOW);
+            check(RunMetricDisplay.INSTANCE.phoneSummary(phone, "8", NOW) == null, "other account cannot see a phone run");
+            check(RunMetricDisplay.INSTANCE.phoneSummary(phone, "7", NOW + 61000) == null, "old phone state expires");
+            check(number("duration", RunMetricDisplay.INSTANCE.phoneSummary(phone, "7", NOW + 5000), "KPH").equals("5:05"),
+                "running phone time advances between updates");
+            JSONObject stopped = RunMetricDisplay.INSTANCE.phoneSummary(phone.put("state", "paused"), "7", NOW + 5000);
+            check(number("duration", stopped, "KPH").equals("5:00") && number("averagePace", stopped, "KPH").equals("5:00")
+                && number("distance", stopped, "KPH").equals("1.00"), "phone pause freezes elapsed and maintains SI conversion");
+            JSONObject paused = record().put("state", "PAUSED").put("pausedAtMs", NOW);
+            check(RunMetricDisplay.INSTANCE.value("currentPace", paused, "KPH", NOW + 90000).getNumber().equals("4:10") &&
+                number("speed", paused, "KPH").equals("14.4") && number("heartRate", paused, "KPH").equals("148") &&
+                number("cadence", paused, "KPH").equals("172"), "pause freezes sensor readings even after 90 seconds");
+            check(number("speed", paused.put("speedSampleEpochMs", NOW - 31000), "KPH").equals("--"),
+                "pause cannot revive already stale samples");
             check(number("averagePace", record().put("state", "PAUSED").put("checkpointTime", NOW - 90000), "KPH").equals("5:00"), "paused average excludes paused time");
             check(number("speed", record().put("speedSampleEpochMs", NOW - 30001), "KPH").equals("--") &&
                 number("speed", record().put("speedSampleEpochMs", NOW - 30000), "KPH").equals("14.4"), "thirty second live sample freshness boundary");

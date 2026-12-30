@@ -31,7 +31,7 @@ avatar. An older phone without a sheet uses the original text-only layout.
 `RunAvatarDrawable` selects 128 px cells from the 512 × 1152 sheet, four columns
 in row-major order. Each motion has 12 cells. Home and pause use IDLE (2.56 s),
 active running uses eight MOVE steps (0.64 s), and a successfully saved session plays ATTACK
-once (1.28 s) on return home. The activity stops frame scheduling on pause, loss of
+once (1.28 s) on the result screen. The activity stops frame scheduling on pause, loss of
 focus or a noninteractive display. All four metric slots remain tappable.
 
 `RunService` owns the foreground service. Health Services supplies workout state,
@@ -163,15 +163,16 @@ mi, min/mi, mph. Sensor capture and server upload keep meters, seconds and m/s.
 Four independently tappable slots persist one to three distinct favorite metrics
 and the currently shown metric in private `display-settings` storage. Their order
 is canonical, malformed/legacy settings recover defaults, and the last favorite
-cannot be removed. Only the native view text refreshes each second; the navigation
-and scroll view stay in place. Settings previews use explicitly local sample data.
+cannot be removed. Only the native view text refreshes each second.
+Home, workout and result screens have fixed layouts. Settings previews use explicitly local sample data.
 
 Current pace uses capability-gated Health Services SPEED samples, not average
 pace. Average pace uses active elapsed time and measured distance. Local speed,
 heart-rate and cadence caches are separate from aggregate upload sums/counts,
 are cleared on active transitions/recovery, and reject samples preceding that
-transition. Live metrics show `--` while paused, unavailable or more than thirty
-seconds old; Health Services can batch samples with the screen off. Zero measured
+transition. Pausing freezes readings valid at the pause boundary. Missing samples and
+samples older than thirty seconds at that boundary show `--`. Health Services can
+batch samples with the screen off. Zero measured
 speed/cadence/distance/calories remains distinct from missing values. No dependency,
 permission, server schema or completed-record field was added for these screens.
 
@@ -180,6 +181,6 @@ cycles and selection bounds, persisted settings recovery, unit math without
 canonical mutations, live-versus-average pace, rounding, missing/paused/stale/zero
 values and sensor-cache boundaries. On round 180dp and 192dp emulators, check
 the large first metric above the three remaining slots in both the run view
-and the settings preview. The 48dp controls stay below the scrollable content
-so start and end are visible without scrolling. Verify haptics and screen-off
+and the settings preview. The 48dp controls stay below the metrics.
+Only the settings pages scroll. Verify haptics and screen-off
 sensor freshness on paired hardware.

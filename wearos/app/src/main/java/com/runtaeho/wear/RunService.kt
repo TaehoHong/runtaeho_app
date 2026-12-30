@@ -151,6 +151,7 @@ class RunService : Service(), ExerciseUpdateCallback, LocationListener {
                 record.put("speedAvailable", false).put("cadenceAvailable", false).put("heartRateAvailable", false)
                     .put("liveSinceEpochMs", System.currentTimeMillis())
             }
+            if (state.isPaused && previousState != "PAUSED") record.put("pausedAtMs", System.currentTimeMillis())
             val checkpoint = update.activeDurationCheckpoint
             if (checkpoint != null) {
                 record.put("durationMs", checkpoint.activeDuration.toMillis())
@@ -313,7 +314,8 @@ class RunService : Service(), ExerciseUpdateCallback, LocationListener {
             return
         }
         store.write("pending-" + record.getString("sessionId"), payload)
-        store.write("status", JSONObject().put("message", "저장됨 · 휴대폰 연결 시 자동 전송")
+        store.write("status", JSONObject().put("ownerUserId", payload.getLong("ownerUserId"))
+            .put("distance", payload.getInt("distance")).put("durationMs", payload.getLong("durationSec") * 1000)
             .put("completedSessionId", record.getString("sessionId")))
         store.remove("active")
         run = null
@@ -362,6 +364,7 @@ class RunService : Service(), ExerciseUpdateCallback, LocationListener {
             DataType.STEPS_PER_MINUTE -> "cadenceAvailable"
             else -> return
         }
+        if (run?.optString("state") != "ACTIVE") return
         run?.put(key, availability == DataTypeAvailability.AVAILABLE)
         save()
     }

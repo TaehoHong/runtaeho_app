@@ -1,4 +1,5 @@
 import Foundation
+import HealthKit
 import ImageIO
 import React
 import WatchConnectivity
@@ -48,6 +49,20 @@ final class PhoneWatchInbox: NSObject, WCSessionDelegate {
       WCSession.default.transferUserInfo(acknowledgement)
     }
   }
+  private var phoneRun: [String: Any]?
+  private var launchPending = false
+
+  func showPhoneRun(_ snapshot: [String: Any], launch: Bool) throws {
+    guard WCSession.isSupported() else { return }
+    try queue.sync {
+      guard let owner = snapshot["ownerUserId"] as? String, !owner.isEmpty,
+        ownerContext["ownerUserId"] as? String == owner else { return }
+      phoneRun = snapshot
+      launchPending = launch || (launchPending && snapshot["state"] as? String == "running")
+      try publishContext(WCSession.default)
+    }
+  }
+
   private var ownerContext: [String: Any] {
     get { UserDefaults.standard.dictionary(forKey: "watchOwnerContext") ?? [:] }
     set { UserDefaults.standard.set(newValue, forKey: "watchOwnerContext") }
@@ -58,6 +73,8 @@ final class PhoneWatchInbox: NSObject, WCSessionDelegate {
     try queue.sync {
       let value = owner ?? ""
       if ownerContext["ownerUserId"] as? String != value || value.isEmpty {
+        phoneRun = nil
+        launchPending = false
         ownerContext = ["ownerUserId": value]
       }
       // A rejected previous outfit must not block setOwner → setAvatarSheet retries.
@@ -89,16 +106,25 @@ final class PhoneWatchInbox: NSObject, WCSessionDelegate {
 
   // One replaceable snapshot keeps the PNG and owner together even while disconnected.
   private func publishContext(_ session: WCSession, force: Bool = false) throws {
-    let context = ownerContext
+    var context = ownerContext
+    context["phoneRun"] = phoneRun
     guard session.activationState == .activated, session.isPaired, session.isWatchAppInstalled,
           !context.isEmpty, force || !(session.applicationContext as NSDictionary).isEqual(to: context) else { return }
     do {
       try session.updateApplicationContext(context)
     } catch let error as WCError where error.code == .payloadTooLarge {
       // Drop the rejected sheet, but still propagate the owner on a newly paired watch.
+      context.removeValue(forKey: "avatarPNG")
       ownerContext = ["ownerUserId": context["ownerUserId"] as? String ?? ""]
-      try session.updateApplicationContext(ownerContext)
+      try session.updateApplicationContext(context)
       throw error
+    }
+    if launchPending && HKHealthStore.isHealthDataAvailable() {
+      launchPending = false
+      let configuration = HKWorkoutConfiguration()
+      configuration.activityType = .running
+      configuration.locationType = .outdoor
+      HKHealthStore().startWatchApp(with: configuration) { _, _ in }
     }
   }
 
@@ -147,6 +173,11 @@ final class RNWatchSyncBridge: RCTEventEmitter {
   override func supportedEvents() -> [String]! { ["watchSyncPendingRecords"] }
   override func startObserving() { PhoneWatchInbox.shared.onPending = { [weak self] in self?.sendEvent(withName: "watchSyncPendingRecords", body: nil) } }
   override func stopObserving() { PhoneWatchInbox.shared.onPending = nil }
+  @objc(showPhoneRun:launch:resolver:rejecter:)
+  func showPhoneRun(_ snapshot: [String: Any], launch: Bool, resolve: RCTPromiseResolveBlock, reject: RCTPromiseRejectBlock) {
+    do { try PhoneWatchInbox.shared.showPhoneRun(snapshot, launch: launch); resolve(nil) }
+    catch { reject("watch_run_failed", "Watch live status unavailable", error) }
+  }
   @objc(setOwnerUserId:resolver:rejecter:)
   func setOwnerUserId(_ owner: String?, resolve: RCTPromiseResolveBlock, reject: RCTPromiseRejectBlock) {
     do { try PhoneWatchInbox.shared.setOwner(owner); resolve(nil) } catch { reject("watch_owner_failed", "Watch linkage deferred", nil) }
