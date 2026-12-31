@@ -9,9 +9,11 @@ const mockUnmount = jest.fn();
 jest.mock('../CharacterView', () => ({
   CharacterView: ({
     renderingEnabled = true,
+    backgroundSource,
     track,
   }: {
     renderingEnabled?: boolean;
+    backgroundSource?: number;
     track?: string;
   }) => {
     const React = require('react');
@@ -23,6 +25,7 @@ jest.mock('../CharacterView', () => ({
     return (
       <View
         testID="engine"
+        accessibilityValue={{ now: backgroundSource }}
         accessibilityHint={track}
         accessibilityLabel={renderingEnabled ? 'rendering' : 'paused'}
       />
@@ -65,6 +68,23 @@ describe('global Character rendering lifetime', () => {
         owner === 'share' ? undefined : owner === 'avatar' ? 'avatar' : 'running',
       );
     }
+    expect(mockMount).toHaveBeenCalledTimes(1);
+  });
+
+  it('previews a different background in the same viewport without changing the running scene', () => {
+    const view = render(<GlobalCharacterHost backgroundSource={1} />);
+    const source = () => view.getByTestId('engine').props.accessibilityValue.now;
+    expect(source()).toBe(1);
+    for (const avatarScene of [2, 3]) {
+      act(() =>
+        useCharacterStore
+          .getState()
+          .setActiveViewport({ ...viewport, owner: 'avatar', avatarScene }),
+      );
+      expect(source()).toBe(avatarScene);
+    }
+    act(() => useCharacterStore.getState().setActiveViewport(viewport));
+    expect(source()).toBe(1);
     expect(mockMount).toHaveBeenCalledTimes(1);
   });
 

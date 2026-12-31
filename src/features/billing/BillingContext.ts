@@ -1,6 +1,16 @@
+import { Platform } from 'react-native';
+import { UI_QA_ENABLED } from '~/qa/config';
 import { createContext, useContext } from 'react';
 import type { BillingSession } from './services/purchaseSession';
 import { hasAdRemoval } from './models/supporterProducts';
+
+export function isBillingSupported() {
+  return (
+    !UI_QA_ENABLED &&
+    process.env.EXPO_PUBLIC_ENV === 'develop' &&
+    (Platform.OS === 'ios' || Platform.OS === 'android')
+  );
+}
 
 interface BillingConnection {
   ownedProductCodes: readonly string[];

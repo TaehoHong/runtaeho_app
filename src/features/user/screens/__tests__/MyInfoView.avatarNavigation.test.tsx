@@ -32,6 +32,23 @@ describe('MyInfoView avatar navigation', () => {
     jest.clearAllMocks();
   });
 
+  it.each(['develop', 'production'])(
+    'shows the cash store only in the development app (%s)',
+    (environment) => {
+      const previous = process.env.EXPO_PUBLIC_ENV;
+      process.env.EXPO_PUBLIC_ENV = environment;
+      try {
+        renderWithProviders(<MyInfoScreen />);
+        if (environment === 'develop') {
+          fireEvent.press(screen.getByText('상점'));
+          expect(routerMock.push).toHaveBeenCalledWith('/user/store');
+        } else expect(screen.queryByText('상점')).toBeNull();
+      } finally {
+        process.env.EXPO_PUBLIC_ENV = previous;
+      }
+    },
+  );
+
   it('groups the point balance in thousands alongside its unit', () => {
     renderWithProviders(<MyInfoScreen />);
 

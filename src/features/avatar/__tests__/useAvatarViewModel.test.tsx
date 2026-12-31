@@ -1,3 +1,7 @@
+import { useAppStore } from '~/stores/app/appStore';
+import { paidCurrencyKey } from '~/features/wallet/queries/paidCurrencyQueries';
+import { BillingContext } from '~/features/billing/BillingContext';
+import { runningBackgrounds } from '~/features/character/skia/runningBackgrounds';
 import { queryKeys } from '~/services/queryClient';
 import React, { type PropsWithChildren } from 'react';
 import { act, fireEvent, renderHook, screen, waitFor, within } from '@testing-library/react-native';
@@ -584,13 +588,13 @@ it('disables only the paid option for a negative wallet and never silently switc
   });
   const view = renderWithProviders(<AvatarScreen onClose={jest.fn()} />);
   try {
-    fireEvent.press(await screen.findByLabelText('New_Hair_02, 1,000 P / 별 25개'));
+    fireEvent.press(await screen.findByLabelText('New_Hair_02, 1,000 P / 빕 25개'));
     fireEvent.press(screen.getByText('구매 후 적용'));
     const modal = within(getVisibleModal());
     const point = modal.getByRole('radio', { name: 'New_Hair_02, 1,000 P' });
     expect(point).toBeChecked();
-    fireEvent.press(modal.getByRole('radio', { name: 'New_Hair_02, 별 25개' }));
-    await modal.findByText('별이 부족합니다.');
+    fireEvent.press(modal.getByRole('radio', { name: 'New_Hair_02, 빕 25개' }));
+    await modal.findByText('빕 95개가 부족해요');
     expect(modal.getByRole('button', { name: '구매 후 적용' })).toBeDisabled();
     expect(avatarService.purchaseItems).not.toHaveBeenCalled();
     fireEvent.press(point);
@@ -974,4 +978,186 @@ it('keeps the two sort states independent and restores book controls when reopen
   } finally {
     view.unmount();
   }
+});
+
+describe('development avatar background catalog', () => {
+  const environment = process.env.EXPO_PUBLIC_ENV;
+  const backgrounds = runningBackgrounds.map(({ name, itemName }, index): Item => ({
+    ...hair,
+    itemType: { id: 5, name: 'BACKGROUND' },
+    name: itemName,
+    displayName: name,
+    id: 100 + index,
+    isOwned: itemName === 'golden-han',
+    purchaseMethod: itemName === 'han-night' ? 'CASH' : 'PAID_CURRENCY',
+    paidCurrencyPrice: itemName === 'han-night' ? null : 30,
+  }));
+  beforeEach(() => {
+    jest.clearAllMocks();
+    process.env.EXPO_PUBLIC_ENV = 'develop';
+    useAppStore.getState().setAuthenticatedNavigationSession(getSessionSnapshot());
+    jest.spyOn(apiClient, 'get').mockResolvedValue({ data: { balance: 10 } });
+    jest
+      .mocked(avatarService.getCatalogItems)
+      .mockResolvedValue({ content: backgrounds, cursor: null, hasNext: false });
+    jest.mocked(avatarService.getItems).mockResolvedValue({
+      content: [{ ...paidHair, purchaseMethod: 'POINT_OR_PAID_CURRENCY', paidCurrencyPrice: 25 }],
+      cursor: null,
+      hasNext: false,
+    });
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+    useUserStore.setState({ runningBackground: null });
+    useAppStore.getState().setAuthenticatedNavigationSession(null);
+    process.env.EXPO_PUBLIC_ENV = environment;
+  });
+
+  it('previews all eight scenes and saves an owned background or resets it without equipping an item', async () => {
+    renderWithProviders(<AvatarScreen onClose={jest.fn()} />);
+    fireEvent.press(screen.getByText('배경'));
+    await screen.findByLabelText('황금빛 한강, 보유');
+    for (const bg of runningBackgrounds) expect(screen.getByText(bg.name)).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('황금빛 한강, 보유'));
+    expect(useUserStore.getState().runningBackground).toBeNull();
+    fireEvent.press(screen.getByText('되돌리기'));
+    expect(screen.getByText('기본 한강')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('황금빛 한강, 보유'));
+    fireEvent.press(screen.getByText('적용'));
+    await waitFor(() =>
+      expect(useUserStore.getState().runningBackground).toEqual({ userId: 1, itemId: 100 }),
+    );
+    fireEvent.press(screen.getByText('기본 한강 보기'));
+    fireEvent.press(screen.getByText('적용'));
+    await waitFor(() => expect(useUserStore.getState().runningBackground).toBeNull());
+    expect(avatarService.purchaseItems).not.toHaveBeenCalled();
+    expect(avatarService.updateEquippedItems).not.toHaveBeenCalled();
+  });
+
+  it('keeps the outfit, background and chosen currency on charge cancellation and wallet refresh', async () => {
+    const view = renderWithProviders(<AvatarScreen onClose={jest.fn()} />);
+    fireEvent.press(await screen.findByLabelText('New_Hair_02, 1,000 P / 빕 25개'));
+    fireEvent.press(screen.getByText('배경'));
+    fireEvent.press(await screen.findByLabelText('벚꽃 산책로, 빕 30개'));
+    fireEvent.press(screen.getByText('구매 후 적용'));
+    const paid = { name: 'New_Hair_02, 빕 25개' };
+    const modal = within(getVisibleModal());
+    expect(modal.getByRole('radio', { name: 'New_Hair_02, 1,000 P' })).toBeChecked();
+    fireEvent.press(modal.getByRole('radio', paid));
+    fireEvent.press(await modal.findByText('빕 충전하기'));
+    fireEvent.press(await within(getVisibleModal()).findByText('취소'));
+    expect(within(getVisibleModal()).getByRole('radio', paid)).toBeChecked();
+    fireEvent.press(within(getVisibleModal()).getByText('빕 충전하기'));
+    act(() => {
+      view.queryClient.setQueryData(paidCurrencyKey(getSessionSnapshot()), 60);
+    });
+    await waitFor(() => expect(within(getVisibleModal()).getByRole('radio', paid)).toBeChecked());
+    expect(avatarService.purchaseItems).not.toHaveBeenCalled();
+    fireEvent.press(within(getVisibleModal()).getByText('구매 후 적용'));
+    await waitFor(() =>
+      expect(avatarService.updateEquippedItems).toHaveBeenCalledWith(
+        expect.objectContaining({ itemIds: [2, 3] }),
+        getSessionSnapshot(),
+      ),
+    );
+    expect(avatarService.purchaseItems).toHaveBeenCalledWith(
+      {
+        itemTypeId: 5,
+        itemIds: [2, 103],
+        items: [
+          { itemId: 2, paymentMethod: 'PAID_CURRENCY', price: 25 },
+          { itemId: 103, paymentMethod: 'PAID_CURRENCY', price: 30 },
+        ],
+      },
+      getSessionSnapshot(),
+    );
+    expect(useUserStore.getState().runningBackground).toEqual({ userId: 1, itemId: 103 });
+  });
+
+  it('keeps purchases disabled after a failed balance refresh and retries without spending', async () => {
+    const view = renderWithProviders(<AvatarScreen onClose={jest.fn()} />);
+    fireEvent.press(screen.getByText('배경'));
+    fireEvent.press(await screen.findByLabelText('벚꽃 산책로, 빕 30개'));
+    fireEvent.press(screen.getByText('구매 후 적용'));
+    fireEvent.press(await within(getVisibleModal()).findByText('빕 충전하기'));
+    jest.mocked(apiClient.get).mockRejectedValueOnce(new Error('wallet offline'));
+    await act(async () => {
+      await view.queryClient.invalidateQueries({ queryKey: paidCurrencyKey(getSessionSnapshot()) });
+    });
+    fireEvent.press(within(getVisibleModal()).getByText('취소'));
+    const modal = within(getVisibleModal());
+    expect(await modal.findByRole('button', { name: '구매 후 적용' })).toBeDisabled();
+    jest.mocked(apiClient.get).mockResolvedValue({ data: { balance: 40 } });
+    fireEvent.press(modal.getByText('빕 잔액 다시 조회'));
+    await waitFor(() => expect(modal.getByRole('button', { name: '구매 후 적용' })).toBeEnabled());
+    expect(avatarService.purchaseItems).not.toHaveBeenCalled();
+  });
+
+  it('reconciles a lost mixed purchase response using both catalogs without repeating the payment', async () => {
+    jest.mocked(apiClient.get).mockResolvedValue({ data: { balance: 60 } });
+    jest.mocked(avatarService.purchaseItems).mockRejectedValueOnce(new Error('network'));
+    const { result } = setup();
+    await waitFor(() => expect(result.current.catalog.backgrounds).toHaveLength(8));
+    act(() => {
+      result.current.selectItem(paidHair);
+      result.current.selectBackground(103);
+    });
+    jest.mocked(avatarService.getCatalogItems).mockResolvedValue({
+      content: [{ ...backgrounds[3]!, isOwned: true }],
+      cursor: null,
+      hasNext: false,
+    });
+    jest.mocked(avatarService.getItems).mockResolvedValue({
+      content: [{ ...paidHair, isOwned: true }],
+      cursor: null,
+      hasNext: false,
+    });
+    await act(async () => result.current.confirmPurchase());
+    expect(avatarService.purchaseItems).toHaveBeenCalledTimes(1);
+    expect(avatarService.updateEquippedItems).toHaveBeenCalledWith(
+      expect.objectContaining({ itemIds: [2, 3] }),
+      getSessionSnapshot(),
+    );
+    expect(useUserStore.getState().runningBackground).toEqual({ userId: 1, itemId: 103 });
+  });
+
+  it('checks out only the cash scene, leaving clothing and the saved background unchanged', async () => {
+    const night = {
+      storeSku: 'night',
+      productCode: 'BACKGROUND_HAN_NIGHT',
+      name: '한강 야경',
+      itemIds: [106],
+    };
+    const billing = {
+      products: [{ ...night, platform: 'APP_STORE' as const }],
+      purchaseStates: new Map(),
+      ownedProductCodes: [],
+      isSyncing: false,
+      restore: jest.fn(),
+      offers: jest.fn().mockResolvedValue([{ ...night, currency: 'KRW', displayPrice: '₩3,000' }]),
+      purchase: jest.fn().mockResolvedValue(undefined),
+    };
+    renderWithProviders(
+      <BillingContext.Provider
+        value={{ billing, connecting: false, ownedProductCodes: [], reconnect: jest.fn() }}
+      >
+        <AvatarScreen onClose={jest.fn()} />
+      </BillingContext.Provider>,
+    );
+    fireEvent.press(await screen.findByLabelText('New_Hair_02, 1,000 P / 빕 25개'));
+    fireEvent.press(screen.getByText('배경'));
+    fireEvent.press(await screen.findByLabelText('한강 야경, ₩3,000'));
+    fireEvent.press(screen.getByText('배경만 구매 · ₩3,000'));
+    expect(billing.purchase).not.toHaveBeenCalled();
+    fireEvent.press(within(getVisibleModal()).getByText('₩3,000에 구매하기'));
+    expect(billing.purchase).toHaveBeenCalledWith(
+      'night',
+      expect.objectContaining({ itemIds: [106] }),
+    );
+    expect(avatarService.purchaseItems).not.toHaveBeenCalled();
+    expect(avatarService.updateEquippedItems).not.toHaveBeenCalled();
+    expect(useUserStore.getState().runningBackground).toBeNull();
+    fireEvent.press(screen.getByText('기본 한강 보기'));
+    expect(screen.getByText('구매 후 적용')).toBeTruthy();
+  });
 });

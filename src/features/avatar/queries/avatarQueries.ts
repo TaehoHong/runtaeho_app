@@ -219,25 +219,32 @@ async function purchaseOrVerifyOwnership(
 
     // 응답 유실 시 POST를 반복하지 않고, 필터와 무관하게 모든 구매 대상의 보유를 확인한다.
     const missing = new Set(request.itemIds);
-    const visited = new Set<number>();
-    let cursor: number | null = null;
     if (!missing.size) throw error;
-    while (missing.size) {
-      const page: AvatarItemPage = request.itemTypeId
-        ? await avatarService.getCatalogItems(
-            { itemTypeId: request.itemTypeId, ownership: 'OWNED', language, cursor },
-            session,
-          )
-        : await avatarService.getItems({ ownership: 'OWNED', language, cursor }, session);
-      if (!isSessionCurrent(session)) throw new SessionSupersededError();
-      for (const item of page.content) {
-        if (item.isOwned) missing.delete(item.id);
+    // 배경은 도감에서, 함께 구매한 의상은 착용 목록에서 확인한다.
+    const sources =
+      request.itemTypeId && missing.size > 1
+        ? [request.itemTypeId, undefined]
+        : [request.itemTypeId];
+    for (const itemTypeId of sources) {
+      const visited = new Set<number>();
+      let cursor: number | null = null;
+      while (missing.size) {
+        const page: AvatarItemPage = itemTypeId
+          ? await avatarService.getCatalogItems(
+              { itemTypeId, ownership: 'OWNED', language, cursor },
+              session,
+            )
+          : await avatarService.getItems({ ownership: 'OWNED', language, cursor }, session);
+        if (!isSessionCurrent(session)) throw new SessionSupersededError();
+        for (const item of page.content) {
+          if (item.isOwned) missing.delete(item.id);
+        }
+        if (!page.hasNext || page.cursor == null || visited.has(page.cursor)) break;
+        cursor = page.cursor;
+        visited.add(cursor);
       }
-      if (!missing.size) break;
-      if (!page.hasNext || page.cursor == null || visited.has(page.cursor)) throw error;
-      cursor = page.cursor;
-      visited.add(cursor);
     }
+    if (missing.size) throw error;
   }
 }
 

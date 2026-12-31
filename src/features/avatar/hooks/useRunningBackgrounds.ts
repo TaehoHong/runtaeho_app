@@ -45,6 +45,7 @@ export function useRunningBackgrounds(enabled = true) {
 
   return {
     backgrounds,
+    night: backgrounds.find((bg) => bg.itemName === 'han-night'),
     owned,
     selected,
     select,

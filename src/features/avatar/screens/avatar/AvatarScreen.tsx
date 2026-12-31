@@ -5,6 +5,12 @@
 import React, { useCallback, useState } from 'react';
 import { Modal, BackHandler, View, StyleSheet, Text } from 'react-native';
 import { useFocusEffect } from 'expo-router/react-navigation';
+import { useAppTranslation } from '~/i18n';
+import { StoreSheet } from '~/features/billing/components/StoreSheet';
+import { useStoreOffers } from '~/features/billing/queries/useStoreOffers';
+import { useAppStore } from '~/stores/app/appStore';
+import { ItemTypeId } from '../../models/Item';
+import { BackgroundGrid } from './BackgroundGrid';
 import { CHARACTER_PREVIEW } from '../../models/avatarConstants';
 import { useAvatarCatalogProgress } from '../../queries/avatarQueries';
 import { useAvatarViewModel } from '../../hooks/useAvatarViewModel';
@@ -32,9 +38,10 @@ interface AvatarViewProps {
  * 아바타 메인 화면
  */
 export const AvatarScreen: React.FC<AvatarViewProps> = ({ onClose }) => {
+  const generation = useAppStore((state) => state.authenticatedNavigationSession?.generation);
   return (
     <SafeAreaProvider>
-      <AvatarViewContent onClose={onClose} />
+      <AvatarViewContent key={generation} onClose={onClose} />
     </SafeAreaProvider>
   );
 };
@@ -45,6 +52,35 @@ export const AvatarScreen: React.FC<AvatarViewProps> = ({ onClose }) => {
 const AvatarViewContent: React.FC<AvatarViewProps> = ({ onClose }) => {
   const viewModel = useAvatarViewModel();
   const progress = useAvatarCatalogProgress();
+  const t = useAppTranslation();
+  const { background, backgroundChanged, catalog, cashBackground, paidBalance, shopEnabled } =
+    viewModel;
+  const showBackgrounds = viewModel.selectedCategory === ItemTypeId.BACKGROUND;
+  const [chargeStart, setChargeStart] = useState<{ balance: number | undefined }>();
+  const charging = !!chargeStart;
+  const night = catalog.night?.isOwned ? undefined : catalog.night;
+  const store = useStoreOffers(
+    shopEnabled && (charging || showBackgrounds || cashBackground),
+    night?.itemId,
+  );
+  const shortage = paidBalance === undefined ? 0 : Math.max(0, viewModel.paidTotal - paidBalance);
+  const charge = shopEnabled ? () => setChargeStart({ balance: paidBalance }) : undefined;
+  const closeSheet = () => {
+    if (store.selection) store.dismiss();
+    else if (charging) setChargeStart(undefined);
+    else if (!viewModel.isLoading) viewModel.setShowPurchaseModal(false);
+  };
+  const cashOffer = background?.itemId === night?.itemId ? store.night : undefined;
+  const sheetOpen = charging || !!store.selection;
+  React.useEffect(() => {
+    if (
+      chargeStart?.balance !== undefined &&
+      paidBalance !== undefined &&
+      paidBalance > chargeStart.balance
+    ) {
+      setChargeStart(undefined);
+    }
+  }, [chargeStart, paidBalance]);
   const insets = useSafeAreaInsets();
   const [book, setBook] = useState(false);
   const bookPreferences = useCatalogPreferences();
@@ -98,6 +134,8 @@ const AvatarViewContent: React.FC<AvatarViewProps> = ({ onClose }) => {
         {/* Header */}
         <AvatarHeader
           onClose={handleClose}
+          balance={paidBalance}
+          onCharge={viewModel.isLoading ? undefined : charge}
           points={viewModel.totalPoint}
           onBook={() => {
             if (!viewModel.isLoading) setBook(true);
@@ -109,11 +147,23 @@ const AvatarViewContent: React.FC<AvatarViewProps> = ({ onClose }) => {
           <View style={styles.previewSideMask} />
           <AvatarPreview
             equippedItems={viewModel.previewItems}
+            scene={
+              shopEnabled && (background || showBackgrounds || backgroundChanged)
+                ? (background?.source ?? require('#/assets/character/scene/river.png'))
+                : undefined
+            }
+            preview={backgroundChanged}
+            showMotion={showBackgrounds}
             hairColor={viewModel.pendingHairColor}
           />
           <View style={styles.previewSideMask} />
         </View>
-        <CatalogPanel vm={viewModel} progress={progress} book={false} />
+        <CatalogPanel
+          vm={viewModel}
+          progress={progress}
+          book={false}
+          backgroundGrid={<BackgroundGrid vm={viewModel} store={store} />}
+        />
       </View>
       {book && (
         <Modal visible animationType="slide" onRequestClose={() => setBook(false)}>
@@ -136,7 +186,11 @@ const AvatarViewContent: React.FC<AvatarViewProps> = ({ onClose }) => {
           totalPurchasePrice={viewModel.totalPurchasePrice}
           paidTotal={viewModel.paidTotal}
           selectedItems={
-            viewModel.shouldShowPurchaseButton ? viewModel.itemsToPurchase : viewModel.changedItems
+            cashBackground && background
+              ? [background.item]
+              : viewModel.shouldShowPurchaseButton
+                ? viewModel.itemsToPurchase
+                : viewModel.changedItems
           }
           hairColor={viewModel.pendingHairColor}
           onSelectItem={(item) => {
@@ -145,7 +199,15 @@ const AvatarViewContent: React.FC<AvatarViewProps> = ({ onClose }) => {
             );
           }}
           onCancel={cancelChanges}
-          onConfirm={viewModel.confirmChanges}
+          cashLabel={
+            cashBackground
+              ? cashOffer?.price
+                ? t('배경만 구매 · {{price}}', { price: cashOffer.price })
+                : (cashOffer?.status ?? t('판매 준비 중'))
+              : undefined
+          }
+          cashDisabled={cashBackground && (!cashOffer || cashOffer.disabled)}
+          onConfirm={cashBackground && cashOffer ? cashOffer.onPress : viewModel.confirmChanges}
           isLoading={viewModel.isLoading}
         />
       )}
@@ -159,7 +221,19 @@ const AvatarViewContent: React.FC<AvatarViewProps> = ({ onClose }) => {
 
       {/* Purchase Modal */}
       <PurchaseModal
-        visible={viewModel.showPurchaseModal}
+        visible={viewModel.showPurchaseModal || sheetOpen}
+        onCharge={charge}
+        sheet={
+          sheetOpen ? (
+            <StoreSheet
+              avatar
+              store={store}
+              onClose={closeSheet}
+              balance={paidBalance}
+              shortage={viewModel.showPurchaseModal ? shortage : 0}
+            />
+          ) : null
+        }
         items={viewModel.itemsToPurchase}
         hairColor={viewModel.pendingHairColor}
         totalPrice={viewModel.totalPurchasePrice}
@@ -172,9 +246,7 @@ const AvatarViewContent: React.FC<AvatarViewProps> = ({ onClose }) => {
         currentPoints={viewModel.totalPoint}
         remainingPoints={viewModel.remainingPoints}
         onConfirm={viewModel.confirmPurchase}
-        onCancel={() => {
-          if (!viewModel.isLoading) viewModel.setShowPurchaseModal(false);
-        }}
+        onCancel={closeSheet}
         isLoading={viewModel.isLoading}
       />
 

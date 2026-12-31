@@ -1,5 +1,10 @@
 import { Card, TouchableCard } from '~/shared/components/ui/Card';
 import { useAppLanguage, useAppTranslation } from '~/i18n';
+import { isBillingSupported } from '~/features/billing/BillingContext';
+import { BibBalance } from '~/features/billing/components/BibChargeOptions';
+import { usePaidCurrencyBalance } from '~/features/wallet/queries/paidCurrencyQueries';
+import { useAppStore } from '~/stores/app/appStore';
+import { Ionicons } from '@expo/vector-icons';
 import { AdBanner } from '~/features/ads/AdBanner';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
@@ -80,6 +85,7 @@ export const MyInfoScreen: React.FC = () => {
           onAvatarPress={() => router.push('/user/avatar')}
         />
 
+        {isBillingSupported() && <StoreEntry />}
         <AdBanner visible={!showPointModal && !showShoesModal} />
 
         {/* 메뉴 설정 카드 */}
@@ -111,6 +117,21 @@ export const MyInfoScreen: React.FC = () => {
 /**
  * 프로필 카드
  */
+function StoreEntry() {
+  const t = useAppTranslation();
+  const router = useRouter();
+  const session = useAppStore((state) => state.authenticatedNavigationSession);
+  const wallet = usePaidCurrencyBalance(session);
+  return (
+    <TouchableCard style={styles.store} onPress={() => router.push('/user/store')}>
+      <Icon name="store" size={24} tintColor={UI.accent} />
+      <Text style={styles.storeLabel}>{t('상점')}</Text>
+      <BibBalance balance={wallet.isSuccess ? wallet.data : undefined} />
+      <Ionicons name="chevron-forward" size={16} color={GREY[600]} />
+    </TouchableCard>
+  );
+}
+
 interface ProfileCardProps {
   user: User | null;
   totalPoint: number;
@@ -390,6 +411,15 @@ const styles = StyleSheet.create({
   scrollView: {
     flex: 1,
   },
+  store: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: UI.space,
+    marginHorizontal: UI.margin,
+    marginBottom: UI.gap,
+    flexWrap: 'wrap',
+  },
+  storeLabel: { fontSize: UI.body, color: GREY[900], fontWeight: '600', flexGrow: 1 },
   mainMenuCard: {
     width: '100%',
     gap: UI.gap,

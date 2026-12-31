@@ -1,20 +1,12 @@
 import { useContext, useEffect, useRef, useState, type PropsWithChildren } from 'react';
-import { Platform } from 'react-native';
 import { isSessionCurrent, type SessionSnapshot } from '~/features/auth/stores/authStore';
 import { AuthRouteContext } from '~/providers/AuthProvider';
-import { UI_QA_ENABLED } from '~/qa/config';
 import { useAppStore } from '~/stores/app/appStore';
 import { openPurchaseSession, type BillingSession } from './services/purchaseSession';
 
-import { BillingContext, useBillingConnection } from './BillingContext';
+import { BillingContext, useBillingConnection, isBillingSupported } from './BillingContext';
 
-export function isBillingSupported() {
-  return (
-    !UI_QA_ENABLED &&
-    process.env.EXPO_PUBLIC_ENV === 'develop' &&
-    (Platform.OS === 'ios' || Platform.OS === 'android')
-  );
-}
+export { isBillingSupported };
 
 export function useBilling() {
   return useBillingConnection().billing;

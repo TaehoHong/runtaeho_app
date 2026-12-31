@@ -1,7 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import * as iap from 'expo-iap';
-import { Alert, AppState, Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { isSessionCurrent } from '~/features/auth/stores/authStore';
 import { avatarService } from '~/features/avatar/api/avatarApi';
 import { createUser } from '~/features/user/models/User';
@@ -520,6 +520,11 @@ test('the developer store reconnects and keeps restore available when the catalo
 });
 
 test('a cancelled pending purchase loads a new price before allowing checkout', async () => {
+  api.me.mockResolvedValue({
+    accountUuid,
+    products: [{ ...product, productCode: 'STAR_30', paidCurrencyAmount: 30, itemIds: [] }],
+    ownedProductCodes: [],
+  });
   store.getPendingTransactionsIOS.mockResolvedValueOnce([
     { ...purchase, purchaseState: 'pending' },
   ]);
@@ -533,12 +538,13 @@ test('a cancelled pending purchase loads a new price before allowing checkout', 
   await act(async () => {
     error({ productId: 'sku', code: iap.ErrorCode.UserCancelled } as iap.ExpoPurchaseError);
   });
-  fireEvent.press(await view.findByLabelText('테스트 구매 $1'));
+  fireEvent.press(await view.findByLabelText('빕 30개 구매 $1'));
+  expect(store.requestPurchase).not.toHaveBeenCalled();
+  fireEvent.press(await view.findByText('$1에 구매하기'));
   await waitFor(() => expect(store.requestPurchase).toHaveBeenCalledTimes(1));
 });
 
-test('a dual price background can be bought with the chosen currency without starting IAP', async () => {
-  const confirm = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+test('point and bib backgrounds stay in the avatar catalog', async () => {
   const page = backgroundPage(false);
   catalog.mockResolvedValue({
     ...page,
@@ -553,30 +559,17 @@ test('a dual price background can be bought with the chosen currency without sta
   });
   api.me.mockResolvedValue({ accountUuid, products: [], ownedProductCodes: [] });
   const view = await mountStore();
-  await view.findByLabelText('황금빛 한강 구매 500 P');
-  fireEvent.press(await view.findByLabelText('황금빛 한강 구매 별 25개'));
+  await view.findByText('판매 중인 상품이 없어요.');
+  expect(view.queryByText('황금빛 한강')).toBeNull();
+  expect(view.queryByText('500 P')).toBeNull();
   expect(avatarService.purchaseItems).not.toHaveBeenCalled();
-  await act(async () => {
-    confirm.mock.calls[0]![2]![1]!.onPress!();
-  });
-  await waitFor(() =>
-    expect(avatarService.purchaseItems).toHaveBeenCalledWith(
-      {
-        itemIds: [57],
-        items: [{ itemId: 57, paymentMethod: 'PAID_CURRENCY', price: 25 }],
-        itemTypeId: 5,
-      },
-      session,
-    ),
-  );
-  expect(store.requestPurchase).not.toHaveBeenCalled();
 });
 
 test('a background needs its own purchase and stays selectable after delisting until refunded', async () => {
   const river = {
     ...product,
-    name: '황금빛 한강',
-    productCode: 'BACKGROUND_GOLDEN_HAN',
+    name: '한강 야경',
+    productCode: 'BACKGROUND_HAN_NIGHT',
     itemIds: [57],
   };
   const pack = {
@@ -587,27 +580,28 @@ test('a background needs its own purchase and stays selectable after delisting u
     itemIds: [],
   };
   const account = { accountUuid, products: [pack, river], ownedProductCodes: [pack.productCode] };
-  catalog.mockResolvedValue(backgroundPage(false));
+  catalog.mockResolvedValue(backgroundPage(false, 'han-night'));
   api.me.mockResolvedValue(account);
   store.fetchProducts.mockResolvedValue([
     { type: 'in-app', id: 'sku', displayPrice: '$1', currency: 'USD' } as iap.Product,
   ]);
   const view = await mountStore();
-  const button = await view.findByLabelText('황금빛 한강 구매 $1');
+  const button = await view.findByLabelText('한강 야경 구매 $1');
   expect(view.queryByText('러닝 배경으로 사용')).toBeNull();
   expect(store.fetchProducts).toHaveBeenCalledWith({ skus: ['sku'], type: 'in-app' });
   fireEvent.press(button);
+  fireEvent.press(await view.findByText('$1에 구매하기'));
   await waitFor(() => expect(store.requestPurchase).toHaveBeenCalledTimes(1));
   const update = store.purchaseUpdatedListener.mock.calls[0]![0];
   await act(async () => update({ ...purchase, purchaseState: 'pending' }));
   await view.findByText('결제 대기 중');
-  expect(view.queryByLabelText('황금빛 한강 구매 $1')).toBeNull();
+  expect(view.queryByLabelText('한강 야경 구매 $1')).toBeNull();
   expect(catalog).toHaveBeenCalledWith(
     expect.objectContaining({ itemTypeId: 5 }),
     session,
     expect.anything(),
   );
-  catalog.mockResolvedValue(backgroundPage(true));
+  catalog.mockResolvedValue(backgroundPage(true, 'han-night'));
   api.verify.mockResolvedValueOnce({ status: 'GRANTED', productCode: river.productCode });
   api.me.mockResolvedValue({
     accountUuid,
@@ -615,19 +609,19 @@ test('a background needs its own purchase and stays selectable after delisting u
     ownedProductCodes: [pack.productCode, river.productCode],
   });
   await act(async () => update(purchase));
-  fireEvent.press(await view.findByLabelText('황금빛 한강 배경 사용'));
+  fireEvent.press(await view.findByLabelText('한강 야경 배경 사용'));
   await view.findByText('사용 중');
-  expect(selectedBackground).toBe('golden-han');
+  expect(selectedBackground).toBe('han-night');
   expect(useUserStore.getState().runningBackground).toEqual({ userId: 1, itemId: 57 });
   fireEvent.press(view.getByText('기본 한강으로 변경'));
   expect(selectedBackground).toBeUndefined();
-  fireEvent.press(view.getByLabelText('황금빛 한강 배경 사용'));
-  catalog.mockResolvedValue(backgroundPage(false));
+  fireEvent.press(view.getByLabelText('한강 야경 배경 사용'));
+  catalog.mockResolvedValue(backgroundPage(false, 'han-night'));
   api.me.mockResolvedValue({ ...account, products: [] });
   fireEvent.press(view.getByText('구매 내역 복원'));
   await view.findByText('구매 내역을 확인했어요.');
   await waitFor(() => expect(selectedBackground).toBeUndefined());
-  expect(view.queryByText('황금빛 한강')).toBeNull();
+  expect(view.queryByText('한강 야경')).toBeNull();
   expect(view.getByText('태호군 서포터 팩')).toBeTruthy();
   expect(store.requestPurchase).toHaveBeenCalledTimes(1);
 });
@@ -637,20 +631,21 @@ test('a selection saved by another user is ignored even when both own the same s
   catalog.mockResolvedValue(backgroundPage(true, 'hero-city'));
   api.me.mockResolvedValue({ accountUuid, products: [], ownedProductCodes: [] });
   const view = await mountStore();
-  await view.findByLabelText('히어로 시티 배경 사용');
+  await view.findByText('판매 중인 상품이 없어요.');
+  expect(view.queryByText('히어로 시티')).toBeNull();
   expect(selectedBackground).toBeUndefined();
 });
 
 test('a product code alone cannot unlock a missing background item', async () => {
   useUserStore.setState({ runningBackground: { userId: 1, itemId: 57 } });
-  catalog.mockResolvedValue(backgroundPage(false));
+  catalog.mockResolvedValue(backgroundPage(false, 'han-night'));
   api.me.mockResolvedValue({
     accountUuid,
     products: [],
-    ownedProductCodes: ['BACKGROUND_GOLDEN_HAN'],
+    ownedProductCodes: ['BACKGROUND_HAN_NIGHT'],
   });
   const view = await mountStore();
-  await waitFor(() => expect(billing?.ownedProductCodes).toContain('BACKGROUND_GOLDEN_HAN'));
+  await waitFor(() => expect(billing?.ownedProductCodes).toContain('BACKGROUND_HAN_NIGHT'));
   expect(selectedBackground).toBeUndefined();
   expect(view.queryByText('러닝 배경으로 사용')).toBeNull();
 });
@@ -664,15 +659,15 @@ test('a previously granted item can be used without a purchase or a second payme
   );
   api.me.mockResolvedValue({
     accountUuid,
-    products: [{ ...product, itemIds: [57] }],
+    products: [{ ...product, productCode: 'BACKGROUND_HAN_NIGHT', itemIds: [57] }],
     ownedProductCodes: [],
   });
   const view = await mountStore();
   await waitFor(() => expect(billing?.isSyncing).toBe(false));
   expect(view.queryByText('테스트')).toBeNull();
-  await act(async () => complete(backgroundPage(true)));
-  fireEvent.press(await view.findByLabelText('황금빛 한강 배경 사용'));
-  expect(selectedBackground).toBe('golden-han');
+  await act(async () => complete(backgroundPage(true, 'han-night')));
+  fireEvent.press(await view.findByLabelText('한강 야경 배경 사용'));
+  expect(selectedBackground).toBe('han-night');
   expect(view.queryByText('테스트')).toBeNull();
   expect(store.fetchProducts).not.toHaveBeenCalled();
   expect(store.requestPurchase).not.toHaveBeenCalled();
@@ -825,6 +820,7 @@ test('the ad-free owner pays only the upgrade price and keeps a single supporter
   const button = await view.findByLabelText('태호군 서포터 팩 구매 ₩6,000');
   expect(view.getByText('광고 제거 보유 중 · 황금 새싹 의상 3종 추가')).toBeTruthy();
   fireEvent.press(button);
+  fireEvent.press(await view.findByText('₩6,000에 구매하기'));
   await waitFor(() =>
     expect(store.requestPurchase).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -893,5 +889,45 @@ test('a pending ad removal also blocks a previously displayed full pack', async 
   );
   expect(billing!.products).toEqual([removal]);
   await act(async () => billing!.purchase('pack'));
+  expect(store.requestPurchase).not.toHaveBeenCalled();
+});
+
+test('the price on the confirmation sheet must still match the store before payment', async () => {
+  const product30 = { ...product, productCode: 'STAR_30', itemIds: [], paidCurrencyAmount: 30 };
+  api.me.mockResolvedValue({ accountUuid, products: [product30], ownedProductCodes: [] });
+  const listing = {
+    type: 'in-app',
+    id: 'sku',
+    displayPrice: '₩3,000',
+    currency: 'KRW',
+  } as iap.Product;
+  store.fetchProducts.mockResolvedValue([listing]);
+  const view = await mountStore();
+  fireEvent.press(await view.findByLabelText('빕 30개 구매 ₩3,000'));
+  store.fetchProducts.mockResolvedValue([{ ...listing, displayPrice: '₩4,000' }]);
+  fireEvent.press(view.getByText('₩3,000에 구매하기'));
+  await view.findByLabelText('빕 30개 구매 ₩4,000');
+  expect(store.requestPurchase).not.toHaveBeenCalled();
+});
+
+test('an unavailable store price only disables the affected charge tier', async () => {
+  const products = [30, 120, 270, 810].map((amount) => ({
+    ...product,
+    storeSku: 'star_' + amount,
+    productCode: 'STAR_' + amount,
+    itemIds: [],
+    paidCurrencyAmount: amount,
+  }));
+  api.me.mockResolvedValue({ accountUuid, products, ownedProductCodes: [] });
+  store.fetchProducts.mockResolvedValue([
+    { type: 'in-app', id: 'star_30', displayPrice: '₩3,000', currency: 'KRW' } as iap.Product,
+  ]);
+  const view = await mountStore();
+  await view.findByText('상품 가격을 불러오지 못했어요.');
+  expect(view.getByLabelText('빕 30개 구매 ₩3,000')).toBeEnabled();
+  expect(view.getByLabelText('빕 120개')).toBeDisabled();
+  fireEvent.press(view.getByLabelText('빕 30개 구매 ₩3,000'));
+  expect(view.getByText('보유 100개 → 충전 후 130개')).toBeTruthy();
+  fireEvent.press(view.getByText('취소'));
   expect(store.requestPurchase).not.toHaveBeenCalled();
 });

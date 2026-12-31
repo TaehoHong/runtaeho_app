@@ -15,7 +15,7 @@ import {
 } from '../../models/catalog';
 import { getHairColorByHex, GRID_LAYOUT } from '../../models/avatarConstants';
 import { type useAvatarCatalogProgress, useAvatarItems } from '../../queries/avatarQueries';
-import type { Item } from '../../models/Item';
+import { ItemTypeId, type Item } from '../../models/Item';
 
 import { CategoryTabs } from './CategoryTabs';
 import { ItemsGrid } from './ItemsGrid';
@@ -32,7 +32,9 @@ export function CatalogPanel({
   progress,
   book,
   preferences,
+  backgroundGrid,
 }: {
+  backgroundGrid?: React.ReactNode;
   vm: AvatarViewModel;
   progress: ReturnType<typeof useAvatarCatalogProgress>;
   book: boolean;
@@ -49,10 +51,11 @@ export function CatalogPanel({
     ? categories.find((entry) => entry.type === filters.itemTypeId)
     : categories[vm.selectedCategoryIndex];
   const itemTypeId = category?.type;
+  const showBackgrounds = !book && itemTypeId === ItemTypeId.BACKGROUND;
   const list = useAvatarItems(
     book ? 'catalog' : 'dressing',
     { ...filters, ...order, ...(itemTypeId == null ? {} : { itemTypeId }) },
-    book || itemTypeId !== undefined,
+    book || (itemTypeId !== undefined && !showBackgrounds),
   );
   const { resolveListItem } = vm;
   const visible = useMemo(() => {
@@ -123,6 +126,20 @@ export function CatalogPanel({
     </View>
   ) : null;
 
+  const tabs = !book && (
+    <CategoryTabs
+      categories={categories}
+      selectedIndex={vm.selectedCategoryIndex}
+      onSelectCategory={vm.selectCategory}
+    />
+  );
+  if (showBackgrounds)
+    return (
+      <View style={s.panel} pointerEvents={vm.isLoading ? 'none' : 'auto'}>
+        {tabs}
+        {backgroundGrid}
+      </View>
+    );
   return (
     <View style={s.panel} pointerEvents={vm.isLoading ? 'none' : 'auto'}>
       {book && progress.data && (
@@ -167,13 +184,7 @@ export function CatalogPanel({
             <ActivityIndicator color={UI.accent} />
           </View>
         ))}
-      {!book && (
-        <CategoryTabs
-          categories={categories}
-          selectedIndex={vm.selectedCategoryIndex}
-          onSelectCategory={vm.selectCategory}
-        />
-      )}
+      {tabs}
       <View style={s.toolbar}>
         <Pressable
           accessibilityRole="button"

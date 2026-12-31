@@ -26,7 +26,7 @@ export interface BillingSession {
   readonly purchaseStates: ReadonlyMap<string, PurchaseState>;
   readonly isSyncing: boolean;
   offers(): Promise<StoreOffer[]>;
-  purchase(sku: string): Promise<void>;
+  purchase(sku: string, offer?: StoreOffer): Promise<void>;
   restore(): Promise<void>;
 }
 
@@ -297,7 +297,7 @@ export function openPurchaseSession(
     });
   }
 
-  async function purchase(sku: string) {
+  async function purchase(sku: string, offer?: StoreOffer) {
     const displayed = listed.get(sku);
     if (!current() || requesting || processing.size || loading || unresolved(sku) || !displayed)
       return;
@@ -319,6 +319,24 @@ export function openPurchaseSession(
         if (listed.get(sku) === displayed) listed.delete(sku);
         setState(sku);
         return;
+      }
+      if (offer) {
+        const listings = await store.fetchProducts({ skus: [sku], type: 'in-app' });
+        if (!current() || requesting !== sku) return;
+        const latest = listings?.find((item) => item.id === sku && item.type === 'in-app');
+        if (
+          latest?.displayPrice !== offer.displayPrice ||
+          latest?.currency !== offer.currency ||
+          offer.productCode !== product.productCode ||
+          offer.paidCurrencyAmount !== product.paidCurrencyAmount ||
+          offer.itemIds.length !== product.itemIds.length ||
+          offer.itemIds.some((id, index) => id !== product.itemIds[index])
+        ) {
+          requesting = undefined;
+          listed.delete(sku);
+          setState(sku, 'failed');
+          return;
+        }
       }
       await store.requestPurchase({
         type: 'in-app',

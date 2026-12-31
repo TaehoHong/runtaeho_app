@@ -7,7 +7,8 @@ import { useAppTranslation } from '~/i18n';
 import React from 'react';
 import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { getCategoryDisplayName } from '../../models/avatarConstants';
-import type { Item } from '../../models/Item';
+import { BackgroundThumbnail } from './BackgroundGrid';
+import { ItemTypeId, type Item } from '../../models/Item';
 import { resolveAvatarItemImage } from '~/features/avatar/utils/avatarItemImageResolver';
 import { ActionButton } from '~/shared/components/ui/ActionButton';
 import { GREY, UI } from '~/shared/styles';
@@ -24,6 +25,8 @@ interface Props {
   onCancel: () => void;
   onConfirm: () => void;
   isLoading: boolean;
+  cashLabel?: string | undefined;
+  cashDisabled?: boolean;
 }
 
 export const BottomButtons: React.FC<Props> = ({
@@ -37,6 +40,8 @@ export const BottomButtons: React.FC<Props> = ({
   onCancel,
   onConfirm,
   isLoading,
+  cashLabel,
+  cashDisabled,
 }) => {
   const t = useAppTranslation();
   return (
@@ -52,37 +57,52 @@ export const BottomButtons: React.FC<Props> = ({
                 key={item.id}
                 accessibilityRole="button"
                 accessibilityLabel={t('선택한 {{category}} 수정', {
-                  category: getCategoryDisplayName(item.itemType.id),
+                  category:
+                    item.itemType.id === ItemTypeId.BACKGROUND
+                      ? t('배경')
+                      : getCategoryDisplayName(item.itemType.id),
                 })}
                 style={styles.selectedItem}
                 hitSlop={2}
                 disabled={isLoading}
                 onPress={() => onSelectItem(item)}
               >
-                <Image
-                  source={resolveAvatarItemImage(item, hairColor)}
-                  style={styles.selectedImage}
-                />
+                {item.itemType.id === ItemTypeId.BACKGROUND ? (
+                  <View style={styles.selectedImage}>
+                    <BackgroundThumbnail name={item.name} />
+                  </View>
+                ) : (
+                  <Image
+                    source={resolveAvatarItemImage(item, hairColor)}
+                    style={styles.selectedImage}
+                  />
+                )}
               </TouchableOpacity>
             ))}
           </View>
           <View style={styles.total}>
-            {shouldShowPurchase && <Text style={styles.summaryLabel}>{t('총 구매 금액')}</Text>}
+            {(shouldShowPurchase || cashLabel) && (
+              <Text style={styles.summaryLabel}>
+                {t(cashLabel ? '현금 상품 별도 결제' : '총 구매 금액')}
+              </Text>
+            )}
             <Text style={styles.totalPrice}>
-              {shouldShowPurchase
-                ? [
-                    totalPurchasePrice || !paidTotal
-                      ? `${totalPurchasePrice.toLocaleString()} P`
-                      : null,
-                    paidTotal
-                      ? t('유료 재화 {{amount}}', { amount: paidTotal.toLocaleString() })
-                      : null,
-                  ]
-                    .filter(Boolean)
-                    .join('\n')
-                : hasChanges
-                  ? t('추가 비용 없음')
-                  : t('적용 완료')}
+              {cashLabel
+                ? t('한강 야경')
+                : shouldShowPurchase
+                  ? [
+                      totalPurchasePrice || !paidTotal
+                        ? `${totalPurchasePrice.toLocaleString()} P`
+                        : null,
+                      paidTotal
+                        ? t('유료 재화 {{amount}}', { amount: paidTotal.toLocaleString() })
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join('\n')
+                  : hasChanges
+                    ? t('추가 비용 없음')
+                    : t('적용 완료')}
             </Text>
           </View>
         </View>
@@ -96,11 +116,11 @@ export const BottomButtons: React.FC<Props> = ({
             disabled={!hasChanges || isLoading}
           />
         </View>
-        <View style={styles.button}>
+        <View style={{ flex: 1.8 }}>
           <ActionButton
-            label={shouldShowPurchase ? t('구매 후 적용') : t('적용')}
+            label={cashLabel ?? (shouldShowPurchase ? t('구매 후 적용') : t('적용'))}
             onPress={onConfirm}
-            disabled={!hasChanges}
+            disabled={!hasChanges || !!cashDisabled}
             busy={isLoading}
             spinner
           />

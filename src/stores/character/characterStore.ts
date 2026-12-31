@@ -17,6 +17,7 @@ export interface CharacterViewport {
   owner: 'running' | 'share' | 'avatar' | 'league';
   frame: CharacterViewportFrame;
   borderRadius?: number;
+  avatarScene?: number | undefined;
 }
 
 export interface RenderedCharacterViewport {
@@ -84,6 +85,7 @@ const areActiveViewportsEqual = (
 ): boolean =>
   !!left &&
   left.owner === right.owner &&
+  left.avatarScene === right.avatarScene &&
   (left.borderRadius ?? 0) === (right.borderRadius ?? 0) &&
   areViewportFramesEqual(left.frame, right.frame);
 

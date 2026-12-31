@@ -13,6 +13,7 @@ interface SelectionCommit {
   items: EquippedItemsMap;
   hairColor: string;
   purchaseRequest?: PurchaseItemsRequest;
+  saveOutfit: boolean;
   onPurchased?: (items: EquippedItemsMap) => void;
 }
 
@@ -37,6 +38,7 @@ export function useAvatarSelectionCommit(avatarId: number, session: SessionSnaps
       items,
       hairColor,
       purchaseRequest,
+      saveOutfit,
       onPurchased,
     }: SelectionCommit): Promise<CommitFailure | undefined> => {
       if (inFlight.current || !isSessionCurrent(session)) return;
@@ -60,6 +62,7 @@ export function useAvatarSelectionCommit(avatarId: number, session: SessionSnaps
           onPurchased?.(equipped);
         }
 
+        if (!saveOutfit) return;
         const itemIds = Object.values(equipped).map((item) => item.id);
         const isTarget = (avatar: Avatar) =>
           avatar.userId === session.userId && avatar.id === avatarId && avatar.isMain;

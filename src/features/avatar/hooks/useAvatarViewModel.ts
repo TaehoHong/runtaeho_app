@@ -9,6 +9,7 @@
  * iOS AvatarManagementViewModel 포팅
  */
 
+import { useAppTranslation } from '~/i18n';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   isSessionCurrent,
@@ -27,7 +28,9 @@ import {
 } from '../models/avatarConstants';
 import { usePaidCurrencyBalance } from '~/features/wallet/queries/paidCurrencyQueries';
 import { itemCheckout } from '../models/itemPurchase';
-import { ItemStatus, type Item } from '../models/Item';
+import { isBillingSupported } from '~/features/billing/BillingContext';
+import { useRunningBackgrounds } from './useRunningBackgrounds';
+import { ItemTypeId, ItemStatus, type Item } from '../models/Item';
 
 // ===================================
 // Helper Functions (로컬 유틸리티)
@@ -58,7 +61,13 @@ function normalizeEquippedMap(input: unknown): EquippedItemsMap {
 export interface AvatarViewModel {
   // State
   readonly actionError: string | null;
-  readonly categories: typeof ITEM_CATEGORIES;
+  readonly categories: readonly { type: number; displayName: string }[];
+  readonly catalog: ReturnType<typeof useRunningBackgrounds>;
+  readonly background: ReturnType<typeof useRunningBackgrounds>['selected'];
+  readonly cashBackground: boolean;
+  readonly backgroundChanged: boolean;
+  readonly shopEnabled: boolean;
+  selectBackground: (id: number | null) => void;
   readonly selectedCategoryIndex: number;
   readonly selectedCategory: number;
   readonly previewItems: EquippedItemsMap;
@@ -107,6 +116,7 @@ export function useAvatarViewModel(): AvatarViewModel {
   // ===================================
   // Global State (Zustand)
   // ===================================
+  const t = useAppTranslation();
   const avatarId = useUserStore((state) => state.avatarId);
   const globalEquippedItems = useUserStore((state) => state.equippedItems);
   const totalPoint = useUserStore((state) => state.totalPoint);
@@ -131,6 +141,18 @@ export function useAvatarViewModel(): AvatarViewModel {
   // Local State
   // ===================================
   const [selectedCategoryIndex, setSelectedCategoryIndex] = useState(0);
+  const shopEnabled = isBillingSupported();
+  const catalog = useRunningBackgrounds(shopEnabled);
+  const [draftBackground, setDraftBackground] = useState<number | null>();
+  const background =
+    draftBackground === undefined
+      ? catalog.selected
+      : catalog.backgrounds.find((bg) => bg.itemId === draftBackground);
+  const backgroundChanged =
+    (background?.itemId ?? null) !== (catalog.selected?.itemId ?? null) &&
+    (draftBackground === null || !!background);
+  const cashBackground =
+    !!background && !background.isOwned && background.item.purchaseMethod === 'CASH';
   const [draftItems, setDraftItems] = useState<EquippedItemsMap>();
   const [draftHairColor, setDraftHairColor] = useState<string>();
   const pendingEquippedItems = draftItems ?? globalEquippedMap;
@@ -141,20 +163,11 @@ export function useAvatarViewModel(): AvatarViewModel {
   const [actionError, setActionError] = useState<string | null>(null);
 
   // 카테고리 정의
-  const categories = ITEM_CATEGORIES;
+  const categories = shopEnabled
+    ? [...ITEM_CATEGORIES, { type: ItemTypeId.BACKGROUND, displayName: t('배경') }]
+    : ITEM_CATEGORIES;
 
-  // selectedCategoryIndex가 범위를 벗어나는 것을 방지
-  const selectedCategory = useMemo(() => {
-    if (
-      Array.isArray(categories) &&
-      selectedCategoryIndex >= 0 &&
-      selectedCategoryIndex < categories.length
-    ) {
-      return categories[selectedCategoryIndex].type;
-    }
-    // fallback: 첫 번째 카테고리 타입 또는 undefined
-    return categories?.[0]?.type;
-  }, [categories, selectedCategoryIndex]);
+  const selectedCategory = categories[selectedCategoryIndex]?.type ?? ItemTypeId.HAIR;
 
   // ===================================
   const { commitSelection, hasCommitInProgress, isLoading, purchasedIds } =
@@ -200,35 +213,35 @@ export function useAvatarViewModel(): AvatarViewModel {
   const hasHairColorChanged = pendingHairColor.toLowerCase() !== globalHairColor.toLowerCase();
 
   // 변경 여부 확인 (아이템 + 헤어 색상)
-  const changedItems = useMemo(
+  const changedOutfit = useMemo(
     () =>
       Object.values(pendingEquippedItems).filter(
         (item): item is Item => !!item && item.id !== globalEquippedMap[item.itemType.id]?.id,
       ),
     [pendingEquippedItems, globalEquippedMap],
   );
-  const hasChanges = hasHairColorChanged || changedItems.length > 0;
+  const saveOutfit = hasHairColorChanged || changedOutfit.length > 0;
+  const hasChanges = saveOutfit || backgroundChanged;
+  const changedItems =
+    backgroundChanged && background ? [...changedOutfit, background.item] : changedOutfit;
 
   // 구매해야 할 아이템
-  const itemsToPurchase = useMemo(
-    () => Object.values(pendingEquippedItems).filter((item) => item && !isOwned(item)),
-    [pendingEquippedItems, isOwned],
+  const itemsToPurchase = changedItems.filter(
+    (item) => !(cashBackground && item.id === background?.itemId) && !isOwned(item),
   );
 
   const shouldShowPurchaseButton = itemsToPurchase.length > 0;
 
   const [paidItemIds, setPaidItemIds] = useState<ReadonlySet<number>>(() => new Set());
-  const checkout = useMemo(
-    () => itemCheckout(itemsToPurchase, paidItemIds),
-    [itemsToPurchase, paidItemIds],
-  );
+  const checkout = itemCheckout(itemsToPurchase, paidItemIds);
   const { points: totalPurchasePrice, paidCurrency: paidTotal } = checkout;
   const wallet = usePaidCurrencyBalance(
     viewSession,
-    showPurchaseModal && (checkout.hasChoice || paidTotal > 0),
+    shopEnabled || (showPurchaseModal && (checkout.hasChoice || paidTotal > 0)),
   );
   const paidBalance = wallet.isSuccess ? wallet.data : undefined;
   const canConfirmPurchase =
+    !cashBackground &&
     checkout.available &&
     totalPoint >= totalPurchasePrice &&
     (paidTotal === 0 || (paidBalance !== undefined && paidBalance >= paidTotal));
@@ -255,6 +268,7 @@ export function useAvatarViewModel(): AvatarViewModel {
 
   // Keep a failed selection available for retry when the server refreshes the saved outfit.
   const clearDraft = useCallback(() => {
+    setDraftBackground(undefined);
     setDraftItems(undefined);
     setDraftHairColor(undefined);
   }, []);
@@ -349,6 +363,16 @@ export function useAvatarViewModel(): AvatarViewModel {
     setShowPurchaseModal(true);
   }, [checkout.hasChoice, hasCommitInProgress, totalPoint, totalPurchasePrice]);
 
+  const finishSelection = useCallback(() => {
+    // 보유품 또는 구매 성공이 확인된 배경만 이 세션의 러닝 화면에 반영한다.
+    if (backgroundChanged && userId) {
+      useUserStore.setState({
+        runningBackground: background ? { userId, itemId: background.itemId } : null,
+      });
+    }
+    clearDraft();
+  }, [background, backgroundChanged, clearDraft, userId]);
+
   const confirmPurchase = useCallback(async () => {
     if (hasCommitInProgress() || !isSessionCurrent(viewSession) || itemsToPurchase.length === 0)
       return;
@@ -360,9 +384,13 @@ export function useAvatarViewModel(): AvatarViewModel {
     if (!canConfirmPurchase) return;
     setActionError(null);
     const failure = await commitSelection({
+      saveOutfit,
       items: pendingEquippedItems,
       hairColor: pendingHairColor,
       purchaseRequest: {
+        ...(itemsToPurchase.some((item) => item.itemType.id === ItemTypeId.BACKGROUND)
+          ? { itemTypeId: ItemTypeId.BACKGROUND }
+          : {}),
         itemIds: itemsToPurchase.map((item) => item.id),
         ...(itemsToPurchase.some((item) => item.purchaseMethod !== undefined)
           ? { items: checkout.payments }
@@ -374,12 +402,13 @@ export function useAvatarViewModel(): AvatarViewModel {
       },
     });
     if (!isSessionCurrent(viewSession)) return;
-    if (!failure) return clearDraft();
+    if (!failure) return finishSelection();
     setShowPurchaseModal(false);
     if (failure === 'version-blocked') return;
     setActionError(ERROR_MESSAGES.ACTION_FAILED);
   }, [
-    clearDraft,
+    finishSelection,
+    saveOutfit,
     commitSelection,
     hasCommitInProgress,
     canConfirmPurchase,
@@ -393,23 +422,27 @@ export function useAvatarViewModel(): AvatarViewModel {
   ]);
 
   const confirmChanges = useCallback(async () => {
-    if (hasCommitInProgress() || !isSessionCurrent(viewSession) || !hasChanges) return;
+    if (hasCommitInProgress() || !isSessionCurrent(viewSession) || !hasChanges || cashBackground)
+      return;
     if (shouldShowPurchaseButton) {
       attemptPurchase();
       return;
     }
     setActionError(null);
     const failure = await commitSelection({
+      saveOutfit,
       items: pendingEquippedItems,
       hairColor: pendingHairColor,
     });
     if (!isSessionCurrent(viewSession)) return;
-    if (!failure) return clearDraft();
+    if (!failure) return finishSelection();
     if (failure === 'version-blocked') return;
     setActionError(ERROR_MESSAGES.ACTION_FAILED);
   }, [
     attemptPurchase,
-    clearDraft,
+    cashBackground,
+    finishSelection,
+    saveOutfit,
     commitSelection,
     hasChanges,
     hasCommitInProgress,
@@ -440,6 +473,16 @@ export function useAvatarViewModel(): AvatarViewModel {
   return {
     // State
     actionError,
+    catalog,
+    background,
+    backgroundChanged,
+    cashBackground,
+    shopEnabled,
+    selectBackground: (id) => {
+      if (hasCommitInProgress()) return;
+      setActionError(null);
+      setDraftBackground(id);
+    },
     categories,
     selectedCategoryIndex,
     selectedCategory,

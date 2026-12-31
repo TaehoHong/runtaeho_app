@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router/react-navigation';
-import { View, StyleSheet } from 'react-native';
+import { useAppTranslation } from '~/i18n';
+import { Ionicons } from '@expo/vector-icons';
+import { View, StyleSheet, Pressable, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { EquippedItemsMap } from '../../models/Avatar';
 import type { Item } from '../../models/Item';
@@ -31,9 +33,29 @@ function PendingAvatar() {
 interface Props {
   equippedItems: EquippedItemsMap;
   hairColor: string;
+  scene?: number | undefined;
+  showMotion?: boolean;
+  preview?: boolean;
 }
 
-export const AvatarPreview: React.FC<Props> = ({ equippedItems, hairColor }) => {
+export const AvatarPreview: React.FC<Props> = ({
+  equippedItems,
+  hairColor,
+  scene,
+  showMotion,
+  preview,
+}) => {
+  const t = useAppTranslation();
+  const [playing, setPlaying] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (!playing || !showMotion) return;
+      void characterService.setCharacterMotion('MOVE');
+      return () => {
+        void characterService.setCharacterMotion('IDLE');
+      };
+    }, [playing, showMotion]),
+  );
   const insets = useSafeAreaInsets();
   // ★ 이전 장착 아이템/색상 저장 (변경 감지용)
   const prevEquippedItemsRef = useRef<EquippedItemsMap>(equippedItems);
@@ -151,12 +173,13 @@ export const AvatarPreview: React.FC<Props> = ({ equippedItems, hairColor }) => 
 
         setActiveViewport({
           owner: 'avatar',
+          avatarScene: scene,
           frame: { x, y, width, height },
           borderRadius: CHARACTER_PREVIEW.BORDER_RADIUS,
         });
       });
     });
-  }, [setActiveViewport]);
+  }, [setActiveViewport, scene]);
 
   useFocusEffect(
     useCallback(() => {
@@ -201,6 +224,18 @@ export const AvatarPreview: React.FC<Props> = ({ equippedItems, hairColor }) => 
         collapsable={false}
       />
       {!isPreviewReady && <PendingAvatar />}
+      {preview && <Text style={styles.badge}>{t('미리보기')}</Text>}
+      {showMotion && (
+        <Pressable
+          style={styles.motion}
+          accessibilityRole="button"
+          accessibilityLabel={t(playing ? '달리기 일시 정지' : '달리기 재생')}
+          onPress={() => setPlaying((value) => !value)}
+          hitSlop={8}
+        >
+          <Ionicons name={playing ? 'pause' : 'play'} color={GREY.WHITE} size={16} />
+        </Pressable>
+      )}
     </View>
   );
 };
@@ -213,6 +248,27 @@ const styles = StyleSheet.create({
     borderRadius: CHARACTER_PREVIEW.BORDER_RADIUS,
     backgroundColor: 'transparent',
     overflow: 'hidden',
+  },
+  badge: {
+    position: 'absolute',
+    top: 10,
+    left: 10,
+    padding: 6,
+    color: GREY.WHITE,
+    fontSize: 12,
+    backgroundColor: 'rgba(0,0,0,0.48)',
+    borderRadius: 6,
+  },
+  motion: {
+    position: 'absolute',
+    bottom: 10,
+    right: 12,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: 'rgba(0,0,0,0.48)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   pending: {
     ...StyleSheet.absoluteFill,

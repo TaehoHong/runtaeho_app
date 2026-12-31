@@ -153,7 +153,13 @@ export const GlobalCharacterHost: React.FC<{ backgroundSource?: number | undefin
         style={[styles.host, hostStyle]}
       >
         <CharacterView
-          backgroundSource={resolvedViewport?.owner === 'running' ? backgroundSource : undefined}
+          backgroundSource={
+            owner === 'avatar'
+              ? resolvedViewport?.avatarScene
+              : owner === 'running'
+                ? backgroundSource
+                : undefined
+          }
           track={track}
           style={styles.characterView}
           reattachToken={reattachToken}

@@ -282,7 +282,10 @@ export const SpumCharacterSurface: React.FC<SpumCharacterSurfaceProps> = ({
   const canvasRef = useCanvasRef();
   const jsRuntime = useMemo(() => runtime ?? getGeneratedJsSkiaCharacterRuntime(), [runtime]);
   const scene = buildScene(jsRuntime, width, height, track);
-  const source = sceneAsset(scene.background);
+  const source =
+    track === 'avatar' && backgroundSource === RIVER_ASSET
+      ? RIVER_ASSET
+      : sceneAsset(scene.background);
   const [loadedImages, setImages] = useState<(SceneImages & { source: number }) | null>(null);
   const images = loadedImages?.source === source ? loadedImages : null;
   useEffect(() => {
@@ -407,7 +410,11 @@ export const SpumCharacterSurface: React.FC<SpumCharacterSurfaceProps> = ({
           {...scene}
           images={images}
           photoImage={photoImage}
-          backgroundSource={track === 'running' ? backgroundSource : undefined}
+          backgroundSource={
+            track === 'running' || (track === 'avatar' && backgroundSource !== RIVER_ASSET)
+              ? backgroundSource
+              : undefined
+          }
           elapsedMs={renderTick * RENDER_POLL_INTERVAL_MS}
         />
       </Canvas>
