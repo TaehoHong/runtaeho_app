@@ -12,6 +12,20 @@ object WatchTransport {
     const val ROOT = "/runtaeho/watch/v1"
     val executor = Executors.newSingleThreadExecutor()
 
+    const val LIVE = "$ROOT/live"
+
+    // Live traffic must not queue behind a durable record or avatar transfer.
+    fun sendLive(context: Context, message: JSONObject, target: String? = null, done: (Boolean) -> Unit = {}) {
+        val bytes = message.toString().toByteArray()
+        Wearable.getNodeClient(context).connectedNodes.addOnSuccessListener { nodes ->
+            val node = nodes.filter { target == null || it.id == target }
+                .sortedWith(compareByDescending<Node> { it.isNearby }.thenBy { it.id }).firstOrNull()
+            if (node == null) done(false)
+            else Wearable.getMessageClient(context).sendMessage(node.id, LIVE, bytes)
+                .addOnCompleteListener { done(it.isSuccessful) }
+        }.addOnFailureListener { done(false) }
+    }
+
     fun put(context: Context, path: String, value: JSONObject, asset: Boolean = false) {
         val request = PutDataMapRequest.create(ROOT + path)
         if (asset) request.dataMap.putAsset("record", Asset.createFromBytes(value.toString().toByteArray()))

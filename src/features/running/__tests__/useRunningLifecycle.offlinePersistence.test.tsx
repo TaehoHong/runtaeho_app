@@ -101,6 +101,7 @@ const createProps = (overrides: Partial<UseRunningLifecycleProps> = {}): UseRunn
   statsRef: { current: DEFAULT_RUNNING_STATS },
   segmentItemsRef: { current: [segment] },
   paceSnapshotsRef: { current: [] },
+  prepareGpsTracking: async () => Date.now(),
   startGpsTracking: async () => undefined,
   stopGpsTracking: async () => ({ distance: 80, locations: [] }),
   pauseGpsTracking: jest.fn(),

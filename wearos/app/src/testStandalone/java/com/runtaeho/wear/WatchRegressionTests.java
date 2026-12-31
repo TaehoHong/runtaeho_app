@@ -12,6 +12,17 @@ public final class WatchRegressionTests {
     private static final String ID = "95eb5600-38e0-489b-bf44-8bdf27187bee";
     private static int passed;
     public static void main(String[] args) throws Exception {
+        ExerciseGps gps = ExerciseGps.INSTANCE;
+        check(!gps.enabled(false, true, () -> { throw new AssertionError("queried GPS without fine location"); }),
+            "denied, approximate or revoked location keeps sensor recording available");
+        check(!gps.enabled(true, false, () -> { throw new AssertionError("queried GPS without a location service"); }),
+            "failed location foreground promotion leaves the health service usable");
+        check(!gps.enabled(true, true, () -> false), "disabled GPS uses sensor distance");
+        check(!gps.enabled(true, true, () -> { throw new SecurityException(); }),
+            "permission loss during the provider check falls back to sensors");
+        check(!gps.enabled(true, true, () -> { throw new IllegalArgumentException(); }),
+            "missing provider does not abort exercise startup");
+        check(gps.enabled(true, true, () -> true), "a new outdoor run enables Health Services GPS");
         JSONObject intervals = new JSONObject().put("startTimestamp", 1000).put("items", new JSONArray())
             .put("durationMs", 150000).put("distance", 500).put("lastMeasuredTime", 1150000)
             .put("heartRateSum", 260.0).put("heartRateCount", 2).put("cadenceSum", 320.0).put("cadenceCount", 2);

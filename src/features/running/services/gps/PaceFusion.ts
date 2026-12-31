@@ -15,9 +15,11 @@ export interface PaceFusionConfig {
 
 export interface PaceFusionState {
   emaSpeedMps: number | null;
+  lastObservedSpeedMps?: number;
   lastPaceSecondsPerKm: number | null;
   lastTimestampMs: number | null;
   lastUsableTimestampMs: number | null;
+  lastMovingTimestampMs?: number | null;
   changeDirection: number;
   changeStreak: number;
   stationaryAccumulatedSeconds: number;
@@ -68,9 +70,6 @@ export const createInitialPaceFusionState = (): PaceFusionState => ({
   isStationary: false,
 });
 
-// GPS normally arrives every second; longer gaps do not prove continuous motion or rest.
-const MAX_CONTINUOUS_SIGNAL_GAP_SECONDS = 2;
-
 const resultFromState = (nextState: PaceFusionState): PaceFusionResult => {
   const totalSeconds =
     nextState.lastPaceSecondsPerKm === null
@@ -116,12 +115,20 @@ export const fuseInstantPace = (
   const expired =
     previousState.lastUsableTimestampMs !== null &&
     input.nowMs - previousState.lastUsableTimestampMs >= expiryMs;
-  const state = expired
+  let state = expired
     ? {
         ...createInitialPaceFusionState(),
         lastTimestampMs: previousState.lastTimestampMs,
       }
     : previousState;
+  // A still fix can confirm a stop, but it cannot refresh a held running speed.
+  if (
+    state.emaSpeedMps !== null &&
+    state.lastMovingTimestampMs != null &&
+    input.nowMs - state.lastMovingTimestampMs >= expiryMs
+  ) {
+    state = { ...state, emaSpeedMps: null, lastPaceSecondsPerKm: null };
+  }
 
   // UI ticks may repeat a sample, but only a new GPS measurement changes the filter.
   if (
@@ -162,15 +169,20 @@ export const fuseInstantPace = (
     signal.lastPaceUnavailableTimestampMs !== undefined &&
     signal.lastPaceUnavailableTimestampMs > state.lastUsableTimestampMs &&
     signal.lastPaceUnavailableTimestampMs <= signal.timestampMs;
+  // Sparse fixes remain consecutive until expiry unless a measurement was rejected.
   const isContinuous =
     state.lastUsableTimestampMs !== null &&
     state.lastTimestampMs === state.lastUsableTimestampMs &&
     !hasUnavailableObservation &&
     deltaSec > 0 &&
-    deltaSec <= MAX_CONTINUOUS_SIGNAL_GAP_SECONDS;
-  const change = speedMps - (state.emaSpeedMps ?? speedMps);
+    deltaSec < config.signalExpirySeconds;
+  const stationary =
+    speedMps < config.stationarySpeedMps &&
+    (signal.distanceDeltaMeters === undefined || signal.distanceDeltaMeters <= 0.5);
+  const estimate = state.emaSpeedMps ?? speedMps;
+  const change = speedMps - estimate;
   const changeDirection =
-    Math.abs(change) >= config.speedChangeThresholdMps ? Math.sign(change) : 0;
+    !stationary && Math.abs(change) >= config.speedChangeThresholdMps ? Math.sign(change) : 0;
   const changeStreak =
     changeDirection === 0
       ? 0
@@ -179,14 +191,17 @@ export const fuseInstantPace = (
         : 1;
   const tau = changeStreak >= 2 ? config.responsiveSmoothingSeconds : config.smoothingSeconds;
   const alpha = 1 - Math.exp(-deltaSec / tau);
-  let emaSpeedMps =
-    state.emaSpeedMps === null
-      ? speedMps
-      : state.emaSpeedMps + alpha * (speedMps - state.emaSpeedMps);
+  const previousSpeedMps = state.lastObservedSpeedMps ?? estimate;
+  let targetSpeedMps = speedMps;
+  if (changeDirection !== 0) {
+    // The median of the estimate and two usable speeds rejects isolated jumps.
+    const lower = Math.min(estimate, speedMps);
+    const upper = Math.max(estimate, speedMps);
+    targetSpeedMps = Math.max(lower, Math.min(previousSpeedMps, upper));
+  }
+  // During stop confirmation, blending towards zero sends seconds/km towards infinity.
+  let emaSpeedMps = stationary ? state.emaSpeedMps : estimate + alpha * (targetSpeedMps - estimate);
 
-  const stationary =
-    speedMps < config.stationarySpeedMps &&
-    (signal.distanceDeltaMeters === undefined || signal.distanceDeltaMeters <= 0.5);
   const lastStationaryTimestampMs = state.lastStationaryTimestampMs ?? null;
   const stationaryAccumulatedSeconds =
     stationary && isContinuous && lastStationaryTimestampMs === state.lastUsableTimestampMs
@@ -194,18 +209,25 @@ export const fuseInstantPace = (
       : 0;
   const movingStreak =
     speedMps > config.movingExitSpeedMps ? (isContinuous ? state.movingStreak : 0) + 1 : 0;
-  let isStationary =
-    state.isStationary || stationaryAccumulatedSeconds >= config.stationaryEnterSeconds;
-  if (isStationary && movingStreak >= config.movingExitCount) {
-    isStationary = false;
-    emaSpeedMps = speedMps;
+  const isStationary = state.isStationary
+    ? movingStreak < config.movingExitCount
+    : stationaryAccumulatedSeconds >= config.stationaryEnterSeconds;
+  if (isStationary) {
+    emaSpeedMps = null;
+  } else if (state.isStationary) {
+    // On restart only the lower speed is supported by both moving fixes.
+    emaSpeedMps = movingStreak > 1 ? Math.min(previousSpeedMps, speedMps) : speedMps;
   }
 
   return resultFromState({
     emaSpeedMps,
-    lastPaceSecondsPerKm: !isStationary && emaSpeedMps > 0 ? 1000 / emaSpeedMps : null,
+    lastObservedSpeedMps: speedMps,
+    lastPaceSecondsPerKm: emaSpeedMps !== null && emaSpeedMps > 0 ? 1000 / emaSpeedMps : null,
     lastTimestampMs: signal.timestampMs,
     lastUsableTimestampMs: signal.timestampMs,
+    lastMovingTimestampMs: stationary
+      ? (state.lastMovingTimestampMs ?? state.lastUsableTimestampMs)
+      : signal.timestampMs,
     changeDirection,
     changeStreak,
     stationaryAccumulatedSeconds,

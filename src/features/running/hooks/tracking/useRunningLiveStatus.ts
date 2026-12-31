@@ -12,7 +12,7 @@ import {
   type RunningLiveStatusSnapshot,
 } from '../../services/RunningLiveStatusService';
 import type { RunningStats } from '../../models/RunningStats';
-import type { RestoredRunningEnd } from './types';
+import type { RestoredRunningEnd, StartRunning } from './types';
 import { RunningValidationError } from '../../services/runningRejection';
 
 interface UseRunningLiveStatusProps {
@@ -23,7 +23,7 @@ interface UseRunningLiveStatusProps {
   distance: number;
   elapsedTime: number;
   stats: RunningStats;
-  startRunning: (isRequested?: () => boolean) => Promise<RunningRecord>;
+  startRunning: StartRunning;
   pauseRunning: () => void;
   resumeRunning: () => boolean;
   endRunning: (restored?: RestoredRunningEnd) => Promise<EndRunningRecord | null>;
@@ -62,6 +62,7 @@ export const useRunningLiveStatus = ({
     stats,
   });
 
+  const lastPace = useRef(0);
   const mirroredRun = useRef<{
     sessionId: string;
     session: ReturnType<typeof getSessionSnapshot>;
@@ -94,14 +95,15 @@ export const useRunningLiveStatus = ({
   }, [endRunning, pauseRunning, resumeRunning]);
 
   // Publish only committed state. A failed watch transfer must never block phone recording.
-  const watchSessionId = currentRecord
-    ? `${currentRecord.id}-${currentRecord.startTimestamp}`
-    : null;
+  const watchOwned = currentRecord?.source === 'APPLE_WATCH' || currentRecord?.source === 'WEAR_OS';
+  const watchSessionId =
+    currentRecord && !watchOwned ? `${currentRecord.id}-${currentRecord.startTimestamp}` : null;
   useEffect(() => {
     if (!watchSyncBridge?.showPhoneRun) return;
     const live = runningLiveStatusService.isLiveState(runningState) && watchSessionId !== null;
     const changed = live && mirroredRun.current?.sessionId !== watchSessionId;
     if (changed) {
+      lastPace.current = 0;
       mirroredRun.current = { sessionId: watchSessionId, session: getSessionSnapshot() };
     }
     const target = mirroredRun.current;
@@ -109,6 +111,10 @@ export const useRunningLiveStatus = ({
     const send = (launch: boolean) => {
       const { currentRecord: record, distance, elapsedTime } = liveStateRef.current;
       if (!target.session.userId || !isSessionCurrent(target.session)) return;
+      const { stats } = liveStateRef.current;
+      if (runningState !== RunningState.Paused || stats.instantPace.totalSeconds > 0)
+        lastPace.current = stats.instantPace.totalSeconds;
+      const pace = lastPace.current;
       const finished =
         runningState === RunningState.Finished && watchSessionId === target.sessionId;
       const state = live
@@ -124,6 +130,10 @@ export const useRunningLiveStatus = ({
             ownerUserId: String(target.session.userId),
             sessionId: target.sessionId,
             state,
+            ...(pace > 0 ? { speed: 1000 / pace } : {}),
+            ...(stats.cadence != null ? { cadence: stats.cadence } : {}),
+            ...(stats.bpm != null ? { heartRate: stats.bpm } : {}),
+            ...(stats.calories != null ? { calories: stats.calories } : {}),
             distanceMeters: finished && record ? record.distance : distance,
             elapsedSec: Math.floor(finished && record ? record.durationSec : elapsedTime),
             updatedAtMs: Date.now(),
@@ -137,7 +147,7 @@ export const useRunningLiveStatus = ({
       mirroredRun.current = null;
       return;
     }
-    const timer = setInterval(() => send(false), UPDATE_THROTTLE_MS);
+    const timer = setInterval(() => send(false), 1000);
     return () => clearInterval(timer);
   }, [runningState, watchSessionId]);
 
@@ -226,16 +236,21 @@ export const useRunningLiveStatus = ({
     [buildSnapshot, publishSnapshot],
   );
 
-  const wrappedStartRunning = useCallback(
-    async (isRequested?: () => boolean) => {
-      const record = await startRunning(isRequested);
+  const wrappedStartRunning = useCallback<StartRunning>(
+    async (isRequested, startCountdown) => {
+      const record = await startRunning(isRequested, startCountdown);
+      if (record.source === 'APPLE_WATCH' || record.source === 'WEAR_OS') return record;
+      const startedAtMs = Math.round(record.startTimestamp * 1000);
+      const nowMs = Date.now();
+      const live = liveStateRef.current;
       const snapshot = runningLiveStatusService.createSnapshot({
         record,
         runningState: RunningState.Running,
-        startTime: Date.now(),
-        distanceMeters: 0,
-        elapsedSec: 0,
-        stats: liveStateRef.current.stats,
+        startTime: startedAtMs,
+        distanceMeters: live.currentRecord?.id === record.id ? live.distance : 0,
+        elapsedSec: Math.max(0, Math.floor((nowMs - startedAtMs) / 1000)),
+        stats: live.stats,
+        nowMs,
       });
 
       await publishSnapshot(snapshot, record, 'start');
@@ -246,14 +261,15 @@ export const useRunningLiveStatus = ({
 
   const wrappedPauseRunning = useCallback(() => {
     pauseRunning();
-    void updateNow(RunningState.Paused);
-  }, [pauseRunning, updateNow]);
+    if (!watchOwned) void updateNow(RunningState.Paused);
+  }, [pauseRunning, updateNow, watchOwned]);
 
   const wrappedResumeRunning = useCallback(() => {
     if (resumeRunning()) void updateNow(RunningState.Running);
   }, [resumeRunning, updateNow]);
 
   const wrappedEndRunning = useCallback(async () => {
+    if (watchOwned) return endRunning();
     const endingSnapshot = buildSnapshot();
     if (endingSnapshot) {
       await runningLiveStatusService.updateLiveStatus({
@@ -268,7 +284,7 @@ export const useRunningLiveStatus = ({
     await runningLiveStatusService.endLiveStatus();
     await runningLiveStatusService.clearSession();
     return result;
-  }, [buildSnapshot, endRunning]);
+  }, [buildSnapshot, endRunning, watchOwned]);
 
   const wrappedResetRunning = useCallback(() => {
     resetRunning();
@@ -285,6 +301,35 @@ export const useRunningLiveStatus = ({
       if (!recordId || !Number.isSafeInteger(recordId) || recordId < 0) return true;
       if (liveState.currentRecord && liveState.currentRecord.id !== recordId) return true;
 
+      const session = getSessionSnapshot();
+      const storedSession = liveState.currentRecord
+        ? null
+        : await runningLiveStatusService.loadSession();
+      if (!isSessionCurrent(session)) return true;
+      const restoredSession =
+        session.userId !== null && storedSession?.ownerUserId === session.userId
+          ? storedSession
+          : null;
+      if ((liveStateRef.current.currentRecord?.id ?? restoredSession?.record.id) !== recordId)
+        return true;
+
+      if (restoredSession?.record.watchSessionId) {
+        if (Math.abs(Date.now() - command.createdAtMs) < 10000 && session.userId)
+          await watchSyncBridge?.sendRunCommand?.({
+            action: command.action,
+            ownerUserId: String(session.userId),
+            sessionId: restoredSession.record.watchSessionId,
+            updatedAtMs: command.createdAtMs,
+          });
+        return true;
+      }
+      if (liveState.currentRecord?.watchSessionId) {
+        if (Math.abs(Date.now() - command.createdAtMs) > 10000) return true;
+        if (command.action === 'pause') actionsRef.current.pauseRunning();
+        else if (command.action === 'resume') actionsRef.current.resumeRunning();
+        else await actionsRef.current.endRunning();
+        return true;
+      }
       if (command.action === 'pause') {
         if (liveState.runningState !== RunningState.Running || !liveState.currentRecord) {
           return true;
@@ -301,18 +346,6 @@ export const useRunningLiveStatus = ({
         if (actionsRef.current.resumeRunning()) await updateNow(RunningState.Running);
         return true;
       }
-
-      const session = getSessionSnapshot();
-      const storedSession = liveState.currentRecord
-        ? null
-        : await runningLiveStatusService.loadSession();
-      if (!isSessionCurrent(session)) return true;
-      const restoredSession =
-        session.userId !== null && storedSession?.ownerUserId === session.userId
-          ? storedSession
-          : null;
-      if ((liveStateRef.current.currentRecord?.id ?? restoredSession?.record.id) !== recordId)
-        return true;
 
       const stoppedAt = Math.min(command.createdAtMs, Date.now());
       const restoredElapsed =

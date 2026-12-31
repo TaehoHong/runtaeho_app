@@ -22,16 +22,28 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
   private let pedometer = CMPedometer()
   private var liveGeneration = 0
   private var liveStartedAt = Date.distantFuture
-  private var starting = false
+  private enum LocalStart: Equatable {
+    case health(UUID), location, countdown(WatchStartCountdown)
+  }
+  @Published private var localStart: LocalStart?
+  var countdown: WatchStartCountdown? {
+    if case .countdown(let value) = localStart { return value }
+    return nil
+  }
+  var isStarting: Bool { localStart != nil }
   private let health = HKHealthStore()
   private let location = CLLocationManager()
   private var workout: HKWorkoutSession?
   private var builder: HKLiveWorkoutBuilder?
   private var route: HKWorkoutRouteBuilder?
   private var timer: Timer?
+  private var liveTimer: Timer?
+  private var prepared: String?
+  private var lastCommand = 0.0
+  private var latestPhoneTime = 0.0
   private let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Runs")
   private var checkpoint: URL { directory.appendingPathComponent("active.json") }
-  var canStart: Bool { phoneRun == nil && result == nil && owner != nil && RunCheckpoint.canStart(at: checkpoint) }
+  var canStart: Bool { !isStarting && record == nil && phoneRun == nil && result == nil && owner != nil && RunCheckpoint.canStart(at: checkpoint) }
   override init() {
     super.init()
     location.delegate = self
@@ -84,41 +96,78 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
       DispatchQueue.main.async { self.objectWillChange.send() }
     }
   }
+  private var healthAuthorized: Bool {
+    health.authorizationStatus(for: HKObjectType.workoutType()) == .sharingAuthorized
+  }
+  private var missingPermission: WatchRunPermission? {
+    let status = location.authorizationStatus
+    return .missing(health: healthAuthorized, location: status == .authorizedAlways || status == .authorizedWhenInUse)
+  }
   func start() {
-    guard record == nil, !starting, canStart, let owner, owner > 0 else { return }
-    starting = true
-    clearLiveMetrics()
-    measuredCalories = nil
+    guard canStart, let owner, owner > 0 else { return }
+    let request = UUID()
+    localStart = .health(request)
     errorMessage = nil
     let types: Set<HKSampleType> = [HKObjectType.workoutType(), HKSeriesType.workoutRoute(), HKQuantityType(.distanceWalkingRunning)]
     health.requestAuthorization(toShare: types, read: [HKQuantityType(.distanceWalkingRunning)]) { [weak self] success, error in
       DispatchQueue.main.async {
-        guard let self else { return }
-        self.starting = false
-        guard success, error == nil else { self.errorMessage = "건강 권한을 확인하세요."; return }
-        guard self.canStart, self.owner == owner else { return }
-        do {
-          let configuration = HKWorkoutConfiguration(); configuration.activityType = .running; configuration.locationType = .outdoor
-          let workout = try HKWorkoutSession(healthStore: self.health, configuration: configuration)
-          let builder = workout.associatedWorkoutBuilder()
-          builder.dataSource = HKLiveWorkoutDataSource(healthStore: self.health, workoutConfiguration: configuration)
-          workout.delegate = self; builder.delegate = self
-          self.workout = workout; self.builder = builder
-          self.route = HKWorkoutRouteBuilder(healthStore: self.health, device: .local())
-          let now = Date()
-          self.completedAt = nil
-          self.record = RunCheckpoint(ownerUserId: owner, startTimestamp: Int(now.timeIntervalSince1970), activeSince: now)
-          self.record?.items = []
-          guard self.persist() else { self.record = nil; return }
-          workout.startActivity(with: now)
-          builder.beginCollection(withStart: now) { success, _ in if !success { DispatchQueue.main.async { self.errorMessage = "운동 측정 시작 실패" } } }
-          if self.location.authorizationStatus == .notDetermined { self.location.requestWhenInUseAuthorization() }
-          self.location.startUpdatingLocation()
-        } catch { self.errorMessage = "운동 측정을 시작하지 못했습니다." }
+        guard let self, self.localStart == .health(request), self.owner == owner else { return }
+        guard success, error == nil, self.healthAuthorized else {
+          self.localStart = nil
+          self.errorMessage = WatchRunPermission.health.rawValue
+          return
+        }
+        self.localStart = .location
+        if self.location.authorizationStatus == .notDetermined { self.location.requestWhenInUseAuthorization() }
+        else { self.locationManagerDidChangeAuthorization(self.location) }
       }
     }
   }
+  func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+    guard localStart == .location, manager.authorizationStatus != .notDetermined else { return }
+    if let missingPermission {
+      localStart = nil
+      errorMessage = missingPermission.rawValue
+      return
+    }
+    localStart = .countdown(WatchStartCountdown(start: .now))
+  }
+  func cancelLocalStart() { localStart = nil }
+  func completeCountdown(_ value: WatchStartCountdown) {
+    guard countdown == value, ContinuousClock.now >= value.deadline else { return }
+    localStart = nil
+    beginWorkout()
+  }
+  private func beginWorkout(sessionId: String? = nil) {
+    defer {
+      if let sessionId, record == nil { sendLive(sessionId, "cancelled") }
+    }
+    guard canStart, let owner, owner > 0 else { return }
+    if let missingPermission { errorMessage = missingPermission.rawValue; return }
+    clearLiveMetrics()
+    measuredCalories = nil
+    errorMessage = nil
+    do {
+      let configuration = HKWorkoutConfiguration(); configuration.activityType = .running; configuration.locationType = .outdoor
+      let workout = try HKWorkoutSession(healthStore: health, configuration: configuration)
+      let builder = workout.associatedWorkoutBuilder()
+      builder.dataSource = HKLiveWorkoutDataSource(healthStore: health, workoutConfiguration: configuration)
+      workout.delegate = self; builder.delegate = self
+      let now = Date()
+      completedAt = nil
+      record = RunCheckpoint(ownerUserId: owner, startTimestamp: Int(now.timeIntervalSince1970), activeSince: now)
+      if let sessionId { record?.sessionId = sessionId }
+      record?.items = []
+      guard persist() else { record = nil; return }
+      self.workout = workout; self.builder = builder
+      route = HKWorkoutRouteBuilder(healthStore: health, device: .local())
+      workout.startActivity(with: now)
+      builder.beginCollection(withStart: now) { success, _ in if !success { DispatchQueue.main.async { self.errorMessage = "운동 측정 시작 실패" } } }
+      location.startUpdatingLocation()
+    } catch { errorMessage = "운동 측정을 시작하지 못했습니다." }
+  }
   func metricValues(at now: Date) -> WatchMetricValues {
+    if let phoneRun, record == nil { return phoneRun.values(at: now) }
     if let pausedValues { return pausedValues }
     let active = record?.activeSince != nil && !finishing && workout != nil
     return WatchMetricValues(elapsed: record?.elapsed(at: now) ?? 0,
@@ -151,13 +200,16 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
       }
     }
   }
-  var hasLiveSession: Bool { workout != nil }
+  var isPaused: Bool { phoneRun.map { $0.state == "paused" } ?? (record?.activeSince == nil) }
+  var hasLiveSession: Bool { workout != nil || phoneRun != nil }
   func togglePause() {
+    if let phoneRun { sendLive(phoneRun.sessionId, "control", ["action": isPaused ? "resume" : "pause"]); return }
     guard workout != nil, !finishing else { return }
     if record?.activeSince != nil { workout?.pause() }
     else { workout?.resume() }
   }
   func finish() {
+    if let phoneRun { sendLive(phoneRun.sessionId, "control", ["action": "stop"]); return }
     guard !finishing, record != nil else { return }
     finishing = true
     let endedAt = Date()
@@ -207,6 +259,10 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
         completedAt = Date()
         result = WatchMetricValues(elapsed: value.durationSec, distanceMeters: Double(value.distance), active: false)
       }
+      liveTimer?.invalidate(); liveTimer = nil
+      if owner == value.ownerUserId {
+        if saved { publish(value, state: "finished") } else { sendLive(value.sessionId, "cancelled") }
+      }
       record = nil; workout = nil; builder = nil; route = nil; finishing = false
       transferPending()
       return true
@@ -217,10 +273,12 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
     let valid = locations.filter { $0.horizontalAccuracy >= 0 && $0.horizontalAccuracy <= 50 && abs($0.timestamp.timeIntervalSinceNow) < 30 }
     var accepted: [CLLocation] = []
     for point in valid {
-      let sample = RunCheckpoint.Point(latitude: point.coordinate.latitude, longitude: point.coordinate.longitude, timestampMs: Int64(point.timestamp.timeIntervalSince1970 * 1000), speed: point.speed.isFinite ? max(0, point.speed) : 0, altitude: point.altitude, accuracy: point.horizontalAccuracy)
+      let speed = WatchLiveSample.gpsSpeed(point.speed, accuracy: point.speedAccuracy, timestamp: point.timestamp)
+      // The route format requires a numeric speed even when Core Location has no valid velocity.
+      let sample = RunCheckpoint.Point(latitude: point.coordinate.latitude, longitude: point.coordinate.longitude, timestampMs: Int64(point.timestamp.timeIntervalSince1970 * 1000), speed: speed?.value ?? 0, altitude: point.altitude, accuracy: point.horizontalAccuracy)
       guard record?.accepts(sample, nowMs: Int64(Date().timeIntervalSince1970 * 1000), liveStartedAt: liveStartedAt) == true else { continue }
       guard (record?.gpsPoints.count ?? 0) < 100_000 else { errorMessage = "GPS 저장 한도에 도달했습니다. 기록을 종료하세요."; togglePause(); return }
-      liveSpeed = point.speed.isFinite && point.speed >= 0 ? WatchLiveSample(value: point.speed, timestamp: point.timestamp) : nil
+      liveSpeed = speed
       record?.gpsPoints.append(sample)
       accepted.append(point)
     }
@@ -252,6 +310,10 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
       }
       if toState == .running && !self.finishing { if self.record?.activeSince == nil { self.record?.activeSince = date }; self.startLiveMetrics(at: date); self.location.startUpdatingLocation() }
       self.persist()
+      if self.liveTimer == nil {
+        self.liveTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.publishCurrent() }
+      }
+      self.publishCurrent()
     }
   }
   func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: Error) { DispatchQueue.main.async { guard self.workout === workoutSession else { return }; self.clearLiveMetrics(); self.record?.pause(at: Date()); self.location.stopUpdatingLocation(); self.persist(); self.errorMessage = "운동 측정이 중단되었습니다. 기록을 종료하세요." } }
@@ -283,6 +345,75 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
       }
     }
   }
+  private func sendLive(_ id: String, _ state: String, _ metrics: [String: Any] = [:]) {
+    let session = WCSession.default
+    guard let owner, session.activationState == .activated, session.isReachable else {
+      if state == "control" { errorMessage = "휴대폰 연결을 확인하세요." }
+      return
+    }
+    var message = metrics
+    message["ownerUserId"] = String(owner)
+    message["sessionId"] = id
+    message["state"] = state
+    message["updatedAtMs"] = Date().timeIntervalSince1970 * 1000
+    session.sendMessage(message, replyHandler: nil) { [weak self] _ in
+      if state == "control" { DispatchQueue.main.async { self?.errorMessage = "휴대폰 연결을 확인하세요." } }
+    }
+  }
+
+  private func publishCurrent() {
+    guard let record, !finishing, record.ownerUserId == owner, workout != nil else { return }
+    publish(record, state: isPaused ? "paused" : "running")
+  }
+  private func publish(_ value: RunCheckpoint, state: String) {
+    let now = Date()
+    let metrics = metricValues(at: now)
+    let time = metrics.pausedAt ?? now
+    var data: [String: Any] = ["source": value.source, "startTimestamp": value.startTimestamp,
+      "distanceMeters": value.distance, "elapsedSec": state == "finished" ? value.durationSec : metrics.elapsed]
+    data["speed"] = metrics.currentSpeed(at: now)
+    data["heartRate"] = metrics.heartRate?.value(at: time)
+    data["cadence"] = metrics.cadence?.value(at: time)
+    data["calories"] = metrics.calories
+    if state == "finished" {
+      if value.heartRate > 0 { data["heartRate"] = value.heartRate }
+      if value.cadence > 0 { data["cadence"] = value.cadence }
+    }
+    sendLive(value.sessionId, state, data)
+  }
+  func sessionReachabilityDidChange(_ session: WCSession) {
+    DispatchQueue.main.async { self.publishCurrent() }
+  }
+  func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+    DispatchQueue.main.async {
+      guard let owner = self.owner, message["ownerUserId"] as? String == String(owner) else { return }
+      if let phone = message["phoneRun"] as? [String: Any] { self.receivePhone(phone); return }
+      guard let id = message["sessionId"] as? String, UUID(uuidString: id) != nil,
+        let action = message["action"] as? String, let sent = (message["updatedAtMs"] as? NSNumber)?.doubleValue,
+        abs(Date().timeIntervalSince1970 * 1000 - sent) < 10000, sent > self.lastCommand else { return }
+      self.lastCommand = sent
+      if action == "prepare" {
+        if self.record != nil { self.publishCurrent(); return }
+        guard self.phoneRun == nil, !self.isStarting, RunCheckpoint.canStart(at: self.checkpoint),
+          self.missingPermission == nil else {
+          self.sendLive(id, "unavailable"); return
+        }
+        self.prepared = id
+        self.sendLive(id, "ready")
+      } else if action == "start", self.prepared == id {
+        self.prepared = nil
+        self.result = nil
+        if self.record != nil { self.publishCurrent() }
+        else { self.beginWorkout(sessionId: id) }
+      } else if self.record?.sessionId == id, self.record?.ownerUserId == owner, !self.finishing {
+        if action == "stop" { self.finish() }
+        else if action == "pause" && !self.isPaused { self.workout?.pause() }
+        else if action == "resume" && self.isPaused { self.workout?.resume() }
+        else { self.publishCurrent() }
+      }
+    }
+  }
+
   private func transferPending() {
     let session = WCSession.default
     guard session.activationState == .activated else { return }
@@ -305,6 +436,27 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
     }
   }
   func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) { DispatchQueue.main.async { self.updateOwner(applicationContext) } }
+  private func receivePhone(_ data: [String: Any]) {
+    guard record == nil, let owner, data["ownerUserId"] as? String == String(owner),
+      let time = (data["updatedAtMs"] as? NSNumber)?.doubleValue, time > latestPhoneTime,
+      abs(Date().timeIntervalSince1970 * 1000 - time) <= 60000 else { return }
+    latestPhoneTime = time
+    if let next = PhoneRun(data, owner: owner, now: Date()) {
+      if next.state == "finished" {
+        if phoneRun?.sessionId == next.sessionId {
+          completedAt = Date()
+          result = next.values(at: Date())
+          phoneRun = nil
+        }
+      } else if next.updatedAt >= (phoneRun?.updatedAt ?? .distantPast) {
+        cancelLocalStart()
+        result = nil
+        phoneRun = next
+      }
+    } else if data["state"] as? String == "cleared", data["sessionId"] as? String == phoneRun?.sessionId {
+      phoneRun = nil
+    }
+  }
   private func updateOwner(_ context: [String: Any]) {
     guard let value = context["ownerUserId"] as? String else { return }
     let nextOwner = Int64(value).flatMap { $0 > 0 ? $0 : nil }
@@ -315,23 +467,8 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
       completedAt = nil
       avatar = png.flatMap(WatchAvatar.init)
     }
-    if owner != nextOwner { result = nil; phoneRun = nil; owner = nextOwner }
-    if record == nil, let data = context["phoneRun"] as? [String: Any] {
-      if let next = PhoneRun(data, owner: owner, now: Date()) {
-        if next.state == "finished" {
-          if phoneRun?.sessionId == next.sessionId {
-            completedAt = Date()
-            result = next.values(at: Date())
-            phoneRun = nil
-          }
-        } else if next.updatedAt >= (phoneRun?.updatedAt ?? .distantPast) {
-          result = nil
-          phoneRun = next
-        }
-      } else if data["state"] as? String == "cleared", data["sessionId"] as? String == phoneRun?.sessionId {
-        phoneRun = nil
-      }
-    }
+    if owner != nextOwner { cancelLocalStart(); result = nil; phoneRun = nil; prepared = nil; latestPhoneTime = 0; owner = nextOwner }
+    if let data = context["phoneRun"] as? [String: Any] { receivePhone(data) }
     if previous?["ownerUserId"] as? String == value && previous?["avatarPNG"] as? Data == png { return }
     var cached: [String: Any] = ["ownerUserId": value]
     cached["avatarPNG"] = png

@@ -8,20 +8,56 @@ receives an event. Phone receipt is not server completion.
 
 ## Phone run display
 
-`useRunningLiveStatus` sends the linked owner, phone session ID, distance in
-meters, active seconds, state and update time via `showPhoneRun`. Updates are
-immediate on state changes and every five seconds while running or paused.
-The iPhone uses the existing WatchConnectivity application context. Android
-uses the replaceable `/runtaeho/watch/v1/phone-run` DataItem. Launch requests
-use HealthKit or RemoteActivityHelper. The launch URI carries no workout data.
-Automatic foreground presentation depends on OS and pairing state.
+`useWatchRun` chooses a single recorder. On a phone start, `hasWatch` checks
+WatchConnectivity pairing on iOS and connected Wear nodes or advertised
+capabilities (including offline nodes) on Android. An offline watch that has
+never advertised the app may be invisible on Android. Only an explicit absence
+selects the phone on builds with remote start. Unknown state still attempts
+watch preparation. The phone requests launch through HealthKit or
+RemoteActivityHelper. A prepare message has no recording side effects.
+The phone retries every 900 ms within five seconds including discovery. When the linked
+watch replies ready, the phone stops retries and counts down for three seconds
+before sending the start command with that session UUID. The watch starts
+immediately on this command. A direct start on the watch runs its own countdown
+after permissions are granted. Resuming a workout skips the countdown.
+If preparation fails, authorization is missing, or the watch cancels the
+start, the phone asks the runner to check the watch. The phone recorder stays
+off, including when a start acknowledgement is missing after eight seconds.
 
-The watch displays phone totals only for the linked account. Local recording
-takes precedence. The display advances time only while running, expires after
-60 seconds without an update, and shows results for a matching finish.
-No watch workout, upload, or ACK is generated for this view. Test on paired
-devices with both apps updated, including disconnected start, pause, resume,
-account changes, local recording conflicts and a single phone completion.
+A local watch start and a phone-requested watch start use the same native
+workout, metric grid, favorites, units, controls and finish screen. Live messages
+use WatchConnectivity or Wear MessageClient at `/runtaeho/watch/v1/live`.
+The recorder sends state changes and a best-effort snapshot every second.
+The peer can request pause, resume or stop. Match the linked owner and session,
+reject stale commands and use the recorder's reported state. Running time is
+active seconds, distance is meters, speed is m/s and pace is derived for display.
+Only available sensor readings are shown. A disconnected watch keeps recording.
+On reconnect the next snapshot updates the phone. GPS points and segments
+travel with the durable completion file, never in a second phone workout.
+
+Apple Watch distance comes from HealthKit. Wear OS enables Health Services
+exercise GPS when precise location, the location foreground service and the
+GPS provider are available at start. Health Services supplies the total.
+For both watches the phone applies `filterWatchRoute` to the completed map
+before display and upload. It uses the phone GPS filter's coordinate, accuracy
+and movement checks without recalculating distance, elapsed time or splits.
+The original inbox file stays intact. Malformed records retain their original
+points for server validation.
+
+For a phone-owned run, `useRunningLiveStatus` publishes the same metrics through
+`showPhoneRun`. The watch renders the same controls and display settings without
+creating another workout. Application context or a replaceable phone-run DataItem
+backs up live snapshots. This view expires after 60 seconds without an update.
+The recording device stays fixed through reconnections. OS launch and delivery
+depend on pairing, permissions and background execution.
+
+A watch finish can show local totals before upload. Only a matching inbox record
+supplies the complete route. Only a server ACK supplies the record ID, and the
+record detail determines reward eligibility. Never post a phone end or add league
+distance for a watch session. Verify with `useWatchRun`, `useRunningLiveStatus`,
+`RunningFinishedScreen` and watch sync tests. On paired devices test both start
+directions, no permissions, screen lock, disconnect/reconnect during pause, and
+one completed record after either device stops.
 
 ## Avatar delivery
 
@@ -208,16 +244,19 @@ favorites, cycles in enum order, and preserves its active metric when possible.
 Changing units or slots does not change recorded meters, active seconds or
 uploaded aggregates. Current pace/speed use the latest GPS speed, heart rate uses
 the latest HealthKit sample, and cadence uses CoreMotion steps/second converted
-to steps/minute. Live samples expire after 30 seconds; caches clear on a new run,
-pause/resume and recovery. Paused/unavailable/nonfinite live values display `--`;
-measured zero speed/cadence remains valid, while zero speed has no current pace.
+to steps/minute. Speed expires at five seconds and is limited to 0–10 m/s.
+Heart rate and cadence remain valid for up to 30 seconds. Pausing freezes
+the current readings at the pause time. Unavailable or invalid values display `--`.
+Measured zero speed/cadence remains valid, while zero speed has no current pace.
 The settings preview is illustrative and does not write running data.
 
 ## Verification
 
 The watch applications have separate build roots: `watchos/RunTaehoWatch.xcodeproj`
-and `wearos/`. Neither standalone build configures Expo, React Native, or CocoaPods. The iPhone project references the watch project. Its current targets
-omit the watch build and embed phases while Apple Watch distribution is deferred.
+and `wearos/`. Neither standalone build configures Expo, React Native, or CocoaPods.
+For the develop profile, `scripts/deploy-store.sh` archives the Apple Watch app
+separately and embeds it in the iPhone archive before signing. It also builds
+and distributes a separate Wear OS APK. Production packaging excludes both watches.
 The release version command keeps the companion and watch versions aligned.
 Android phone and Wear OS compile the same source owner in
 `shared/watchsync-android/src/main/java/`. Their application ID and signing

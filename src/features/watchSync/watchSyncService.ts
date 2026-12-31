@@ -7,14 +7,64 @@ import {
   useAuthStore,
 } from '~/features/auth/stores/authStore';
 import { offlineStorageService } from '~/features/running/services/OfflineStorageService';
+import { filterWatchRoute } from '~/features/running/services/gps/GpsFilter';
 import { getRunningRejectionCode } from '~/features/running/services/runningRejection';
 import { apiClient } from '~/services/api/client';
 import { queryClient, queryKeys } from '~/services/queryClient';
 import { refreshRunProgress } from '~/services/runProgressQueries';
-import type { WatchSyncNativeBridge, WatchSyncAttempt, WatchSyncOutcome } from './types';
+import type {
+  CompletedRunningRequest,
+  WatchSyncNativeBridge,
+  WatchSyncAttempt,
+  WatchSyncOutcome,
+} from './types';
 import { watchRecordIdentity, watchRejectionStorage } from './watchRejectionStorage';
 
 export const watchSyncBridge = NativeModules.RNWatchSyncBridge as WatchSyncNativeBridge | undefined;
+
+type CompletionListener = (record: CompletedRunningRequest, serverId?: number) => void;
+const completions = new Set<CompletionListener>();
+export function onWatchCompletion(listener: CompletionListener) {
+  completions.add(listener);
+  return () => completions.delete(listener);
+}
+
+function notifyCompletion(record: CompletedRunningRequest, serverId?: number) {
+  for (const listener of completions) {
+    try {
+      listener(record, serverId);
+    } catch {
+      // A display failure must never prevent delivery or invalidate an ACK.
+      console.warn('[WatchSync] Could not update the live result');
+    }
+  }
+}
+
+const MAX_WATCH_ROUTE_POINTS = 100_000;
+
+function prepareWatchCompletion(record: CompletedRunningRequest): CompletedRunningRequest {
+  const { gpsPoints, items } = record;
+  if (!Array.isArray(gpsPoints) || !gpsPoints.length || gpsPoints.length > MAX_WATCH_ROUTE_POINTS)
+    return record;
+
+  // Keep malformed samples for server rejection, including fixes in gaps between watch intervals.
+  let index = 0;
+  let interval = items?.[index] ?? record;
+  for (const point of gpsPoints) {
+    if (!Number.isFinite(point?.speed) || point.speed < 0 || !Number.isFinite(point.altitude))
+      return record;
+    while (items && index + 1 < items.length && point.timestampMs >= interval.endTimestamp * 1000) {
+      index++;
+      interval = items[index] ?? record;
+    }
+    if (
+      point.timestampMs < interval.startTimestamp * 1000 ||
+      point.timestampMs >= (interval.endTimestamp + 1) * 1000
+    )
+      return record;
+  }
+  return { ...record, gpsPoints: filterWatchRoute(gpsPoints) };
+}
 
 // The native inbox is the durable queue. Reuse the phone replay lock so foreground,
 // reconnect, and background attempts cannot race each other.
@@ -42,9 +92,11 @@ export const syncWatchRecords = async (
       if (!(await active())) return 'blocked-auth';
       const rejected = await watchRejectionStorage.readPending(records, snapshot, attempt);
       let retryNeeded = false;
-      for (const record of records) {
+      for (const pending of records) {
         if (!(await active())) return 'blocked-auth';
-        if (record.ownerUserId !== snapshot.userId) continue;
+        if (pending.ownerUserId !== snapshot.userId) continue;
+        const record = prepareWatchCompletion(pending);
+        notifyCompletion(record);
         if (rejected.has(watchRecordIdentity(record))) continue;
         try {
           const { data } = await apiClient.post<{
@@ -71,6 +123,7 @@ export const syncWatchRecords = async (
           );
           acknowledged = true;
           if (!(await active())) return 'blocked-auth';
+          notifyCompletion(record, data.runningRecordId);
           for (const queryKey of [
             queryKeys.running.all,
             queryKeys.statistics.all,

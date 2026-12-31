@@ -50,7 +50,10 @@ export function RunningFinishedScreen() {
 
   // 신발 데이터 가져오기
   const { shoes, mainShoe, isLoadingShoes, hasError: hasShoeError, retry } = useActiveShoeChoices();
-  const canSelectShoe = !wasRunTooShort && currentRecord?.acceptanceStatus !== 'DUPLICATE';
+  const awaitingWatchId =
+    currentRecord?.watchSessionId && currentRecord.acceptanceStatus === 'PENDING';
+  const canSelectShoe =
+    !awaitingWatchId && !wasRunTooShort && currentRecord?.acceptanceStatus !== 'DUPLICATE';
   const isWaitingForShoeChoices = isLoadingShoes && canSelectShoe;
   const [shoeSelection, setShoeSelection] = useState<{
     recordId: number | undefined;
@@ -77,7 +80,7 @@ export function RunningFinishedScreen() {
   }, []);
 
   const { shareRun, cancelShare } = useFinishedRunShare({
-    recordId: currentRecord?.id,
+    recordId: awaitingWatchId ? undefined : currentRecord?.id,
     locations,
     currentSegmentItems,
   });

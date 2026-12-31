@@ -1,5 +1,7 @@
 import React from 'react';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { AppState } from 'react-native';
+import type { StartCountdown } from '../hooks/tracking/useRunningCountdown';
 import { RunningStartError } from '~/features/running/models/RunningStartError';
 import { RunningStartPanel } from '~/features/running/screens/running/RunningStartPanel';
 import { RunningState, useAppStore } from '~/stores/app/appStore';
@@ -21,7 +23,7 @@ jest.mock('expo-router', () => ({
 
 jest.mock('~/features/running/contexts/RunningContext', () => ({
   useRunning: () => ({
-    startRunning: (isRequested?: () => boolean) => mockStartRunning(isRequested),
+    startRunning: mockStartRunning,
   }),
 }));
 
@@ -43,6 +45,52 @@ describe('RunningStartPanel', () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
+    jest.useRealTimers();
+  });
+
+  it('counts down once if a prepared watch falls back to the phone', async () => {
+    jest.useFakeTimers();
+    const initialState = AppState.currentState;
+    Object.defineProperty(AppState, 'currentState', { configurable: true, value: 'active' });
+    try {
+      const started = jest.fn();
+      mockStartRunning.mockImplementationOnce(async (_, countdown: StartCountdown) => {
+        await countdown();
+        await countdown();
+        started();
+      });
+      renderWithProviders(<RunningStartPanel />);
+      fireEvent.press(screen.getByText('START !'));
+      expect(screen.getByRole('timer', { name: '3' })).toBeOnTheScreen();
+      await act(async () => jest.advanceTimersByTimeAsync(2999));
+      expect(started).not.toHaveBeenCalled();
+      expect(screen.getByRole('timer', { name: '1' })).toBeOnTheScreen();
+      await act(async () => jest.advanceTimersByTimeAsync(1));
+      expect(started).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('timer')).toBeNull();
+    } finally {
+      Object.defineProperty(AppState, 'currentState', { configurable: true, value: initialState });
+    }
+  });
+
+  it('cancels on blur and permits a fresh start after returning', async () => {
+    jest.useFakeTimers();
+    const started = jest.fn();
+    mockStartRunning.mockImplementation(async (_, countdown: StartCountdown) => {
+      await countdown();
+      started();
+    });
+    const view = renderWithProviders(<RunningStartPanel />);
+    fireEvent.press(screen.getByText('START !'));
+    mockScreenFocused = false;
+    view.rerender(<RunningStartPanel />);
+    await act(async () => jest.advanceTimersByTimeAsync(3200));
+    expect(started).not.toHaveBeenCalled();
+    mockScreenFocused = true;
+    view.rerender(<RunningStartPanel />);
+    fireEvent.press(screen.getByText('START !'));
+    await act(async () => jest.advanceTimersByTimeAsync(3000));
+    expect(started).toHaveBeenCalledTimes(1);
   });
 
   it('RUN-SCREEN-001 delegates start and leaves the state transition to the lifecycle', async () => {

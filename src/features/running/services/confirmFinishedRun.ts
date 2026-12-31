@@ -48,6 +48,7 @@ export async function confirmFinishedRun({
   if (!isSessionCurrent(session)) throw new SessionSupersededError();
   if (wasRunTooShort) return 'confirmed';
   if (!record) return 'missing-record';
+  if (record.watchSessionId && record.acceptanceStatus === 'PENDING') return 'confirmed';
 
   if (shoeId !== null && record.acceptanceStatus !== 'DUPLICATE') {
     await offlineStorageService.addPendingShoePatch(record.id, shoeId, session);
@@ -65,7 +66,11 @@ export async function confirmFinishedRun({
   const { leagueBeforeRunningEnd, setPreviousLeagueRank, setLeagueBeforeRunningEnd } =
     useAppStore.getState();
   setPreviousLeagueRank(null);
-  if (record.acceptanceStatus !== 'DUPLICATE' && record.acceptanceStatus !== 'PERSONAL_ONLY') {
+  if (
+    !record.watchSessionId &&
+    record.acceptanceStatus !== 'DUPLICATE' &&
+    record.acceptanceStatus !== 'PERSONAL_ONLY'
+  ) {
     void updateLeagueAfterRun(distanceMeters, leagueBeforeRunningEnd, session).catch(() =>
       console.warn('[confirmFinishedRun] League update unavailable'),
     );

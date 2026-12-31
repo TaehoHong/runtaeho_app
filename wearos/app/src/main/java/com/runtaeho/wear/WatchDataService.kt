@@ -14,6 +14,30 @@ import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 class WatchDataService : WearableListenerService() {
+    override fun onMessageReceived(event: MessageEvent) {
+        if (event.path != WatchTransport.LIVE) return
+        val message = runCatching { JSONObject(String(event.data)) }.getOrNull() ?: return
+        val snapshot = message.optJSONObject("phoneRun")
+        val owner = WatchStore(this).read("owner")?.optString("ownerUserId") ?: return
+        if ((snapshot ?: message).optString("ownerUserId") != owner) return
+        android.os.Handler(mainLooper).post {
+            if (snapshot != null) {
+                updatePhone(snapshot)
+                return@post
+            }
+            val id = message.optString("sessionId")
+            val sent = message.optLong("updatedAtMs")
+            if (!id.matches(Regex("[0-9a-f-]{36}")) || sent <= lastCommand ||
+                sent !in (System.currentTimeMillis() - 10000)..(System.currentTimeMillis() + 5000)) return@post
+            lastCommand = sent
+            phoneNode = event.sourceNodeId
+            val action = message.optString("action")
+            if (action == "prepare" || action == "start") {
+                if (WatchStore(this).read("active") == null) onStartRequest?.invoke(message)
+            } else onControl?.invoke(message)
+        }
+    }
+
     override fun onDataChanged(events: DataEventBuffer) {
         val items = events.filter { it.type == DataEvent.TYPE_CHANGED }.map { it.dataItem.freeze() }
         WatchTransport.executor.execute {
@@ -32,6 +56,16 @@ class WatchDataService : WearableListenerService() {
     override fun onPeerConnected(peer: Node) { retry(applicationContext) }
     override fun onCapabilityChanged(info: CapabilityInfo) { retry(applicationContext) }
     companion object {
+        var onStartRequest: ((JSONObject) -> Unit)? = null
+        var onControl: ((JSONObject) -> Unit)? = null
+        private var lastCommand = 0L
+        private var phoneNode: String? = null
+        fun send(context: Context, message: JSONObject, done: (Boolean) -> Unit = {}) {
+            WatchTransport.sendLive(context, message.put("updatedAtMs", System.currentTimeMillis()), phoneNode, done)
+        }
+        @Synchronized private fun updatePhone(value: JSONObject) {
+            if (value.optLong("updatedAtMs") >= (phoneRun?.optLong("updatedAtMs") ?: 0)) phoneRun = value
+        }
         @Volatile var phoneRun: JSONObject? = null
             private set
         data class Avatar(val owner: String, val bitmap: Bitmap, val digest: String? = null)
@@ -84,7 +118,7 @@ class WatchDataService : WearableListenerService() {
                     receiveOwner(context, store, item)
                 } else if (path == WatchTransport.ROOT + "/phone-run") {
                     val latest = WatchTransport.read(context, item) ?: return
-                    if (latest.optLong("updatedAtMs") >= (phoneRun?.optLong("updatedAtMs") ?: 0)) phoneRun = latest
+                    updatePhone(latest)
                 } else if (path.startsWith(WatchTransport.ROOT + "/ack/")) {
                     val ack = WatchTransport.read(context, item) ?: return
                     val id = ack.optString("sessionId")

@@ -6,6 +6,11 @@ import android.util.Base64
 import androidx.wear.remote.interactions.RemoteActivityHelper
 import com.facebook.react.bridge.*
 import com.facebook.react.modules.core.DeviceEventManagerModule
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailability
+import com.google.android.gms.common.api.AvailabilityException
+import com.google.android.gms.wearable.CapabilityClient
+import com.google.android.gms.wearable.Wearable
 import com.runtaeho.watchsync.AvatarSheet
 import com.runtaeho.watchsync.WatchRecords
 import com.runtaeho.watchsync.WatchStore
@@ -22,16 +27,62 @@ class RNWatchSyncBridgeModule(private val context: ReactApplicationContext) : Re
     }
     override fun invalidate() { active = null; super.invalidate() }
 
+    private fun launchWatch(node: String?) {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("${context.packageName}://phone-run"))
+            .addCategory(Intent.CATEGORY_BROWSABLE)
+        RemoteActivityHelper(context, WatchTransport.executor).startRemoteActivity(intent, node)
+    }
+
+    @ReactMethod fun hasWatch(promise: Promise) {
+        val client = Wearable.getNodeClient(context)
+        GoogleApiAvailability.getInstance().checkApiAvailability(client).addOnCompleteListener { check ->
+            if (!check.isSuccessful) {
+                val code = (check.exception as? AvailabilityException)?.getConnectionResult(client)?.errorCode
+                // Devices without the Wear API or Play services can record on the phone.
+                when (code) {
+                    ConnectionResult.API_UNAVAILABLE, ConnectionResult.SERVICE_MISSING,
+                    ConnectionResult.SERVICE_INVALID -> promise.resolve(false)
+                    else -> promise.resolve(null)
+                }
+                return@addOnCompleteListener
+            }
+            client.connectedNodes.addOnCompleteListener { nodes ->
+                when {
+                    !nodes.isSuccessful -> promise.resolve(null)
+                    nodes.result.isNotEmpty() -> promise.resolve(true)
+                    // FILTER_ALL includes our watch app's offline nodes and excludes this phone.
+                    else -> Wearable.getCapabilityClient(context)
+                        .getAllCapabilities(CapabilityClient.FILTER_ALL)
+                        .addOnCompleteListener { capabilities ->
+                            promise.resolve(if (capabilities.isSuccessful)
+                                capabilities.result.values.any { it.nodes.isNotEmpty() } else null)
+                        }
+                }
+            }
+        }
+    }
+
+    @ReactMethod fun sendRunCommand(command: ReadableMap, promise: Promise) {
+        val value = JSONObject(command.toHashMap())
+        val owner = WatchStore(context).read("owner")?.optString("ownerUserId")
+        if (owner.isNullOrEmpty() || value.optString("ownerUserId") != owner) { promise.resolve(false); return }
+        val target = livePeer?.takeIf { it.first == value.optString("sessionId") }?.second
+        if (value.optBoolean("launch")) launchWatch(target)
+        WatchTransport.sendLive(context, value, target) { promise.resolve(it) }
+    }
+
     @ReactMethod fun showPhoneRun(snapshot: ReadableMap, launch: Boolean, promise: Promise) {
         val value = JSONObject(snapshot.toHashMap())
+        val owner = WatchStore(context).read("owner")?.optString("ownerUserId")
+        if (owner.isNullOrEmpty() || owner != value.optString("ownerUserId")) { promise.resolve(null); return }
+        WatchTransport.sendLive(context, JSONObject().put("phoneRun", value))
+        if (launch) launchWatch(null)
         work(promise) {
-            val owner = WatchStore(context).read("owner")?.optString("ownerUserId")
-            if (!owner.isNullOrEmpty() && owner == value.optString("ownerUserId")) {
-                WatchTransport.put(context, "/phone-run", value)
-                if (launch) {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("${context.packageName}://phone-run"))
-                        .addCategory(Intent.CATEGORY_BROWSABLE)
-                    RemoteActivityHelper(context, WatchTransport.executor).startRemoteActivity(intent, null)
+            if (owner == WatchStore(context).read("owner")?.optString("ownerUserId")) {
+                if (launch || value.optString("state") != lastPhoneState || value.optLong("updatedAtMs") - lastPublished >= 10000) {
+                    WatchTransport.put(context, "/phone-run", value)
+                    lastPhoneState = value.optString("state")
+                    lastPublished = value.optLong("updatedAtMs")
                 }
             }
             null
@@ -97,7 +148,18 @@ class RNWatchSyncBridgeModule(private val context: ReactApplicationContext) : Re
             catch (_: Exception) { promise.reject("WATCH_SYNC_STORAGE", "Watch sync operation failed") }
         }
     }
+    private var lastPhoneState = ""
+    private var lastPublished = 0L
+
     companion object {
+        @Volatile private var livePeer: Pair<String, String>? = null
+        fun notifyLive(message: JSONObject, node: String) {
+            val context = active?.get() ?: return
+            if (!context.hasActiveReactInstance()) return
+            livePeer = message.optString("sessionId") to node
+            context.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
+                .emit("watchRunLive", Arguments.makeNativeMap(jsonMap(message)))
+        }
         private var active: WeakReference<ReactApplicationContext>? = null
         fun notifyPending() {
             active?.get()?.let { context ->

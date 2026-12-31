@@ -4,7 +4,7 @@ import WatchConnectivity
 
 final class WatchAppDelegate: NSObject, WKExtensionDelegate {
   func handle(_ workoutConfiguration: HKWorkoutConfiguration) {
-    // The phone owns the workout. Wake the existing view without starting another recorder.
+    // Only a matching live start command may commit a workout after launch.
     NotificationCenter.default.post(name: Self.phoneRunRequested, object: nil)
   }
   static let phoneRunRequested = Notification.Name("phoneRunRequested")

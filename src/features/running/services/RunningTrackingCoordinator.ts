@@ -1,6 +1,7 @@
 import type { AppStateStatus } from 'react-native';
 import { RunningState } from '~/stores/app/appStore';
 import type { Location } from '../models/Location';
+import { RunningStartError } from '../models/RunningStartError';
 import { backgroundTaskService } from './BackgroundTaskService';
 import { locationService } from './LocationService';
 import type { GpsFilterState } from './gps/GpsFilter';
@@ -35,6 +36,8 @@ export class RunningTrackingCoordinator {
   private appState: AppStateStatus = 'active';
   private source: TrackingSource = 'idle';
   private transitionInFlight = false;
+  private preparing = false;
+  private cancelPreparation: (() => void) | undefined;
   private static operations: Promise<unknown> = Promise.resolve();
   private generation = 0;
   private executingGeneration = 0;
@@ -141,6 +144,57 @@ export class RunningTrackingCoordinator {
     this.runningState = runningState;
   }
 
+  async prepareSession(
+    isRequested?: () => boolean,
+    countdown?: () => Promise<void>,
+  ): Promise<number> {
+    const generation = ++this.generation;
+    // Wait for the previous session's cleanup without blocking reset on a missing fix.
+    await RunningTrackingCoordinator.operations;
+    if (generation !== this.generation || isRequested?.() === false) {
+      throw new RunningStartError('cancelled', 'Running start cancelled');
+    }
+    this.preparing = true;
+    let requestedAt = Date.now();
+    let unsubscribe: (() => void) | undefined;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    try {
+      return await new Promise<number>((resolve, reject) => {
+        const cancel = () => reject(new RunningStartError('cancelled', 'Running start cancelled'));
+        this.cancelPreparation = cancel;
+        const cancelled = () => isRequested?.() === false || Date.now() - requestedAt >= 60_000;
+        timer = setInterval(() => {
+          if (cancelled()) cancel();
+        }, 500);
+        const ready = (location: Location) => {
+          if (cancelled() || this.appState !== 'active') return cancel();
+          resolve(location.timestamp.getTime());
+        };
+        const prepare = async () => {
+          // Android may present its accuracy settings during registration. Warm up the
+          // receiver without seeding the route, then show all three seconds in the app.
+          await locationService.startTracking({ resumedAt: requestedAt, startPaused: !!countdown });
+          if (this.cancelPreparation !== cancel || cancelled()) return cancel();
+          if (countdown) {
+            await countdown();
+            if (this.cancelPreparation !== cancel || cancelled() || this.appState !== 'active')
+              return cancel();
+            requestedAt = Date.now();
+            locationService.resumeTracking(requestedAt);
+          }
+          const first = locationService.allLocations[0];
+          if (first) ready(first);
+          else unsubscribe = locationService.subscribeToLocation(ready);
+        };
+        void prepare().catch(reject);
+      });
+    } finally {
+      clearInterval(timer);
+      unsubscribe?.();
+      this.cancelPreparation = undefined;
+    }
+  }
+
   startSession(recordId: number): Promise<void> {
     this.paceResetPending = true;
     this.setSnapshot({ latestPaceSignal: null, paceState: createInitialPaceAccumulatorState() });
@@ -155,6 +209,7 @@ export class RunningTrackingCoordinator {
   }
 
   private async startSessionInternal(recordId: number): Promise<void> {
+    this.preparing = false;
     this.currentRecordId = recordId;
     this.runningState = RunningState.Running;
     this.source = 'idle';
@@ -166,44 +221,25 @@ export class RunningTrackingCoordinator {
     this.setSnapshot(EMPTY_TRACKING_SNAPSHOT);
     this.transitionInFlight = true;
     let shouldCleanupBackgroundTask = false;
-
     try {
-      if (this.appState === 'active') {
-        shouldCleanupBackgroundTask = true;
-        await backgroundTaskService.startBackgroundTracking(
-          recordId,
-          {},
-          {
-            shouldProcessLocations: false,
-          },
-        );
-        this.assertCurrentOperation();
-
-        if (this.appState !== 'active') {
-          await this.startBackgroundSource({ requireRegisteredTask: true });
-          return;
-        }
-
-        try {
-          await this.startForegroundSource();
-        } catch (error) {
-          if (this.appState !== 'active') {
-            await this.startBackgroundSource({ requireRegisteredTask: true });
-            return;
-          }
-
-          throw error;
-        }
-
-        if (this.appState !== 'active') {
-          await this.startBackgroundSource({ requireRegisteredTask: true });
-        }
-
-        return;
+      if (this.appState !== 'active') {
+        throw new RunningStartError('cancelled', 'Running screen is no longer active');
       }
-
-      await this.startBackgroundSource({ requireRegisteredTask: true });
+      this.adoptForegroundSource();
+      shouldCleanupBackgroundTask = true;
+      await backgroundTaskService.startBackgroundTracking(
+        recordId,
+        {},
+        {
+          shouldProcessLocations: false,
+        },
+      );
+      this.assertCurrentOperation();
+      if (this.appState !== 'active') {
+        await this.startBackgroundSource({ requireRegisteredTask: true });
+      }
     } catch (error) {
+      locationService.stopTracking();
       try {
         if (shouldCleanupBackgroundTask) await this.cleanupBackground();
       } catch (cleanupError) {
@@ -330,6 +366,7 @@ export class RunningTrackingCoordinator {
   }
 
   resetSession(): Promise<void> {
+    this.cancelPreparation?.();
     this.paceResetPending = true;
     this.setSnapshot({ latestPaceSignal: null, paceState: createInitialPaceAccumulatorState() });
     const generation = ++this.generation;
@@ -337,8 +374,9 @@ export class RunningTrackingCoordinator {
     return this.enqueue(async () => {
       this.executingGeneration = generation;
       try {
+        if (this.preparing || this.currentRecordId !== null) locationService.stopTracking();
+        this.preparing = false;
         if (this.currentRecordId !== null) {
-          locationService.stopTracking();
           await this.cleanupBackground();
         }
       } finally {
@@ -472,6 +510,10 @@ export class RunningTrackingCoordinator {
       locationService.stopTracking();
       throw error;
     }
+    this.adoptForegroundSource();
+  }
+
+  private adoptForegroundSource(): void {
     this.source = 'foreground';
     // The native watcher can deliver samples before its registration promise resolves.
     this.foregroundLiveLocations = locationService.allLocations;

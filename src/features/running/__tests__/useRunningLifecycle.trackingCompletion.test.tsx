@@ -90,8 +90,9 @@ const backgroundLocation = {
   latitude: 37.5, longitude: 127, timestamp: 1735689700000,
   altitude: 20, speed: 3, accuracy: 5,
 };
+const firstFix = { ...backgroundLocation, latitude: 37.4991, timestamp: 1735689600000 };
 const backgroundState = (totalDistance: number) => ({
-  totalDistance, locations: [backgroundLocation], latestPaceSignal: null,
+  totalDistance, locations: [firstFix, backgroundLocation], latestPaceSignal: null,
   filterState: createInitialGpsFilterState(), paceState: createInitialPaceAccumulatorState(),
 });
 const deferred = <T,>() => {
@@ -115,7 +116,14 @@ describe('tracking completion snapshot', () => {
       appStateChange = handler;
       return { remove: jest.fn() };
     });
-    now = jest.spyOn(Date, 'now').mockReturnValue(1735689600000);
+    now = jest.spyOn(Date, 'now').mockReturnValue(firstFix.timestamp);
+    jest.mocked(locationService.startTracking).mockReset()
+      .mockImplementationOnce(async () => {
+        locationService.allLocations.push({ ...firstFix, timestamp: new Date(firstFix.timestamp) });
+        // Registration returns after the first measurement has already arrived.
+        now.mockReturnValue(firstFix.timestamp + 2000);
+      })
+      .mockImplementation(async () => { locationService.allLocations.length = 0; });
     jest.mocked(locationService.getPaceState).mockReturnValue(createInitialPaceAccumulatorState());
     jest.mocked(backgroundTaskService.takeBackgroundTrackingState).mockResolvedValue(backgroundState(100));
     mockEndRunning.mockRejectedValue(new Error('offline'));
@@ -123,15 +131,28 @@ describe('tracking completion snapshot', () => {
 
   afterEach(() => jest.restoreAllMocks());
 
+  async function startAndEnterBackground() {
+    Object.defineProperty(AppState, 'currentState', { configurable: true, value: 'active' });
+    const { result } = renderHook(useTrackingRun);
+    await act(async () => { await result.current.startRunning(); });
+    await act(async () => { appStateChange('background'); });
+    await waitFor(() => expect(result.current.useBackgroundMode).toBe(true));
+    expect(backgroundTaskService.persistBackgroundTrackingState).toHaveBeenCalledWith(
+      404, expect.objectContaining({ locations: [firstFix] }), { shouldProcessLocations: true },
+    );
+    return result;
+  }
+
   it('sends delayed points in measurement order, including the initial fix and paused tail', async () => {
     Object.defineProperty(AppState, 'currentState', { configurable: true, value: 'active' });
     mockEndRunning.mockResolvedValueOnce({ id: 404, acceptanceStatus: 'ACCEPTED' });
     const { result } = renderHook(useTrackingRun);
     await act(async () => { await result.current.startRunning(); });
-    const started = Date.now();
+    const started = firstFix.timestamp;
+    expect(locationService.startTracking).toHaveBeenCalledTimes(1);
     now.mockReturnValue(started + 15000);
     act(() => {
-      for (const [second, totalDistance] of [[1, 0], [9, 11], [13, 15]] as const) {
+      for (const [second, totalDistance] of [[9, 11], [13, 15]] as const) {
         const point = { ...backgroundLocation, timestamp: new Date(started + second * 1000) };
         jest.mocked(locationService.subscribeToLocation).mock.calls[0]![0](point);
         jest.mocked(locationService.subscribeToTrackingData).mock.calls[0]![0]({
@@ -149,13 +170,16 @@ describe('tracking completion snapshot', () => {
     await waitFor(() => expect(runningService.saveRunningRecordItems).toHaveBeenCalled());
     expect(jest.mocked(runningService.saveRunningRecordItems).mock.calls[0]![0].items).toMatchObject([
       { distance: 11, startTimeStamp: 1735689600, endTimeStamp: 1735689609, durationSec: 9,
-        gpsPoints: [{ timestampMs: started + 1000 }, { timestampMs: started + 9000 }] },
+        gpsPoints: [{ timestampMs: started }, { timestampMs: started + 9000 }] },
       { distance: 4, startTimeStamp: 1735689609, endTimeStamp: 1735689630, durationSec: 11,
         gpsPoints: [{ timestampMs: started + 13000 }] },
     ]);
   });
 
   it('recovers the original route when the lock screen stops a freshly mounted tracker', async () => {
+    jest.mocked(backgroundTaskService.takeBackgroundTrackingState).mockResolvedValueOnce({
+      ...backgroundState(100), locations: [backgroundLocation],
+    });
     jest.spyOn(pedometerService, 'getCurrentSteps').mockReturnValue(180);
     jest.spyOn(pedometerService, 'getFinalCadence').mockReturnValue(95);
     const { result } = renderHook(useTrackingRun);
@@ -190,8 +214,7 @@ describe('tracking completion snapshot', () => {
   });
 
   it('pauses on failed background resume and keeps the route through successful resume', async () => {
-    const { result } = renderHook(useTrackingRun);
-    await act(async () => { await result.current.startRunning(); });
+    const result = await startAndEnterBackground();
     now.mockReturnValue(1735689700000);
     await act(async () => { result.current.pauseRunning(); });
     jest.mocked(backgroundTaskService.activateBackgroundSession).mockImplementationOnce(async () => {
@@ -209,14 +232,15 @@ describe('tracking completion snapshot', () => {
     await act(async () => { await result.current.endRunning(); });
     const [saved] = await offlineStorageService.getPendingUploads();
     expect(saved?.data).toMatchObject({ distance: 100, durationSec: 120 });
-    expect(saved?.segments).toMatchObject([{ locations: [{ latitude: 37.5 }] }]);
+    expect(saved?.segments).toMatchObject([{
+      locations: [{ timestamp: '2025-01-01T00:00:00.000Z' }, { latitude: 37.5 }],
+    }]);
   });
 
   it('persists the drained GPS segment when stop supersedes an active handoff', async () => {
     const handoff = deferred<ReturnType<typeof backgroundState>>();
     jest.mocked(backgroundTaskService.takeBackgroundTrackingState).mockReturnValueOnce(handoff.promise);
-    const { result } = renderHook(useTrackingRun);
-    await act(async () => { await result.current.startRunning(); });
+    const result = await startAndEnterBackground();
     now.mockReturnValue(1735689720000);
     act(() => { appStateChange('active'); });
     await waitFor(() => expect(backgroundTaskService.takeBackgroundTrackingState).toHaveBeenCalled());
@@ -230,14 +254,16 @@ describe('tracking completion snapshot', () => {
     expect(saved?.data).toMatchObject({ distance: 100, durationSec: 120 });
     expect(saved?.segments).toMatchObject([{
       distance: 100, durationSec: 120, orderIndex: 0, endTimestamp: 1735689720,
-      locations: [{ latitude: 37.5, longitude: 127, timestamp: '2025-01-01T00:01:40.000Z' }],
+      locations: [
+        { timestamp: '2025-01-01T00:00:00.000Z' },
+        { latitude: 37.5, longitude: 127, timestamp: '2025-01-01T00:01:40.000Z' },
+      ],
     }]);
-    expect(locationService.startTracking).not.toHaveBeenCalled();
+    expect(locationService.startTracking).toHaveBeenCalledTimes(1);
   });
 
   it('finalizes the below-threshold tail after a completed handoff and persists it once on retry', async () => {
-    const { result } = renderHook(useTrackingRun);
-    await act(async () => { await result.current.startRunning(); });
+    const result = await startAndEnterBackground();
     now.mockReturnValue(1735689700000);
     await act(async () => { appStateChange('active'); });
     await waitFor(() => expect(result.current.useBackgroundMode).toBe(false));
@@ -246,7 +272,7 @@ describe('tracking completion snapshot', () => {
     now.mockReturnValue(1735689720000);
     const tail = { ...backgroundLocation, latitude: 37.5001, timestamp: new Date(1735689720000) };
     jest.mocked(backgroundTaskService.takeBackgroundTrackingState).mockResolvedValue({
-      ...backgroundState(105), locations: [backgroundLocation, { ...tail, timestamp: 1735689720000 }],
+      ...backgroundState(105), locations: [firstFix, backgroundLocation, { ...tail, timestamp: 1735689720000 }],
     });
     act(() => { result.current.pauseRunning(); });
     const setItem = jest.mocked(AsyncStorage.setItem).getMockImplementation()!;
@@ -270,8 +296,7 @@ describe('tracking completion snapshot', () => {
   it('retries a failed background drain without discarding its remaining GPS data', async () => {
     jest.mocked(backgroundTaskService.takeBackgroundTrackingState)
       .mockRejectedValueOnce(new Error('background-read-failed'));
-    const { result } = renderHook(useTrackingRun);
-    await act(async () => { await result.current.startRunning(); });
+    const result = await startAndEnterBackground();
     now.mockReturnValue(1735689720000);
     await act(async () => {
       await expect(result.current.endRunning()).rejects.toThrow('background-read-failed');
@@ -288,8 +313,7 @@ describe('tracking completion snapshot', () => {
   it('does not persist a stale completion after the session is replaced during the drain', async () => {
     const drain = deferred<ReturnType<typeof backgroundState>>();
     jest.mocked(backgroundTaskService.takeBackgroundTrackingState).mockReturnValueOnce(drain.promise);
-    const { result } = renderHook(useTrackingRun);
-    await act(async () => { await result.current.startRunning(); });
+    const result = await startAndEnterBackground();
     let ending!: ReturnType<typeof result.current.endRunning>;
     await act(async () => { ending = result.current.endRunning(); });
     await waitFor(() => expect(backgroundTaskService.takeBackgroundTrackingState).toHaveBeenCalled());

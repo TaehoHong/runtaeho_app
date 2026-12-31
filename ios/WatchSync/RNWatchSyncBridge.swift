@@ -9,6 +9,7 @@ final class PhoneWatchInbox: NSObject, WCSessionDelegate {
   static let shared = PhoneWatchInbox()
   private let queue = DispatchQueue(label: "com.runtaeho.watchInbox")
   private let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("WatchInbox")
+  var onLive: (([String: Any]) -> Void)?
   var onPending: (() -> Void)?
   private override init() {
     super.init()
@@ -52,12 +53,48 @@ final class PhoneWatchInbox: NSObject, WCSessionDelegate {
   private var phoneRun: [String: Any]?
   private var launchPending = false
 
+  func sendCommand(_ command: [String: Any]) -> Bool {
+    guard WCSession.isSupported() else { return false }
+    return queue.sync {
+      let session = WCSession.default
+      guard session.activationState == .activated, session.isPaired, session.isWatchAppInstalled,
+        let owner = command["ownerUserId"] as? String, !owner.isEmpty,
+        ownerContext["ownerUserId"] as? String == owner else { return false }
+      if command["launch"] as? Bool == true { launchWatch() }
+      if session.isReachable {
+        session.sendMessage(command, replyHandler: nil) { _ in }
+        return true
+      }
+      return command["action"] as? String == "prepare"
+    }
+  }
+
+  private func launchWatch() {
+    guard HKHealthStore.isHealthDataAvailable() else { return }
+    let configuration = HKWorkoutConfiguration()
+    configuration.activityType = .running
+    configuration.locationType = .outdoor
+    HKHealthStore().startWatchApp(with: configuration) { _, _ in }
+  }
+
+  func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+    guard let owner = message["ownerUserId"] as? String, !owner.isEmpty,
+      ownerContext["ownerUserId"] as? String == owner else { return }
+    DispatchQueue.main.async { self.onLive?(message) }
+  }
+
   func showPhoneRun(_ snapshot: [String: Any], launch: Bool) throws {
     guard WCSession.isSupported() else { return }
     try queue.sync {
       guard let owner = snapshot["ownerUserId"] as? String, !owner.isEmpty,
         ownerContext["ownerUserId"] as? String == owner else { return }
+      let session = WCSession.default
+      let changed = phoneRun?["state"] as? String != snapshot["state"] as? String
       phoneRun = snapshot
+      if session.activationState == .activated && session.isReachable {
+        session.sendMessage(["phoneRun": snapshot, "ownerUserId": owner], replyHandler: nil) { _ in }
+        if !changed && !launch { return }
+      }
       launchPending = launch || (launchPending && snapshot["state"] as? String == "running")
       try publishContext(WCSession.default)
     }
@@ -121,10 +158,7 @@ final class PhoneWatchInbox: NSObject, WCSessionDelegate {
     }
     if launchPending && HKHealthStore.isHealthDataAvailable() {
       launchPending = false
-      let configuration = HKWorkoutConfiguration()
-      configuration.activityType = .running
-      configuration.locationType = .outdoor
-      HKHealthStore().startWatchApp(with: configuration) { _, _ in }
+      launchWatch()
     }
   }
 
@@ -170,9 +204,27 @@ final class PhoneWatchInbox: NSObject, WCSessionDelegate {
 @objc(RNWatchSyncBridge)
 final class RNWatchSyncBridge: RCTEventEmitter {
   override static func requiresMainQueueSetup() -> Bool { true }
-  override func supportedEvents() -> [String]! { ["watchSyncPendingRecords"] }
-  override func startObserving() { PhoneWatchInbox.shared.onPending = { [weak self] in self?.sendEvent(withName: "watchSyncPendingRecords", body: nil) } }
-  override func stopObserving() { PhoneWatchInbox.shared.onPending = nil }
+  override func supportedEvents() -> [String]! { ["watchSyncPendingRecords", "watchRunLive"] }
+  override func startObserving() {
+    PhoneWatchInbox.shared.onPending = { [weak self] in self?.sendEvent(withName: "watchSyncPendingRecords", body: nil) }
+    PhoneWatchInbox.shared.onLive = { [weak self] in self?.sendEvent(withName: "watchRunLive", body: $0) }
+  }
+  override func stopObserving() {
+    PhoneWatchInbox.shared.onPending = nil
+    PhoneWatchInbox.shared.onLive = nil
+  }
+  @objc(hasWatch:rejecter:)
+  func hasWatch(_ resolve: RCTPromiseResolveBlock, rejecter reject: RCTPromiseRejectBlock) {
+    guard WCSession.isSupported() else { resolve(false); return }
+    let session = WCSession.default
+    // Pairing is meaningful only after activation, independent of reachability or app installation.
+    guard session.activationState == .activated else { resolve(nil); return }
+    resolve(session.isPaired)
+  }
+  @objc(sendRunCommand:resolver:rejecter:)
+  func sendRunCommand(_ command: [String: Any], resolve: RCTPromiseResolveBlock, reject: RCTPromiseRejectBlock) {
+    resolve(PhoneWatchInbox.shared.sendCommand(command))
+  }
   @objc(showPhoneRun:launch:resolver:rejecter:)
   func showPhoneRun(_ snapshot: [String: Any], launch: Bool, resolve: RCTPromiseResolveBlock, reject: RCTPromiseRejectBlock) {
     do { try PhoneWatchInbox.shared.showPhoneRun(snapshot, launch: launch); resolve(nil) }

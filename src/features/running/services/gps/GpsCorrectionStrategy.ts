@@ -1,6 +1,10 @@
 import * as Location from 'expo-location';
 import type { PlatformOSType } from 'react-native';
-import { DEFAULT_GPS_FILTER_CONFIG, type GpsFilterConfig } from './GpsFilter';
+import {
+  DEFAULT_GPS_FILTER_CONFIG,
+  MAX_ROUTE_ACCURACY_METERS,
+  type GpsFilterConfig,
+} from './GpsFilter';
 
 export type GpsTrackingSource = 'foreground' | 'background';
 
@@ -23,7 +27,7 @@ export const getGpsCorrectionStrategy = ({
     ...DEFAULT_GPS_FILTER_CONFIG,
     ...(platform === 'android' &&
       isBackground && {
-        maxAccuracyMeters: 50,
+        maxAccuracyMeters: MAX_ROUTE_ACCURACY_METERS,
         maxDeltaSeconds: 60,
       }),
   };

@@ -30,8 +30,17 @@ export interface WatchSyncAttempt {
 }
 
 export interface WatchSyncNativeBridge extends NativeModule {
+  /** False permits phone recording. A failed or incomplete lookup returns null. */
+  hasWatch?(): Promise<boolean | null>;
   isWatchSyncJobActive?(jobRunId: string): Promise<boolean>;
   finishWatchSyncJob?(jobRunId: string, outcome: WatchSyncOutcome): Promise<boolean>;
+  sendRunCommand?(command: {
+    ownerUserId: string;
+    sessionId: string;
+    action: 'prepare' | 'start' | 'pause' | 'resume' | 'stop';
+    updatedAtMs: number;
+    launch?: boolean;
+  }): Promise<boolean>;
   showPhoneRun?(
     snapshot: {
       ownerUserId: string;
@@ -39,6 +48,10 @@ export interface WatchSyncNativeBridge extends NativeModule {
       state: 'running' | 'paused' | 'finished' | 'cleared';
       distanceMeters: number;
       elapsedSec: number;
+      speed?: number;
+      cadence?: number;
+      heartRate?: number;
+      calories?: number;
       updatedAtMs: number;
     },
     launch: boolean,

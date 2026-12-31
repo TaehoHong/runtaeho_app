@@ -17,6 +17,12 @@ import type { PaceAccumulatorState } from '../../services/gps/PaceFusion';
 import type { RunningState } from '~/stores/app/appStore';
 
 import type { PaceSnapshot, RunningStats } from '../../models/RunningStats';
+import type { StartCountdown } from './useRunningCountdown';
+
+export type StartRunning = (
+  isRequested?: () => boolean,
+  countdown?: StartCountdown,
+) => Promise<RunningRecord>;
 
 /**
  * 실시간 페이스 계산용 GPS 신호
@@ -109,6 +115,7 @@ export interface UseGpsTrackingReturn {
   paceStateRef: MutableRefObject<PaceAccumulatorState>;
 
   // Actions
+  prepareGpsTracking: (isRequested?: () => boolean, countdown?: StartCountdown) => Promise<number>;
   startGpsTracking: (recordId: number) => Promise<void>;
   stopGpsTracking: (
     restoredRecordId?: number,
@@ -142,6 +149,7 @@ export interface UseRunningLifecycleProps {
   paceSnapshotsRef: MutableRefObject<PaceSnapshot[]>;
 
   // GPS actions
+  prepareGpsTracking: UseGpsTrackingReturn['prepareGpsTracking'];
   startGpsTracking: (recordId: number) => Promise<void>;
   stopGpsTracking: (
     restoredRecordId?: number,
@@ -204,7 +212,7 @@ export interface UseRunningLifecycleReturn {
   endRejection: RunningRejectionCode | null;
 
   // Actions
-  startRunning: (isRequested?: () => boolean) => Promise<RunningRecord>;
+  startRunning: StartRunning;
   pauseRunning: () => void;
   applyAutoPause: (at?: number) => void;
   resumeRunning: () => boolean;
@@ -235,7 +243,7 @@ export interface UseRunningViewModelReturn {
   endRejection: RunningRejectionCode | null;
 
   // Actions
-  startRunning: (isRequested?: () => boolean) => Promise<RunningRecord>;
+  startRunning: StartRunning;
   pauseRunning: () => void;
   resumeRunning: () => void;
   endRunning: () => Promise<EndRunningRecord | null>;

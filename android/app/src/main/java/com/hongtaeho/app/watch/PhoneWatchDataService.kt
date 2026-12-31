@@ -8,6 +8,13 @@ import com.runtaeho.watchsync.WatchStore
 import com.runtaeho.watchsync.WatchTransport
 
 class PhoneWatchDataService : WearableListenerService() {
+    override fun onMessageReceived(event: MessageEvent) {
+        if (event.path != WatchTransport.LIVE) return
+        val message = runCatching { org.json.JSONObject(String(event.data)) }.getOrNull() ?: return
+        if (message.optString("ownerUserId") != WatchStore(this).read("owner")?.optString("ownerUserId")) return
+        RNWatchSyncBridgeModule.notifyLive(message, event.sourceNodeId)
+    }
+
     override fun onDataChanged(events: DataEventBuffer) {
         val items = events.filter { it.type == DataEvent.TYPE_CHANGED }.map { it.dataItem.freeze() }
         WatchTransport.executor.execute {

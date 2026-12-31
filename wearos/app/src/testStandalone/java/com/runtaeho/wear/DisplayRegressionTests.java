@@ -15,6 +15,17 @@ public final class DisplayRegressionTests {
         Locale.setDefault(Locale.US);
         File root = Files.createTempDirectory("watch-display-").toFile();
         try {
+            RunCountdown countdown = RunCountdown.INSTANCE;
+            check(countdown.digit(0) == 3 && countdown.digit(999) == 3, "first second shows three");
+            check(countdown.digit(1000) == 2 && countdown.digit(1999) == 2, "second boundary switches to two");
+            check(countdown.digit(2000) == 1 && countdown.digit(2999) == 1, "one stays until the last millisecond");
+            check(countdown.digit(3000) == 0 && countdown.digit(4100) == 0, "completion includes delayed frames");
+            check(countdown.scale(0, true) == 1.12f && countdown.scale(1000, true) == 1.12f,
+                "each new digit begins enlarged");
+            check(countdown.scale(230, true) == 1f && countdown.scale(1860, true) == 1f &&
+                Math.abs(countdown.scale(2930, true) - .975f) < .0001f, "digit settles then shrinks at the end");
+            check(countdown.scale(0, false) == 1f && countdown.scale(2999, false) == 1f,
+                "disabled animations keep every digit stationary");
             RunDisplayPreferences preferences = new RunDisplayPreferences(null);
             check(preferences.getUnit().equals("KPH"), "default distance system KPH");
             check(preferences.active(0).equals("currentPace") && preferences.active(1).equals("duration") &&
@@ -58,18 +69,61 @@ public final class DisplayRegressionTests {
             check(RunMetricDisplay.INSTANCE.phoneSummary(phone, "7", NOW + 61000) == null, "old phone state expires");
             check(number("duration", RunMetricDisplay.INSTANCE.phoneSummary(phone, "7", NOW + 5000), "KPH").equals("5:05"),
                 "running phone time advances between updates");
+            phone.put("speed", 4.0).put("heartRate", 148).put("cadence", 172).put("calories", 45);
             JSONObject stopped = RunMetricDisplay.INSTANCE.phoneSummary(phone.put("state", "paused"), "7", NOW + 5000);
             check(number("duration", stopped, "KPH").equals("5:00") && number("averagePace", stopped, "KPH").equals("5:00")
                 && number("distance", stopped, "KPH").equals("1.00"), "phone pause freezes elapsed and maintains SI conversion");
+            check(number("currentPace", stopped, "KPH").equals("4:10") && number("heartRate", stopped, "KPH").equals("148")
+                && number("cadence", stopped, "KPH").equals("172") && number("calories", stopped, "KPH").equals("45"),
+                "all phone metrics available in paused tiles");
             JSONObject paused = record().put("state", "PAUSED").put("pausedAtMs", NOW);
+            JSONObject live = RunMetricDisplay.INSTANCE.snapshot(new JSONObject(paused.toString())
+                .put("ownerUserId", 7L).put("sessionId", "watch").put("startTimestamp", NOW / 1000 - 300), NOW + 90000);
+            check(live.getString("ownerUserId").equals("7") && live.getString("state").equals("paused")
+                && live.getInt("heartRate") == 148 && live.getInt("cadence") == 172 && !live.has("gpsPoints"),
+                "watch messages use the owner string and frozen metrics without route history");
+            JSONObject interrupted = record().put("state", "ENDED").put("ownerUserId", 7L).put("sessionId", "watch")
+                .put("startTimestamp", NOW / 1000 - 300).put("distance", 999.8).put("gpsPoints", new JSONArray());
+            JSONObject finished = RunMetricDisplay.INSTANCE.finishedSnapshot(interrupted,
+                new JSONObject().put("distance", 999).put("heartRate", 145).put("cadence", 167), NOW + 8000);
+            check(finished.getString("state").equals("finished") && finished.getString("sessionId").equals("watch")
+                && finished.getString("ownerUserId").equals("7") && !finished.has("gpsPoints"),
+                "an interrupted measured workout finishes on the phone under the original identity without a live route");
+            check(finished.getInt("distanceMeters") == 999 && finished.getLong("elapsedSec") == 300
+                && finished.getInt("heartRate") == 145 && finished.getInt("cadence") == 167,
+                "the finished snapshot keeps measured totals and excludes time after interruption");
             check(RunMetricDisplay.INSTANCE.value("currentPace", paused, "KPH", NOW + 90000).getNumber().equals("4:10") &&
                 number("speed", paused, "KPH").equals("14.4") && number("heartRate", paused, "KPH").equals("148") &&
                 number("cadence", paused, "KPH").equals("172"), "pause freezes sensor readings even after 90 seconds");
             check(number("speed", paused.put("speedSampleEpochMs", NOW - 31000), "KPH").equals("--"),
                 "pause cannot revive already stale samples");
             check(number("averagePace", record().put("state", "PAUSED").put("checkpointTime", NOW - 90000), "KPH").equals("5:00"), "paused average excludes paused time");
-            check(number("speed", record().put("speedSampleEpochMs", NOW - 30001), "KPH").equals("--") &&
-                number("speed", record().put("speedSampleEpochMs", NOW - 30000), "KPH").equals("14.4"), "thirty second live sample freshness boundary");
+            JSONObject sample = record().put("ownerUserId", 7L).put("sessionId", "watch")
+                .put("startTimestamp", NOW / 1000 - 300).put("speedSampleEpochMs", NOW - 4999);
+            check(number("currentPace", sample, "KPH").equals("4:10") &&
+                RunMetricDisplay.INSTANCE.snapshot(sample, NOW).getDouble("speed") == 4, "speed is valid just before five seconds");
+            sample.put("speedSampleEpochMs", NOW - 5000);
+            check(number("currentPace", sample, "KPH").equals("--") && number("speed", sample, "KPH").equals("--") &&
+                !RunMetricDisplay.INSTANCE.snapshot(sample, NOW).has("speed"), "five-second speed expires on the watch and phone");
+            sample.put("state", "PAUSED").put("pausedAtMs", NOW);
+            check(!RunMetricDisplay.INSTANCE.snapshot(sample, NOW + 90000).has("speed"), "a stale speed stays expired during pause");
+            sample.put("speedSampleEpochMs", NOW - 4999).put("speed", 0);
+            check(RunMetricDisplay.INSTANCE.snapshot(sample, NOW + 90000).getDouble("speed") == 0 &&
+                number("currentPace", sample, "KPH").equals("--"), "a fresh zero is frozen at pause without creating a pace");
+            sample.put("speed", 10);
+            check(number("speed", sample, "KPH").equals("36.0") && RunMetricDisplay.INSTANCE.snapshot(sample, NOW).getDouble("speed") == 10,
+                "ten meters per second is included");
+            sample.put("speed", 10.01);
+            JSONObject fast = RunMetricDisplay.INSTANCE.snapshot(sample, NOW);
+            check(!fast.has("speed") && number("speed", sample, "KPH").equals("--") && number("currentPace", sample, "KPH").equals("--")
+                && fast.getDouble("distanceMeters") == 1000 && number("averagePace", sample, "KPH").equals("5:00"),
+                "excessive speed is withheld without changing distance or average pace");
+            JSONObject sensors = record().put("heartRateSampleEpochMs", NOW - 30000).put("cadenceSampleEpochMs", NOW - 30000);
+            check(number("heartRate", sensors, "KPH").equals("148") && number("cadence", sensors, "KPH").equals("172"),
+                "heart rate and cadence retain their thirty-second boundary");
+            sensors.put("heartRateSampleEpochMs", NOW - 30001).put("cadenceSampleEpochMs", NOW - 30001);
+            check(number("heartRate", sensors, "KPH").equals("--") && number("cadence", sensors, "KPH").equals("--"),
+                "heart rate and cadence expire after thirty seconds");
             check(number("speed", record().put("liveSinceEpochMs", NOW).put("speedSampleEpochMs", NOW - 1).put("speedAvailable", true), "KPH").equals("--"),
                 "availability recovery cannot expose pre-resume cached sample");
             check(number("speed", record().put("speedAvailable", false), "KPH").equals("--"), "sensor unavailability hides cached speed");

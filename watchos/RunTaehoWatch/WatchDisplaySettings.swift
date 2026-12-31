@@ -1,5 +1,31 @@
 import Foundation
 
+enum WatchRunPermission: String {
+  case health = "건강 권한을 확인하세요."
+  case location = "위치 권한을 확인하세요."
+
+  static func missing(health: Bool, location: Bool) -> Self? {
+    if !health { return .health }
+    return location ? nil : .location
+  }
+}
+
+struct WatchStartCountdown: Equatable {
+  let start: ContinuousClock.Instant
+  var deadline: ContinuousClock.Instant { start + .seconds(3) }
+
+  func frame(at now: ContinuousClock.Instant, reduceMotion: Bool) -> (digit: Int, scale: Double)? {
+    guard now < deadline else { return nil }
+    let elapsed = max(0, (now - start) / .seconds(1))
+    let digit = 3 - Int(elapsed)
+    if reduceMotion { return (digit, 1) }
+    let t = elapsed - floor(elapsed)
+    let zoom = 0.12 * pow(max(0, 1 - t / 0.23), 3)
+    let shrink = 0.10 * pow(max(0, (t - 0.86) / 0.14), 2)
+    return (digit, 1 + zoom - shrink)
+  }
+}
+
 enum WatchMetric: String, CaseIterable, Codable {
   case distance, duration, currentPace, averagePace, heartRate, cadence, speed, calories
   var label: String {
@@ -84,6 +110,10 @@ struct WatchDisplaySettings: Codable, Equatable {
 struct WatchLiveSample {
   let value: Double
   let timestamp: Date
+  static func gpsSpeed(_ metersPerSecond: Double, accuracy: Double, timestamp: Date) -> Self? {
+    guard metersPerSecond.isFinite, metersPerSecond >= 0, accuracy.isFinite, accuracy >= 0 else { return nil }
+    return Self(value: metersPerSecond, timestamp: timestamp)
+  }
   static func cadence(stepsPerSecond: Double?, timestamp: Date) -> Self? {
     guard let value = stepsPerSecond, value.isFinite, value >= 0, (value * 60).isFinite else { return nil }
     return Self(value: value * 60, timestamp: timestamp)
@@ -94,6 +124,8 @@ struct WatchLiveSample {
   }
 }
 struct WatchMetricValues {
+  private static let speedExpirySeconds: TimeInterval = 5
+  private static let maxRunningMetersPerSecond = 10.0
   var elapsed: Int
   var distanceMeters: Double?
   var active: Bool
@@ -102,6 +134,12 @@ struct WatchMetricValues {
   var heartRate: WatchLiveSample?
   var cadence: WatchLiveSample?
   var calories: Double?
+  func currentSpeed(at now: Date) -> Double? {
+    guard let time = active ? now : pausedAt, let speed,
+      time.timeIntervalSince(speed.timestamp) < Self.speedExpirySeconds,
+      speed.value <= Self.maxRunningMetersPerSecond else { return nil }
+    return speed.value(at: time)
+  }
   struct Display { let value: String; let unit: String }
   func display(_ metric: WatchMetric, unit: WatchDisplayUnit, now: Date) -> Display {
     func number(_ value: Double?, digits: Int = 0, suffix: String) -> Display {
@@ -117,7 +155,7 @@ struct WatchMetricValues {
       guard let time = active ? now : pausedAt else { return nil }
       return sample?.value(at: time)
     }
-    let currentSpeed = reading(speed)
+    let currentSpeed = currentSpeed(at: now)
     switch metric {
     case .distance: return number(distanceMeters.map { $0 / unit.metersPerDistance }, digits: 2, suffix: unit.distance)
     case .duration:
@@ -133,13 +171,14 @@ struct WatchMetricValues {
   }
 }
 
-// A phone run is display-only and must never become a local checkpoint.
+// A phone-owned run uses the same tiles without creating a second checkpoint.
 struct PhoneRun {
   let sessionId: String
   let state: String
   let updatedAt: Date
   let distance: Double
   let elapsed: Int
+  private let metrics: WatchMetricValues
 
   init?(_ data: [String: Any], owner: Int64?, now: Date) {
     guard let owner, data["ownerUserId"] as? String == String(owner),
@@ -155,10 +194,19 @@ struct PhoneRun {
     updatedAt = date
     distance = meters.doubleValue
     elapsed = seconds.intValue
+    func sample(_ key: String) -> WatchLiveSample? {
+      (data[key] as? NSNumber).map { WatchLiveSample(value: $0.doubleValue, timestamp: date) }
+    }
+    metrics = WatchMetricValues(elapsed: seconds.intValue, distanceMeters: meters.doubleValue,
+      active: state == "running", pausedAt: state == "paused" ? date : nil,
+      speed: sample("speed"), heartRate: sample("heartRate"), cadence: sample("cadence"),
+      calories: (data["calories"] as? NSNumber)?.doubleValue)
   }
 
   func values(at now: Date) -> WatchMetricValues {
     let delta = state == "running" ? max(0, Int(now.timeIntervalSince(updatedAt))) : 0
-    return WatchMetricValues(elapsed: elapsed + delta, distanceMeters: distance, active: false)
+    var values = metrics
+    values.elapsed += delta
+    return values
   }
 }

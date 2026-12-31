@@ -3,6 +3,7 @@ import Foundation
 @main
 struct RunCheckpointTests {
   static func main() throws {
+    try routeAndWalkingRunningDistance()
     let start = Date(timeIntervalSince1970: 1000)
     var run = RunCheckpoint(ownerUserId: 7, startTimestamp: 1000, activeSince: start)
     assert(run.elapsed(at: start.addingTimeInterval(10)) == 10)
@@ -90,7 +91,6 @@ struct RunCheckpointTests {
     assert(restored.sessionId == run.sessionId && restored.ownerUserId == 7)
     assert(restored.elapsed(at: start.addingTimeInterval(10000)) == 15)
     assert(restored.activeSince == nil)
-    print("RunCheckpointTests: pause/resume timing, durable UUID/owner and paused recovery passed")
     var segmented = RunCheckpoint(ownerUserId: 7, startTimestamp: 1000, activeSince: start)
     segmented.items = []; segmented.distanceMeasured = true
     segmented.addSensor(heartRate: 130, cadence: 160, at: start.addingTimeInterval(1))
@@ -132,5 +132,29 @@ struct RunCheckpointTests {
     fractional.items?[2].startTimestamp = 1015
     do { _ = try fractional.completedData(); assertionFailure("A larger time discrepancy must stay out of the upload queue") }
     catch RunCheckpoint.CompletionError.invalidTimeline {}
+    print("RunCheckpointTests: route, distance, pause/resume, recovery and timeline passed")
+  }
+  static func routeAndWalkingRunningDistance() throws {
+    var run = RunCheckpoint(ownerUserId: 7, startTimestamp: 1000, endTimestamp: 1060, durationSec: 60)
+    run.distanceMeasured = true
+    run.distance = 123
+    let withoutFix = try JSONSerialization.jsonObject(with: run.completedData()) as! [String: Any]
+    assert(withoutFix["distance"] as? Int == 123)
+    assert((withoutFix["gpsPoints"] as? [Any])?.isEmpty == true)
+    var fix = RunCheckpoint.Point(latitude: 37, longitude: 127, timestampMs: 1059000, speed: 0, altitude: 42, accuracy: 50)
+    let nowMs: Int64 = 1060000
+    for invalid in [-1.0, 50.01, .nan, .infinity] {
+      fix.accuracy = invalid
+      assert(!run.accepts(fix, nowMs: nowMs))
+    }
+    fix.accuracy = 50
+    assert(run.accepts(fix, nowMs: nowMs))
+    run.gpsPoints.append(fix)
+    let withFix = try JSONSerialization.jsonObject(with: run.completedData()) as! [String: Any]
+    assert(withFix["distance"] as? Int == 123)
+    assert((withFix["gpsPoints"] as? [[String: Any]])?.first?["altitude"] as? Int == 42)
+    run.distanceMeasured = nil
+    do { _ = try run.completedData(); assertionFailure("A GPS fix cannot replace HealthKit distance") }
+    catch RunCheckpoint.CompletionError.distanceUnavailable {}
   }
 }

@@ -117,6 +117,7 @@ const buildHookProps = (overrides?: {
   pauseGpsTracking?: () => void;
   resumeGpsTracking?: () => void;
 }) => {
+  const prepareGpsTracking = jest.fn(async () => Date.now());
   const startGpsTracking = jest.fn().mockResolvedValue(undefined);
   const stopGpsTracking = jest
     .fn()
@@ -134,6 +135,7 @@ const buildHookProps = (overrides?: {
     statsRef: createStatsRef(),
     segmentItemsRef: { current: overrides?.segmentItems ?? ([] as RunningRecordItem[]) },
     paceSnapshotsRef: { current: overrides?.paceSnapshots ?? [] },
+    prepareGpsTracking,
     startGpsTracking,
     stopGpsTracking,
     pauseGpsTracking,
@@ -159,6 +161,7 @@ const buildHookProps = (overrides?: {
   return {
     props,
     mocks: {
+      prepareGpsTracking,
       startGpsTracking,
       stopGpsTracking,
       pauseGpsTracking,
@@ -264,8 +267,8 @@ describe('useRunningLifecycle', () => {
       });
       expect(result.current.runningState).toBe(RunningState.Stopped);
       expect(result.current.currentRecord).toBeNull();
-      expect(mocks.resetGpsTracking).toHaveBeenCalledTimes(stage === 'START' ? 0 : 1);
-      expect(mockPedometerStopTracking).toHaveBeenCalledTimes(stage === 'pedometer' ? 1 : 0);
+      expect(mocks.resetGpsTracking).toHaveBeenCalledTimes(1);
+      expect(mockPedometerStopTracking).toHaveBeenCalledTimes(stage === 'START' ? 0 : 1);
       await act(async () => { await result.current.startRunning(() => true); });
       expect(result.current.runningState).toBe(RunningState.Running);
       expect(result.current.currentRecord?.id).toBe(102);
@@ -317,7 +320,8 @@ describe('useRunningLifecycle', () => {
     await act(async () => {
       await expect(result.current.startRunning()).rejects.toThrow('pedometer-unavailable');
     });
-    expect(mocks.startGpsTracking).toHaveBeenCalledWith(102);
+    expect(mocks.prepareGpsTracking).toHaveBeenCalledTimes(1);
+    expect(mocks.startGpsTracking).not.toHaveBeenCalled();
     expect(mocks.resetGpsTracking).toHaveBeenCalledTimes(1);
     expect(mockPedometerStopTracking).toHaveBeenCalledTimes(1);
     expect(mocks.resetStats).not.toHaveBeenCalled();

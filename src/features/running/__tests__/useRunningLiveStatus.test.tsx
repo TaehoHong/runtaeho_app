@@ -6,9 +6,10 @@ import { DEFAULT_RUNNING_STATS } from '../models/RunningStats';
 import { runningLiveStatusService } from '../services/RunningLiveStatusService';
 
 const mockSessionCurrent = jest.fn(() => true);
+const mockCommand = jest.fn().mockResolvedValue(true);
 const mockShowPhoneRun = jest.fn().mockResolvedValue(undefined);
 jest.mock('~/features/watchSync/watchSyncService', () => ({
-  watchSyncBridge: { showPhoneRun: (...args: unknown[]) => mockShowPhoneRun(...args) },
+  watchSyncBridge: { sendRunCommand: (...args: unknown[]) => mockCommand(...args), showPhoneRun: (...args: unknown[]) => mockShowPhoneRun(...args) },
 }));
 
 jest.mock('~/features/auth/stores/authStore', () => ({
@@ -83,6 +84,13 @@ describe('useRunningLiveStatus', () => {
     jest.restoreAllMocks();
   });
 
+  it('never echoes a watch workout back as a second phone session', () => {
+    renderHook(useRunningLiveStatus, { initialProps: buildProps({
+      runningState: RunningState.Running, currentRecord: { ...createRecord(), source: 'APPLE_WATCH' },
+    }) });
+    expect(mockShowPhoneRun).not.toHaveBeenCalled();
+  });
+
   it('mirrors accepted states and final totals on the watch without starting a second workout', () => {
     const record = createRecord();
     const props = buildProps({
@@ -115,7 +123,7 @@ describe('useRunningLiveStatus', () => {
       );
       mockSessionCurrent.mockReturnValue(false);
       act(() => { jest.advanceTimersByTime(5000); });
-      expect(mockShowPhoneRun).toHaveBeenCalledTimes(2);
+      expect(mockShowPhoneRun).toHaveBeenCalledTimes(6);
       unmount();
     } finally {
       mockSessionCurrent.mockReturnValue(true);
@@ -123,24 +131,72 @@ describe('useRunningLiveStatus', () => {
     }
   });
 
-  it('starts native live status after startRunning succeeds', async () => {
+  it.each(['pause', 'resume', 'stop'] as const)('routes restored %s to the watch without closing a phone record', async action => {
     const props = buildProps();
+    mockService.loadSession.mockResolvedValue({
+      record: { ...createRecord(), watchSessionId: 'watch-id', source: 'WEAR_OS' }, ownerUserId: 1,
+      state: 'running', startTime: 0, elapsedSec: 1, pausedDuration: 0, distanceMeters: 10,
+      paceSecPerKm: null, updatedAtMs: 950,
+    });
+    mockService.getPendingCommand.mockResolvedValue({ action, id: 'abc', createdAtMs: 990, recordId: 42 });
+    renderHook(() => useRunningLiveStatus(props));
+    await act(async () => {});
+    expect(mockCommand).toHaveBeenCalledWith(expect.objectContaining({ action, sessionId: 'watch-id' }));
+    expect(props.endRunning).not.toHaveBeenCalled();
+  });
+
+  it('starts native live status after startRunning succeeds', async () => {
+    jest.mocked(Date.now).mockReturnValue(1735689600000);
+    const props = buildProps();
+    const countdown = jest.fn().mockResolvedValue(undefined);
     const { result } = renderHook(() => useRunningLiveStatus(props));
 
     await act(async () => {
-      const record = await result.current.startRunning();
+      const record = await result.current.startRunning(undefined, countdown);
       expect(record.id).toBe(42);
     });
 
     expect(props.startRunning).toHaveBeenCalledTimes(1);
+    expect(props.startRunning).toHaveBeenCalledWith(undefined, countdown);
     expect(mockService.startLiveStatus).toHaveBeenCalledWith(
       expect.objectContaining({
         recordId: 42,
         state: 'running',
+        startedAtMs: 1735689600000,
+        elapsedSec: 0,
       })
     );
     expect(mockService.persistSession).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    { currentId: 42, expectedMeters: 12 },
+    { currentId: 41, expectedMeters: 0 },
+  ])(
+    'keeps GPS start time across a delayed response with record $currentId on screen',
+    async ({ currentId, expectedMeters }) => {
+      const record = { ...createRecord(), startTimestamp: 1735689600.125 };
+      jest.mocked(Date.now).mockReturnValue(1735689605825);
+      const props = buildProps({
+        currentRecord: { ...record, id: currentId },
+        distance: 12,
+        startRunning: jest.fn().mockResolvedValue(record),
+      });
+      const { result } = renderHook(() => useRunningLiveStatus(props));
+
+      await act(async () => {
+        await result.current.startRunning();
+      });
+
+      const metrics = { elapsedSec: 5, distanceMeters: expectedMeters };
+      expect(mockService.startLiveStatus).toHaveBeenCalledWith(
+        expect.objectContaining({ ...metrics, startedAtMs: 1735689600125 }),
+      );
+      expect(mockService.persistSession).toHaveBeenCalledWith(
+        expect.objectContaining({ ...metrics, startTime: 1735689600125 }),
+      );
+    },
+  );
 
   it('throttles metric updates but sends state changes immediately', async () => {
     const record = createRecord();

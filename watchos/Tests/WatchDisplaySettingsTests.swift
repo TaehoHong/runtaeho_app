@@ -3,13 +3,66 @@ import Foundation
 @main
 struct WatchDisplaySettingsTests {
   static func main() throws {
+    workoutPermissions()
+    gpsSpeedAndRecovery()
+    startCountdown()
     defaultsAndIndependentCycling()
     selectionBoundsAndActivePreservation()
     try persistenceAndMalformedSettings()
     conversionsAndUnavailableMetrics()
     phoneRunDisplay()
     try displayPreferencesDoNotChangeRecordedWire()
-    print("WatchDisplaySettingsTests: cycling, favorites, persistence, conversion, freshness and SI wire invariants passed")
+    print("WatchDisplaySettingsTests: permissions, countdown, GPS speed, freshness, settings and SI wire invariants passed")
+  }
+  static func workoutPermissions() {
+    assert(WatchRunPermission.missing(health: false, location: false) == .health)
+    assert(WatchRunPermission.missing(health: false, location: true) == .health)
+    assert(WatchRunPermission.missing(health: true, location: false) == .location)
+    assert(WatchRunPermission.missing(health: true, location: true) == nil)
+  }
+  static func gpsSpeedAndRecovery() {
+    let now = Date(timeIntervalSince1970: 1000)
+    var values = WatchMetricValues(elapsed: 300, distanceMeters: 1000, active: true)
+    assert(values.display(.currentPace, unit: .kph, now: now).value == "--")
+    assert(values.display(.averagePace, unit: .kph, now: now).value == "5'00\"")
+    for invalid in [-1.0, .nan, .infinity, -.infinity] {
+      assert(WatchLiveSample.gpsSpeed(invalid, accuracy: 0, timestamp: now) == nil)
+      assert(WatchLiveSample.gpsSpeed(3, accuracy: invalid, timestamp: now) == nil)
+    }
+    values.speed = .gpsSpeed(4, accuracy: 0.8, timestamp: now)
+    assert(values.currentSpeed(at: now) == 4)
+    assert(values.currentSpeed(at: now.addingTimeInterval(5)) == nil)
+    values.active = false
+    values.pausedAt = now.addingTimeInterval(4)
+    let resumed = now.addingTimeInterval(45)
+    assert(values.currentSpeed(at: resumed) == 4)
+    values.active = true
+    assert(values.currentSpeed(at: resumed) == nil)
+    values.speed = .gpsSpeed(0, accuracy: 0, timestamp: resumed)
+    assert(values.currentSpeed(at: resumed) == 0)
+    assert(values.display(.currentPace, unit: .kph, now: resumed).value == "--")
+    values.speed = .gpsSpeed(12, accuracy: 0.2, timestamp: resumed)
+    assert(values.currentSpeed(at: resumed) == nil)
+    assert(values.speed?.value == 12)
+    values.speed = .gpsSpeed(2.5, accuracy: 0.1, timestamp: resumed)
+    assert(values.currentSpeed(at: resumed) == 2.5)
+    assert(values.display(.currentPace, unit: .kph, now: resumed).value == "6'40\"")
+    assert(values.display(.averagePace, unit: .kph, now: resumed).value == "5'00\"")
+  }
+  static func startCountdown() {
+    let start = ContinuousClock.now
+    let countdown = WatchStartCountdown(start: start)
+    for (ms, expected) in [(0, 3), (999, 3), (1000, 2), (1999, 2), (2000, 1), (2999, 1)] {
+      let at = start + .milliseconds(ms)
+      assert(countdown.frame(at: at, reduceMotion: false)?.digit == expected)
+      assert(countdown.frame(at: at, reduceMotion: true)?.scale == 1)
+    }
+    assert(countdown.frame(at: start + .seconds(3), reduceMotion: false) == nil)
+    assert(countdown.frame(at: start + .seconds(5), reduceMotion: true) == nil)
+    for (ms, expected) in [(0, 1.12), (115, 1.015), (230, 1), (860, 1), (930, 0.975), (1000, 1.12)] {
+      let frame = countdown.frame(at: start + .milliseconds(ms), reduceMotion: false)!
+      assert(abs(frame.scale - expected) < 0.0001)
+    }
   }
   static func phoneRunDisplay() {
     let now = Date(timeIntervalSince1970: 1000)
@@ -19,9 +72,17 @@ struct WatchDisplaySettingsTests {
     assert(PhoneRun(data, owner: 8, now: now) == nil)
     assert(PhoneRun(data, owner: 7, now: now.addingTimeInterval(61)) == nil)
     assert(PhoneRun(data, owner: 7, now: now)?.values(at: later).elapsed == 305)
+    data["speed"] = 4.0
+    data["heartRate"] = 148
+    data["cadence"] = 172
+    data["calories"] = 45
     data["state"] = "paused"
     let values = PhoneRun(data, owner: 7, now: now)!.values(at: later)
     assert(values.elapsed == 300)
+    assert(values.display(.heartRate, unit: .kph, now: later).value == "148")
+    assert(values.display(.cadence, unit: .kph, now: later).value == "172")
+    assert(values.display(.speed, unit: .kph, now: later).value == "14.4")
+    assert(values.display(.calories, unit: .kph, now: later).value == "45")
     assert(values.display(.averagePace, unit: .kph, now: later).value == "5'00\"")
     assert(values.display(.distance, unit: .kph, now: later).value == "1.00")
   }
@@ -110,8 +171,14 @@ struct WatchDisplaySettingsTests {
     assert(values.display(.duration, unit: .kph, now: now).value == "10:00")
     assert(values.display(.cadence, unit: .kph, now: now).value == "150")
     assert(values.display(.heartRate, unit: .mph, now: now).value == "148")
-    assert(values.display(.speed, unit: .kph, now: now.addingTimeInterval(30)).value == "14.4")
-    assert(values.display(.speed, unit: .kph, now: now.addingTimeInterval(31)).value == "--")
+    assert(values.display(.speed, unit: .kph, now: now.addingTimeInterval(4.999)).value == "14.4")
+    let expired = now.addingTimeInterval(5)
+    assert(values.display(.currentPace, unit: .kph, now: expired).value == "--")
+    assert(values.display(.speed, unit: .kph, now: expired).value == "--")
+    assert(values.display(.heartRate, unit: .kph, now: now.addingTimeInterval(30)).value == "148")
+    assert(values.display(.cadence, unit: .kph, now: now.addingTimeInterval(30)).value == "150")
+    assert(values.display(.heartRate, unit: .kph, now: now.addingTimeInterval(31)).value == "--")
+    assert(values.display(.cadence, unit: .kph, now: now.addingTimeInterval(31)).value == "--")
     assert(values.display(.speed, unit: .kph, now: now.addingTimeInterval(-1)).value == "--")
     values.active = false
     values.pausedAt = now
@@ -121,7 +188,7 @@ struct WatchDisplaySettingsTests {
     assert(values.display(.cadence, unit: .kph, now: later).value == "150")
     assert(values.display(.heartRate, unit: .kph, now: later).value == "148")
     assert(values.display(.averagePace, unit: .mph, now: now).value == "10'00\"")
-    values.pausedAt = now.addingTimeInterval(31)
+    values.pausedAt = expired
     assert(values.display(.speed, unit: .kph, now: later).value == "--")
     values.active = true
     values.speed = WatchLiveSample(value: 0, timestamp: now)

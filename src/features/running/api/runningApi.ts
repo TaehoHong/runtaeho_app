@@ -70,19 +70,21 @@ export const runningService = {
    */
   startRunning: async (
     sessionSnapshot: SessionSnapshot = getSessionSnapshot(),
+    startedAt: number = Date.now(),
   ): Promise<RunningRecord> => {
+    const startTimestamp = startedAt / 1000;
     const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Seoul';
 
     const { data } = await apiClient.post<{ id: number }>(
       API_ENDPOINTS.RUNNING.BASE,
       {
-        startTimestamp: Date.now() / 1000, // seconds
+        startTimestamp,
         timezone,
       },
       { sessionSnapshot },
     );
 
-    return createRunningRecord(data.id);
+    return { ...createRunningRecord(data.id), startTimestamp };
   },
 
   /**

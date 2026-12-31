@@ -28,8 +28,8 @@ export const useStartRunning = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (session: SessionSnapshot = getSessionSnapshot()) =>
-      runningService.startRunning(session),
+    mutationFn: ({ session, startedAt }: { session: SessionSnapshot; startedAt: number }) =>
+      runningService.startRunning(session, startedAt),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.running.all });
     },

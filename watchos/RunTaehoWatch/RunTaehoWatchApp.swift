@@ -21,28 +21,50 @@ enum WatchPalette {
 
 struct RunView: View {
   @EnvironmentObject var recorder: RunRecorder
+  @Environment(\.scenePhase) private var phase
   @State private var settings = WatchDisplaySettings.load()
   @State private var highlighted: WatchMetricSlot?
   var body: some View {
+    ZStack {
+      if let countdown = recorder.countdown {
+        WatchCountdownView(countdown: countdown)
+          .task(id: countdown) {
+            do { try await Task.sleep(until: countdown.deadline, clock: .continuous) }
+            catch { return }
+            guard !Task.isCancelled else { return }
+            recorder.completeCountdown(countdown)
+          }
+          .accessibilityAction(.escape) { recorder.cancelLocalStart() }
+      } else { controls }
+    }
+    .onChange(of: phase) { state in
+      if state == .background || (state == .inactive && recorder.countdown != nil) { recorder.cancelLocalStart() }
+    }
+    .onDisappear { recorder.cancelLocalStart() }
+    .onReceive(NotificationCenter.default.publisher(for: WatchAppDelegate.phoneRunRequested)) { _ in
+      recorder.refreshPhoneRun()
+    }.onChange(of: settings) { value in value.save() }
+  }
+  private var controls: some View {
     NavigationStack {
       VStack(spacing: 0) {
         HStack(spacing: 4) {
-          if let record = recorder.record {
-            let paused = record.activeSince == nil
+          if recorder.record != nil || recorder.phoneRun != nil {
+            let paused = recorder.isPaused
             Circle().fill(paused ? Color.orange : WatchPalette.primary).frame(width: 6, height: 6)
             Text(paused ? "일시정지" : recorder.errorMessage == RunRecorder.gpsWarning ? "GPS 없음" : settings.active(for: .top).label)
               .font(.system(size: 11, weight: .medium)).foregroundStyle(paused ? .orange : WatchPalette.text)
-          } else if recorder.result != nil || recorder.phoneRun != nil {
-            Text(recorder.result != nil ? "러닝 완료" : recorder.phoneRun?.state == "paused" ? "일시정지" : "휴대폰 러닝")
+          } else if recorder.result != nil {
+            Text("러닝 완료")
               .font(.system(size: 11, weight: .medium)).foregroundStyle(WatchPalette.primary)
           }
         }.frame(maxWidth: .infinity, minHeight: 27, alignment: .leading).padding(.leading, 16)
         VStack(spacing: 0) {
-          if let record = recorder.record {
+          if recorder.record != nil || recorder.phoneRun != nil {
             TimelineView(.periodic(from: .now, by: 1)) { context in
               WatchMetricGrid(settings: settings, values: recorder.metricValues(at: context.date), now: context.date,
-                highlighted: highlighted, avatar: record.ownerUserId == recorder.owner ? recorder.avatar : nil,
-                motion: record.activeSince == nil ? .idle : .move) { slot in
+                highlighted: highlighted, avatar: recorder.record == nil || recorder.record?.ownerUserId == recorder.owner ? recorder.avatar : nil,
+                motion: recorder.isPaused ? .idle : .move) { slot in
                 settings.cycle(slot)
                 WKInterfaceDevice.current().play(.click)
                 highlighted = slot
@@ -51,8 +73,6 @@ struct RunView: View {
             }
           } else if let result = recorder.result {
             summary(result)
-          } else if let run = recorder.phoneRun {
-            TimelineView(.periodic(from: .now, by: 1)) { context in summary(run.values(at: context.date)) }
           } else {
             if let error = recorder.errorMessage {
               Text(error).font(.system(size: 10.5)).foregroundStyle(.orange).multilineTextAlignment(.center)
@@ -61,8 +81,8 @@ struct RunView: View {
           }
         }.frame(maxWidth: .infinity, maxHeight: .infinity).padding(.horizontal, 6)
         HStack(spacing: 7) {
-          if let record = recorder.record {
-            let paused = record.activeSince == nil
+          if recorder.record != nil || recorder.phoneRun != nil {
+            let paused = recorder.isPaused
             Button { recorder.togglePause() } label: {
               Image(systemName: paused ? "play.fill" : "pause.fill").font(.system(size: 19, weight: .bold))
                 .frame(maxWidth: .infinity, minHeight: 44).foregroundStyle(WatchPalette.background)
@@ -78,36 +98,30 @@ struct RunView: View {
               Text("확인").font(.system(size: 16, weight: .bold)).frame(maxWidth: .infinity, minHeight: 44)
                 .foregroundStyle(WatchPalette.background).background(WatchPalette.primary, in: Capsule())
             }
-          } else if recorder.phoneRun == nil {
+          } else {
             Button { recorder.start() } label: {
               HStack(spacing: 3) { Image(systemName: "play.fill"); Text("시작") }
                 .font(.system(size: 16, weight: .bold)).frame(maxWidth: .infinity, minHeight: 44)
                 .foregroundStyle(WatchPalette.background).background(WatchPalette.primary, in: Capsule())
             }.disabled(!recorder.canStart)
-            settingsLink
+            settingsLink.disabled(recorder.isStarting)
           }
         }.padding(.horizontal, 10).padding(.bottom, 16)
       }
       .buttonStyle(.plain).foregroundStyle(WatchPalette.text)
       .background(WatchPalette.background).ignoresSafeArea()
-      .id(recorder.record?.sessionId)
-      .alert("러닝", isPresented: Binding(get: { recorder.record != nil && recorder.errorMessage != nil && recorder.errorMessage != RunRecorder.gpsWarning },
+      .alert("러닝", isPresented: Binding(get: { (recorder.record != nil || recorder.phoneRun != nil) && recorder.errorMessage != nil && recorder.errorMessage != RunRecorder.gpsWarning },
         set: { if !$0 { recorder.errorMessage = nil } })) {
         Button("확인") { recorder.errorMessage = nil }
       } message: { Text(recorder.errorMessage ?? "") }
-    }.id(recorder.phoneRun?.sessionId)
-    .onReceive(NotificationCenter.default.publisher(for: WatchAppDelegate.phoneRunRequested)) { _ in
-      recorder.refreshPhoneRun()
-    }.onChange(of: settings) { value in value.save() }
+    }.id(recorder.record?.sessionId ?? recorder.phoneRun?.sessionId)
   }
   private func summary(_ values: WatchMetricValues) -> some View {
     VStack(spacing: 5) {
       let distance = values.display(.distance, unit: settings.unit, now: Date())
       HStack(spacing: 3) {
         if let avatar = recorder.avatar {
-          AnimatedAvatar(avatar: avatar, motion: recorder.phoneRun == nil
-            ? recorder.completedAt.map(WatchAvatar.Motion.completed) ?? .idle
-            : recorder.phoneRun?.state == "running" ? .move : .idle).frame(width: 34, height: 34)
+          AnimatedAvatar(avatar: avatar, motion: recorder.completedAt.map(WatchAvatar.Motion.completed) ?? .idle).frame(width: 34, height: 34)
         }
         Text("\(distance.value) \(distance.unit)").font(.system(size: 27, weight: .bold, design: .rounded))
       }
@@ -138,6 +152,63 @@ struct RunView: View {
       Image(systemName: "gearshape.fill").font(.system(size: 19)).frame(width: 44, height: 44)
         .background(WatchPalette.control, in: Circle())
     }.buttonStyle(.plain).accessibilityLabel("설정")
+  }
+}
+
+private struct WatchCountdownView: View {
+  let countdown: WatchStartCountdown
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  // Centered Cafe24PROUP outlines from the approved 3–2–1 artwork.
+  private static let digits: [Path] = {
+    let outlines: [[(CGFloat, CGFloat)]] = [
+      [
+        (312, 794), (-138, 844), (-138, -364), (-312, -344), (-312, -744), (312, -844)
+      ],
+      [
+        (118, -149), (118, -457), (-152, -427), (-152, -263), (-602, -213), (-602, -635),
+        (-326, -665), (-326, -783), (202, -841), (202, -707), (560, -745), (560, -73),
+        (272, -41), (272, 217), (-152, 265), (-152, 427), (602, 343), (602, 707),
+        (-602, 841), (-602, 173), (-294, 141), (-294, -103)
+      ],
+      [
+        (139, -209), (139, -457), (-131, -427), (-131, -283), (-581, -233), (-581, -635),
+        (-305, -665), (-305, -783), (223, -841), (223, -707), (581, -745), (581, -125),
+        (293, -93), (293, 43), (581, 13), (581, 635), (245, 671), (245, 783),
+        (-283, 841), (-283, 711), (-581, 745), (-581, 365), (-131, 315), (-131, 449),
+        (131, 419), (131, 175), (-273, 221), (-273, -163)
+      ]
+    ]
+    return outlines.map { points in
+      Path { path in
+        path.addLines(points.map { CGPoint(x: $0.0, y: $0.1) })
+        path.closeSubpath()
+      }
+    }
+  }()
+
+  var body: some View {
+    GeometryReader { screen in
+      TimelineView(.animation(minimumInterval: 1.0 / 30)) { _ in
+        if let frame = countdown.frame(at: .now, reduceMotion: reduceMotion) {
+          let digit = Self.digits[frame.digit - 1]
+          let scale = screen.size.width * 0.73 * frame.scale / digit.boundingRect.height
+          let bounds = digit.boundingRect
+          digit.applying(CGAffineTransform(scaleX: scale, y: scale).translatedBy(x: -bounds.minX, y: -bounds.minY))
+            .fill(LinearGradient(stops: [
+              .init(color: WatchPalette.primary, location: 0),
+              .init(color: Color(red: 119 / 255, green: 1, blue: 173 / 255), location: 0.53),
+              .init(color: Color(red: 196 / 255, green: 1, blue: 132 / 255), location: 1),
+            ], startPoint: .bottomLeading, endPoint: UnitPoint(x: 0.93, y: 0)))
+            .frame(width: bounds.width * scale, height: bounds.height * scale)
+            .position(x: screen.size.width / 2, y: screen.size.height / 2)
+            .accessibilityLabel("\(frame.digit)초")
+        }
+      }
+    }
+    .background(Color(red: 3 / 255, green: 4 / 255, blue: 4 / 255))
+    .ignoresSafeArea()
+    .persistentSystemOverlays(.hidden)
   }
 }
 

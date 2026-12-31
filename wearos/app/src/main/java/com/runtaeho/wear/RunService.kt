@@ -22,6 +22,15 @@ import org.json.JSONObject
 import java.time.Instant
 import java.util.UUID
 
+internal object ExerciseGps {
+    fun enabled(fineLocation: Boolean, locationForeground: Boolean, providerEnabled: () -> Boolean): Boolean {
+        if (!fineLocation || !locationForeground) return false
+        return try { providerEnabled() }
+        catch (_: SecurityException) { false }
+        catch (_: IllegalArgumentException) { false }
+    }
+}
+
 /** Health Services owns workout state/time; private atomic snapshots own recovery/outbox. */
 class RunService : Service(), ExerciseUpdateCallback, LocationListener {
     private val client by lazy { HealthServices.getClient(this).exerciseClient }
@@ -29,7 +38,7 @@ class RunService : Service(), ExerciseUpdateCallback, LocationListener {
     private val locationManager by lazy { getSystemService(LocationManager::class.java) }
     private var run: JSONObject? = null
     private var commandPending = false
-    private var pendingStart: ExerciseConfig? = null
+    private var pendingStart: ExerciseConfig.Builder? = null
     private var locationForeground = false
     private var listeningForRoute = false
     private var routeSinceNanos = 0L
@@ -37,11 +46,35 @@ class RunService : Service(), ExerciseUpdateCallback, LocationListener {
     private val healthForegroundType get() = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH else 0
     override fun onBind(intent: Intent?) = null
 
+    private var remoteStart: String? = null
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val heartbeat = object : Runnable {
+        override fun run() { publish(); handler.postDelayed(this, 1000) }
+    }
+    private fun publish() {
+        val record = run ?: return
+        if (record.optString("state") !in setOf("ACTIVE", "PAUSED")) return
+        if (record.optString("ownerUserId") != store.read("owner")?.optString("ownerUserId")) return
+        WatchDataService.send(this, RunMetricDisplay.snapshot(record, System.currentTimeMillis()))
+    }
+
     override fun onCreate() {
         super.onCreate()
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel("running", "러닝 기록", NotificationManager.IMPORTANCE_LOW))
         run = store.read("active")
+        WatchDataService.onControl = { message ->
+            val record = run
+            if (record != null && record.optString("ownerUserId") == message.optString("ownerUserId") &&
+                record.optString("sessionId") == message.optString("sessionId")) {
+                when (message.optString("action")) {
+                    "pause" -> if (record.optString("state") == "ACTIVE") command { client.pauseExerciseAsync() }
+                    "resume" -> if (record.optString("state") == "PAUSED") command { client.resumeExerciseAsync() }
+                    "stop" -> command { client.endExerciseAsync() }
+                }
+            }
+        }
+        handler.post(heartbeat)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -49,7 +82,11 @@ class RunService : Service(), ExerciseUpdateCallback, LocationListener {
             if (!locationForeground) startForeground(7, notification(), healthForegroundType)
             enableLocationForeground()
             when (intent?.action) {
-                "START" -> if (run == null && !commandPending) startRun()
+                "START" -> if (run == null && !commandPending) {
+                    remoteStart = intent.getStringExtra("sessionId")
+                    if (remoteStart == null || intent.getStringExtra("ownerUserId") == store.read("owner")?.optString("ownerUserId")) startRun()
+                    else stopSelf()
+                }
                 "PAUSE" -> if (run?.optString("state") == "ACTIVE") command { client.pauseExerciseAsync() }
                 "RESUME" -> if (run?.optString("state") == "PAUSED") command { client.resumeExerciseAsync() }
                 "END" -> if (run != null) command { client.endExerciseAsync() }
@@ -88,17 +125,16 @@ class RunService : Service(), ExerciseUpdateCallback, LocationListener {
                 if (DataType.STEPS_PER_MINUTE in supported) types.add(DataType.STEPS_PER_MINUTE)
                 if (DataType.SPEED in supported) types.add(DataType.SPEED)
                 val now = System.currentTimeMillis()
-                run = JSONObject().put("schemaVersion", 1).put("sessionId", UUID.randomUUID().toString())
+                if (store.read("owner")?.optLong("ownerUserId") != owner) { stopSelf(); return@future }
+                run = JSONObject().put("schemaVersion", 1).put("sessionId", remoteStart ?: UUID.randomUUID().toString())
                     .put("ownerUserId", owner).put("source", "WEAR_OS").put("startTimestamp", now / 1000)
                     .put("durationMs", 0).put("bootEpochMs", now - SystemClock.elapsedRealtime()).put("checkpointTime", now).put("state", "STARTING")
                     .put("gpsPoints", JSONArray()).put("items", JSONArray()).put("gpsEnabled", false).put("nativeRoute", true)
                     .put("heartRateSum", 0.0).put("heartRateCount", 0).put("lastHeartTime", -1L)
                     .put("cadenceSum", 0.0).put("cadenceCount", 0).put("lastCadenceTime", -1L)
                 save()
-                // A GPS-enabled Health Services exercise can end when system location is turned off.
-                val config = ExerciseConfig.builder(ExerciseType.RUNNING).setDataTypes(types)
-                    .setIsGpsEnabled(false).setIsAutoPauseAndResumeEnabled(false).build()
-                pendingStart = config
+                pendingStart = ExerciseConfig.builder(ExerciseType.RUNNING).setDataTypes(types)
+                    .setIsAutoPauseAndResumeEnabled(false)
                 client.setUpdateCallback(mainExecutor, this)
             }
         }
@@ -207,40 +243,50 @@ class RunService : Service(), ExerciseUpdateCallback, LocationListener {
             if (state.isEnded) {
                 record.put("endTimestamp", System.currentTimeMillis() / 1000)
                 WatchRecords.captureInterval(record, true)
-                finalizeRun()
+                finalizeRun(update.exerciseStateInfo)
             } else {
                 WatchRecords.captureInterval(record, state.isPaused)
                 save()
+                if (record.optString("state") != previousState) publish()
+                if (state == ExerciseState.ACTIVE) remoteStart = null
             }
         } catch (_: Exception) { error("기록 저장 실패. 앱을 종료하지 말고 저장 공간을 확인해 주세요") }
     }
 
+    private fun gpsAvailable() = ExerciseGps.enabled(has(Manifest.permission.ACCESS_FINE_LOCATION), locationForeground) {
+        locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)
+    }
+
     private fun enableLocationForeground() {
-        if (locationForeground || !has(Manifest.permission.ACCESS_FINE_LOCATION) ||
-            LocationManager.GPS_PROVIDER !in locationManager.allProviders) return
+        if (locationForeground || !has(Manifest.permission.ACCESS_FINE_LOCATION)) return
         try {
+            if (LocationManager.GPS_PROVIDER !in locationManager.allProviders) return
             startForeground(7, notification(), healthForegroundType or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
             locationForeground = true
         } catch (_: SecurityException) {
             Log.w("WatchSync", "Location foreground access deferred")
+        } catch (_: IllegalStateException) {
+            Log.w("WatchSync", "Location foreground start deferred")
         }
     }
 
     @SuppressLint("MissingPermission")
     private fun startRouteTracking(record: JSONObject) {
         if (listeningForRoute) return
-        if (!has(Manifest.permission.ACCESS_FINE_LOCATION) || LocationManager.GPS_PROVIDER !in locationManager.allProviders) {
-            record.put("gpsEnabled", false)
-            return
-        }
+        record.put("gpsEnabled", false)
+        if (!has(Manifest.permission.ACCESS_FINE_LOCATION)) return
         try {
+            if (LocationManager.GPS_PROVIDER !in locationManager.allProviders) return
+            enableLocationForeground()
             routeSinceNanos = SystemClock.elapsedRealtimeNanos()
             // A disabled provider can still be observed and resumes delivery when enabled.
             locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, this, mainLooper)
             listeningForRoute = true
-            record.put("gpsEnabled", locationForeground && locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER))
+            record.put("gpsEnabled", gpsAvailable())
         } catch (_: SecurityException) {
-            record.put("gpsEnabled", false)
+            Log.w("WatchSync", "Location access deferred")
+        } catch (_: IllegalArgumentException) {
+            Log.w("WatchSync", "GPS provider unavailable")
         }
     }
 
@@ -253,7 +299,6 @@ class RunService : Service(), ExerciseUpdateCallback, LocationListener {
     override fun onProviderEnabled(provider: String) {
         val record = run ?: return
         if (!listeningForRoute) return
-        enableLocationForeground()
         // Refresh the request so GNSS resumes on devices that leave it inactive after re-enabling.
         stopRouteTracking()
         startRouteTracking(record)
@@ -291,7 +336,7 @@ class RunService : Service(), ExerciseUpdateCallback, LocationListener {
         catch (_: Exception) { Log.w("WatchSync", "Route checkpoint deferred") }
     }
 
-    private fun finalizeRun() {
+    private fun finalizeRun(state: ExerciseStateInfo? = null) {
         val record = run ?: return
         if (!record.has("distance")) {
             archiveUnmeasured("거리 측정값이 없어 전송할 수 없습니다. 기록은 워치에 보관됩니다")
@@ -306,6 +351,7 @@ class RunService : Service(), ExerciseUpdateCallback, LocationListener {
             .put("calorie", record.optInt("calorie")).put("gpsPoints", record.getJSONArray("gpsPoints"))
             .put("items", record.optJSONArray("items"))
         if (!WatchRecords.validTimeline(payload)) {
+            notifyCancelled(record)
             store.archiveClockError(record)
             run = null
             pendingStart = null
@@ -315,16 +361,27 @@ class RunService : Service(), ExerciseUpdateCallback, LocationListener {
         }
         store.write("pending-" + record.getString("sessionId"), payload)
         store.write("status", JSONObject().put("ownerUserId", payload.getLong("ownerUserId"))
+            .put("completionTitle", ExerciseCompletion.title(state))
             .put("distance", payload.getInt("distance")).put("durationMs", payload.getLong("durationSec") * 1000)
             .put("completedSessionId", record.getString("sessionId")))
         store.remove("active")
+        if (record.optString("ownerUserId") == store.read("owner")?.optString("ownerUserId")) {
+            WatchDataService.send(this, RunMetricDisplay.finishedSnapshot(record, payload, System.currentTimeMillis()))
+        }
         run = null
         WatchDataService.retry(this)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
+    private fun notifyCancelled(record: JSONObject) {
+        if (record.optString("ownerUserId") == store.read("owner")?.optString("ownerUserId")) {
+            WatchDataService.send(this, JSONObject().put("state", "cancelled")
+                .put("sessionId", record.getString("sessionId")).put("ownerUserId", record.optString("ownerUserId")))
+        }
+        remoteStart = null
+    }
     private fun archiveUnmeasured(message: String) {
-        run?.let { store.archiveUnmeasured(it) }
+        run?.let { notifyCancelled(it); store.archiveUnmeasured(it) }
         run = null
         pendingStart = null
         commandPending = false
@@ -337,6 +394,8 @@ class RunService : Service(), ExerciseUpdateCallback, LocationListener {
     private fun has(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
     private fun save() { run?.let { store.write("active", it); lastSavedElapsedMs = SystemClock.elapsedRealtime() } }
     private fun error(message: String) {
+        if (run == null && remoteStart != null) WatchDataService.send(this, JSONObject().put("state", "cancelled")
+            .put("sessionId", remoteStart).put("ownerUserId", store.read("owner")?.optString("ownerUserId")))
         store.write("status", JSONObject().put("message", message))
         if (run == null) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
     }
@@ -346,10 +405,15 @@ class RunService : Service(), ExerciseUpdateCallback, LocationListener {
             .setContentTitle("러닝 기록 중").setContentText("눌러서 기록 확인").setContentIntent(pending).setOngoing(true).build()
     }
     override fun onRegistered() {
-        val config = pendingStart ?: return
+        val builder = pendingStart ?: return
         pendingStart = null
-        // Health Services completes a successful Void future with null.
-        future<Void?>(client.startExerciseAsync(config)) { commandPending = false }
+        // Check again after registration. Only the independent route can reconnect mid-exercise.
+        val config = builder.setIsGpsEnabled(gpsAvailable()).build()
+        try {
+            future<Void?>(client.startExerciseAsync(config)) { commandPending = false }
+        } catch (_: SecurityException) {
+            archiveUnmeasured("운동 권한을 확인하고 다시 시작해 주세요")
+        }
     }
     override fun onRegistrationFailed(throwable: Throwable) {
         commandPending = false
@@ -370,6 +434,8 @@ class RunService : Service(), ExerciseUpdateCallback, LocationListener {
     }
     override fun onDestroy() {
         stopRouteTracking()
+        handler.removeCallbacks(heartbeat)
+        WatchDataService.onControl = null
         client.clearUpdateCallbackAsync(this)
         super.onDestroy()
     }

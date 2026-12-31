@@ -1,4 +1,5 @@
 import { RunningStartError } from '../../models/RunningStartError';
+import type { StartCountdown } from './useRunningCountdown';
 import { toSegmentPayload } from '../../services/segmentPayload';
 /**
  * useRunningLifecycle Hook
@@ -58,6 +59,7 @@ export const useRunningLifecycle = ({
   statsRef: _statsRef,
   segmentItemsRef,
   paceSnapshotsRef,
+  prepareGpsTracking,
   startGpsTracking,
   stopGpsTracking,
   pauseGpsTracking,
@@ -114,6 +116,7 @@ export const useRunningLifecycle = ({
       session: SessionSnapshot,
       generation: number,
       isRequested: (() => boolean) | undefined,
+      startCountdown?: StartCountdown,
     ): Promise<RunningRecord> => {
       const checkCurrent = () => {
         if (generation !== generationRef.current || !isSessionCurrent(session))
@@ -147,20 +150,18 @@ export const useRunningLifecycle = ({
           );
         }
 
-        const record = await startRunningMutation(session);
+        gpsStarted = true;
+        const startedAt = await prepareGpsTracking(isRequested, startCountdown);
+        checkRequested();
+        clockRef.current.start(startedAt);
+        setStartTime(startedAt);
+        const record = await startRunningMutation({ session, startedAt });
         checkRequested();
         finalRecordRef.current = null;
         endTimeRef.current = null;
         setWasRunTooShort(false);
-        setCurrentRecord(record);
-        const startedAt = Date.now();
-        clockRef.current.start(startedAt);
-        setStartTime(startedAt);
         setPausedDuration(0);
         pauseStartTimeRef.current = null;
-        gpsStarted = true;
-        await startGpsTracking(record.id);
-        checkRequested();
 
         setSensorHeartRate(undefined);
         setSensorCadence(undefined);
@@ -177,6 +178,9 @@ export const useRunningLifecycle = ({
         resetStats();
         paceSnapshotsRef.current = [];
         initializeSegmentTracking(startedAt);
+        await startGpsTracking(record.id);
+        checkRequested();
+        setCurrentRecord(record);
         setRunningState(RunningState.Running);
 
         return record;
@@ -199,6 +203,7 @@ export const useRunningLifecycle = ({
     },
     [
       startRunningMutation,
+      prepareGpsTracking,
       startGpsTracking,
       resetGpsTracking,
       resetStats,
@@ -209,7 +214,7 @@ export const useRunningLifecycle = ({
   );
 
   const startRunning = useCallback(
-    (isRequested?: () => boolean): Promise<RunningRecord> => {
+    (isRequested?: () => boolean, startCountdown?: StartCountdown): Promise<RunningRecord> => {
       if (startOperationRef.current) return startOperationRef.current;
       if (currentRecord && runningState !== RunningState.Stopped)
         return Promise.resolve(currentRecord);
@@ -218,7 +223,7 @@ export const useRunningLifecycle = ({
       sessionRef.current = session;
       const generation = generationRef.current;
       const operation = Promise.resolve()
-        .then(() => performStart(session, generation, isRequested))
+        .then(() => performStart(session, generation, isRequested, startCountdown))
         .finally(() => {
           if (startOperationRef.current === operation) {
             startOperationRef.current = null;

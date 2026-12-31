@@ -24,6 +24,7 @@ import { useRunningSegments } from './tracking/useRunningSegments';
 import { useGpsTracking } from './tracking/useGpsTracking';
 import { useRunningCharacterControl } from './tracking/useRunningCharacterControl';
 import { useRunningLifecycle } from './tracking/useRunningLifecycle';
+import { useWatchRun } from './tracking/useWatchRun';
 import { useRunningLiveStatus } from './tracking/useRunningLiveStatus';
 
 /**
@@ -85,6 +86,7 @@ export const useRunningViewModel = (isCharacterReady: boolean = false) => {
     trackingData,
     useBackgroundMode,
     paceStateRef,
+    prepareGpsTracking,
     startGpsTracking,
     stopGpsTracking,
     pauseGpsTracking,
@@ -100,7 +102,7 @@ export const useRunningViewModel = (isCharacterReady: boolean = false) => {
   // ============================================
   const {
     runningState,
-    currentRecord,
+    currentRecord: phoneRecord,
     wasRunTooShort,
     startTime,
     pausedDuration,
@@ -121,6 +123,7 @@ export const useRunningViewModel = (isCharacterReady: boolean = false) => {
     statsRef,
     segmentItemsRef,
     paceSnapshotsRef,
+    prepareGpsTracking,
     startGpsTracking,
     stopGpsTracking,
     pauseGpsTracking,
@@ -138,6 +141,20 @@ export const useRunningViewModel = (isCharacterReady: boolean = false) => {
   });
 
   activeElapsedRef.current = getActiveElapsedMs;
+  const watch = useWatchRun({
+    currentRecord: phoneRecord,
+    isStarting,
+    runningState,
+    startRunning,
+    pauseRunning,
+    resumeRunning,
+    endRunning,
+    resetRunning: resetLifecycle,
+  });
+  const currentRecord = watch.values?.currentRecord ?? phoneRecord;
+  const liveStats = watch.values?.stats ?? stats;
+  const liveDistance = watch.values?.distance ?? distance;
+  const liveElapsed = watch.values?.elapsedTime ?? elapsedTime;
   const {
     startRunning: startRunningWithLiveStatus,
     pauseRunning: pauseRunningWithLiveStatus,
@@ -147,16 +164,16 @@ export const useRunningViewModel = (isCharacterReady: boolean = false) => {
   } = useRunningLiveStatus({
     runningState: endRejection ? RunningState.Stopped : runningState,
     currentRecord,
-    startTime,
+    startTime: watch.values?.startTime ?? startTime,
     pausedDuration,
-    distance,
-    elapsedTime,
-    stats,
-    startRunning,
-    pauseRunning,
-    resumeRunning,
-    endRunning,
-    resetRunning: resetLifecycle,
+    distance: liveDistance,
+    elapsedTime: liveElapsed,
+    stats: liveStats,
+    startRunning: watch.start,
+    pauseRunning: watch.values ? watch.pause : pauseRunning,
+    resumeRunning: watch.values ? watch.resume : resumeRunning,
+    endRunning: watch.values ? watch.end : endRunning,
+    resetRunning: watch.reset,
   });
 
   autoPauseHandlerRef.current = applyAutoPause;
@@ -171,7 +188,10 @@ export const useRunningViewModel = (isCharacterReady: boolean = false) => {
   useRunningCharacterControl({
     isCharacterReady,
     runningState,
-    speed: stats.instantPace.totalSeconds > 0 ? 3600 / stats.instantPace.totalSeconds : stats.speed,
+    speed:
+      liveStats.instantPace.totalSeconds > 0
+        ? 3600 / liveStats.instantPace.totalSeconds
+        : liveStats.speed,
   });
 
   const liveStatsInputsRef = useRef({
@@ -257,16 +277,16 @@ export const useRunningViewModel = (isCharacterReady: boolean = false) => {
     runningState,
     currentRecord,
     wasRunTooShort,
-    elapsedTime,
-    distance,
-    locations,
-    stats,
+    elapsedTime: liveElapsed,
+    distance: liveDistance,
+    locations: watch.values?.locations ?? locations,
+    stats: liveStats,
     trackingData,
     useBackgroundMode,
     currentSegmentItems,
 
     // Loading states
-    isStarting,
+    isStarting: isStarting || watch.waiting,
     isEnding,
     endRejection,
 
@@ -288,15 +308,19 @@ export const useRunningViewModel = (isCharacterReady: boolean = false) => {
     isPaused: runningState === RunningState.Paused,
     isCompleted: runningState === RunningState.Finished,
     gpsAccuracy: trackingData?.accuracy || 0,
-    currentSpeed: trackingData?.currentSpeed || 0,
-    averageSpeed: trackingData?.averageSpeed || 0,
+    currentSpeed: watch.values ? liveStats.speed / 3.6 : trackingData?.currentSpeed || 0,
+    averageSpeed: watch.values
+      ? liveElapsed > 0
+        ? liveDistance / liveElapsed
+        : 0
+      : trackingData?.averageSpeed || 0,
     formattedStats: currentRecord
       ? formatRunningRecord({
           ...currentRecord,
-          distance,
-          durationSec: elapsedTime,
-          heartRate: stats.bpm ?? 0,
-          calorie: stats.calories !== undefined ? Math.round(stats.calories) : 0,
+          distance: liveDistance,
+          durationSec: liveElapsed,
+          heartRate: liveStats.bpm ?? 0,
+          calorie: Math.round(liveStats.calories ?? 0),
         })
       : null,
   };

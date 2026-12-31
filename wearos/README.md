@@ -35,11 +35,15 @@ once (1.28 s) on the result screen. The activity stops frame scheduling on pause
 focus or a noninteractive display. All four metric slots remain tappable.
 
 `RunService` owns the foreground service. Health Services supplies workout state,
-active duration and sensor metrics, including distance and speed. The platform GPS
-provider supplies route points independently while the workout is active. This
-keeps the workout running when device location is disabled and lets the route
-resume in the same session when location is enabled. Health Services distances and
-paces use sensor estimates with this configuration. Fine location and heart rate
+active duration, cumulative distance and speed. Immediately before starting,
+`RunService` enables [Health Services GPS](https://developer.android.com/health-and-fitness/health-services/active-data)
+when precise location is granted, the service has foreground location access and
+the GPS provider is enabled. Otherwise the workout starts with sensor estimates.
+The Android GPS provider supplies the route independently while the workout is
+active. Enabling location later can resume that route without starting another
+exercise. If Health Services ends the workout after location access changes, the
+watch saves the measured portion under the original session and sends a finished
+snapshot to the linked owner. It does not start another workout. Fine location and heart rate
 are optional. A workout with location off throughout has an empty route. Activity
 recognition and running/distance capability
 are required. Unknown metrics display `--`. A workout with no distance sample is
@@ -143,10 +147,13 @@ show the permission guidance without creating an active workout. Grant Physical
 activity and tap Start again with location and heart rate still denied. The
 workout should start without GPS or heart rate.
 
-With precise location allowed, start a workout, inject GPS points, and turn off
-device location. Confirm elapsed time and sensor distance continue under the same
-session ID and the route stops growing. Turn device location back on and confirm
-new points appear. Repeat from a workout that starts with device location off.
+With precise location allowed and device location off, start a workout and confirm
+sensor distance updates. Enable location, inject GPS points and verify the same
+session collects a route. Pause and resume to check that paused fixes are ignored.
+Repeat with location initially on. Turn it off after collecting a route. If Health
+Services ends the workout, verify one pending record with the measured totals and
+route, an appropriate result title and no restart when location returns. If the
+workout stays active, confirm the route pauses and resumes under the same session.
 
 Before release, test an actual paired watch and phone: initial linkage; denied and
 revoked permissions; start/pause/resume/end; screen-off long run; GPS/sensor loss;
@@ -166,12 +173,14 @@ is canonical, malformed/legacy settings recover defaults, and the last favorite
 cannot be removed. Only the native view text refreshes each second.
 Home, workout and result screens have fixed layouts. Settings previews use explicitly local sample data.
 
-Current pace uses capability-gated Health Services SPEED samples, not average
-pace. Average pace uses active elapsed time and measured distance. Local speed,
+Current pace uses capability-gated Health Services SPEED samples. Both the watch
+display and the live message accept speeds from 0 through 10 m/s that are less
+than five seconds old. A measured zero remains visible as speed and has no
+current pace. Average pace uses active elapsed time and measured distance. Local speed,
 heart-rate and cadence caches are separate from aggregate upload sums/counts,
 are cleared on active transitions/recovery, and reject samples preceding that
-transition. Pausing freezes readings valid at the pause boundary. Missing samples and
-samples older than thirty seconds at that boundary show `--`. Health Services can
+transition. Pausing freezes readings valid at the pause boundary. Heart rate and
+cadence stay valid through thirty seconds. Missing or expired samples show `--`. Health Services can
 batch samples with the screen off. Zero measured
 speed/cadence/distance/calories remains distinct from missing values. No dependency,
 permission, server schema or completed-record field was added for these screens.

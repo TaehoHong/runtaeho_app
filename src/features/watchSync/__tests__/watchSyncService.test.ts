@@ -1,4 +1,4 @@
-import { syncWatchRecords, watchSyncBridge } from '../watchSyncService';
+import { onWatchCompletion, syncWatchRecords, watchSyncBridge } from '../watchSyncService';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { apiClient } from '~/services/api/client';
 import { queryClient } from '~/services/queryClient';
@@ -23,6 +23,114 @@ beforeEach(async () => {
   post.mockResolvedValue({ data: { sessionId: record.sessionId, runningRecordId: 99, status: 'CREATED' } });
 });
 afterEach(() => { jest.restoreAllMocks(); });
+
+describe.each(['APPLE_WATCH', 'WEAR_OS'] as const)('%s completed route', (source) => {
+  const start = {
+    latitude: 37, longitude: 127, timestampMs: 10_000, speed: 3, altitude: 12, accuracy: 5,
+  };
+  const next = { ...start, latitude: 37.000027, timestampMs: 11_000, accuracy: null };
+  const last = { ...start, latitude: 37.000108, timestampMs: 14_000 };
+  const spike = { ...start, longitude: 127.00112, timestampMs: 12_000 };
+  const imprecise = { ...start, latitude: 37.000081, timestampMs: 13_000, accuracy: 51 };
+  const invalidGps = {
+    isAxiosError: true, response: { status: 400, data: { extra: { code: 'RUNNING_INVALID_GPS' } } },
+  };
+
+  it('keeps a normal route, including missing accuracy and the final fractional second', async () => {
+    const finish = { ...last, latitude: 37.00027, timestampMs: 20_999 };
+    const workout = { ...record, source, distance: 30, gpsPoints: [start, next, last, finish] };
+    pending.mockResolvedValue([workout]);
+    await syncWatchRecords();
+    expect(post.mock.calls[0][1].gpsPoints).toEqual([start, next, last, finish]);
+    expect(ack).toHaveBeenCalledWith(workout.sessionId, source, '7', '99');
+  });
+
+  it('shows and uploads the same cleaned route without changing watch metrics or the inbox', async () => {
+    const resumed = { ...start, latitude: 37.0018, timestampMs: 80_000 };
+    const gpsPoints = [start, next, spike, imprecise, last, resumed];
+    const metrics = {
+      startTimestamp: 10, endTimestamp: 80, durationSec: 70, distance: 208, heartRate: 147, cadence: 174,
+    };
+    const item = { ...metrics, orderIndex: 0, minHeartRate: 121, maxHeartRate: 156, gpsPoints: [] };
+    const workout = { ...record, ...metrics, source, items: [item], gpsPoints };
+    const original = JSON.parse(JSON.stringify(workout));
+    pending.mockResolvedValue([workout]);
+    const listener = jest.fn();
+    const unsubscribe = onWatchCompletion(listener);
+    try {
+      await syncWatchRecords();
+      const sent = post.mock.calls[0][1];
+      expect(sent).toEqual({ ...original, gpsPoints: [start, next, last, resumed] });
+      expect(listener.mock.calls).toEqual([[sent, undefined], [sent, 99]]);
+      expect(listener.mock.calls[0][0]).toBe(sent);
+      expect(listener.mock.calls[1][0]).toBe(sent);
+      expect(workout).toEqual(original);
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it.each([
+    ['outside workout', { ...imprecise, timestampMs: 21_000 }],
+    ['out of order', { ...imprecise, timestampMs: 10_500 }],
+    ['invalid latitude', { ...imprecise, latitude: 91 }],
+    ['negative speed', { ...imprecise, speed: -1 }],
+    ['missing altitude', { ...imprecise, altitude: undefined }],
+    ['missing accuracy key', { ...spike, accuracy: undefined }],
+  ])('preserves %s for server rejection and skips replay without ACK', async (_, invalid) => {
+    const workout = { ...record, source, gpsPoints: [start, next, invalid] };
+    pending.mockResolvedValue([workout]);
+    post.mockRejectedValueOnce(invalidGps);
+    await syncWatchRecords();
+    await syncWatchRecords();
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post.mock.calls[0][1].gpsPoints).toEqual([start, next, invalid]);
+    expect(ack).not.toHaveBeenCalled();
+  });
+
+  it('keeps a fix recorded during a pause for server validation', async () => {
+    const interval = {
+      durationSec: 3, distance: 6, cadence: 165, heartRate: 128, minHeartRate: 123,
+      maxHeartRate: 130, gpsPoints: [],
+    };
+    const items = [
+      { ...interval, orderIndex: 0, startTimestamp: 10, endTimestamp: 13 },
+      { ...interval, orderIndex: 1, startTimestamp: 17, endTimestamp: 20 },
+    ];
+    const workout = { ...record, source, items, durationSec: 6, gpsPoints: [start, next, imprecise] };
+    pending.mockResolvedValue([workout]);
+    post.mockRejectedValueOnce(invalidGps);
+    await syncWatchRecords();
+    expect(post.mock.calls[0][1].gpsPoints).toEqual([start, next, imprecise]);
+    expect(ack).not.toHaveBeenCalled();
+  });
+});
+
+it('delivers only the linked watch result and reports the server ID after durable acknowledgement', async () => {
+  const listener = jest.fn();
+  const unsubscribe = onWatchCompletion(listener);
+  pending.mockResolvedValue([{ ...record, ownerUserId: 8 }, record]);
+  ack.mockImplementationOnce(async () => {
+    expect(listener.mock.calls).toEqual([[record, undefined]]);
+  });
+  try {
+    await syncWatchRecords();
+    expect(listener.mock.calls).toEqual([[record, undefined], [record, 99]]);
+  } finally {
+    unsubscribe();
+  }
+});
+
+it('keeps delivering completed records if the live results screen fails', async () => {
+  const unsubscribe = onWatchCompletion(() => { throw new Error('result screen failed'); });
+  try {
+    await expect(syncWatchRecords()).resolves.toBe('success');
+    expect(ack).toHaveBeenCalledTimes(1);
+  } finally {
+    unsubscribe();
+  }
+});
+
 it('retains native input after response loss and retries the identical session before duplicate acknowledgement', async () => {
   post.mockRejectedValueOnce(new Error('response lost'));
   await expect(syncWatchRecords()).rejects.toThrow('response lost');

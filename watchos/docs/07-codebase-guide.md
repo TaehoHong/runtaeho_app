@@ -33,11 +33,15 @@
 
 [RunCheckpoint](../RunTaehoWatch/RunCheckpoint.swift)는 복구한 운동을 일시정지 상태로 열고 재개 전에 측정한 좌표를 제외한다. 저장 폴더 목록을 읽지 못하거나 `active.json`이 남아 있으면 새 운동을 시작하지 않는다. 파일을 읽었으나 디코딩에 실패한 경우에만 원본을 `.unreadable`로 옮긴다.
 
-`RunRecorder`는 워치 직접 시작 때 야외 운동·거리·경로에 필요한 건강 및 위치 권한을 요청한다. 심박·칼로리와 케이던스의 추가 권한 요청은 설정에서 시작한다. 일시정지 시 해당 시점에 유효한 값을 고정하고 재개 시 새 표본을 기다린다. 로컬 저장 성공 후 확인까지 거리·활동 시간·평균 페이스를 표시한다. 정상 전송 상태는 노출하지 않고 저장 오류와 복구 안내는 유지한다.
+`RunRecorder`는 워치 직접 시작 때 야외 운동·거리·경로에 필요한 건강 및 위치 권한을 요청한다. 운동 기록과 위치 권한을 확인한 뒤에만 [WatchCountdownView](../RunTaehoWatch/RunTaehoWatchApp.swift)가 검은 화면에 Cafe24PROUP 숫자 3·2·1을 1초씩 표시한다. [WatchStartCountdown](../RunTaehoWatch/WatchDisplaySettings.swift)의 3초가 끝나면 체크포인트를 만들고 운동 측정을 시작한다. 동작 줄이기는 숫자 크기를 고정한다. 카운트다운 중 화면 이탈·계정 전환은 시작을 취소한다. 폰의 준비 후 시작 명령과 일시정지 재개에는 추가 카운트다운이 없다.
 
-폰에서 시작한 운동은 [동기화 계약](../../src/features/watchSync/README.md#phone-run-display)을 따라 `PhoneRun`으로 표시한다. 독립 운동과 업로드는 만들지 않는다.
+심박·칼로리와 케이던스의 추가 권한 요청은 설정에서 시작한다. 일시정지 시 해당 시점에 유효한 값을 고정하고 재개 시 새 표본을 기다린다. 로컬 저장 성공 후 확인까지 거리·활동 시간·평균 페이스를 표시한다. 정상 전송 상태는 노출하지 않고 저장 오류와 복구 안내는 유지한다.
 
-`RunRecorder`는 유효한 GPS 표본을 다시 받거나 운동을 저장하면 GPS 수신 안내를 지운다. GPS 상태 변화는 별도의 저장·전송 오류를 지우지 않는다.
+[폰에서 시작한 운동](../../src/features/watchSync/README.md#phone-run-display)도 준비 응답과 시작 명령을 거쳐 `RunRecorder`의 동일한 HealthKit 세션으로 측정한다. 상태와 측정값을 매초 전송하고 일시정지·재개·종료 명령을 받는다. 폰이 측정할 때만 `PhoneRun`이 동일한 지표 화면에서 폰으로 조작을 전달한다.
+
+`RunRecorder`의 거리 원본은 HealthKit의 `distanceWalkingRunning` 누적 합계다. 경로의 좌표 유효성과 속도 유효성은 따로 검사한다. Core Location 속도 또는 속도 정확도가 음수이거나 유한하지 않으면 유효한 좌표를 유지하고 완료 파일의 필수 속도 필드에 결측값 0을 쓴다. 측정한 거리 0m는 전송할 수 있고, 거리 미측정은 좌표가 있어도 `.unmeasured`로 보관한다.
+
+[WatchMetricValues.currentSpeed](../RunTaehoWatch/WatchDisplaySettings.swift)는 화면과 폰 실시간 전송에 함께 쓰인다. 속도는 측정 후 5초부터 만료되고 10m/s 초과 시 현재 속도·페이스 표시에서 제외한다. 경로에는 유효한 측정 속도를 보존한다. 정지 속도 0은 유효하고 현재 페이스는 표시하지 않는다. 심박·케이던스의 유효 시간은 30초다. 유효한 GPS 표본을 다시 받거나 운동을 저장하면 GPS 수신 안내를 지운다. GPS 상태 변화는 별도의 저장·전송 오류를 지우지 않는다.
 
 [페이스 강조형 원본](../../../docs/04-design-rules.md)과 대조할 때 `RunView`의 홈·러닝·결과는 스크롤하지 않는다. 페이스의 단위는 min/km 또는 min/mi다. `WatchMetricGrid`와 설정 미리보기는 저장된 `top`을 크게, `middle`·`bottomLeft`·`bottomRight`를 그 아래 왼쪽부터 표시한다.
 
@@ -48,8 +52,8 @@
 | 대상 | 명령·조건 원본 | 검증 범위 |
 | --- | --- | --- |
 | 독립 빌드·프로필 | [README — Build and open](../README.md#build-and-open) / [프로필 확인 스크립트](../Tests/verify-built-profile.py) | scheme·SDK·산출물 Info.plist와 공통 프로필 대응 |
-| Swift 호스트 프로그램 | [README — Host regressions](../README.md#host-regressions) | RunCheckpoint·WatchDisplaySettings 동작과 아바타 프레임 순서·재생 시간 |
-| 러닝 화면 | 40mm 시뮬레이터에서 홈·러닝 중·일시정지·결과·폰 러닝·복구 안내 확인 | 시작과 종료가 해당 상태의 첫 화면에 44pt 높이로 온전히 보이고 긴 운동 시간이 하단 버튼과 겹치지 않는다. |
+| Swift 호스트 프로그램 | [README — Host regressions](../README.md#host-regressions) | RunCheckpoint의 거리·경로 독립성·복구, WatchDisplaySettings의 권한 판정·속도 오류·만료·정지·복귀, 카운트다운 초 경계와 확대·축소·동작 줄이기, 아바타 프레임 순서·재생 시간 |
+| 러닝 화면 | 40mm 시뮬레이터에서 홈·카운트다운·러닝 중·일시정지·결과·폰 러닝·복구 안내 확인 | 카운트다운은 화면 중앙에 숫자만 보인다. 시작과 종료가 해당 상태의 첫 화면에 44pt 높이로 온전히 보이고 긴 운동 시간이 하단 버튼과 겹치지 않는다. |
 | 폰 참조·버전 연계 | [README — Companion integration](../README.md#companion-integration) | 폰 프로젝트 참조·버전 설정 |
 
 ## 생성물과 환경 경로

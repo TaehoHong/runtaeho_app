@@ -7,6 +7,8 @@ object RunMetricDisplay {
     data class Value(val number: String, val unit: String, val label: String)
     // Screen-off Health Services samples may be batched; never label stale data as live.
     private const val LIVE_MAX_AGE_MS = 30000L
+    private const val SPEED_EXPIRES_MS = 5000L
+    private const val MAX_SPEED_MPS = 10.0
     fun phoneSummary(data: JSONObject, owner: String?, now: Long): JSONObject? {
         if (owner.isNullOrEmpty() || owner.toLongOrNull()?.let { it > 0 } != true ||
             data.optString("ownerUserId") != owner || data.optString("sessionId").isEmpty()) return null
@@ -16,8 +18,21 @@ object RunMetricDisplay {
         if (state !in setOf("running", "paused", "finished")) return null
         val elapsed = nonnegative(data, "elapsedSec") ?: return null
         val distance = nonnegative(data, "distanceMeters") ?: return null
-        return JSONObject().put("state", state).put("ownerUserId", owner).put("sessionId", data.getString("sessionId"))
+        val at = data.getLong("updatedAtMs")
+        val record = JSONObject().put("state", when (state) {
+            "running" -> "ACTIVE"
+            "paused" -> "PAUSED"
+            else -> "finished"
+        }).put("ownerUserId", owner).put("sessionId", data.getString("sessionId"))
             .put("distance", distance).put("durationMs", elapsed.toLong() * 1000 + if (state == "running") age.coerceAtLeast(0) else 0)
+            .put("checkpointTime", now).put("pausedAtMs", at).put("gpsEnabled", true)
+        for (key in listOf("speed", "heartRate", "cadence")) {
+            val metric = nonnegative(data, key) ?: continue
+            record.put(if (key == "speed") key else key + "Latest", metric)
+                .put(key + "SampleEpochMs", at).put(key + "Available", true)
+        }
+        nonnegative(data, "calories")?.let { record.put("calorie", it) }
+        return record
     }
 
     fun value(metric: String, record: JSONObject?, unit: String, now: Long): Value {
@@ -50,6 +65,28 @@ object RunMetricDisplay {
         if (record == null || !record.has(key) || record.isNull(key)) return null
         return (record.opt(key) as? Number)?.toDouble()?.takeIf { it.isFinite() && it >= 0 }
     }
+    fun snapshot(record: JSONObject, now: Long): JSONObject {
+        val active = record.optString("state") == "ACTIVE"
+        val elapsed = ActiveTime.milliseconds(record.optLong("durationMs"), record.optLong("checkpointTime", now), now, active)
+        val message = JSONObject().put("ownerUserId", record.optString("ownerUserId")).put("source", "WEAR_OS")
+            .put("sessionId", record.getString("sessionId")).put("startTimestamp", record.getLong("startTimestamp"))
+            .put("state", if (active) "running" else "paused").put("distanceMeters", record.optDouble("distance", 0.0))
+            .put("elapsedSec", elapsed / 1000)
+        for (key in listOf("speed", "heartRate", "cadence")) {
+            val field = if (key == "speed") key else key + "Latest"
+            live(record, field, key + "SampleEpochMs", key + "Available", now)?.let { message.put(key, it) }
+        }
+        nonnegative(record, "calorie")?.let { message.put("calories", it) }
+        return message
+    }
+
+    fun finishedSnapshot(record: JSONObject, payload: JSONObject, now: Long): JSONObject {
+        val result = snapshot(record, now).put("state", "finished")
+            .put("distanceMeters", payload.getInt("distance"))
+        for (key in listOf("cadence", "heartRate")) if (payload.optInt(key) > 0) result.put(key, payload.getInt(key))
+        return result
+    }
+
     private fun live(record: JSONObject?, value: String, timestamp: String, available: String, now: Long): Double? {
         if (record == null || !record.optBoolean(available)) return null
         val reference = when (record.optString("state")) {
@@ -61,7 +98,9 @@ object RunMetricDisplay {
         if (sampleTime < record.optLong("liveSinceEpochMs", record.optLong("startTimestamp") * 1000)) return null
         val age = reference - sampleTime
         if (age !in 0..LIVE_MAX_AGE_MS) return null
-        return nonnegative(record, value)
+        val reading = nonnegative(record, value) ?: return null
+        if (value == "speed" && (age >= SPEED_EXPIRES_MS || reading > MAX_SPEED_MPS)) return null
+        return reading
     }
     private fun pace(seconds: Double): String = if (seconds.isFinite() && seconds >= 0 && seconds <= Int.MAX_VALUE)
         time(Math.round(seconds)) else "--"

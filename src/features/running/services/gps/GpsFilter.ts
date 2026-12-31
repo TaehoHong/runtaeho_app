@@ -50,7 +50,9 @@ export const getReliableGpsSpeed = (sample: GpsPaceSignal): number | undefined =
   if (speedMps === undefined || !Number.isFinite(speedMps) || speedMps < 0) return undefined;
   if (
     speedAccuracyMps !== undefined &&
-    (!Number.isFinite(speedAccuracyMps) || speedAccuracyMps < 0 || speedAccuracyMps > 0.5)
+    (!Number.isFinite(speedAccuracyMps) ||
+      speedAccuracyMps < 0 ||
+      speedAccuracyMps > MAX_SPEED_ERROR_MPS)
   ) {
     return undefined;
   }
@@ -62,7 +64,8 @@ export const createGpsPaceSignal = (
   result: GpsFilterResult,
   distanceMeters: number,
 ): GpsPaceSignal => {
-  const speedMps = getReliableGpsSpeed(sample);
+  // Use the full observation interval, not a burst of previously withheld distance.
+  const speedMps = result.useDistanceForPace ? result.speedMps : getReliableGpsSpeed(sample);
   const distanceObservationValid =
     result.acceptedForDistance ||
     result.acceptedForPath ||
@@ -71,7 +74,8 @@ export const createGpsPaceSignal = (
   return {
     timestampMs: sample.timestampMs,
     ...(speedMps !== undefined && { speedMps }),
-    ...(sample.speedAccuracyMps !== undefined && { speedAccuracyMps: sample.speedAccuracyMps }),
+    ...(!result.useDistanceForPace &&
+      sample.speedAccuracyMps !== undefined && { speedAccuracyMps: sample.speedAccuracyMps }),
     ...(sample.accuracyMeters !== undefined && { accuracyMeters: sample.accuracyMeters }),
     ...(result.lastPaceUnavailableTimestampMs !== undefined && {
       lastPaceUnavailableTimestampMs: result.lastPaceUnavailableTimestampMs,
@@ -114,10 +118,13 @@ export interface GpsFilterResult {
   distanceMeters: number;
   speedMps: number;
   reason: GpsRejectReason;
+  useDistanceForPace?: boolean;
   lastPaceUnavailableTimestampMs?: number;
 }
 
 export interface GpsFilterState {
+  motionWindow?: GpsSample[];
+  weakFixes?: GpsSample[];
   lastAcceptedSample: GpsSample | null;
   lastRawSample: GpsSample | null;
   pendingCandidate: GpsSample | null;
@@ -143,10 +150,21 @@ export const DEFAULT_GPS_FILTER_CONFIG: GpsFilterConfig = {
 const isFiniteNumber = (value: number | undefined | null): value is number =>
   typeof value === 'number' && Number.isFinite(value);
 
+export const MAX_ROUTE_ACCURACY_METERS = 50;
+const isValidCoordinate = ({ latitude, longitude }: GpsSample) =>
+  Number.isFinite(latitude) &&
+  Math.abs(latitude) <= 90 &&
+  Number.isFinite(longitude) &&
+  Math.abs(longitude) <= 180;
+
 const SENSOR_SPEED_GRACE_MPS = 2;
+const MAX_SPEED_ERROR_MPS = 0.5;
 const SENSOR_SPEED_MULTIPLIER = 2.5;
 const PACE_SIGNAL_EXPIRY_MS = 5000;
 const CANDIDATE_CONFIRMATION_MAX_GAP_SECONDS = 2;
+const STATIONARY_CONFIRMATION_SECONDS = 3;
+const MOTION_SAMPLE_INTERVAL_MS = 750;
+const MOTION_JITTER_METERS = 0.5;
 
 const cloneSample = (sample: GpsSample | null): GpsSample | null => (sample ? { ...sample } : null);
 
@@ -155,6 +173,8 @@ export const createInitialGpsFilterState = (seed: Partial<GpsFilterState> = {}):
   const lastRawSample = cloneSample(seed.lastRawSample ?? lastAcceptedSample);
 
   return {
+    ...(seed.motionWindow && { motionWindow: seed.motionWindow.map((fix) => ({ ...fix })) }),
+    ...(seed.weakFixes && { weakFixes: seed.weakFixes.map((fix) => ({ ...fix })) }),
     lastAcceptedSample,
     lastRawSample,
     pendingCandidate: cloneSample(seed.pendingCandidate ?? null),
@@ -184,7 +204,6 @@ interface DeltaMetrics {
   deltaSeconds: number;
   distanceMeters: number;
   distanceSpeedMps: number;
-  sensorSpeedMps?: number;
   fusedSpeedMps: number;
   validationSpeedMps: number;
 }
@@ -213,7 +232,6 @@ const computeDeltaMetrics = (
     deltaSeconds,
     distanceMeters,
     distanceSpeedMps,
-    ...(sensorSpeedMps !== undefined && { sensorSpeedMps }),
     fusedSpeedMps,
     validationSpeedMps: Math.max(distanceSpeedMps, sensorSpeedMps ?? 0),
   };
@@ -227,6 +245,72 @@ const accepted = (reason: GpsRejectReason, metrics: DeltaMetrics): GpsFilterResu
   speedMps: metrics.fusedSpeedMps,
   reason,
 });
+
+// A fresh leg after a pause has no meaningful speed relative to the previous leg.
+function isRouteJump(from: GpsSample, to: GpsSample, config: GpsFilterConfig): boolean {
+  const delta = computeDeltaMetrics(from, to);
+  return (
+    !!delta &&
+    delta.deltaSeconds <= config.maxDeltaSeconds &&
+    delta.distanceMeters > config.stationaryRadiusMeters &&
+    delta.distanceSpeedMps * 3.6 > config.maxSpeedKmh
+  );
+}
+
+type WatchRoutePoint = GpsSample & { accuracy: number | null };
+
+function shouldReplaceStart(
+  first: WatchRoutePoint,
+  candidate: WatchRoutePoint,
+  next: WatchRoutePoint,
+  stillJumping: boolean,
+): boolean {
+  if (isRouteJump(candidate, next, DEFAULT_GPS_FILTER_CONFIG)) return false;
+  const limit = DEFAULT_GPS_FILTER_CONFIG.maxAccuracyMeters;
+  const best = Math.min(candidate.accuracy ?? limit, next.accuracy ?? limit);
+  if (stillJumping) return (first.accuracy ?? limit) > limit || best <= limit;
+  return (
+    Math.max(candidate.accuracy ?? Infinity, next.accuracy ?? Infinity) < (first.accuracy ?? 0)
+  );
+}
+
+// Watch distances are already measured by the workout service. Only clean the route.
+export function filterWatchRoute<T extends WatchRoutePoint>(points: T[]): T[] {
+  const route: T[] = [];
+  let lastTime = -Infinity;
+  let firstInLeg = false;
+  let alternateStart: T | undefined;
+  for (const point of points) {
+    // Never turn a malformed upload into an apparently valid workout.
+    if (
+      !isValidCoordinate(point) ||
+      !Number.isSafeInteger(point.timestampMs) ||
+      point.timestampMs < lastTime ||
+      (point.accuracy !== null && (!Number.isFinite(point.accuracy) || point.accuracy < 0))
+    ) {
+      return points;
+    }
+    lastTime = point.timestampMs;
+    if (point.accuracy !== null && point.accuracy > MAX_ROUTE_ACCURACY_METERS) continue;
+    const previous = route[route.length - 1];
+    if (previous?.timestampMs === point.timestampMs) continue;
+    const startsLeg =
+      !previous ||
+      point.timestampMs - previous.timestampMs > DEFAULT_GPS_FILTER_CONFIG.maxDeltaSeconds * 1000;
+    // Check the first position after each pause against two consecutive fixes.
+    const jump = !startsLeg && isRouteJump(previous, point, DEFAULT_GPS_FILTER_CONFIG);
+    if (!startsLeg && alternateStart && shouldReplaceStart(previous, alternateStart, point, jump)) {
+      route[route.length - 1] = alternateStart;
+    } else if (jump) {
+      if (firstInLeg) alternateStart = point;
+      continue;
+    }
+    firstInLeg = startsLeg;
+    alternateStart = undefined;
+    route.push(point);
+  }
+  return route;
+}
 
 const reanchored = (
   currentSample: GpsSample,
@@ -244,31 +328,131 @@ const reanchored = (
   },
 });
 
+// Compare two consecutive legs independently of the distance anchor. A runner
+// turning back can confirm the new direction without crossing the old anchor.
+function consistentMotionSpeed(
+  history: GpsSample[],
+  current: GpsSample,
+  distanceFromAnchor: number,
+  config: GpsFilterConfig,
+): number | null {
+  const first = history[0];
+  const middle = history[Math.floor(history.length / 2)];
+  if (!first || !middle || history.length < 4) return null;
+  const start = computeDeltaMetrics(first, middle);
+  const end = computeDeltaMetrics(middle, current);
+  const net = computeDeltaMetrics(first, current);
+  if (!start || !end || !net) return null;
+  // A single stride is sensitive to small lateral errors. Without usable speed,
+  // corroborate a weak fix with both halves of the window instead.
+  if (
+    current.accuracyMeters !== undefined &&
+    current.accuracyMeters > config.maxAccuracyMeters &&
+    getReliableGpsSpeed(current) === undefined &&
+    (Math.abs(start.distanceSpeedMps - net.distanceSpeedMps) > MAX_SPEED_ERROR_MPS ||
+      Math.abs(end.distanceSpeedMps - net.distanceSpeedMps) > MAX_SPEED_ERROR_MPS)
+  ) {
+    return null;
+  }
+  if (
+    net.deltaSeconds < STATIONARY_CONFIRMATION_SECONDS ||
+    Math.max(net.distanceMeters, distanceFromAnchor) < config.stationaryRadiusMeters ||
+    Math.min(start.distanceSpeedMps, end.distanceSpeedMps) < config.stationarySpeedMps ||
+    Math.max(start.distanceSpeedMps, end.distanceSpeedMps) * 3.6 > config.maxSpeedKmh ||
+    net.distanceMeters <= Math.hypot(start.distanceMeters, end.distanceMeters)
+  ) {
+    return null;
+  }
+
+  // Project the intermediate fixes onto the net direction. Side-to-side
+  // wobble must not count as forward progress.
+  let previous = 0;
+  for (const fix of history.slice(1)) {
+    const from = computeDeltaMetrics(first, fix);
+    const to = computeDeltaMetrics(fix, current);
+    if (!from || !to) return null;
+    const along =
+      (from.distanceMeters ** 2 + net.distanceMeters ** 2 - to.distanceMeters ** 2) /
+      (2 * net.distanceMeters);
+    // GPS may repeat a coordinate with a new timestamp. Allow a small wobble
+    // relative to the furthest progress, without accumulating backward steps.
+    if (
+      along < previous - MOTION_JITTER_METERS ||
+      along > net.distanceMeters + MOTION_JITTER_METERS
+    ) {
+      return null;
+    }
+    previous = Math.max(previous, along);
+  }
+  return net.distanceSpeedMps;
+}
+
+// A weak fix must agree with the direction and speed of the whole window.
+function confirmWeakFix(
+  state: GpsFilterState,
+  fix: GpsSample,
+  speed: number | undefined,
+  config: GpsFilterConfig,
+): GpsFilterEvaluation | null {
+  const anchor = state.lastAcceptedSample;
+  const history = state.weakFixes ?? (anchor ? [anchor] : []);
+  const first = history[0];
+  const last = history[history.length - 1];
+  delete state.weakFixes;
+  if (
+    !anchor ||
+    !first ||
+    !last ||
+    (speed !== undefined && speed < config.stationarySpeedMps) ||
+    !isFiniteNumber(fix.accuracyMeters) ||
+    fix.accuracyMeters <= config.maxAccuracyMeters ||
+    fix.accuracyMeters > MAX_ROUTE_ACCURACY_METERS
+  )
+    return null;
+
+  const elapsedMs = fix.timestampMs - last.timestampMs;
+  if (elapsedMs > config.maxDeltaSeconds * 1000 || isRouteJump(last, fix, config)) {
+    state.weakFixes = [fix];
+    return null;
+  }
+  state.weakFixes = elapsedMs >= MOTION_SAMPLE_INTERVAL_MS ? [...history.slice(-3), fix] : history;
+  // After signal loss, only count the confirmed leg starting at reacquisition.
+  // Sparse, continuous updates can still include the anchor in this window.
+  const useNewLeg =
+    fix.timestampMs - anchor.timestampMs > config.maxDeltaSeconds * 1000 &&
+    first.timestampMs > anchor.timestampMs;
+  const delta = computeDeltaMetrics(useNewLeg ? first : anchor, fix);
+  if (!delta) return null;
+  const motion = consistentMotionSpeed(history, fix, delta.distanceMeters, config);
+  if (motion === null) return null;
+  for (const sample of [...history.slice(1), fix]) {
+    const measured = getReliableGpsSpeed(sample);
+    if (measured !== undefined && Math.abs(motion - measured) > MAX_SPEED_ERROR_MPS) return null;
+  }
+
+  if (
+    delta.distanceMeters < config.minDistanceMeters ||
+    Math.abs(delta.distanceSpeedMps - (speed ?? motion)) > MAX_SPEED_ERROR_MPS ||
+    delta.validationSpeedMps * 3.6 > config.maxSpeedKmh
+  )
+    return null;
+  return {
+    result: {
+      ...accepted('OK', delta),
+      ...(speed === undefined && { useDistanceForPace: true, speedMps: motion }),
+    },
+    nextState: createInitialGpsFilterState({ lastAcceptedSample: fix, weakFixes: state.weakFixes }),
+  };
+}
+
 const shouldQuarantineJump = (
   metrics: DeltaMetrics,
   config: GpsFilterConfig,
-  previousSample: GpsSample,
-  currentSample: GpsSample,
+  sensorSpeedMps: number,
 ): boolean => {
-  if (metrics.sensorSpeedMps === undefined) {
-    const previousAccuracy =
-      isFiniteNumber(previousSample.accuracyMeters) && previousSample.accuracyMeters >= 0
-        ? previousSample.accuracyMeters
-        : config.stationaryRadiusMeters;
-    const accuracyBudget =
-      previousAccuracy + (currentSample.accuracyMeters ?? config.stationaryRadiusMeters);
-    // A fast displacement within the position uncertainty needs a second fix.
-    return (
-      metrics.deltaSeconds <= CANDIDATE_CONFIRMATION_MAX_GAP_SECONDS &&
-      metrics.distanceMeters > Math.max(config.minDistanceMeters, config.stationaryRadiusMeters) &&
-      metrics.distanceMeters <= accuracyBudget &&
-      metrics.distanceSpeedMps > SENSOR_SPEED_GRACE_MPS
-    );
-  }
-
   const sensorConsistencyBudget = Math.max(
-    metrics.sensorSpeedMps * SENSOR_SPEED_MULTIPLIER,
-    metrics.sensorSpeedMps + SENSOR_SPEED_GRACE_MPS,
+    sensorSpeedMps * SENSOR_SPEED_MULTIPLIER,
+    sensorSpeedMps + SENSOR_SPEED_GRACE_MPS,
   );
 
   return (
@@ -304,12 +488,7 @@ const reduceGpsSampleInternal = (
 ): GpsFilterEvaluation => {
   const currentState = cloneGpsFilterState(state);
 
-  if (
-    !isFiniteNumber(currentSample.latitude) ||
-    !isFiniteNumber(currentSample.longitude) ||
-    Math.abs(currentSample.latitude) > 90 ||
-    Math.abs(currentSample.longitude) > 180
-  ) {
+  if (!isValidCoordinate(currentSample)) {
     return {
       result: rejected('INVALID_COORDINATE'),
       nextState: currentState,
@@ -332,11 +511,11 @@ const reduceGpsSampleInternal = (
     };
   }
 
-  if (isFiniteNumber(currentSample.speedMps) && currentSample.speedMps * 3.6 > config.maxSpeedKmh) {
+  const sensorSpeedMps = getReliableGpsSpeed(currentSample);
+  if (sensorSpeedMps !== undefined && sensorSpeedMps * 3.6 > config.maxSpeedKmh) {
     return { result: rejected('SPEED_TOO_FAST'), nextState: currentState };
   }
 
-  const sensorSpeedMps = getReliableGpsSpeed(currentSample);
   const canUseNativeSpeedForPace =
     sensorSpeedMps !== undefined &&
     sensorSpeedMps * 3.6 <= Math.min(config.maxSpeedKmh, DEFAULT_GPS_FILTER_CONFIG.maxSpeedKmh) &&
@@ -349,6 +528,8 @@ const reduceGpsSampleInternal = (
       currentSample.accuracyMeters < 0 ||
       currentSample.accuracyMeters > config.maxAccuracyMeters)
   ) {
+    const confirmed = confirmWeakFix(currentState, currentSample, sensorSpeedMps, config);
+    if (confirmed) return confirmed;
     return {
       result: rejected('LOW_ACCURACY', sensorSpeedMps ?? 0, canUseNativeSpeedForPace),
       nextState: {
@@ -361,6 +542,7 @@ const reduceGpsSampleInternal = (
     };
   }
 
+  delete currentState.weakFixes;
   const anchorSample = currentState.lastAcceptedSample ?? currentState.lastRawSample;
   if (!anchorSample) {
     return {
@@ -389,7 +571,9 @@ const reduceGpsSampleInternal = (
     };
   }
 
-  if (anchorMetrics.deltaSeconds > config.maxDeltaSeconds) {
+  const localReference = currentState.lastRawSample ?? anchorSample;
+  const localMetrics = computeDeltaMetrics(localReference, currentSample) ?? anchorMetrics;
+  if (localMetrics.deltaSeconds > config.maxDeltaSeconds) {
     return reanchored(currentSample, 'TIME_GAP_TOO_LARGE');
   }
 
@@ -398,44 +582,56 @@ const reduceGpsSampleInternal = (
       result: rejected('SPEED_TOO_FAST', anchorMetrics.fusedSpeedMps, canUseNativeSpeedForPace),
       nextState: {
         ...currentState,
-        lastRawSample: cloneSample(currentSample),
+        lastPaceOnlyTimestampMs: canUseNativeSpeedForPace
+          ? currentSample.timestampMs
+          : (currentState.lastPaceOnlyTimestampMs ?? null),
         pendingCandidate: null,
       },
     };
   }
 
-  const localReference = currentState.lastRawSample ?? anchorSample;
-  const localMetrics = computeDeltaMetrics(localReference, currentSample) ?? anchorMetrics;
-  const pendingWithoutSpeed =
-    currentState.pendingCandidate &&
-    getReliableGpsSpeed(currentState.pendingCandidate) === undefined;
-  if (
-    sensorSpeedMps === undefined &&
-    pendingWithoutSpeed &&
-    anchorMetrics.distanceMeters <= config.stationaryRadiusMeters
-  ) {
-    // Discard the excursion and restart timing in the original position region.
-    return reanchored(currentSample, 'JUMP_QUARANTINED');
-  }
-  const stationarySpeedMps = localMetrics.sensorSpeedMps ?? localMetrics.distanceSpeedMps;
-  const isStationary =
-    stationarySpeedMps < config.stationarySpeedMps &&
-    localMetrics.distanceMeters <= config.stationaryRadiusMeters;
-
-  if (isStationary) {
-    return reanchored(currentSample, 'STATIONARY', stationarySpeedMps, true);
-  }
-
-  if (shouldQuarantineJump(anchorMetrics, config, anchorSample, currentSample)) {
+  const needsMotionCheck =
+    sensorSpeedMps === undefined || sensorSpeedMps < config.stationarySpeedMps;
+  if (needsMotionCheck) {
+    const history = currentState.motionWindow ?? [localReference];
+    const latest = history[history.length - 1];
+    // Bound persisted history and avoid filling it with sub-second updates.
+    currentState.motionWindow =
+      !latest || currentSample.timestampMs - latest.timestampMs >= MOTION_SAMPLE_INTERVAL_MS
+        ? [...history.slice(-3), currentSample]
+        : history;
+    const motionSpeed = consistentMotionSpeed(
+      history,
+      currentSample,
+      anchorMetrics.distanceMeters,
+      config,
+    );
+    if (localMetrics.distanceSpeedMps * 3.6 > config.maxSpeedKmh || motionSpeed === null) {
+      if (
+        anchorMetrics.deltaSeconds >= STATIONARY_CONFIRMATION_SECONDS &&
+        anchorMetrics.distanceSpeedMps < config.stationarySpeedMps
+      ) {
+        return reanchored(currentSample, 'STATIONARY', sensorSpeedMps ?? 0, true);
+      }
+      return {
+        result: rejected('STATIONARY', sensorSpeedMps ?? 0, true),
+        nextState: {
+          ...currentState,
+          lastRawSample: cloneSample(currentSample),
+          pendingCandidate: null,
+        },
+      };
+    }
+    anchorMetrics.fusedSpeedMps = motionSpeed;
+  } else if (shouldQuarantineJump(anchorMetrics, config, sensorSpeedMps)) {
     const candidateGapSeconds = currentState.pendingCandidate
       ? (currentSample.timestampMs - currentState.pendingCandidate.timestampMs) / 1000
       : 0;
     if (
       currentState.pendingCandidate &&
-      (sensorSpeedMps !== undefined ||
-        (candidateGapSeconds > 0 &&
-          candidateGapSeconds <= CANDIDATE_CONFIRMATION_MAX_GAP_SECONDS &&
-          anchorMetrics.distanceMeters > config.stationaryRadiusMeters)) &&
+      candidateGapSeconds > 0 &&
+      candidateGapSeconds <= CANDIDATE_CONFIRMATION_MAX_GAP_SECONDS &&
+      localMetrics.validationSpeedMps * 3.6 <= config.maxSpeedKmh &&
       isPendingCandidateConfirmed(currentState.pendingCandidate, currentSample, config)
     ) {
       return {
@@ -459,14 +655,28 @@ const reduceGpsSampleInternal = (
     };
   }
 
-  if (anchorMetrics.distanceMeters < config.minDistanceMeters) {
+  // Short transverse errors can turn one stride into a 3m zigzag. Wait until
+  // the sensor also supports that much travel instead of adding each detour.
+  const speed = needsMotionCheck
+    ? anchorMetrics.fusedSpeedMps
+    : Math.max(getReliableGpsSpeed(anchorSample) ?? 0, sensorSpeedMps);
+  const error = needsMotionCheck ? MAX_SPEED_ERROR_MPS : currentSample.speedAccuracyMps;
+  const shortStride =
+    speed * anchorMetrics.deltaSeconds < config.minDistanceMeters ||
+    (anchorMetrics.deltaSeconds <= CANDIDATE_CONFIRMATION_MAX_GAP_SECONDS &&
+      error !== undefined &&
+      anchorMetrics.distanceSpeedMps > speed + error);
+  if (anchorMetrics.distanceMeters < config.minDistanceMeters || shortStride) {
     return {
-      result: rejected(
-        'DISTANCE_BELOW_MIN',
-        localMetrics.fusedSpeedMps,
-        true,
-        anchorMetrics.distanceMeters,
-      ),
+      result: {
+        ...rejected(
+          'DISTANCE_BELOW_MIN',
+          anchorMetrics.fusedSpeedMps,
+          true,
+          anchorMetrics.distanceMeters,
+        ),
+        useDistanceForPace: needsMotionCheck,
+      },
       nextState: {
         ...currentState,
         lastRawSample: cloneSample(currentSample),
@@ -476,8 +686,10 @@ const reduceGpsSampleInternal = (
   }
 
   return {
-    result: accepted('OK', anchorMetrics),
+    result: { ...accepted('OK', anchorMetrics), useDistanceForPace: needsMotionCheck },
     nextState: {
+      ...(needsMotionCheck &&
+        currentState.motionWindow && { motionWindow: currentState.motionWindow }),
       lastAcceptedSample: cloneSample(currentSample),
       lastRawSample: cloneSample(currentSample),
       pendingCandidate: null,

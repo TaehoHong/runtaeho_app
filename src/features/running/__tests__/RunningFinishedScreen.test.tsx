@@ -214,6 +214,41 @@ describe('RunningFinishedScreen', () => {
     mockGetCurrentLeague.mockRejectedValue(new Error('skip league'));
   });
 
+  it('keeps a watch session local until a real server record ID is available', async () => {
+    const running = mockUseRunning();
+    mockUseRunning.mockReturnValue({
+      ...running,
+      currentRecord: {
+        ...running.currentRecord,
+        watchSessionId: 'live-watch',
+        acceptanceStatus: 'PENDING',
+      },
+    });
+    renderWithProviders(<RunningFinishedScreen />);
+    expect(screen.queryByText('Pegasus')).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: '확인' }));
+    await waitFor(() => expect(mockRouterReplace).toHaveBeenCalledWith('/(tabs)/league'));
+    expect(mockAddPendingShoePatch).not.toHaveBeenCalled();
+    expect(mockGetCurrentLeague).not.toHaveBeenCalled();
+  });
+
+  it('saves the shoe against the accepted watch record without adding the distance twice', async () => {
+    const running = mockUseRunning();
+    mockUseRunning.mockReturnValue({
+      ...running,
+      currentRecord: {
+        ...running.currentRecord,
+        watchSessionId: 'live-watch',
+        acceptanceStatus: 'ACCEPTED',
+      },
+    });
+    renderWithProviders(<RunningFinishedScreen />);
+    fireEvent.press(screen.getByRole('button', { name: '확인' }));
+    await waitFor(() => expect(mockRouterReplace).toHaveBeenCalledWith('/(tabs)/league'));
+    expect(mockAddPendingShoePatch).toHaveBeenCalledWith(303, 11, getSessionSnapshot());
+    expect(mockGetCurrentLeague).not.toHaveBeenCalled();
+  });
+
   it('shows a short run summary without the minimum-distance notice or saved-record actions', () => {
     mockUseRunning.mockReturnValue({ ...mockUseRunning(), wasRunTooShort: true });
     renderWithProviders(<RunningFinishedScreen />);

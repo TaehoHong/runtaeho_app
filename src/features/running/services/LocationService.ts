@@ -5,10 +5,11 @@
  */
 
 import * as ExpoLocation from 'expo-location';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { type Location, createLocationFromPosition } from '../models/Location';
 import {
   cloneGpsFilterState,
+  DEFAULT_GPS_FILTER_CONFIG,
   createInitialGpsFilterState,
   reduceGpsSample,
   type GpsFilterState,
@@ -18,10 +19,14 @@ import {
 } from './gps/GpsFilter';
 import { getGpsCorrectionStrategy } from './gps/GpsCorrectionStrategy';
 import {
+  DEFAULT_PACE_FUSION_CONFIG,
   consumePaceSignal,
   createInitialPaceAccumulatorState,
   type PaceAccumulatorState,
 } from './gps/PaceFusion';
+
+const INITIAL_RECOVERY_MS = { silence: 10_000, error: 3_000 };
+const MAX_RECOVERY_MS = 60_000;
 
 /**
  * 위치 추적 설정
@@ -50,6 +55,7 @@ export interface LocationTrackingData {
 export type LocationPaceSignal = GpsPaceSignal;
 
 export interface LocationTrackingSeed {
+  startPaused?: boolean;
   filterState?: GpsFilterState;
   paceState?: PaceAccumulatorState;
   distanceOffsetMeters?: number;
@@ -68,9 +74,9 @@ export class LocationService {
     accuracy: ExpoLocation.Accuracy.BestForNavigation,
     timeInterval: 1000, // 1초
     distanceInterval: 0, // 정지 신호와 짧은 이동도 수신
-    maximumAcceptableAccuracy: 25.0, // 25m
-    maximumReasonableSpeed: 36.0, // 36km/h
-    minimumDistanceForUpdate: 3.0, // 3m
+    maximumAcceptableAccuracy: DEFAULT_GPS_FILTER_CONFIG.maxAccuracyMeters,
+    maximumReasonableSpeed: DEFAULT_GPS_FILTER_CONFIG.maxSpeedKmh,
+    minimumDistanceForUpdate: DEFAULT_GPS_FILTER_CONFIG.minDistanceMeters,
   };
 
   // Tracking state
@@ -78,6 +84,10 @@ export class LocationService {
   private isPaused: boolean = false;
   private resumedAt: number | null = null;
   private watchSubscription: ExpoLocation.LocationSubscription | null = null;
+  private watchGeneration = 0;
+  private watchPending = false;
+  private recoveryTimer: ReturnType<typeof setTimeout> | null = null;
+  private recoveryDelays = { ...INITIAL_RECOVERY_MS };
 
   // Location data
   private locations: Location[] = [];
@@ -121,7 +131,9 @@ export class LocationService {
    * 추적 시작
    */
   async startTracking(seed: LocationTrackingSeed = {}): Promise<void> {
+    const generation = this.watchGeneration;
     const permission = await this.checkPermissions();
+    if (generation !== this.watchGeneration) return;
     if (!permission.granted) {
       throw new Error('Foreground location permission required');
     }
@@ -134,9 +146,47 @@ export class LocationService {
     // 상태 초기화
     this.resetTrackingState(seed);
     this.isTracking = true;
-    this.isPaused = false;
+    this.isPaused = seed.startPaused ?? false;
+    this.recoveryDelays = { ...INITIAL_RECOVERY_MS };
 
-    // GPS 추적 시작
+    await this.subscribeToPosition(false);
+  }
+
+  private clearRecoveryTimer(): void {
+    if (this.recoveryTimer !== null) clearTimeout(this.recoveryTimer);
+    this.recoveryTimer = null;
+  }
+
+  private scheduleRecovery(
+    reason: keyof typeof INITIAL_RECOVERY_MS = 'silence',
+    delayMs = this.recoveryDelays[reason],
+  ): void {
+    this.clearRecoveryTimer();
+    if (!this.isCurrentlyTracking || this.watchPending) return;
+    const timer = setTimeout(async () => {
+      const available =
+        AppState.currentState === 'active' &&
+        (await Promise.all([this.checkPermissions(), ExpoLocation.hasServicesEnabledAsync()])
+          .then(([permission, enabled]) => permission.granted && enabled)
+          .catch(() => false));
+      // Pause, stop or a new fix can supersede the checks while native calls are pending.
+      if (this.recoveryTimer !== timer) return;
+      if (!available || AppState.currentState !== 'active') {
+        this.scheduleRecovery(reason, INITIAL_RECOVERY_MS.silence);
+        return;
+      }
+      this.recoveryDelays[reason] = Math.min(this.recoveryDelays[reason] * 2, MAX_RECOVERY_MS);
+      await this.subscribeToPosition(true);
+    }, delayMs);
+    this.recoveryTimer = timer;
+  }
+
+  private async subscribeToPosition(recovering: boolean): Promise<void> {
+    const generation = ++this.watchGeneration;
+    this.watchSubscription?.remove();
+    this.watchSubscription = null;
+    this.watchPending = true;
+    let failed = false;
     const strategy = getGpsCorrectionStrategy({
       platform: Platform.OS,
       source: 'foreground',
@@ -145,20 +195,41 @@ export class LocationService {
       ...strategy.getLocationOptions(),
       accuracy: this.config.accuracy,
       ...(Platform.OS === 'android' && { timeInterval: this.config.timeInterval }),
+      ...(recovering && Platform.OS === 'android' && { mayShowUserSettingsDialog: false }),
       distanceInterval: this.config.distanceInterval,
     };
 
     try {
-      this.watchSubscription = await ExpoLocation.watchPositionAsync(locationOptions, (position) =>
-        this.updateLocation(position),
+      const subscription = await ExpoLocation.watchPositionAsync(
+        locationOptions,
+        (position) => {
+          if (generation === this.watchGeneration && !failed) this.updateLocation(position);
+        },
+        () => {
+          if (generation !== this.watchGeneration || failed) return;
+          failed = true;
+          this.scheduleRecovery('error');
+        },
       );
+      if (generation !== this.watchGeneration) {
+        subscription.remove();
+        return;
+      }
+      this.watchSubscription = subscription;
     } catch (error) {
-      this.stopTracking();
-      throw error;
+      if (generation !== this.watchGeneration) return;
+      if (!recovering) {
+        this.stopTracking();
+        throw error;
+      }
+      failed = true;
     }
-
-    console.log('[LocationService] Tracking started');
-    this.notifyTrackingDataUpdate();
+    this.watchPending = false;
+    this.scheduleRecovery(failed ? 'error' : 'silence');
+    if (!recovering) {
+      console.log('[LocationService] Tracking started');
+      this.notifyTrackingDataUpdate();
+    }
   }
 
   /**
@@ -168,6 +239,7 @@ export class LocationService {
     if (!this.isTracking) return;
 
     this.isPaused = true;
+    this.clearRecoveryTimer();
     this.latestPaceSignal = null;
     this.paceState = createInitialPaceAccumulatorState();
     console.log('[LocationService] Tracking paused');
@@ -185,6 +257,8 @@ export class LocationService {
     this.latestPaceSignal = null;
     this.paceState = createInitialPaceAccumulatorState();
     this.isPaused = false;
+    this.recoveryDelays = { ...INITIAL_RECOVERY_MS };
+    this.scheduleRecovery();
     console.log('[LocationService] Tracking resumed');
     this.notifyTrackingDataUpdate();
   }
@@ -193,6 +267,9 @@ export class LocationService {
    * 추적 중지
    */
   stopTracking(): void {
+    this.watchGeneration++;
+    this.watchPending = false;
+    this.clearRecoveryTimer();
     if (this.watchSubscription) {
       this.watchSubscription.remove();
       this.watchSubscription = null;
@@ -213,6 +290,15 @@ export class LocationService {
     if (!this.isTracking || this.isPaused) return;
     if (this.resumedAt !== null && position.timestamp < this.resumedAt) return;
 
+    // A delayed first fix must not backdate the clock or seed a stale route.
+    if (
+      !this.gpsFilterState.lastAcceptedSample &&
+      (position.coords.accuracy == null ||
+        Date.now() - position.timestamp >= DEFAULT_PACE_FUSION_CONFIG.signalExpirySeconds * 1000)
+    ) {
+      return;
+    }
+
     const location = createLocationFromPosition(position);
     const currentSample = createGpsSample(position);
 
@@ -231,6 +317,16 @@ export class LocationService {
     );
 
     this.gpsFilterState = nextState;
+
+    // A new stationary or imprecise fix is still a live stream. Replaying a
+    // cached fix after resubscription must not restart the recovery delay.
+    if (
+      filterResult.reason !== 'INVALID_TIMESTAMP' &&
+      filterResult.reason !== 'INVALID_COORDINATE'
+    ) {
+      this.recoveryDelays = { ...INITIAL_RECOVERY_MS };
+      this.scheduleRecovery();
+    }
 
     if (filterResult.acceptedForPace) {
       this.latestPaceSignal = createGpsPaceSignal(

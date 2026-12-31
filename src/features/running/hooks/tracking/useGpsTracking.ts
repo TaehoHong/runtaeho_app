@@ -122,7 +122,14 @@ export const useGpsTracking = ({
     };
   }, []);
 
+  const prepareGpsTracking = useCallback<UseGpsTrackingReturn['prepareGpsTracking']>(
+    (isRequested, countdown) => coordinatorRef.current!.prepareSession(isRequested, countdown),
+    [],
+  );
+
   const startGpsTracking = useCallback(async (recordId: number) => {
+    // The first snapshot already contains the anchor and any movement during startup.
+    runningStateRef.current = RunningState.Running;
     previousDistanceRef.current = 0;
     lastProcessedLocationCountRef.current = 0;
     previousSourceRef.current = 'idle';
@@ -178,6 +185,7 @@ export const useGpsTracking = ({
     useBackgroundMode: snapshot.source === 'background',
     latestPaceSignal: snapshot.latestPaceSignal,
     paceStateRef,
+    prepareGpsTracking,
     startGpsTracking,
     stopGpsTracking,
     pauseGpsTracking,

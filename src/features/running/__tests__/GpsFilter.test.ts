@@ -3,6 +3,7 @@ import {
   createInitialGpsFilterState,
   evaluateGpsSample,
   createGpsSample,
+  filterWatchRoute,
   reduceGpsSample,
   type GpsSample,
 } from '~/features/running/services/gps/GpsFilter';
@@ -16,6 +17,95 @@ describe('GpsFilter', () => {
     timestampMs: 1_740_000_000_000 + seconds * 1000,
     speedMps,
     accuracyMeters: 5,
+  });
+
+  it('recovers a steady run after a weak fix without accepting a displaced first point', () => {
+    const start = reduceGpsSample(createInitialGpsFilterState(), sampleAt(0, 0));
+    const weak = (meters: number, seconds: number) => ({
+      ...sampleAt(meters, seconds),
+      accuracyMeters: 35,
+      speedAccuracyMps: 0.2,
+    });
+    const displaced = reduceGpsSample(start.nextState, weak(38, 1));
+    expect(displaced.result.acceptedForPath).toBe(false);
+    const fixes = [weak(4, 2), weak(6, 3), weak(8, 4), weak(10, 5), weak(12, 6)];
+    const recovered = fixes.reduce(
+      (previous, fix) => reduceGpsSample(previous.nextState, fix),
+      displaced,
+    );
+    expect(recovered.result.acceptedForDistance).toBe(true);
+    expect(recovered.result.distanceMeters).toBeCloseTo(12, 1);
+  });
+
+  it('requires the whole weak window to support the observed speed', () => {
+    const start = reduceGpsSample(createInitialGpsFilterState(), sampleAt(0, 0));
+    const speeds = [1, 1, 1, 3];
+    const last = speeds.reduce(
+      (prev, speed, index) =>
+        reduceGpsSample(prev.nextState, {
+          ...sampleAt(3 * (index + 1), index + 1, speed),
+          accuracyMeters: 35,
+          speedAccuracyMps: 0.2,
+        }),
+      start,
+    );
+    expect(last.result.acceptedForDistance).toBe(false);
+  });
+
+  it('retains a new watch route leg after a long pause without a speed sample', () => {
+    const before = { ...sampleAt(0, 0), accuracy: null };
+    const after = { ...sampleAt(700, 40), accuracy: 50 };
+    const next = { ...sampleAt(703, 41), accuracy: 6 };
+    expect(filterWatchRoute([before, after, next])).toEqual([before, after, next]);
+  });
+
+  it('keeps a watch route when only its first point is displaced', () => {
+    const misplaced = { ...sampleAt(100, 0), accuracy: 25 };
+    const start = { ...sampleAt(0, 1), accuracy: 5 };
+    const next = { ...sampleAt(3, 2), accuracy: 5 };
+    expect(filterWatchRoute([misplaced, start, next])).toEqual([start, next]);
+  });
+
+  it('checks a displaced watch fix again when the first leg starts after a pause', () => {
+    const before = [0, 1].map((s) => ({ ...sampleAt(3 * s, s), accuracy: 5 }));
+    const displaced = { ...sampleAt(105, 40), accuracy: 20 };
+    const after = [41, 42, 43].map((s) => ({ ...sampleAt(3 * (s - 38), s), accuracy: 5 }));
+    expect(filterWatchRoute([...before, displaced, ...after])).toEqual([...before, ...after]);
+  });
+
+  it('prefers the two more precise opening fixes after a short initial spike', () => {
+    const displaced = { ...sampleAt(19, 0), accuracy: 35 };
+    const after = [1, 2, 3].map((s) => ({ ...sampleAt(3 * (s - 1), s), accuracy: 5 }));
+    expect(filterWatchRoute([displaced, ...after])).toEqual(after);
+  });
+
+  it('keeps a precise first fix when two weak watch fixes jump to a parallel street', () => {
+    const start = { ...sampleAt(0, 0), accuracy: 5 };
+    const errors = [
+      { ...sampleAt(92, 1), accuracy: 43 },
+      { ...sampleAt(94, 2), accuracy: 46 },
+    ];
+    const after = [3, 4, 5].map((s) => ({ ...sampleAt(3 * s, s), accuracy: 5 }));
+    expect(filterWatchRoute([start, ...errors, ...after])).toEqual([start, ...after]);
+  });
+
+  it('ignores a second watch location with the same timestamp', () => {
+    const start = { ...sampleAt(0, 0), accuracy: null };
+    const spike = { ...sampleAt(102, 0), accuracy: 5 };
+    const next = { ...sampleAt(3, 1), accuracy: 5 };
+    expect(filterWatchRoute([start, spike, next])).toEqual([start, next]);
+  });
+
+  it('distinguishes a 16 s measurement window from missing GPS for 16 s', () => {
+    const fixes = [4, 8, 12, 16].map((seconds) => ({
+      ...sampleAt(2 * seconds, seconds),
+      accuracyMeters: 35,
+      speedAccuracyMps: 0.2,
+    }));
+    const start = reduceGpsSample(createInitialGpsFilterState(), sampleAt(0, 0));
+    const last = fixes.reduce((prev, fix) => reduceGpsSample(prev.nextState, fix), start);
+    expect(last.result.distanceMeters).toBeCloseTo(32, 1);
+    expect(last.result.acceptedForDistance).toBe(true);
   });
 
   it('retains short movements until the distance anchor has moved enough', () => {

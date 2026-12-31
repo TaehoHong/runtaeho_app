@@ -46,6 +46,7 @@ const createProps = (): UseRunningLifecycleProps => ({
   statsRef: { current: DEFAULT_RUNNING_STATS },
   segmentItemsRef: { current: [] },
   paceSnapshotsRef: { current: [] },
+  prepareGpsTracking: async () => Date.now(),
   startGpsTracking: jest.fn(),
   stopGpsTracking: jest.fn().mockResolvedValue({ distance: 500, locations: [] }),
   pauseGpsTracking: jest.fn(),

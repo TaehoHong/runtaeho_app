@@ -7,6 +7,7 @@ export const MIN_SAVED_DISTANCE_METERS = 10;
 
 export interface RunningRecord {
   id: number;
+  watchSessionId?: string;
   shoeId?: number | null;
   connectedShoe?: Shoe | null;
   distance: number;

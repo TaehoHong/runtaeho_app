@@ -36,26 +36,48 @@ describe('runningService', () => {
     const dateNowSpy = jest.spyOn(Date, 'now').mockReturnValue(1700000000000);
     mockApiClient.post.mockResolvedValue({ data: { id: 99 } });
 
-    const record = await runningService.startRunning();
+    const starting = runningService.startRunning();
+    dateNowSpy.mockReturnValue(1700000005000);
+    const record = await starting;
+    dateNowSpy.mockRestore();
 
     expect(record.id).toBe(99);
     expect(record.distance).toBe(0);
+    expect(record.startTimestamp).toBe(1700000000);
     expect(mockApiClient.post).toHaveBeenCalledWith(
       API_ENDPOINTS.RUNNING.BASE,
       expect.objectContaining({
         startTimestamp: 1700000000,
         timezone: expect.any(String),
       }),
-      { sessionSnapshot: getSessionSnapshot() }
+      { sessionSnapshot: getSessionSnapshot() },
     );
     expect(mockApiClient.post).not.toHaveBeenCalledWith(
       API_ENDPOINTS.RUNNING.BASE,
       expect.objectContaining({
         startTimestamp: 1700000001,
       }),
-      { sessionSnapshot: getSessionSnapshot() }
+      { sessionSnapshot: getSessionSnapshot() },
     );
-    dateNowSpy.mockRestore();
+  });
+
+  it('keeps the first GPS fix time in the request and record despite a delayed response', async () => {
+    const session = { generation: 2, userId: 7 };
+    const firstFixMs = 1_700_000_000_125;
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(1_700_000_002_000);
+    mockApiClient.post.mockResolvedValueOnce({ data: { id: 42 } });
+
+    const starting = runningService.startRunning(session, firstFixMs);
+    clock.mockReturnValue(1_700_000_010_000);
+    const record = await starting;
+    clock.mockRestore();
+
+    expect(mockApiClient.post).toHaveBeenCalledWith(
+      API_ENDPOINTS.RUNNING.BASE,
+      expect.objectContaining({ startTimestamp: 1_700_000_000.125 }),
+      { sessionSnapshot: session },
+    );
+    expect(record.startTimestamp).toBe(1_700_000_000.125);
   });
 
   it('only guards the initial shoe assignment, preserving the original detail PATCH body', async () => {

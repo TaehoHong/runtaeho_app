@@ -2,6 +2,7 @@ import { UI } from '~/shared/styles';
 import { getSessionSnapshot, isSessionCurrent } from '~/features/auth/stores/authStore';
 import { AdBanner } from '~/features/ads/AdBanner';
 import { useCallback, useRef, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
 import { ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getMainTabBarScrollContentPaddingBottom } from '~/shared/utils/safeAreaPolicy';
@@ -9,6 +10,8 @@ import { useScreenLifetime } from '~/shared/hooks/useScreenLifetime';
 import { SessionSupersededError } from '~/utils/storage/errors';
 import { useUserStore } from '~/stores/user/userStore';
 import { StartButton } from './StartButton';
+import { RunningCountdown } from './RunningCountdown';
+import { useRunningCountdown } from '../../hooks/tracking/useRunningCountdown';
 import { useRunning } from '../../contexts/RunningContext';
 import { RunningStartError } from '../../models/RunningStartError';
 import { PermissionRequestModal } from '~/features/permissions/components/PermissionRequestModal';
@@ -23,6 +26,8 @@ export function RunningStartPanel() {
   const [showPermissionModal, setShowPermissionModal] = useState(false);
   const startRequested = useRef(false);
   const captureScreen = useScreenLifetime();
+  const { startedAt, startCountdown, cancelCountdown } = useRunningCountdown();
+  useFocusEffect(useCallback(() => cancelCountdown, [cancelCountdown]));
   const insets = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
 
@@ -34,7 +39,9 @@ export function RunningStartPanel() {
     startRequested.current = true;
 
     try {
-      await startRunning(isFocused);
+      // Count once per tap, even if the watch repeats its ready response.
+      let countdown: Promise<void> | undefined;
+      await startRunning(isFocused, () => (countdown ??= startCountdown()));
     } catch (error) {
       if (error instanceof SessionSupersededError || !isFocused() || !isSessionCurrent(session))
         return;
@@ -44,6 +51,7 @@ export function RunningStartPanel() {
       }
       console.error('[RunningStartPanel] 러닝 시작 실패:', error);
     } finally {
+      cancelCountdown();
       startRequested.current = false;
     }
   }
@@ -68,6 +76,7 @@ export function RunningStartPanel() {
           haveRunningRecord={haveRunningRecord}
         />
       </ScrollView>
+      {startedAt !== null && <RunningCountdown startedAt={startedAt} onCancel={cancelCountdown} />}
       {showPermissionModal && (
         <PermissionRequestModal visible onClose={handlePermissionModalClose} />
       )}
