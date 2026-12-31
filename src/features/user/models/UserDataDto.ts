@@ -13,6 +13,7 @@ export interface UserDataDto {
   profileImageUrl?: string;
   authorityType: string;
   totalPoint: number;
+  isAdFree?: boolean;
   userAccounts: UserAccountDataDto[];
   avatarId: number;
   haveRunningRecord: boolean;
@@ -86,6 +87,7 @@ export const userDataDtoToUser = (dto: UserDataDto): User => {
   const userParams: Parameters<typeof createUser>[0] = {
     id: dto.id,
     nickname: dto.name,
+    isAdFree: dto.isAdFree ?? false,
     userAccounts: accounts,
   };
 

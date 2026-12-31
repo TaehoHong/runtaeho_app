@@ -63,6 +63,7 @@ describe('useAuth', () => {
     mockGetUserData.mockResolvedValue({
       id: 10,
       name: 'Runner',
+      isAdFree: true,
       authorityType: 'ROLE_USER',
       totalPoint: 1200,
       avatarId: 2,
@@ -87,6 +88,7 @@ describe('useAuth', () => {
     expect(mockTokenStorage.saveTokens).toHaveBeenCalledWith('access-token', 'refresh-token', { isCurrent: expect.any(Function), onCommit: expect.any(Function) });
     expect(useAuthStore.getState().isLoggedIn).toBe(true);
     expect(useUserStore.getState().currentUser?.nickname).toBe('Runner');
+    expect(useUserStore.getState().currentUser?.isAdFree).toBe(true);
     expect(useUserStore.getState().hairColor).toBe('#000000');
     expect(mockSetUserContext).toHaveBeenCalledWith('10');
   });

@@ -5,7 +5,7 @@ import { getSentryEnvironment, reportMessage } from '~/config/sentry';
 import { Text } from '~/shared/components/typography';
 import { GREY } from '~/shared/styles';
 import { useAppTranslation } from '~/i18n';
-import { useHideBannerAds } from '~/features/billing/BillingContext';
+import { useUserStore } from '~/stores/user/userStore';
 import { useAds } from './AdsProvider';
 
 export function AdBanner({
@@ -16,8 +16,8 @@ export function AdBanner({
   inline?: boolean;
 }) {
   const { sdk, ready, bannerId } = useAds();
-  const hidden = useHideBannerAds();
-  if (!sdk || !ready || hidden) return null;
+  const isAdFree = useUserStore((state) => state.currentUser?.isAdFree);
+  if (!sdk || !ready || isAdFree !== false) return null;
   return <ActiveBanner sdk={sdk} bannerId={bannerId} visible={visible} inline={inline} />;
 }
 

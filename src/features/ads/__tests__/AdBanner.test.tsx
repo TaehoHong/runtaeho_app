@@ -4,7 +4,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import Constants from 'expo-constants';
 import { AppState, type AppStateStatus } from 'react-native';
 import { AdBanner } from '../AdBanner';
-import { BillingContext } from '~/features/billing/BillingContext';
+import { createUser } from '~/features/user/models/User';
+import { useUserStore } from '~/stores/user/userStore';
 
 let mockFocused = true;
 let mockReady = true;
@@ -37,6 +38,9 @@ describe('AdBanner visibility', () => {
   let onAppState: (state: AppStateStatus) => void;
   const remove = jest.fn();
   beforeEach(() => {
+    useUserStore.setState({
+      currentUser: createUser({ id: 1, nickname: 'runner', isAdFree: false }),
+    });
     mockFocused = true;
     mockReady = true;
     AppState.currentState = 'active';
@@ -45,25 +49,31 @@ describe('AdBanner visibility', () => {
       return { remove };
     });
   });
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => {
+    jest.restoreAllMocks();
+    useUserStore.setState({ currentUser: null });
+  });
 
-  it('waits for account ownership and removes only banners covered by a valid purchase', () => {
-    const banner = (ownedProductCodes: string[], connecting = false) => (
-      <BillingContext.Provider
-        value={{ billing: null, connecting, ownedProductCodes, reconnect: jest.fn() }}
-      >
-        <AdBanner />
-      </BillingContext.Provider>
-    );
-    const view = render(banner([], true));
+  it('only mounts for the current user without ad removal and unmounts on grant', async () => {
+    const owner = createUser({ id: 1, nickname: 'owner', isAdFree: true });
+    useUserStore.setState({ currentUser: owner });
+    render(<AdBanner />);
     expect(mockMount).not.toHaveBeenCalled();
-    view.rerender(banner(['AD_REMOVAL', 'SUPPORTER_PACK_UPGRADE']));
-    expect(screen.queryByTestId('native-banner')).toBeNull();
-    view.rerender(banner(['SUPPORTER_PACK_UPGRADE']));
+    await act(async () => {
+      useUserStore.setState({ currentUser: { ...owner, isAdFree: false } });
+    });
     expect(screen.getByTestId('native-banner')).toBeTruthy();
-    view.rerender(banner(['SUPPORTER_PACK']));
+    await act(async () => {
+      useUserStore.setState({ currentUser: owner });
+    });
     expect(screen.queryByTestId('native-banner')).toBeNull();
     expect(mockDrop).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      useUserStore.setState({
+        currentUser: createUser({ id: 2, nickname: 'other', isAdFree: false }),
+      });
+    });
+    expect(screen.getByTestId('native-banner')).toBeTruthy();
   });
 
   it('does not request ads before consent or behind another screen', () => {

@@ -8,6 +8,7 @@ import type { UserAccount } from './UserAccount';
 export interface User {
   id: number;
   nickname: string;
+  isAdFree?: boolean;
   userAccounts: UserAccount[];
   profileImageURL?: string;
   level: number;
@@ -22,6 +23,7 @@ export interface User {
 export const createUser = (data: {
   id: number;
   nickname: string;
+  isAdFree?: boolean;
   userAccounts?: UserAccount[];
   profileImageURL?: string;
   level?: number;
@@ -31,6 +33,7 @@ export const createUser = (data: {
   const user: User = {
     id: data.id,
     nickname: data.nickname,
+    isAdFree: data.isAdFree ?? false,
     userAccounts: data.userAccounts ?? [],
     level: data.level ?? 1,
     createdAt: data.createdAt ?? new Date(),

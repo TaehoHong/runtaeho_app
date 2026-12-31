@@ -20,17 +20,19 @@ export function BillingProvider({ children }: PropsWithChildren) {
     billing: BillingSession | null;
     ownedProductCodes: readonly string[];
   }>();
+  const [store, setStore] = useState<{ session: SessionSnapshot; loadCatalog: () => void }>();
   const [attempt, setAttempt] = useState(0);
   const closing = useRef(Promise.resolve());
   const enabled = isBillingSupported() && route === 'app';
 
   useEffect(() => {
     if (!enabled || !session?.userId || !isSessionCurrent(session)) return;
-    const close = openPurchaseSession(
+    const { close, loadCatalog } = openPurchaseSession(
       session,
       (billing, ownedProductCodes) => setActive({ session, billing, ownedProductCodes }),
       closing.current,
     );
+    setStore({ session, loadCatalog });
     return () => {
       closing.current = close();
     };
@@ -51,6 +53,7 @@ export function BillingProvider({ children }: PropsWithChildren) {
         billing: current?.billing ?? null,
         ownedProductCodes: current?.ownedProductCodes ?? [],
         connecting: enabled && !current,
+        loadCatalog: enabled && store && store.session === session ? store.loadCatalog : undefined,
         reconnect,
       }}
     >

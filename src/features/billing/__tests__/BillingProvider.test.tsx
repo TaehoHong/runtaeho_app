@@ -13,7 +13,6 @@ import { useAppStore } from '~/stores/app/appStore';
 import StoreRoute from '../../../../app/user/store';
 import { useRunningBackgrounds } from '~/features/avatar/hooks/useRunningBackgrounds';
 import { BillingProvider, useBilling } from '../BillingProvider';
-import { useHideBannerAds } from '../BillingContext';
 import { billingApi } from '../api/billingApi';
 import type { BillingSession } from '../services/purchaseSession';
 
@@ -35,7 +34,9 @@ jest.mock('~/features/auth/stores/authStore', () => ({
 jest.mock('~/features/avatar/api/avatarApi', () => ({
   avatarService: { getMainAvatar: jest.fn(), getCatalogItems: jest.fn(), purchaseItems: jest.fn() },
 }));
-jest.mock('../api/billingApi', () => ({ billingApi: { me: jest.fn(), verify: jest.fn() } }));
+jest.mock('../api/billingApi', () => ({
+  billingApi: { me: jest.fn(), entitlements: jest.fn(), verify: jest.fn() },
+}));
 jest.mock('expo-iap', () => ({
   ErrorCode: {
     Pending: 'pending',
@@ -101,9 +102,7 @@ function SelectedBackground() {
   return null;
 }
 
-let hideBanners = false;
 function Consumer() {
-  hideBanners = useHideBannerAds();
   billing = useBilling();
   return null;
 }
@@ -141,9 +140,11 @@ beforeEach(() => {
   useAppStore.getState().setAuthenticatedNavigationSession(session);
   jest.spyOn(apiClient, 'get').mockResolvedValue({ data: { balance: 100 } });
   catalog.mockResolvedValue({ content: [], cursor: null, hasNext: false });
+  api.entitlements.mockResolvedValue({ isAdFree: false, ownedProductCodes: [] });
   api.me.mockResolvedValue({
     accountUuid,
     products: [product],
+    isAdFree: false,
     ownedProductCodes: [],
   });
   api.verify.mockResolvedValue({ status: 'GRANTED', productCode: 'code' });
@@ -201,6 +202,7 @@ test('Apple finishes a verified top up as consumable without adding permanent ow
   api.me.mockResolvedValue({
     accountUuid,
     products: [{ ...product, itemIds: [], paidCurrencyAmount: 100 }],
+    isAdFree: false,
     ownedProductCodes: [],
   });
   await mount();
@@ -217,7 +219,7 @@ test('other account, pending, and Xcode transactions cannot reach the backend', 
     { ...purchase, environmentIOS: 'Xcode' },
   ]);
   await mount();
-  await waitFor(() => expect(store.getAvailablePurchases).toHaveBeenCalled());
+  await waitFor(() => expect(billing?.isSyncing).toBe(false));
   expect(api.verify).not.toHaveBeenCalled();
   expect(store.finishTransaction).not.toHaveBeenCalled();
 });
@@ -253,14 +255,16 @@ test('foreground recovers a failed verification but never finishes pending resul
     .mockRejectedValueOnce(new Error())
     .mockResolvedValueOnce({ productCode: 'code', status: 'PENDING' });
   await mount();
-  await waitFor(() => expect(store.getAvailablePurchases).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(billing?.isSyncing).toBe(false));
   const wake = state.mock.calls.find(([type]) => type === 'change')![1];
   await act(async () => {
+    wake('background');
     wake('active');
   });
-  await waitFor(() => expect(store.getAvailablePurchases).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(store.getPendingTransactionsIOS).toHaveBeenCalledTimes(2));
   expect(store.finishTransaction).not.toHaveBeenCalled();
   await act(async () => {
+    wake('background');
     wake('active');
   });
   await waitFor(() => expect(store.finishTransaction).toHaveBeenCalledTimes(1));
@@ -318,13 +322,130 @@ test('a single explicit purchase uses the mapped sku and account uuid', async ()
 
 test('manual restore reports verification failure and leaves the transaction unfinished', async () => {
   await mount();
-  await waitFor(() => expect(store.getAvailablePurchases).toHaveBeenCalled());
+  await waitFor(() => expect(billing?.isSyncing).toBe(false));
   store.getPendingTransactionsIOS.mockResolvedValue([purchase]);
   api.verify.mockRejectedValueOnce(new Error('private receipt'));
   await act(async () => {
     await expect(billing!.restore()).rejects.toThrow('Purchase verification pending');
   });
   expect(store.finishTransaction).not.toHaveBeenCalled();
+});
+
+test.each(['ios', 'android'] as const)('ordinary %s resumes read only entitlements', async (os) => {
+  jest.replaceProperty(Platform, 'OS', os);
+  const state = jest.spyOn(AppState, 'addEventListener');
+  useUserStore.setState({ currentUser: createUser({ id: 1, nickname: 'owner', isAdFree: true }) });
+  store.getAvailablePurchases.mockResolvedValue([
+    {
+      productId: 'sku',
+      purchaseToken: 'already-acknowledged',
+      obfuscatedAccountIdAndroid: accountUuid,
+      store: 'google',
+      purchaseState: 'purchased',
+      isAcknowledgedAndroid: true,
+    } as iap.PurchaseAndroid,
+  ]);
+  api.entitlements.mockRejectedValueOnce(new Error('offline'));
+  await render(
+    <AuthRouteContext.Provider value="app">
+      <BillingProvider />
+    </AuthRouteContext.Provider>,
+  );
+  await waitFor(() => expect(store.initConnection).toHaveBeenCalledTimes(1));
+  const wake = state.mock.calls.find(([type]) => type === 'change')![1];
+  await act(async () => {
+    wake('inactive');
+    wake('active');
+  });
+  expect(api.entitlements).not.toHaveBeenCalled();
+  for (let i = 0; i < 3; i++) {
+    await act(async () => {
+      wake('background');
+      wake('active');
+      wake('active');
+    });
+    expect(useUserStore.getState().currentUser?.isAdFree).toBe(i === 0);
+  }
+  expect(api.entitlements).toHaveBeenCalledTimes(3);
+  expect(api.verify).not.toHaveBeenCalled();
+  expect(api.me).not.toHaveBeenCalled();
+  expect(store.getAvailablePurchases).toHaveBeenCalledTimes(os === 'android' ? 1 : 0);
+  expect(store.getPendingTransactionsIOS).toHaveBeenCalledTimes(os === 'ios' ? 1 : 0);
+});
+
+test('a store outage cannot prevent the server from restoring ad removal on resume', async () => {
+  const state = jest.spyOn(AppState, 'addEventListener');
+  useUserStore.setState({
+    currentUser: createUser({ id: 1, nickname: 'runner', isAdFree: false }),
+  });
+  store.initConnection.mockResolvedValue(false);
+  api.entitlements.mockResolvedValue({ isAdFree: true, ownedProductCodes: ['SUPPORTER_PACK'] });
+  await render(
+    <AuthRouteContext.Provider value="app">
+      <BillingProvider />
+    </AuthRouteContext.Provider>,
+  );
+  await waitFor(() => expect(store.initConnection).toHaveBeenCalledTimes(1));
+  const wake = state.mock.calls.find(([type]) => type === 'change')![1];
+  await act(async () => {
+    wake('background');
+    wake('active');
+  });
+  expect(useUserStore.getState().currentUser?.isAdFree).toBe(true);
+  expect(api.me).not.toHaveBeenCalled();
+  expect(api.verify).not.toHaveBeenCalled();
+});
+
+test('a previous session cannot apply an entitlement read to another user', async () => {
+  const state = jest.spyOn(AppState, 'addEventListener');
+  useUserStore.setState({ currentUser: createUser({ id: 1, nickname: 'owner' }) });
+  let release!: () => void;
+  api.entitlements.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        release = () => resolve({ isAdFree: true, ownedProductCodes: ['SUPPORTER_PACK'] });
+      }),
+  );
+  const tree = await render(
+    <AuthRouteContext.Provider value="app">
+      <BillingProvider />
+    </AuthRouteContext.Provider>,
+  );
+  await waitFor(() => expect(store.initConnection).toHaveBeenCalled());
+  const wake = state.mock.calls.find(([type]) => type === 'change')![1];
+  await act(async () => {
+    wake('background');
+    wake('active');
+  });
+  await tree.unmount();
+  useUserStore.setState({ currentUser: createUser({ id: 2, nickname: 'other' }) });
+  await act(async () => release());
+  expect(useUserStore.getState().currentUser?.isAdFree).toBe(false);
+  expect(api.me).not.toHaveBeenCalled();
+});
+
+test('a refund refreshes a loaded store once without re-verifying the paid transaction', async () => {
+  const state = jest.spyOn(AppState, 'addEventListener');
+  useUserStore.setState({ currentUser: createUser({ id: 1, nickname: 'owner', isAdFree: true }) });
+  const owned = { isAdFree: true, ownedProductCodes: ['AD_REMOVAL'] };
+  api.me.mockResolvedValueOnce({ accountUuid, products: [], ...owned });
+  api.entitlements.mockResolvedValueOnce(owned);
+  await mount();
+  await waitFor(() => expect(billing?.isSyncing).toBe(false));
+  const wake = state.mock.calls.find(([type]) => type === 'change')![1];
+  const resume = async () => {
+    wake('background');
+    wake('active');
+  };
+  await act(resume);
+  expect(api.me).toHaveBeenCalledTimes(1);
+  expect(useUserStore.getState().currentUser?.isAdFree).toBe(true);
+  await act(resume);
+  await waitFor(() => expect(billing?.ownedProductCodes).toEqual([]));
+  expect(useUserStore.getState().currentUser?.isAdFree).toBe(false);
+  expect(api.me).toHaveBeenCalledTimes(2);
+  expect(api.verify).not.toHaveBeenCalled();
+  expect(store.getAvailablePurchases).not.toHaveBeenCalled();
 });
 
 test('a development session connects without a billing switch', async () => {
@@ -336,27 +457,28 @@ test('a development session connects without a billing switch', async () => {
 test('only manual restore asks the App Store to sync and a failed sync cannot report success', async () => {
   const appState = jest.spyOn(AppState, 'addEventListener');
   await mount();
-  await waitFor(() => expect(store.getAvailablePurchases).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(billing?.isSyncing).toBe(false));
   const wake = appState.mock.calls.find(([type]) => type === 'change')![1];
   await act(async () => {
+    wake('background');
     wake('active');
   });
-  await waitFor(() => expect(store.getAvailablePurchases).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(api.entitlements).toHaveBeenCalledTimes(1));
   expect(store.syncIOS).not.toHaveBeenCalled();
   store.syncIOS.mockResolvedValueOnce(false);
   await act(async () => {
     await expect(billing!.restore()).rejects.toThrow();
   });
-  expect(store.getAvailablePurchases).toHaveBeenCalledTimes(2);
+  expect(store.getAvailablePurchases).not.toHaveBeenCalled();
   await act(async () => billing!.restore());
   expect(store.syncIOS).toHaveBeenCalledTimes(2);
-  expect(store.getAvailablePurchases).toHaveBeenCalledTimes(3);
+  expect(store.getAvailablePurchases).toHaveBeenCalledTimes(1);
   expect(store.requestPurchase).not.toHaveBeenCalled();
 });
 
 test('restoring several purchases refreshes ownership once after the batch and deduplicates proofs', async () => {
   await mount();
-  await waitFor(() => expect(store.getAvailablePurchases).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(billing?.isSyncing).toBe(false));
   api.me.mockClear();
   const second = { ...purchase, id: '124', transactionId: '124', productId: 'other' };
   store.getPendingTransactionsIOS.mockResolvedValue([purchase]);
@@ -364,22 +486,22 @@ test('restoring several purchases refreshes ownership once after the batch and d
   await act(async () => billing!.restore());
   expect(api.verify).toHaveBeenCalledTimes(2);
   expect(store.finishTransaction).toHaveBeenCalledTimes(1);
-  expect(api.me).toHaveBeenCalledTimes(2);
-  expect(api.me.mock.invocationCallOrder[1]).toBeGreaterThan(
+  expect(api.me).toHaveBeenCalledTimes(1);
+  expect(api.me.mock.invocationCallOrder[0]).toBeGreaterThan(
     api.verify.mock.invocationCallOrder[1]!,
   );
 });
 
 test('a failed Apple finish still refreshes granted ownership and is retried without repurchase', async () => {
   await mount();
-  await waitFor(() => expect(store.getAvailablePurchases).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(billing?.isSyncing).toBe(false));
   store.getPendingTransactionsIOS.mockResolvedValue([purchase]);
   store.finishTransaction.mockRejectedValueOnce(new Error('store unavailable'));
   api.me.mockClear();
   await act(async () => {
     await expect(billing!.restore()).rejects.toThrow('Purchase verification pending');
   });
-  expect(api.me).toHaveBeenCalledTimes(2);
+  expect(api.me).toHaveBeenCalledTimes(1);
   await act(async () => billing!.restore());
   expect(store.finishTransaction).toHaveBeenCalledTimes(2);
   expect(store.requestPurchase).not.toHaveBeenCalled();
@@ -392,7 +514,7 @@ test.each(['native', 'deferred', 'rejected', 'server', 'failed'])(
       { type: 'in-app', id: 'sku', displayPrice: '$1', currency: 'USD' } as iap.Product,
     ]);
     await mount();
-    await waitFor(() => expect(store.getAvailablePurchases).toHaveBeenCalled());
+    await waitFor(() => expect(billing?.isSyncing).toBe(false));
     await billing!.offers();
     if (state === 'rejected') {
       store.requestPurchase.mockRejectedValueOnce({ code: iap.ErrorCode.Pending });
@@ -426,7 +548,12 @@ test.each(['native', 'deferred', 'rejected', 'server', 'failed'])(
     if (state === 'native' || state === 'deferred') expect(api.verify).not.toHaveBeenCalled();
 
     store.getPendingTransactionsIOS.mockResolvedValue([purchase]);
-    api.me.mockResolvedValue({ accountUuid, products: [], ownedProductCodes: ['code'] });
+    api.me.mockResolvedValue({
+      accountUuid,
+      products: [],
+      isAdFree: false,
+      ownedProductCodes: ['code'],
+    });
     await act(async () => billing!.restore());
     expect(billing!.purchaseStates.has('sku')).toBe(false);
     expect(billing!.ownedProductCodes).toEqual(['code']);
@@ -440,14 +567,16 @@ test('cancellation makes the same product available and a refund refreshes avata
   api.me.mockResolvedValue({
     accountUuid,
     products: [product],
+    isAdFree: false,
     ownedProductCodes: ['code'],
   });
   await mount();
-  await waitFor(() => expect(store.getAvailablePurchases).toHaveBeenCalled());
+  await waitFor(() => expect(billing?.isSyncing).toBe(false));
   expect(await billing!.offers()).toEqual([]);
   api.me.mockResolvedValue({
     accountUuid,
     products: [product],
+    isAdFree: false,
     ownedProductCodes: [],
   });
   expect(billing!.ownedProductCodes).toEqual(['code']);
@@ -474,9 +603,14 @@ test('a refund refreshes the saved outfit even after the billing cache expires',
   useUserStore.setState({ avatarId: 7, hairColor: '#123456' });
   const avatar = jest.mocked(avatarService.getMainAvatar);
   avatar.mockResolvedValueOnce({ id: 7, userId: 1, isMain: true, hairColor: '#654321', items: [] });
-  api.me.mockResolvedValueOnce({ accountUuid, products: [], ownedProductCodes: ['retired'] });
+  api.me.mockResolvedValueOnce({
+    accountUuid,
+    products: [],
+    isAdFree: false,
+    ownedProductCodes: ['retired'],
+  });
   await mount();
-  await waitFor(() => expect(store.getAvailablePurchases).toHaveBeenCalled());
+  await waitFor(() => expect(billing?.isSyncing).toBe(false));
   expect(avatar).not.toHaveBeenCalled();
   queryClient.removeQueries({ queryKey: ['billing'] });
   await act(async () => billing!.restore());
@@ -489,7 +623,7 @@ test('a refund refreshes the saved outfit even after the billing cache expires',
 
 test('a listing needs a store price and the displayed mapping must still be on sale at checkout', async () => {
   await mount();
-  await waitFor(() => expect(store.getAvailablePurchases).toHaveBeenCalled());
+  await waitFor(() => expect(billing?.isSyncing).toBe(false));
   const listing = { type: 'in-app', id: 'sku', displayPrice: '$1', currency: 'USD' } as iap.Product;
   store.fetchProducts.mockResolvedValueOnce([{ ...listing, displayPrice: ' ' }]);
   expect(await billing!.offers()).toEqual([]);
@@ -499,6 +633,7 @@ test('a listing needs a store price and the displayed mapping must still be on s
   api.me.mockResolvedValueOnce({
     accountUuid,
     products: [{ ...product, productCode: 'changed' }],
+    isAdFree: false,
     ownedProductCodes: [],
   });
   await act(async () => billing!.purchase('sku'));
@@ -508,7 +643,7 @@ test('a listing needs a store price and the displayed mapping must still be on s
 
 test('the developer store reconnects and keeps restore available when the catalog is empty', async () => {
   store.initConnection.mockResolvedValueOnce(false);
-  api.me.mockResolvedValue({ accountUuid, products: [], ownedProductCodes: [] });
+  api.me.mockResolvedValue({ accountUuid, products: [], isAdFree: false, ownedProductCodes: [] });
   const view = await mountStore();
   fireEvent.press(await view.findByText('다시 시도'));
   await view.findByText('판매 중인 상품이 없어요.');
@@ -523,6 +658,7 @@ test('a cancelled pending purchase loads a new price before allowing checkout', 
   api.me.mockResolvedValue({
     accountUuid,
     products: [{ ...product, productCode: 'STAR_30', paidCurrencyAmount: 30, itemIds: [] }],
+    isAdFree: false,
     ownedProductCodes: [],
   });
   store.getPendingTransactionsIOS.mockResolvedValueOnce([
@@ -557,7 +693,7 @@ test('point and bib backgrounds stay in the avatar catalog', async () => {
       },
     ],
   });
-  api.me.mockResolvedValue({ accountUuid, products: [], ownedProductCodes: [] });
+  api.me.mockResolvedValue({ accountUuid, products: [], isAdFree: false, ownedProductCodes: [] });
   const view = await mountStore();
   await view.findByText('판매 중인 상품이 없어요.');
   expect(view.queryByText('황금빛 한강')).toBeNull();
@@ -579,7 +715,12 @@ test('a background needs its own purchase and stays selectable after delisting u
     name: '태호군 서포터 팩',
     itemIds: [],
   };
-  const account = { accountUuid, products: [pack, river], ownedProductCodes: [pack.productCode] };
+  const account = {
+    accountUuid,
+    products: [pack, river],
+    isAdFree: true,
+    ownedProductCodes: [pack.productCode],
+  };
   catalog.mockResolvedValue(backgroundPage(false, 'han-night'));
   api.me.mockResolvedValue(account);
   store.fetchProducts.mockResolvedValue([
@@ -606,6 +747,7 @@ test('a background needs its own purchase and stays selectable after delisting u
   api.me.mockResolvedValue({
     accountUuid,
     products: [],
+    isAdFree: true,
     ownedProductCodes: [pack.productCode, river.productCode],
   });
   await act(async () => update(purchase));
@@ -629,7 +771,7 @@ test('a background needs its own purchase and stays selectable after delisting u
 test('a selection saved by another user is ignored even when both own the same scene', async () => {
   useUserStore.setState({ runningBackground: { userId: 2, itemId: 57 } });
   catalog.mockResolvedValue(backgroundPage(true, 'hero-city'));
-  api.me.mockResolvedValue({ accountUuid, products: [], ownedProductCodes: [] });
+  api.me.mockResolvedValue({ accountUuid, products: [], isAdFree: false, ownedProductCodes: [] });
   const view = await mountStore();
   await view.findByText('판매 중인 상품이 없어요.');
   expect(view.queryByText('히어로 시티')).toBeNull();
@@ -642,6 +784,7 @@ test('a product code alone cannot unlock a missing background item', async () =>
   api.me.mockResolvedValue({
     accountUuid,
     products: [],
+    isAdFree: false,
     ownedProductCodes: ['BACKGROUND_HAN_NIGHT'],
   });
   const view = await mountStore();
@@ -660,6 +803,7 @@ test('a previously granted item can be used without a purchase or a second payme
   api.me.mockResolvedValue({
     accountUuid,
     products: [{ ...product, productCode: 'BACKGROUND_HAN_NIGHT', itemIds: [57] }],
+    isAdFree: false,
     ownedProductCodes: [],
   });
   const view = await mountStore();
@@ -681,7 +825,12 @@ test('a purchase cannot use a displayed price for changed bundle contents', asyn
     name: '테스트 묶음',
     itemIds: [12, 25],
   };
-  api.me.mockResolvedValueOnce({ accountUuid, products: [bundle], ownedProductCodes: [] });
+  api.me.mockResolvedValueOnce({
+    accountUuid,
+    products: [bundle],
+    isAdFree: false,
+    ownedProductCodes: [],
+  });
   store.fetchProducts.mockResolvedValue([
     {
       type: 'in-app',
@@ -692,7 +841,7 @@ test('a purchase cannot use a displayed price for changed bundle contents', asyn
     } as iap.Product,
   ]);
   await mount();
-  await waitFor(() => expect(store.getAvailablePurchases).toHaveBeenCalled());
+  await waitFor(() => expect(billing?.isSyncing).toBe(false));
   expect(await billing!.offers()).toEqual([
     {
       storeSku: 'bundle',
@@ -706,6 +855,7 @@ test('a purchase cannot use a displayed price for changed bundle contents', asyn
   api.me.mockResolvedValueOnce({
     accountUuid,
     products: [{ ...bundle, itemIds: [12, 30] }],
+    isAdFree: false,
     ownedProductCodes: [],
   });
   await act(async () => billing!.purchase('bundle'));
@@ -715,7 +865,7 @@ test('a purchase cannot use a displayed price for changed bundle contents', asyn
 
 test('a restore publishes verification progress and never restarts checkout on a lost account response', async () => {
   await mount();
-  await waitFor(() => expect(store.getAvailablePurchases).toHaveBeenCalled());
+  await waitFor(() => expect(billing?.isSyncing).toBe(false));
   store.fetchProducts.mockResolvedValue([
     { type: 'in-app', id: 'sku', displayPrice: '$1', currency: 'USD' } as iap.Product,
   ]);
@@ -743,35 +893,48 @@ test('a restore publishes verification progress and never restarts checkout on a
   expect(billing!.purchaseStates.get('sku')).toBe('retry');
   await act(async () => billing!.purchase('sku'));
   expect(store.requestPurchase).not.toHaveBeenCalled();
-  api.me.mockResolvedValue({ accountUuid, products: [], ownedProductCodes: ['code'] });
+  api.me.mockResolvedValue({
+    accountUuid,
+    products: [],
+    isAdFree: false,
+    ownedProductCodes: ['code'],
+  });
   store.getPendingTransactionsIOS.mockResolvedValue([]);
   await act(async () => billing!.restore());
   expect(billing!.ownedProductCodes).toEqual(['code']);
   expect(billing!.purchaseStates.has('sku')).toBe(false);
 });
 
-test('an earlier account read cannot clear verification before ownership is visible', async () => {
+test('a late foreground response cannot undo a newly verified purchase', async () => {
+  useUserStore.setState({ currentUser: createUser({ id: 1, nickname: 'owner', isAdFree: false }) });
   const appState = jest.spyOn(AppState, 'addEventListener');
   await mount();
-  await waitFor(() => expect(store.getAvailablePurchases).toHaveBeenCalled());
+  await waitFor(() => expect(billing?.isSyncing).toBe(false));
   const wake = appState.mock.calls.find(([type]) => type === 'change')![1];
   let release!: () => void;
-  api.me.mockImplementationOnce(
+  api.entitlements.mockImplementationOnce(
     () =>
       new Promise((resolve) => {
-        release = () => resolve({ accountUuid, products: [], ownedProductCodes: [] });
+        release = () => resolve({ isAdFree: false, ownedProductCodes: [] });
       }),
   );
-  api.me.mockResolvedValue({ accountUuid, products: [], ownedProductCodes: ['code'] });
+  api.me.mockResolvedValue({
+    accountUuid,
+    products: [],
+    isAdFree: true,
+    ownedProductCodes: ['AD_REMOVAL'],
+  });
   await act(async () => {
+    wake('background');
     wake('active');
   });
   await act(async () => {
     store.purchaseUpdatedListener.mock.calls[0]![0](purchase);
   });
   await waitFor(() => expect(store.finishTransaction).toHaveBeenCalled());
+  await waitFor(() => expect(billing!.ownedProductCodes).toEqual(['AD_REMOVAL']));
   await act(async () => release());
-  await waitFor(() => expect(billing!.ownedProductCodes).toEqual(['code']));
+  expect(useUserStore.getState().currentUser?.isAdFree).toBe(true);
   expect(billing!.purchaseStates.has('sku')).toBe(false);
   expect(store.requestPurchase).not.toHaveBeenCalled();
 });
@@ -785,7 +948,7 @@ test('ending the session during App Store authentication stops all subsequent st
       }),
   );
   const tree = await mount();
-  await waitFor(() => expect(store.getAvailablePurchases).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(billing?.isSyncing).toBe(false));
   let restoring!: Promise<void>;
   await act(async () => {
     restoring = billing!.restore();
@@ -795,7 +958,7 @@ test('ending the session during App Store authentication stops all subsequent st
   resume(true);
   await restoring;
   expect(store.getPendingTransactionsIOS).toHaveBeenCalledTimes(1);
-  expect(store.getAvailablePurchases).toHaveBeenCalledTimes(1);
+  expect(store.getAvailablePurchases).not.toHaveBeenCalled();
   expect(api.verify).not.toHaveBeenCalled();
 });
 
@@ -807,7 +970,12 @@ test('the ad-free owner pays only the upgrade price and keeps a single supporter
     productCode: 'SUPPORTER_PACK_UPGRADE',
     itemIds: [91, 92, 93],
   };
-  api.me.mockResolvedValue({ accountUuid, products: [upgrade], ownedProductCodes: ['AD_REMOVAL'] });
+  api.me.mockResolvedValue({
+    accountUuid,
+    products: [upgrade],
+    isAdFree: true,
+    ownedProductCodes: ['AD_REMOVAL'],
+  });
   store.fetchProducts.mockResolvedValue([
     {
       type: 'in-app',
@@ -833,6 +1001,7 @@ test('the ad-free owner pays only the upgrade price and keeps a single supporter
   api.me.mockResolvedValue({
     accountUuid,
     products: [],
+    isAdFree: true,
     ownedProductCodes: ['AD_REMOVAL', upgrade.productCode],
   });
   await act(async () =>
@@ -848,17 +1017,19 @@ test('losing upgrade eligibility during checkout never substitutes a full-price 
   api.me.mockResolvedValueOnce({
     accountUuid,
     products: [upgrade],
+    isAdFree: true,
     ownedProductCodes: ['AD_REMOVAL'],
   });
   store.fetchProducts.mockResolvedValue([
     { type: 'in-app', id: 'sku', displayPrice: '₩6,000', currency: 'KRW' } as iap.Product,
   ]);
   await mount();
-  await waitFor(() => expect(store.getAvailablePurchases).toHaveBeenCalled());
+  await waitFor(() => expect(billing?.isSyncing).toBe(false));
   await billing!.offers();
   api.me.mockResolvedValue({
     accountUuid,
     products: [{ ...product, productCode: 'SUPPORTER_PACK', storeSku: 'full' }],
+    isAdFree: false,
     ownedProductCodes: [],
   });
   await act(async () => billing!.purchase('sku'));
@@ -866,23 +1037,33 @@ test('losing upgrade eligibility during checkout never substitutes a full-price 
 });
 
 test('store initialization failure keeps the server-confirmed banner removal', async () => {
-  api.me.mockResolvedValue({ accountUuid, products: [], ownedProductCodes: ['AD_REMOVAL'] });
+  api.me.mockResolvedValue({
+    accountUuid,
+    products: [],
+    isAdFree: true,
+    ownedProductCodes: ['AD_REMOVAL'],
+  });
   store.initConnection.mockResolvedValueOnce(false);
   const view = await mountStore();
   await view.findByText('스토어에 연결하지 못했어요.');
-  expect(hideBanners).toBe(true);
+  await waitFor(() => expect(useUserStore.getState().currentUser?.isAdFree).toBe(true));
 });
 
 test('a pending ad removal also blocks a previously displayed full pack', async () => {
   const pack = { ...product, productCode: 'SUPPORTER_PACK', storeSku: 'pack' };
   const removal = { ...product, productCode: 'AD_REMOVAL', itemIds: [] };
-  api.me.mockResolvedValue({ accountUuid, products: [pack, removal], ownedProductCodes: [] });
+  api.me.mockResolvedValue({
+    accountUuid,
+    products: [pack, removal],
+    isAdFree: false,
+    ownedProductCodes: [],
+  });
   store.fetchProducts.mockResolvedValue([
     { type: 'in-app', id: 'pack', displayPrice: '₩9,900', currency: 'KRW' } as iap.Product,
     { type: 'in-app', id: 'sku', displayPrice: '₩3,900', currency: 'KRW' } as iap.Product,
   ]);
   await mount();
-  await waitFor(() => expect(store.getAvailablePurchases).toHaveBeenCalled());
+  await waitFor(() => expect(billing?.isSyncing).toBe(false));
   await billing!.offers();
   await act(async () =>
     store.purchaseUpdatedListener.mock.calls[0]![0]({ ...purchase, purchaseState: 'pending' }),
@@ -894,7 +1075,12 @@ test('a pending ad removal also blocks a previously displayed full pack', async 
 
 test('the price on the confirmation sheet must still match the store before payment', async () => {
   const product30 = { ...product, productCode: 'STAR_30', itemIds: [], paidCurrencyAmount: 30 };
-  api.me.mockResolvedValue({ accountUuid, products: [product30], ownedProductCodes: [] });
+  api.me.mockResolvedValue({
+    accountUuid,
+    products: [product30],
+    isAdFree: false,
+    ownedProductCodes: [],
+  });
   const listing = {
     type: 'in-app',
     id: 'sku',
@@ -918,7 +1104,7 @@ test('an unavailable store price only disables the affected charge tier', async 
     itemIds: [],
     paidCurrencyAmount: amount,
   }));
-  api.me.mockResolvedValue({ accountUuid, products, ownedProductCodes: [] });
+  api.me.mockResolvedValue({ accountUuid, products, isAdFree: false, ownedProductCodes: [] });
   store.fetchProducts.mockResolvedValue([
     { type: 'in-app', id: 'star_30', displayPrice: '₩3,000', currency: 'KRW' } as iap.Product,
   ]);

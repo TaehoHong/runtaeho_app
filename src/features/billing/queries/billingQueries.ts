@@ -2,8 +2,17 @@ import { isSessionCurrent, type SessionSnapshot } from '~/features/auth/stores/a
 import { paidCurrencyKey } from '~/features/wallet/queries/paidCurrencyQueries';
 import { refreshMainAvatar } from '~/features/avatar/services/refreshMainAvatar';
 import { queryClient, queryKeys } from '~/services/queryClient';
+import { useUserStore } from '~/stores/user/userStore';
 import { SessionSupersededError } from '~/utils/storage/errors';
 import { billingApi, type BillingAccount } from '../api/billingApi';
+
+export function updateAdFree(session: SessionSnapshot, isAdFree: boolean) {
+  const { currentUser } = useUserStore.getState();
+  if (!currentUser || !isSessionCurrent(session) || currentUser.id !== session.userId) return;
+  if (typeof isAdFree === 'boolean' && currentUser.isAdFree !== isAdFree) {
+    useUserStore.setState({ currentUser: { ...currentUser, isAdFree } });
+  }
+}
 
 export async function refreshBilling(session: SessionSnapshot, previous?: BillingAccount) {
   const queryKey = ['billing', 'me', session] as const;
@@ -18,7 +27,8 @@ export async function refreshBilling(session: SessionSnapshot, previous?: Billin
     retry: false,
   });
   if (!isSessionCurrent(session)) throw new SessionSupersededError();
-  void queryClient.invalidateQueries({ queryKey: paidCurrencyKey(session) });
+  updateAdFree(session, account.isAdFree);
+  if (previous) void queryClient.invalidateQueries({ queryKey: paidCurrencyKey(session) });
   if (previous && previous.ownedProductCodes !== account.ownedProductCodes) {
     const owned = new Set(account.ownedProductCodes);
     const revoked = previous.ownedProductCodes.some((code) => !owned.has(code));

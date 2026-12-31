@@ -12,10 +12,14 @@ export interface StoreProduct {
   paidCurrencyAmount?: number | null;
 }
 
-export interface BillingAccount {
+export interface BillingEntitlements {
+  isAdFree: boolean;
+  ownedProductCodes: string[];
+}
+
+export interface BillingAccount extends BillingEntitlements {
   accountUuid: string;
   products: StoreProduct[];
-  ownedProductCodes: string[];
 }
 
 interface PurchaseProof {
@@ -32,6 +36,14 @@ interface PurchaseResult {
 }
 
 export const billingApi = {
+  async entitlements(sessionSnapshot: SessionSnapshot, signal: AbortSignal) {
+    const response = await apiClient.get<BillingEntitlements>('/billing/entitlements', {
+      sessionSnapshot,
+      signal,
+    });
+    return response.data;
+  },
+
   async me(sessionSnapshot: SessionSnapshot, signal: AbortSignal) {
     const response = await apiClient.get<BillingAccount>('/billing/me', {
       sessionSnapshot,

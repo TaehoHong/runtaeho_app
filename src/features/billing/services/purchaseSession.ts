@@ -8,7 +8,7 @@ import {
   type StoreProduct,
 } from '../api/billingApi';
 import { isSupporterProduct } from '../models/supporterProducts';
-import { refreshBilling } from '../queries/billingQueries';
+import { refreshBilling, updateAdFree } from '../queries/billingQueries';
 
 type PurchaseSource = 'update' | 'unfinished' | 'owned';
 
@@ -57,7 +57,8 @@ export function openPurchaseSession(
   const states = new Map<string, PurchaseState>();
   const awaitingRefresh = new Set<string>();
   const subscriptions: { remove(): void }[] = [];
-  let account: BillingAccount;
+  let account: BillingAccount | undefined;
+  let initialAccount: Promise<void> | undefined;
   let accountRefresh = Promise.resolve();
   let store: typeof import('expo-iap');
   let connected = false;
@@ -67,9 +68,11 @@ export function openPurchaseSession(
   let products: StoreProduct[] = [];
   let listed = new Map<string, StoreProduct>();
   const restore = () => syncPurchases(true);
+  let needsRecovery = true;
+  let resumeId = 0;
 
   function publish() {
-    if (!connected || !current()) return;
+    if (!connected || !account || !current()) return;
     onChange(
       {
         offers,
@@ -96,6 +99,14 @@ export function openPurchaseSession(
     // 검증 후 조회가 검증 전에 시작된 요청의 응답을 공유하지 않도록 순서를 보장한다.
     accountRefresh = accountRefresh.then(loadAccount, loadAccount);
     return accountRefresh;
+  }
+
+  function ensureAccount() {
+    if (account) return;
+    initialAccount ??= refreshAccount().finally(() => {
+      initialAccount = undefined;
+    });
+    return initialAccount;
   }
 
   async function loadAccount() {
@@ -136,12 +147,14 @@ export function openPurchaseSession(
     awaitingRefresh.add(purchase.productId);
   }
 
-  async function reconcile(update?: Purchase) {
+  async function reconcile(update?: Purchase, manual = false) {
     const attempted = new Set<string>();
     let failed = false;
 
     async function process(purchase: Purchase, source: PurchaseSource) {
-      if (!current() || !belongsToAccount(purchase, account)) return;
+      if (!current()) return;
+      if (!account) await ensureAccount();
+      if (!current() || !account || !belongsToAccount(purchase, account)) return;
       if (requesting === purchase.productId) requesting = undefined;
       if (purchase.purchaseState === 'pending') {
         setState(purchase.productId, 'pending');
@@ -174,12 +187,24 @@ export function openPurchaseSession(
             await process(item, 'unfinished');
         }
         if (!current()) return;
-        for (const item of await store.getAvailablePurchases()) await process(item, 'owned');
+        if (manual || platform === 'GOOGLE_PLAY') {
+          for (const item of await store.getAvailablePurchases()) {
+            if (
+              !manual &&
+              'isAcknowledgedAndroid' in item &&
+              item.isAcknowledgedAndroid &&
+              requesting !== item.productId &&
+              !unresolved(item.productId)
+            )
+              continue;
+            await process(item, 'owned');
+          }
+        }
       }
     } finally {
       // 서버 지급 이후 거래 완료나 응답 수신만 실패한 경우에도 보유 상태를 갱신한다.
       try {
-        if (current() && attempted.size) await refreshAccount();
+        if (current() && (attempted.size || manual || awaitingRefresh.size)) await refreshAccount();
       } finally {
         for (const proof of attempted) processing.delete(proof);
       }
@@ -188,7 +213,7 @@ export function openPurchaseSession(
   }
 
   function retryOnResume() {
-    if (!connected && current()) onChange(null, account?.ownedProductCodes ?? []);
+    if ((!connected || !account) && current()) onChange(null, account?.ownedProductCodes ?? []);
     if (__DEV__ && current()) console.warn('[Billing] Verification deferred until next resume');
   }
 
@@ -228,8 +253,6 @@ export function openPurchaseSession(
     loading = true;
     publish();
     try {
-      await refreshAccount();
-      if (!current()) return;
       if (!connected) await connect();
       if (!current()) return;
       if (!connected) throw new Error('Store connection failed');
@@ -237,10 +260,35 @@ export function openPurchaseSession(
       if (manual && platform === 'APP_STORE' && !(await store.syncIOS())) {
         throw new Error('Purchase sync failed');
       }
-      if (current()) await reconcile();
+      if (current()) {
+        await reconcile(undefined, manual);
+        needsRecovery = false;
+      }
     } finally {
       loading = false;
       publish();
+    }
+  }
+
+  async function resume() {
+    if (!current() || loading || processing.size) return;
+    const id = ++resumeId;
+    const previous = accountRefresh;
+    if (needsRecovery || requesting || [...states.keys()].some(unresolved)) {
+      await syncPurchases().catch(retryOnResume);
+    }
+    // 거래 처리로 계정을 갱신했다면 별도 권한 조회는 필요 없다.
+    if (!current() || previous !== accountRefresh) return;
+    const result = await billingApi.entitlements(session, cancel.signal);
+    if (!current() || id !== resumeId || previous !== accountRefresh || processing.size) return;
+    updateAdFree(session, result.isAdFree);
+    const owned = account?.ownedProductCodes;
+    if (
+      owned &&
+      (result.ownedProductCodes.length !== owned.length ||
+        result.ownedProductCodes.some((code, i) => code !== owned[i]))
+    ) {
+      await refreshAccount();
     }
   }
 
@@ -260,7 +308,7 @@ export function openPurchaseSession(
   }
 
   function available() {
-    const owned = new Set(account.ownedProductCodes);
+    const owned = new Set(account?.ownedProductCodes);
     return visibleProducts().filter(
       (item) => !unresolved(item.storeSku) && !owned.has(item.productCode),
     );
@@ -305,7 +353,7 @@ export function openPurchaseSession(
     setState(sku, 'requesting');
     try {
       await refreshAccount();
-      if (!current() || requesting !== sku) return;
+      if (!account || !current() || requesting !== sku) return;
       const product = available().find((item) => item.storeSku === sku);
       if (
         !product ||
@@ -358,19 +406,35 @@ export function openPurchaseSession(
       // Keep the native module out of disabled builds and local fixture sessions.
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       store = require('expo-iap') as typeof import('expo-iap');
+      let background = AppState.currentState === 'background';
       subscriptions.push(
         AppState.addEventListener('change', (state) => {
-          if (state === 'active') void syncPurchases().catch(retryOnResume);
+          if (state === 'background') background = true;
+          if (state !== 'active' || !background) return;
+          background = false;
+          void resume().catch(retryOnResume);
         }),
       );
       await syncPurchases();
     })
     .catch(retryOnResume);
 
-  return async () => {
+  function loadCatalog() {
+    void started
+      .then(async () => {
+        if (!current()) return;
+        await ensureAccount();
+        if (!connected) retryOnResume();
+      })
+      .catch(retryOnResume);
+  }
+
+  async function close() {
     cancel.abort();
     subscriptions.forEach((subscription) => subscription.remove());
     await started;
     if (await connecting?.catch(() => false)) await store.endConnection().catch(() => {});
-  };
+  }
+
+  return { close, loadCatalog };
 }

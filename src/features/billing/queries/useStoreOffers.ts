@@ -2,13 +2,9 @@ import { skipToken, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useAppTranslation } from '~/i18n';
 import { useAppStore } from '~/stores/app/appStore';
+import { useUserStore } from '~/stores/user/userStore';
 import { useBillingConnection } from '../BillingContext';
-import {
-  AD_REMOVAL,
-  SUPPORTER_PACK,
-  SUPPORTER_UPGRADE,
-  hasAdRemoval,
-} from '../models/supporterProducts';
+import { AD_REMOVAL, SUPPORTER_PACK, SUPPORTER_UPGRADE } from '../models/supporterProducts';
 import type { PurchaseState, StoreOffer } from '../services/purchaseSession';
 
 const statusLabel: Record<PurchaseState, string> = {
@@ -25,10 +21,10 @@ export const NIGHT_PRODUCT = 'BACKGROUND_HAN_NIGHT';
 export function useStoreOffers(enabled: boolean, nightItemId?: number) {
   const t = useAppTranslation();
   const session = useAppStore((state) => state.authenticatedNavigationSession);
-  const connection = useBillingConnection();
+  const connection = useBillingConnection(enabled);
   const { billing, ownedProductCodes: owned } = connection;
   const [selected, setSelected] = useState<StoreOffer>();
-  const adFree = hasAdRemoval(owned);
+  const adFree = useUserStore((state) => state.currentUser?.isAdFree === true);
   const hasOutfit = owned.includes(SUPPORTER_PACK) || owned.includes(SUPPORTER_UPGRADE);
   const packCode = adFree ? SUPPORTER_UPGRADE : SUPPORTER_PACK;
   const states = billing?.purchaseStates;

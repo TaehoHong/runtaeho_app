@@ -189,12 +189,17 @@ export const useAuth = () => {
         : isSessionCurrent(snapshot);
     try {
       setLoading(true);
+      const previousAdFree = useUserStore.getState().currentUser?.isAdFree;
       const pointRead = pointService.beginUserPointRead();
       const userData = await userService.getUserData({ sessionSnapshot: snapshot });
       if (!isCurrent()) return;
 
       if (userData) {
         const user = userDataDtoToUser(userData);
+        const currentAdFree = useUserStore.getState().currentUser?.isAdFree;
+        if (currentAdFree !== undefined && currentAdFree !== previousAdFree) {
+          user.isAdFree = currentAdFree;
+        }
         setLoginData({
           user,
           totalPoint: pointService.completeUserPointRead(pointRead, userData.totalPoint),

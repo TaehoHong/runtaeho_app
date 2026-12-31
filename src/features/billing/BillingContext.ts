@@ -1,8 +1,7 @@
 import { Platform } from 'react-native';
 import { UI_QA_ENABLED } from '~/qa/config';
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useEffect } from 'react';
 import type { BillingSession } from './services/purchaseSession';
-import { hasAdRemoval } from './models/supporterProducts';
 
 export function isBillingSupported() {
   return (
@@ -16,6 +15,7 @@ interface BillingConnection {
   ownedProductCodes: readonly string[];
   billing: BillingSession | null;
   connecting: boolean;
+  loadCatalog?: (() => void) | undefined;
   reconnect: () => void;
 }
 
@@ -26,11 +26,11 @@ export const BillingContext = createContext<BillingConnection>({
   reconnect: () => {},
 });
 
-export function useBillingConnection() {
-  return useContext(BillingContext);
-}
-
-export function useHideBannerAds() {
-  const { connecting, ownedProductCodes } = useBillingConnection();
-  return connecting || hasAdRemoval(ownedProductCodes);
+export function useBillingConnection(enabled = true) {
+  const connection = useContext(BillingContext);
+  const { loadCatalog } = connection;
+  useEffect(() => {
+    if (enabled) loadCatalog?.();
+  }, [enabled, loadCatalog]);
+  return connection;
 }
