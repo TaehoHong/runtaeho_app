@@ -12,14 +12,36 @@ receives an event. Phone receipt is not server completion.
 WatchConnectivity pairing on iOS and connected Wear nodes or advertised
 capabilities (including offline nodes) on Android. An offline watch that has
 never advertised the app may be invisible on Android. Only an explicit absence
-selects the phone on builds with remote start. Unknown state still attempts
-watch preparation. The phone requests launch through HealthKit or
-RemoteActivityHelper. A prepare message has no recording side effects.
-The phone retries every 900 ms within five seconds including discovery. When the linked
-watch replies ready, the phone stops retries and counts down for three seconds
-before sending the start command with that session UUID. The watch starts
-immediately on this command. A direct start on the watch runs its own countdown
-after permissions are granted. Resuming a workout skips the countdown.
+selects the phone on builds with remote start. Entering the running tab checks
+presence without launching the watch. A positive result can be reused for
+ten seconds. An absence must be checked again on tap. Unknown state still
+attempts watch preparation. Once the phone confirms a watch, it runs the three-second
+countdown alongside preparation. It retries preparation every 900 ms for up to
+five seconds including discovery. It sends `start` with the same session UUID
+only after both the countdown and a matching `ready`. Either can finish first.
+A direct start on the watch runs its own countdown after permissions are
+granted. Resuming a workout skips the countdown.
+
+On iOS, HealthKit wakes the watch when live messaging is unavailable. The
+watch delegate and UI share one recorder. The delegate can prepare HealthKit
+before the phone's UUID arrives. Readiness requires both that UUID and
+HealthKit's prepared state. The watch creates its active checkpoint and reports
+running only after the workout is running and collection has succeeded.
+
+On Android, the phone selects one node per session and launches it independently
+of file uploads. Wear OS retains a short-lived preparation while the activity
+launches. If the OS blocks the foreground service, the activity retries when
+visible. Once prepared, the service can accept the start with the display off.
+Health Services supplies the active state.
+
+Preparation alone never records. `cancel` releases a pending preparation.
+If a watch loses preparation and replies `needsPrepare`, the phone repeats
+the handshake with the same UUID, countdown and original start deadline.
+Only a live request can commit an exercise. A lost reply must not stop a
+workout already in progress. Reachability changes trigger a pending retry.
+An immediate start send failure can trigger one extra retry for that UUID.
+Neither event extends the deadline or selects the phone. After the countdown
+the phone displays pending metrics until it receives the actual watch state.
 If preparation fails, authorization is missing, or the watch cancels the
 start, the phone asks the runner to check the watch. The phone recorder stays
 off, including when a start acknowledgement is missing after eight seconds.
@@ -280,6 +302,9 @@ the same API server.
 From `runtaeho_app/`:
 
 ```sh
+npm run test:unit -- --silent useWatchRun RunningCountdown RunningStartPanel useRunningLiveStatus
+swiftc -module-cache-path /tmp/watch-start-modules watchos/RunTaehoWatch/WorkoutStart.swift watchos/Tests/WorkoutStartTests.swift -o /tmp/watch-start-tests
+/tmp/watch-start-tests
 npm run test:unit -- --runTestsByPath src/features/watchSync/__tests__/watchSyncService.test.ts src/features/watchSync/__tests__/background.test.ts src/features/running/__tests__/useOfflineSync.test.tsx src/features/running/__tests__/OfflineStorageService.ownership.test.ts src/features/running/__tests__/runningService.test.ts
 npx eslint src/features/watchSync src/providers/AuthProvider.tsx index.js
 swiftc -module-cache-path /tmp/watch-checkpoint-modules watchos/RunTaehoWatch/RunCheckpoint.swift watchos/Tests/RunCheckpointTests.swift -o /tmp/watch-checkpoint-tests

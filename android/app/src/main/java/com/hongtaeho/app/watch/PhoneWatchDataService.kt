@@ -24,7 +24,10 @@ class PhoneWatchDataService : WearableListenerService() {
         }
     }
     override fun onPeerConnected(peer: Node) { retry(applicationContext, true) }
-    override fun onCapabilityChanged(info: CapabilityInfo) { retry(applicationContext, true) }
+    override fun onCapabilityChanged(info: CapabilityInfo) {
+        RNWatchSyncBridgeModule.notifyReachability(info.nodes.map { it.id }.toSet())
+        retry(applicationContext, true)
+    }
     companion object {
         fun retry(context: Context, externalWake: Boolean = false) {
             WatchTransport.executor.execute {

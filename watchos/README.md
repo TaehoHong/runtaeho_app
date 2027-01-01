@@ -123,9 +123,13 @@ swiftc -module-cache-path /tmp/runtaeho-watch-test-modules RunTaehoWatch/WatchDi
 /tmp/runtaeho-watch-display-tests
 swiftc -module-cache-path /tmp/runtaeho-watch-test-modules RunTaehoWatch/WatchAvatar.swift Tests/WatchAvatarTests.swift -o /tmp/runtaeho-watch-avatar-tests
 /tmp/runtaeho-watch-avatar-tests
+swiftc -module-cache-path /tmp/runtaeho-watch-test-modules RunTaehoWatch/WorkoutStart.swift Tests/WorkoutStartTests.swift -o /tmp/runtaeho-watch-start-tests
+/tmp/runtaeho-watch-start-tests
 ```
 
-These exercise checkpoint recovery, wire validation, settings persistence,
+These exercise both orders of the local countdown and HealthKit preparation,
+remote retries, pending metrics, the device selected for start feedback,
+pre-start GPS exclusion, checkpoint recovery, wire validation, settings persistence,
 metric cycling/conversion, live-value display rules, sprite ordering and animation timing. They do not emulate
 HealthKit, CoreMotion, paired transfers, haptics or OS background execution.
 Paired-device recording and delivery still need hardware validation.

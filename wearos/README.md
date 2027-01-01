@@ -34,6 +34,26 @@ active running uses eight MOVE steps (0.64 s), and a successfully saved session 
 once (1.28 s) on the result screen. The activity stops frame scheduling on pause, loss of
 focus or a noninteractive display. All four metric slots remain tappable.
 
+For a phone start, `WatchDataService` retains only a short-lived preparation
+request in memory. It requests the foreground service immediately. If Android
+[restricts background launch](https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start),
+`RunActivity.onResume` retries the pending preparation. Once `RunService`
+acknowledges readiness, the same phone, owner and session can start the exercise
+once even if the activity has paused. Expiry, cancellation and an owner change
+invalidate preparation. A restarted watch process requests fresh preparation.
+The service reports running only on an ACTIVE Health Services update.
+
+Opening the watch home screen with activity and precise location permissions
+starts up to ten seconds of preparation for the linked account. Pressing Start
+transfers this preparation to the countdown. Both phone and direct starts check
+exercise ownership before requesting Health Services `prepareExerciseAsync`
+with `DataType.LOCATION`. The warm-up does not wait for a fix or persist samples.
+An unavailable GPS sensor or rejected warm-up still permits a sensor-only run.
+Leaving home, cancelling the countdown and changing accounts discard unused
+preparation. An accepted start checks ownership again. The watch displays
+`--` until ACTIVE and gives one confirmation vibration for a direct start.
+For a phone start, the phone provides the confirmation.
+
 `RunService` owns the foreground service. Health Services supplies workout state,
 active duration, cumulative distance and speed. Immediately before starting,
 `RunService` enables [Health Services GPS](https://developer.android.com/health-and-fitness/health-services/active-data)
@@ -133,8 +153,22 @@ Set `WATCH_TEST_VARIANT=developmentRelease` or another compiled variant when nee
 Supply existing local runtime jars; org.json is an external host test
 runtime only, with no test or production dependency declaration. It checks restart,
 interrupted/failed writes, owner switches, duplicates, stale/unknown acknowledgement,
-no-measurement recovery, measured zero, and pause timing. It does not emulate Health
+no-measurement recovery, measured zero, pause timing, and the remote start
+handshake including cancellation, service readiness, retry and expiry. It does not emulate Health
 Services, Data Layer, foreground-service permissions or paired devices.
+
+On a paired device, start from the phone with the watch app closed and the wrist
+lowered. Repeat while lowering the wrist during the countdown, with Bluetooth
+interrupted after readiness, and with activity permission revoked. Confirm a
+single session starts after the countdown when permitted. Cancellation and
+failed preparation must leave no recorded workout or lingering service.
+
+On a watch with location access, leave home idle for ten seconds and check that
+the preparation notification disappears without a checkpoint. Press Start just
+before expiry and confirm the countdown completes. Repeat with Back during the
+countdown, with a different account and with another workout already running.
+These cases must not create a new exercise or end an existing one. Check that
+the first ACTIVE update vibrates only for a direct start and resuming stays quiet.
 
 For avatar QA, change the saved outfit on a paired phone and check the watch home,
 active, paused and saved states. Restart offline to verify the last received sheet.

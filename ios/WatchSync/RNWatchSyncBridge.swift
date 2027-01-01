@@ -10,6 +10,8 @@ final class PhoneWatchInbox: NSObject, WCSessionDelegate {
   private let queue = DispatchQueue(label: "com.runtaeho.watchInbox")
   private let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("WatchInbox")
   var onLive: (([String: Any]) -> Void)?
+  var onReachable: (() -> Void)?
+  var onStartSendFailure: ((String) -> Void)?
   var onPending: (() -> Void)?
   private override init() {
     super.init()
@@ -52,29 +54,75 @@ final class PhoneWatchInbox: NSObject, WCSessionDelegate {
   }
   private var phoneRun: [String: Any]?
   private var launchPending = false
+  private var pendingPrepare: [String: Any]?
+  private var wakingSession: String?
 
   func sendCommand(_ command: [String: Any]) -> Bool {
     guard WCSession.isSupported() else { return false }
     return queue.sync {
       let session = WCSession.default
+      guard let id = command["sessionId"] as? String, let action = command["action"] as? String else { return false }
+      if action == "cancel" || action == "start" {
+        if pendingPrepare?["sessionId"] as? String == id { pendingPrepare = nil }
+        if action == "cancel", wakingSession == id { wakingSession = nil }
+      }
       guard session.activationState == .activated, session.isPaired, session.isWatchAppInstalled,
         let owner = command["ownerUserId"] as? String, !owner.isEmpty,
         ownerContext["ownerUserId"] as? String == owner else { return false }
-      if command["launch"] as? Bool == true { launchWatch() }
       if session.isReachable {
-        session.sendMessage(command, replyHandler: nil) { _ in }
+        if action == "prepare" { pendingPrepare = nil }
+        wakingSession = nil
+        sendLive(command, via: session)
         return true
       }
-      return command["action"] as? String == "prepare"
+      // Only preparation may be replayed. A start always needs a live phone request.
+      if action == "prepare" { pendingPrepare = command }
+      if (action == "prepare" || action == "start"), wakingSession != id {
+        wakingSession = id
+        launchWatch(sessionId: id)
+      }
+      return false
     }
   }
 
-  private func launchWatch() {
-    guard HKHealthStore.isHealthDataAvailable() else { return }
+  private func sendLive(_ command: [String: Any], via session: WCSession) {
+    session.sendMessage(command, replyHandler: nil) { error in
+      NSLog("[WatchSync] Live command failed (%ld)", (error as NSError).code)
+      if command["action"] as? String == "start", let id = command["sessionId"] as? String {
+        DispatchQueue.main.async { self.onStartSendFailure?(id) }
+      }
+    }
+  }
+
+  func sessionReachabilityDidChange(_ session: WCSession) {
+    queue.async {
+      guard session.activationState == .activated, session.isReachable else { return }
+      self.wakingSession = nil
+      guard let command = self.pendingPrepare else {
+        DispatchQueue.main.async { self.onReachable?() }
+        return
+      }
+      self.pendingPrepare = nil
+      // Cover the gap before the phone's next retry without replaying a suspended request.
+      guard let sent = command["updatedAtMs"] as? NSNumber,
+            abs(Date().timeIntervalSince1970 * 1000 - sent.doubleValue) < 1000,
+            command["ownerUserId"] as? String == self.ownerContext["ownerUserId"] as? String else { return }
+      self.sendLive(command, via: session)
+    }
+  }
+
+  private func launchWatch(sessionId: String? = nil) {
+    guard HKHealthStore.isHealthDataAvailable() else { wakingSession = nil; return }
     let configuration = HKWorkoutConfiguration()
     configuration.activityType = .running
     configuration.locationType = .outdoor
-    HKHealthStore().startWatchApp(with: configuration) { _, _ in }
+    HKHealthStore().startWatchApp(with: configuration) { success, error in
+      guard !success else { return }
+      NSLog("[WatchSync] Workout launch failed (%ld)", (error as NSError?)?.code ?? 0)
+      self.queue.async {
+        if self.wakingSession == sessionId { self.wakingSession = nil }
+      }
+    }
   }
 
   func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
@@ -112,6 +160,8 @@ final class PhoneWatchInbox: NSObject, WCSessionDelegate {
       if ownerContext["ownerUserId"] as? String != value || value.isEmpty {
         phoneRun = nil
         launchPending = false
+        pendingPrepare = nil
+        wakingSession = nil
         ownerContext = ["ownerUserId": value]
       }
       // A rejected previous outfit must not block setOwner → setAvatarSheet retries.
@@ -204,14 +254,22 @@ final class PhoneWatchInbox: NSObject, WCSessionDelegate {
 @objc(RNWatchSyncBridge)
 final class RNWatchSyncBridge: RCTEventEmitter {
   override static func requiresMainQueueSetup() -> Bool { true }
-  override func supportedEvents() -> [String]! { ["watchSyncPendingRecords", "watchRunLive"] }
+  override func supportedEvents() -> [String]! {
+    ["watchSyncPendingRecords", "watchRunLive", "watchRunReachable", "watchRunStartSendFailure"]
+  }
   override func startObserving() {
     PhoneWatchInbox.shared.onPending = { [weak self] in self?.sendEvent(withName: "watchSyncPendingRecords", body: nil) }
     PhoneWatchInbox.shared.onLive = { [weak self] in self?.sendEvent(withName: "watchRunLive", body: $0) }
+    PhoneWatchInbox.shared.onReachable = { [weak self] in self?.sendEvent(withName: "watchRunReachable", body: nil) }
+    PhoneWatchInbox.shared.onStartSendFailure = { [weak self] id in
+      self?.sendEvent(withName: "watchRunStartSendFailure", body: id)
+    }
   }
   override func stopObserving() {
     PhoneWatchInbox.shared.onPending = nil
     PhoneWatchInbox.shared.onLive = nil
+    PhoneWatchInbox.shared.onReachable = nil
+    PhoneWatchInbox.shared.onStartSendFailure = nil
   }
   @objc(hasWatch:rejecter:)
   func hasWatch(_ resolve: RCTPromiseResolveBlock, rejecter reject: RCTPromiseRejectBlock) {

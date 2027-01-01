@@ -33,11 +33,13 @@
 
 [RunCheckpoint](../RunTaehoWatch/RunCheckpoint.swift)는 복구한 운동을 일시정지 상태로 열고 재개 전에 측정한 좌표를 제외한다. 저장 폴더 목록을 읽지 못하거나 `active.json`이 남아 있으면 새 운동을 시작하지 않는다. 파일을 읽었으나 디코딩에 실패한 경우에만 원본을 `.unreadable`로 옮긴다.
 
-`RunRecorder`는 워치 직접 시작 때 야외 운동·거리·경로에 필요한 건강 및 위치 권한을 요청한다. 운동 기록과 위치 권한을 확인한 뒤에만 [WatchCountdownView](../RunTaehoWatch/RunTaehoWatchApp.swift)가 검은 화면에 Cafe24PROUP 숫자 3·2·1을 1초씩 표시한다. [WatchStartCountdown](../RunTaehoWatch/WatchDisplaySettings.swift)의 3초가 끝나면 체크포인트를 만들고 운동 측정을 시작한다. 동작 줄이기는 숫자 크기를 고정한다. 카운트다운 중 화면 이탈·계정 전환은 시작을 취소한다. 폰의 준비 후 시작 명령과 일시정지 재개에는 추가 카운트다운이 없다.
+`RunRecorder`는 워치 홈이 활성화되고 로그인·건강·위치 권한이 이미 확인된 경우에만 최대 10초 동안 위치를 예열한다. 홈에서는 권한 창을 띄우지 않는다. 운동을 시작하면 같은 위치 구독을 이어받고, 홈 이탈·계정 변경·만료 시 사용하지 않은 구독을 종료한다. 직접 시작과 폰 요청 모두 HealthKit과 위치를 함께 준비하며, 경로와 시간의 기준은 실제 HealthKit 시작 시각이다. 확인이 늦어져도 이 시각 이후의 좌표만 보존한다.
+
+워치에서 직접 시작하면 필요한 권한을 확인한 뒤 [WatchCountdownView](../RunTaehoWatch/RunTaehoWatchApp.swift)가 검은 화면에 Cafe24PROUP 숫자 3·2·1을 1초씩 표시한다. 동작 줄이기는 숫자 크기를 고정한다. [WatchStartCountdown](../RunTaehoWatch/WatchDisplaySettings.swift)의 3초와 HealthKit 준비가 모두 끝나면 운동 시작과 데이터 수집을 요청한다. 손목을 내려 비활성 상태가 되어도 카운트다운은 유지한다. 백그라운드 전환·화면 이탈·계정 변경 시 직접 시작 대기를 취소한다. 숫자가 끝나면 기존 지표에 `--`를 표시하며, 실제 측정과 저장이 확인되면 직접 시작한 워치에서 한 번만 시작 햅틱을 준다. 폰의 준비 후 시작 명령과 일시정지 재개에는 워치 카운트다운과 시작 햅틱이 없다.
 
 심박·칼로리와 케이던스의 추가 권한 요청은 설정에서 시작한다. 일시정지 시 해당 시점에 유효한 값을 고정하고 재개 시 새 표본을 기다린다. 로컬 저장 성공 후 확인까지 거리·활동 시간·평균 페이스를 표시한다. 정상 전송 상태는 노출하지 않고 저장 오류와 복구 안내는 유지한다.
 
-[폰에서 시작한 운동](../../src/features/watchSync/README.md#phone-run-display)도 준비 응답과 시작 명령을 거쳐 `RunRecorder`의 동일한 HealthKit 세션으로 측정한다. 상태와 측정값을 매초 전송하고 일시정지·재개·종료 명령을 받는다. 폰이 측정할 때만 `PhoneRun`이 동일한 지표 화면에서 폰으로 조작을 전달한다.
+[폰에서 시작한 운동](../../src/features/watchSync/README.md#phone-run-display)은 [WatchAppDelegate](../RunTaehoWatch/WatchAppDelegate.swift)가 화면과 공유하는 `RunRecorder`에서 HealthKit을 준비한다. [WorkoutStart](../RunTaehoWatch/WorkoutStart.swift)는 준비 완료와 요청 ID를 모두 확인한 후 시작을 한 번만 허용한다. 직접 시작과 원격 시작 모두 운동 실행과 데이터 수집 성공이 확인되어야 체크포인트를 만들고 폰에 기록 중 상태를 전송한다. 상태와 측정값을 매초 전송하고 일시정지·재개·종료 명령을 받는다. 폰이 측정할 때만 `PhoneRun`이 동일한 지표 화면에서 폰으로 조작을 전달한다.
 
 `RunRecorder`의 거리 원본은 HealthKit의 `distanceWalkingRunning` 누적 합계다. 경로의 좌표 유효성과 속도 유효성은 따로 검사한다. Core Location 속도 또는 속도 정확도가 음수이거나 유한하지 않으면 유효한 좌표를 유지하고 완료 파일의 필수 속도 필드에 결측값 0을 쓴다. 측정한 거리 0m는 전송할 수 있고, 거리 미측정은 좌표가 있어도 `.unmeasured`로 보관한다.
 
@@ -52,7 +54,7 @@
 | 대상 | 명령·조건 원본 | 검증 범위 |
 | --- | --- | --- |
 | 독립 빌드·프로필 | [README — Build and open](../README.md#build-and-open) / [프로필 확인 스크립트](../Tests/verify-built-profile.py) | scheme·SDK·산출물 Info.plist와 공통 프로필 대응 |
-| Swift 호스트 프로그램 | [README — Host regressions](../README.md#host-regressions) | RunCheckpoint의 거리·경로 독립성·복구, WatchDisplaySettings의 권한 판정·속도 오류·만료·정지·복귀, 카운트다운 초 경계와 확대·축소·동작 줄이기, 아바타 프레임 순서·재생 시간 |
+| Swift 호스트 프로그램 | [README — Host regressions](../README.md#host-regressions) | [운동 준비·실행 순서와 중복 요청](../Tests/WorkoutStartTests.swift), RunCheckpoint의 거리·경로 독립성·복구, WatchDisplaySettings의 권한 판정·속도 오류·만료·정지·복귀, 카운트다운 초 경계와 확대·축소·동작 줄이기, 아바타 프레임 순서·재생 시간 |
 | 러닝 화면 | 40mm 시뮬레이터에서 홈·카운트다운·러닝 중·일시정지·결과·폰 러닝·복구 안내 확인 | 카운트다운은 화면 중앙에 숫자만 보인다. 시작과 종료가 해당 상태의 첫 화면에 44pt 높이로 온전히 보이고 긴 운동 시간이 하단 버튼과 겹치지 않는다. |
 | 폰 참조·버전 연계 | [README — Companion integration](../README.md#companion-integration) | 폰 프로젝트 참조·버전 설정 |
 

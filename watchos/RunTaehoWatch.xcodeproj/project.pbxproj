@@ -11,6 +11,7 @@
 		38784905B55B236B0E33B31E /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1D79A6C3E9F7C8EBD0712048 /* Foundation.framework */; };
 		672AF5851CC9DC36DCC2E8E6 /* RunTaehoWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 404BD0A7B6B6729A27C31C98 /* RunTaehoWatchApp.swift */; };
 		7A4F5980FB74FBBE9B5746E8 /* RunRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEF708DE53D6B5BE48437258 /* RunRecorder.swift */; };
+		C905F814420CAC7606AC62F1 /* WorkoutStart.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC1654D3192360DB466727F5 /* WorkoutStart.swift */; };
 		8D6195172B55B8B63AE9F961 /* RunCheckpoint.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6608E970BDA9B6233F6BC069 /* RunCheckpoint.swift */; };
 		FF668805904D66A75ABB2BE5 /* WatchAppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99DA6078746AD37C236086D9 /* WatchAppDelegate.swift */; };
 		BA8107D402239B2612398B91 /* WatchAvatar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67353159A32982D0AA05B6C0 /* WatchAvatar.swift */; };
@@ -31,6 +32,7 @@
 		A28914C78D2A10BC46D17018 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A358854868AC8CEBB6A71233 /* RunCheckpointTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RunCheckpointTests.swift; sourceTree = "<group>"; };
 		CEF708DE53D6B5BE48437258 /* RunRecorder.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RunRecorder.swift; sourceTree = "<group>"; };
+		DC1654D3192360DB466727F5 /* WorkoutStart.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WorkoutStart.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -68,6 +70,7 @@
 				A28914C78D2A10BC46D17018 /* Info.plist */,
 				6608E970BDA9B6233F6BC069 /* RunCheckpoint.swift */,
 				CEF708DE53D6B5BE48437258 /* RunRecorder.swift */,
+				DC1654D3192360DB466727F5 /* WorkoutStart.swift */,
 				9B48D80A936166060D0ECBEE /* RunTaehoWatch.entitlements */,
 				404BD0A7B6B6729A27C31C98 /* RunTaehoWatchApp.swift */,
 				99DA6078746AD37C236086D9 /* WatchAppDelegate.swift */,
@@ -173,6 +176,7 @@
 			files = (
 				8D6195172B55B8B63AE9F961 /* RunCheckpoint.swift in Sources */,
 				7A4F5980FB74FBBE9B5746E8 /* RunRecorder.swift in Sources */,
+				C905F814420CAC7606AC62F1 /* WorkoutStart.swift in Sources */,
 				672AF5851CC9DC36DCC2E8E6 /* RunTaehoWatchApp.swift in Sources */,
 				FF668805904D66A75ABB2BE5 /* WatchAppDelegate.swift in Sources */,
 				BA8107D402239B2612398B91 /* WatchAvatar.swift in Sources */,
@@ -189,7 +193,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
 				CODE_SIGN_ENTITLEMENTS = RunTaehoWatch/RunTaehoWatch.entitlements;
-				CURRENT_PROJECT_VERSION = 36;
+				CURRENT_PROJECT_VERSION = 37;
 				DEVELOPMENT_TEAM = 3F893P33SC;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = RunTaehoWatch/Info.plist;
@@ -269,7 +273,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
 				CODE_SIGN_ENTITLEMENTS = RunTaehoWatch/RunTaehoWatch.entitlements;
-				CURRENT_PROJECT_VERSION = 36;
+				CURRENT_PROJECT_VERSION = 37;
 				DEVELOPMENT_TEAM = 3F893P33SC;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = RunTaehoWatch/Info.plist;
@@ -348,7 +352,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
 				CODE_SIGN_ENTITLEMENTS = RunTaehoWatch/RunTaehoWatch.entitlements;
-				CURRENT_PROJECT_VERSION = 36;
+				CURRENT_PROJECT_VERSION = 37;
 				DEVELOPMENT_TEAM = 3F893P33SC;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = RunTaehoWatch/Info.plist;

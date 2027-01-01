@@ -55,6 +55,36 @@ describe.each(['ios', 'android'] as const)('%s foreground location recovery', (o
     jest.useRealTimers();
   });
 
+  it('hands a silent warm location stream to the countdown without recording earlier fixes', async () => {
+    const release = locationService.warmUp();
+    await jest.advanceTimersByTimeAsync(100);
+    const [options, receive] = watch.mock.calls[0]!;
+    if (os === 'android') expect(options.mayShowUserSettingsDialog).toBe(false);
+    receive(point(10));
+    await locationService.startTracking({ startPaused: true });
+    release();
+    await jest.advanceTimersByTimeAsync(11_000);
+    const before = point(50);
+    await jest.advanceTimersByTimeAsync(1);
+    locationService.resumeTracking();
+    receive(before);
+    receive(point(90));
+    expect(watch).toHaveBeenCalledTimes(1);
+    expect(locationService.allLocations).toHaveLength(1);
+    expect(locationService.totalDistanceMeters).toBe(0);
+  });
+
+  it('releases an unused warmup after ten seconds and ignores late callbacks', async () => {
+    const remove = jest.fn();
+    watch.mockResolvedValueOnce({ remove });
+    locationService.warmUp();
+    await jest.advanceTimersByTimeAsync(10001);
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(locationService.isCurrentlyPaused).toBe(false);
+    watch.mock.calls[0]![1](point(0));
+    expect(locationService.allLocations).toHaveLength(0);
+  });
+
   it('waits for an accurate first fix even with consistent native speed', async () => {
     await locationService.startTracking();
     const [, receive] = watch.mock.calls[0]!;

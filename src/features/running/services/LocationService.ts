@@ -27,6 +27,7 @@ import {
 
 const INITIAL_RECOVERY_MS = { silence: 10_000, error: 3_000 };
 const MAX_RECOVERY_MS = 60_000;
+export const RUN_PREVIEW_MS = 10_000;
 
 /**
  * 위치 추적 설정
@@ -82,6 +83,7 @@ export class LocationService {
   // Tracking state
   private isTracking: boolean = false;
   private isPaused: boolean = false;
+  private warmupTimer: ReturnType<typeof setTimeout> | undefined;
   private resumedAt: number | null = null;
   private watchSubscription: ExpoLocation.LocationSubscription | null = null;
   private watchGeneration = 0;
@@ -127,10 +129,36 @@ export class LocationService {
     return await ExpoLocation.getForegroundPermissionsAsync();
   }
 
-  /**
-   * 추적 시작
-   */
+  // A preview never asks for permissions, opens Android settings or records a point.
+  warmUp(): () => void {
+    if (this.isTracking || this.warmupTimer != null) return () => {};
+    const release = () => {
+      if (this.warmupTimer !== timer) return;
+      this.stopTracking();
+    };
+    const timer = setTimeout(release, RUN_PREVIEW_MS);
+    this.warmupTimer = timer;
+    void Promise.all([this.checkPermissions(), ExpoLocation.hasServicesEnabledAsync()])
+      .then(async ([permission, enabled]) => {
+        if (this.warmupTimer !== timer) return;
+        if (!permission.granted || !enabled || AppState.currentState !== 'active') return release();
+        this.resetTrackingState({});
+        this.isTracking = true;
+        this.isPaused = true;
+        await this.subscribeToPosition(false);
+      })
+      .catch(release);
+    return release;
+  }
+
   async startTracking(seed: LocationTrackingSeed = {}): Promise<void> {
+    if (this.warmupTimer != null) {
+      clearTimeout(this.warmupTimer);
+      this.warmupTimer = undefined;
+      // Reuse only a registered subscription. An unfinished preview may still fail.
+      if (this.watchSubscription && seed.startPaused) return;
+      this.stopTracking();
+    }
     const generation = this.watchGeneration;
     const permission = await this.checkPermissions();
     if (generation !== this.watchGeneration) return;
@@ -195,7 +223,8 @@ export class LocationService {
       ...strategy.getLocationOptions(),
       accuracy: this.config.accuracy,
       ...(Platform.OS === 'android' && { timeInterval: this.config.timeInterval }),
-      ...(recovering && Platform.OS === 'android' && { mayShowUserSettingsDialog: false }),
+      ...((recovering || this.warmupTimer != null) &&
+        Platform.OS === 'android' && { mayShowUserSettingsDialog: false }),
       distanceInterval: this.config.distanceInterval,
     };
 
@@ -208,6 +237,7 @@ export class LocationService {
         () => {
           if (generation !== this.watchGeneration || failed) return;
           failed = true;
+          if (this.warmupTimer != null) return this.stopTracking();
           this.scheduleRecovery('error');
         },
       );
@@ -267,6 +297,8 @@ export class LocationService {
    * 추적 중지
    */
   stopTracking(): void {
+    clearTimeout(this.warmupTimer);
+    this.warmupTimer = undefined;
     this.watchGeneration++;
     this.watchPending = false;
     this.clearRecoveryTimer();

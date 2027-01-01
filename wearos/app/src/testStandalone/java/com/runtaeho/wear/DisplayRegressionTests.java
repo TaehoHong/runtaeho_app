@@ -27,6 +27,37 @@ public final class DisplayRegressionTests {
             check(countdown.scale(0, false) == 1f && countdown.scale(2999, false) == 1f,
                 "disabled animations keep every digit stationary");
             RunDisplayPreferences preferences = new RunDisplayPreferences(null);
+            LocalRunStart local = new LocalRunStart();
+            local.enter("42", NOW);
+            check("42".equals(local.current(NOW + 9999)) && local.current(NOW + 10000) == null,
+                "opening an idle watch only prewarms for ten seconds");
+            local.enter("42", NOW);
+            check(local.request("42", NOW + 9999) && !local.request("42", NOW + 9999),
+                "one physical press owns the start even on the last millisecond of idle preparation");
+            check(!local.commit("42") && local.ready("42") && !local.ready("42"),
+                "the countdown requires successful preflight and duplicate preparation cannot repeat it");
+            check("42".equals(local.current(NOW + 13000)) && local.commit("42") && !local.commit("42"),
+                "expiry cannot interrupt an accepted countdown or replay the same start");
+            local.leave();
+            check(local.getCommitting() && local.active("42") && !local.active("42"),
+                "screen exit after commit preserves exactly one confirmation, never on resume or remote ACTIVE");
+            local.request("42", NOW);
+            local.leave();
+            check(!local.ready("42") && !local.active("42"), "late callbacks cannot start after leaving during preflight");
+            local.request("42", NOW);
+            local.ready("42");
+            local.leave();
+            check(!local.commit("42"), "a cancelled countdown cannot create a checkpoint");
+            local.request("42", NOW);
+            check(!local.ready("77") && local.ready("42") && !local.commit("77"),
+                "a changed account cannot inherit the previous countdown");
+            local.reset();
+            local.request("42", NOW);
+            check(local.current(NOW + 5000) == null && !local.ready("42"),
+                "an unresponsive ownership check cannot launch a delayed countdown");
+            JSONObject starting = record().put("state", "STARTING");
+            check(number("duration", starting, "KPH").equals("--") && number("distance", starting, "KPH").equals("--"),
+                "a committed countdown has no recorded metrics until Health Services confirms ACTIVE");
             check(preferences.getUnit().equals("KPH"), "default distance system KPH");
             check(preferences.active(0).equals("currentPace") && preferences.active(1).equals("duration") &&
                 preferences.active(2).equals("heartRate") && preferences.active(3).equals("cadence"), "explicit active slot defaults");

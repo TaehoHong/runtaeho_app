@@ -19,6 +19,7 @@ interface StatsViewProps {
    * @default 'average'
    */
   paceType?: PaceType;
+  startingElapsed?: number | null | undefined;
 }
 
 /**
@@ -27,19 +28,22 @@ interface StatsViewProps {
  *
  * 정책: 센서 데이터 없으면 "--" 표시
  */
-export const StatsView: React.FC<StatsViewProps> = ({ paceType = 'average' }) => {
+export const StatsView: React.FC<StatsViewProps> = ({ paceType = 'average', startingElapsed }) => {
   const t = useAppTranslation();
   const { elapsedTime, stats } = useRunning();
 
-  const heartRate = RunningStatusFormat.heartRate(stats.bpm, { includeUnit: false });
-  const heartRateLabel = RunningStatusFormat.heartRate(stats.bpm);
+  const bpm = startingElapsed === undefined ? stats.bpm : undefined;
+  const heartRate = RunningStatusFormat.heartRate(bpm, { includeUnit: false });
+  const heartRateLabel = RunningStatusFormat.heartRate(bpm);
 
   // 페이스 타입에 따라 순간/평균 페이스 선택
   const paceData = paceType === 'instant' ? stats.instantPace : stats.pace;
-  const pace = RunningStatusFormat.paceFromSecondsPerKm(paceData.totalSeconds, {
+  const seconds = startingElapsed === undefined ? paceData.totalSeconds : 0;
+  const pace = RunningStatusFormat.paceFromSecondsPerKm(seconds, {
     includeUnit: false,
   });
-  const runningTime = RunningStatusFormat.duration(elapsedTime);
+  const runningTime =
+    startingElapsed === null ? '--' : RunningStatusFormat.duration(startingElapsed ?? elapsedTime);
 
   return (
     <View style={styles.container}>
@@ -63,7 +67,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ paceType = 'average' }) =>
         <Text style={styles.statLabel}>{t('페이스')}</Text>
         <Text
           style={styles.statValue}
-          accessibilityLabel={RunningStatusFormat.paceFromSecondsPerKm(paceData.totalSeconds)}
+          accessibilityLabel={RunningStatusFormat.paceFromSecondsPerKm(seconds)}
           numberOfLines={1}
           adjustsFontSizeToFit
           minimumFontScale={0.7}

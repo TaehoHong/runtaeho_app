@@ -124,6 +124,7 @@ struct WatchLiveSample {
   }
 }
 struct WatchMetricValues {
+  static let awaitingStart = WatchMetricValues(elapsed: 0, distanceMeters: nil, active: false, pending: true)
   private static let speedExpirySeconds: TimeInterval = 5
   private static let maxRunningMetersPerSecond = 10.0
   var elapsed: Int
@@ -134,6 +135,7 @@ struct WatchMetricValues {
   var heartRate: WatchLiveSample?
   var cadence: WatchLiveSample?
   var calories: Double?
+  var pending = false
   func currentSpeed(at now: Date) -> Double? {
     guard let time = active ? now : pausedAt, let speed,
       time.timeIntervalSince(speed.timestamp) < Self.speedExpirySeconds,
@@ -159,6 +161,7 @@ struct WatchMetricValues {
     switch metric {
     case .distance: return number(distanceMeters.map { $0 / unit.metersPerDistance }, digits: 2, suffix: unit.distance)
     case .duration:
+      if pending { return Display(value: "--", unit: "") }
       let seconds = max(0, elapsed)
       return Display(value: seconds >= 3600 ? String(format: "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60) : String(format: "%02d:%02d", seconds / 60, seconds % 60), unit: "")
     case .currentPace: return pace(currentSpeed.flatMap { $0 > 0 ? unit.metersPerDistance / $0 : nil })

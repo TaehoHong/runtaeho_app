@@ -3,11 +3,11 @@ import HealthKit
 import WatchConnectivity
 
 final class WatchAppDelegate: NSObject, WKExtensionDelegate {
+  let recorder = RunRecorder()
+
   func handle(_ workoutConfiguration: HKWorkoutConfiguration) {
-    // Only a matching live start command may commit a workout after launch.
-    NotificationCenter.default.post(name: Self.phoneRunRequested, object: nil)
+    recorder.preparePhoneWorkout(configuration: workoutConfiguration)
   }
-  static let phoneRunRequested = Notification.Name("phoneRunRequested")
 
   func handle(_ backgroundTasks: Set<WKRefreshBackgroundTask>) {
     for task in backgroundTasks {

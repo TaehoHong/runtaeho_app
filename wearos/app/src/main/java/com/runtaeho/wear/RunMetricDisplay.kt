@@ -35,7 +35,8 @@ object RunMetricDisplay {
         return record
     }
 
-    fun value(metric: String, record: JSONObject?, unit: String, now: Long): Value {
+    fun value(metric: String, source: JSONObject?, unit: String, now: Long): Value {
+        val record = source?.takeUnless { it.optString("state") == "STARTING" }
         val metersPerUnit = if (unit == "MPH") 1609.344 else 1000.0
         val distanceUnit = if (unit == "MPH") "mi" else "km"
         val paceUnit = "min/$distanceUnit"

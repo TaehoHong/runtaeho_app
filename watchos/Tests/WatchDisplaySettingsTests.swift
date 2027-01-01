@@ -6,6 +6,7 @@ struct WatchDisplaySettingsTests {
     workoutPermissions()
     gpsSpeedAndRecovery()
     startCountdown()
+    pendingMetrics()
     defaultsAndIndependentCycling()
     selectionBoundsAndActivePreservation()
     try persistenceAndMalformedSettings()
@@ -48,6 +49,16 @@ struct WatchDisplaySettingsTests {
     assert(values.currentSpeed(at: resumed) == 2.5)
     assert(values.display(.currentPace, unit: .kph, now: resumed).value == "6'40\"")
     assert(values.display(.averagePace, unit: .kph, now: resumed).value == "5'00\"")
+  }
+  static func pendingMetrics() {
+    let now = Date(timeIntervalSince1970: 1000)
+    let waiting = WatchMetricValues.awaitingStart
+    assert(waiting.display(.duration, unit: .kph, now: now.addingTimeInterval(5)).value == "--")
+    assert(waiting.display(.distance, unit: .mph, now: now).value == "--")
+    assert(waiting.display(.currentPace, unit: .kph, now: now).value == "--")
+    let started = WatchMetricValues(elapsed: 0, distanceMeters: 0, active: true)
+    assert(started.display(.duration, unit: .kph, now: now).value == "00:00")
+    assert(started.display(.distance, unit: .mph, now: now).value == "0.00")
   }
   static func startCountdown() {
     let start = ContinuousClock.now

@@ -7,7 +7,7 @@ import { useRunning } from '../contexts/RunningContext';
 import { RunningStatusFormat } from '~/shared/utils/formatters';
 
 interface MainDistanceCardProps {
-  distanceMeters?: number;
+  distanceMeters?: number | null;
   finished?: boolean;
 }
 
@@ -25,8 +25,10 @@ export const MainDistanceCard: React.FC<MainDistanceCardProps> = ({
     <View style={[styles.container, finished && styles.finishedContainer]}>
       <Text style={styles.label}>{t('거리')}</Text>
       <View style={styles.distanceContainer}>
-        <Text style={styles.distanceValue}>{distanceParts.value}</Text>
-        <Text style={styles.distanceValue}>{distanceParts.unit}</Text>
+        <Text style={styles.distanceValue}>
+          {distanceMeters === null ? '--' : distanceParts.value}
+        </Text>
+        {distanceMeters !== null && <Text style={styles.distanceValue}>{distanceParts.unit}</Text>}
       </View>
     </View>
   );

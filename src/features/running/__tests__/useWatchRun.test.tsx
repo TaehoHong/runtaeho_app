@@ -63,6 +63,12 @@ const data = {
   cadence: 172,
   calories: 55,
 };
+const target = { sessionId: data.sessionId, ownerUserId: data.ownerUserId };
+const ready = { ...target, state: 'ready' };
+const pairedWatches = [
+  { os: 'ios', source: 'APPLE_WATCH' },
+  { os: 'android', source: 'WEAR_OS' },
+];
 function send(fields: object) {
   DeviceEventEmitter.emit('watchRunLive', { updatedAtMs: Date.now(), ...fields });
 }
@@ -81,45 +87,200 @@ describe('connected watch runs', () => {
     jest.useRealTimers();
   });
 
+  it.each(pairedWatches)(
+    '$os prepares $source while counting down and starts exactly once at 3s',
+    async ({ os, source }) => {
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: os });
+      const local = phone();
+      const { result } = renderHook(() => ({ ...useWatchRun(local), ...useRunningCountdown() }));
+      const countdown = jest.fn(result.current.startCountdown);
+      await act(async () => {
+        const starting = result.current.start(() => true, countdown);
+        await jest.advanceTimersByTimeAsync(2250);
+        expect(mockSend).toHaveBeenCalledWith(
+          expect.objectContaining({ ...target, action: 'prepare', launch: true }),
+        );
+        await expect(result.current.start(() => true, countdown)).rejects.toMatchObject({
+          reason: 'cancelled',
+        });
+        send(ready);
+        send(ready);
+        await jest.advanceTimersByTimeAsync(749);
+        expect(mockSend.mock.calls.every(([msg]) => msg.action === 'prepare')).toBe(true);
+        await jest.advanceTimersByTimeAsync(1);
+        const starts = mockSend.mock.calls.filter(([msg]) => msg.action === 'start');
+        send({ ...data, source });
+        await expect(starting).resolves.toMatchObject({ source, watchSessionId: data.sessionId });
+        expect(starts).toEqual([[expect.objectContaining({ ...target, action: 'start' })]]);
+      });
+      expect(countdown).toHaveBeenCalledTimes(1);
+      expect(local.startRunning).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(pairedWatches)(
+    '$os retries preparation when the first send never settles after pairing',
+    async ({ os, source }) => {
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: os });
+      mockSend.mockReturnValueOnce(new Promise(() => {}));
+      const local = phone();
+      const { result } = renderHook(() => ({ ...useWatchRun(local), ...useRunningCountdown() }));
+      await act(async () => {
+        const tapped = Date.now();
+        const starting = result.current.start(() => true, result.current.startCountdown);
+        await jest.advanceTimersByTimeAsync(900);
+        send(ready);
+        await jest.advanceTimersByTimeAsync(2100);
+        send({ ...data, source });
+        await expect(starting).resolves.toMatchObject({ source });
+        expect(mockSend.mock.calls.map(([msg]) => msg)).toEqual([
+          expect.objectContaining({ ...target, action: 'prepare', updatedAtMs: tapped }),
+          expect.objectContaining({ ...target, action: 'prepare', updatedAtMs: tapped + 900 }),
+          expect.objectContaining({ ...target, action: 'start', updatedAtMs: tapped + 3000 }),
+        ]);
+      });
+      expect(mockHasWatch).toHaveBeenCalledTimes(1);
+      expect(local.startRunning).not.toHaveBeenCalled();
+    },
+  );
+
   it.each(['APPLE_WATCH', 'WEAR_OS'])(
-    'sends one start to %s after the phone countdown despite duplicate ready messages',
+    'starts %s immediately when its ready response arrives just before the 5s deadline',
     async (source) => {
       const local = phone();
       const { result } = renderHook(() => ({ ...useWatchRun(local), ...useRunningCountdown() }));
       await act(async () => {
         const starting = result.current.start(() => true, result.current.startCountdown);
-        await jest.advanceTimersByTimeAsync(4400);
-        const ready = { state: 'ready', sessionId: data.sessionId, ownerUserId: '7' };
-        send(ready);
-        send(ready);
-        const before = mockSend.mock.calls.length;
-        await jest.advanceTimersByTimeAsync(2999);
-        expect(mockSend).toHaveBeenCalledTimes(before);
+        await jest.advanceTimersByTimeAsync(4999);
         expect(mockSend.mock.calls.every(([msg]) => msg.action === 'prepare')).toBe(true);
-        await jest.advanceTimersByTimeAsync(1);
-        expect(mockSend).toHaveBeenCalledTimes(before + 1);
-        expect(mockSend).toHaveBeenLastCalledWith(expect.objectContaining({ action: 'start' }));
+        send(ready);
+        await jest.advanceTimersByTimeAsync(50);
         send({ ...data, source });
         await expect(starting).resolves.toMatchObject({ source });
+        expect(mockSend).toHaveBeenLastCalledWith(
+          expect.objectContaining({ ...target, action: 'start' }),
+        );
       });
+      expect(Alert.alert).not.toHaveBeenCalled();
       expect(local.startRunning).not.toHaveBeenCalled();
     },
   );
 
-  it('does not commit a prepared watch after cancelling the countdown', async () => {
+  it('uses a recent pairing to begin preparing immediately but never caches absence', async () => {
     const local = phone();
-    const { result } = renderHook(() => ({ ...useWatchRun(local), ...useRunningCountdown() }));
+    const { result } = renderHook(() => useWatchRun(local));
     await act(async () => {
-      const pending = result.current.start(() => true, result.current.startCountdown);
+      mockHasWatch.mockResolvedValueOnce(false);
+      expect(await result.current.previewWatch()).toBe(false);
+      expect(mockSend).not.toHaveBeenCalled();
+      expect(await result.current.previewWatch()).toBe(true);
+      mockHasWatch.mockReturnValueOnce(new Promise(() => {}));
+      const countdown = jest.fn().mockResolvedValue(undefined);
+      const starting = result.current.start(undefined, countdown);
+      expect(countdown).toHaveBeenCalledTimes(1);
+      expect(mockSend).toHaveBeenCalledWith(expect.objectContaining({ action: 'prepare' }));
+      send(ready);
       await Promise.resolve();
-      send({ state: 'ready', sessionId: data.sessionId, ownerUserId: '7' });
-      result.current.cancelCountdown();
-      await expect(pending).rejects.toMatchObject({ reason: 'cancelled' });
-      await jest.advanceTimersByTimeAsync(9000);
+      send(data);
+      await starting;
     });
-    expect(mockSend).toHaveBeenCalledTimes(1);
     expect(local.startRunning).not.toHaveBeenCalled();
   });
+
+  it('retries a failed start once immediately, then waits for recovery or the next interval', async () => {
+    const { result } = renderHook(() => useWatchRun(phone()));
+    await act(async () => {
+      mockSend.mockResolvedValue(false);
+      const starting = result.current.start();
+      await jest.advanceTimersByTimeAsync(1);
+      send(ready);
+      await jest.advanceTimersByTimeAsync(20);
+      const starts = () => mockSend.mock.calls.filter(([msg]) => msg.action === 'start');
+      expect(starts()).toHaveLength(2);
+      DeviceEventEmitter.emit('watchRunStartSendFailure', 'other-session');
+      expect(starts()).toHaveLength(2);
+      DeviceEventEmitter.emit('watchRunReachable');
+      expect(starts()).toHaveLength(3);
+      send(data);
+      await starting;
+      DeviceEventEmitter.emit('watchRunReachable');
+      expect(starts()).toHaveLength(3);
+    });
+  });
+
+  it('waits for fresh readiness after a watch restart without repeating the countdown', async () => {
+    const local = phone();
+    const { result } = renderHook(() => ({ ...useWatchRun(local), ...useRunningCountdown() }));
+    const countdown = jest.fn(result.current.startCountdown);
+    await act(async () => {
+      const starting = result.current.start(() => true, countdown);
+      await jest.advanceTimersByTimeAsync(100);
+      const initialReady = { ...ready, updatedAtMs: Date.now() };
+      send(initialReady);
+      await jest.advanceTimersByTimeAsync(3000);
+      send({ ...target, state: 'needsPrepare', sessionId: 'stale' });
+      const first = mockSend.mock.lastCall;
+      send({ ...target, state: 'needsPrepare' });
+      send(initialReady);
+      await jest.advanceTimersByTimeAsync(1000);
+      const retry = mockSend.mock.lastCall;
+      send(ready);
+      await jest.advanceTimersByTimeAsync(50);
+      send(data);
+      await expect(starting).resolves.toMatchObject({ watchSessionId: data.sessionId });
+      expect(first).toEqual([expect.objectContaining({ ...target, action: 'start' })]);
+      expect(retry).toEqual([expect.objectContaining({ ...target, action: 'prepare' })]);
+      expect(mockSend).toHaveBeenLastCalledWith(
+        expect.objectContaining({ ...target, action: 'start' }),
+      );
+    });
+    expect(countdown).toHaveBeenCalledTimes(1);
+    expect(local.startRunning).not.toHaveBeenCalled();
+  });
+
+  it('keeps the original start deadline when preparation is lost on reconnect', async () => {
+    const local = phone();
+    const { result } = renderHook(() => useWatchRun(local));
+    await act(async () => {
+      const check = expect(result.current.start()).rejects.toMatchObject({ reason: 'cancelled' });
+      await Promise.resolve();
+      send(ready);
+      await jest.advanceTimersByTimeAsync(6500);
+      send({ ...target, state: 'needsPrepare' });
+      await jest.advanceTimersByTimeAsync(1000);
+      expect(mockSend).toHaveBeenLastCalledWith(
+        expect.objectContaining({ ...target, action: 'prepare' }),
+      );
+      send(ready);
+      await jest.advanceTimersByTimeAsync(500);
+      expect(Alert.alert).toHaveBeenCalledTimes(1);
+      await check;
+    });
+    expect(local.startRunning).not.toHaveBeenCalled();
+  });
+
+  it.each(['stale', target.sessionId])(
+    'cancels the pending watch on countdown dismissal after ready for session %s',
+    async (sessionId) => {
+      const local = phone();
+      const { result } = renderHook(() => ({ ...useWatchRun(local), ...useRunningCountdown() }));
+      await act(async () => {
+        const pending = result.current.start(() => true, result.current.startCountdown);
+        const check = expect(pending).rejects.toMatchObject({ reason: 'cancelled' });
+        await jest.advanceTimersByTimeAsync(500);
+        send({ ...ready, sessionId });
+        result.current.cancelCountdown();
+        send(ready);
+        await jest.advanceTimersByTimeAsync(12000);
+        await check;
+      });
+      expect(mockSend).toHaveBeenLastCalledWith(
+        expect.objectContaining({ ...target, action: 'cancel' }),
+      );
+      expect(mockSend).not.toHaveBeenCalledWith(expect.objectContaining({ action: 'start' }));
+      expect(local.startRunning).not.toHaveBeenCalled();
+    },
+  );
 
   it.each(['APPLE_WATCH', 'WEAR_OS'])(
     'starts only %s, keeps its readings and sends controls without phone uploads',
@@ -218,15 +379,16 @@ describe('connected watch runs', () => {
 
   it('cancels negotiation on account change before a late ready can start a workout', async () => {
     const local = phone();
-    const { result } = renderHook(() => useWatchRun(local));
+    const { result } = renderHook(() => ({ ...useWatchRun(local), ...useRunningCountdown() }));
     await act(async () => {
-      const start = result.current.start();
-      await Promise.resolve();
+      const start = result.current.start(() => true, result.current.startCountdown);
+      await jest.advanceTimersByTimeAsync(1200);
       mockAuthChange({ sessionGeneration: 2 }, { sessionGeneration: 1 });
-      send({ state: 'ready', sessionId: data.sessionId, ownerUserId: '7' });
+      send(ready);
       await expect(start).rejects.toMatchObject({ reason: 'cancelled' });
+      await jest.advanceTimersByTimeAsync(4000);
     });
-    expect(mockSend).toHaveBeenCalledTimes(1);
+    expect(mockSend).not.toHaveBeenCalledWith(expect.objectContaining({ action: 'start' }));
     expect(local.startRunning).not.toHaveBeenCalled();
   });
 
@@ -241,6 +403,7 @@ describe('connected watch runs', () => {
       await expect(result.current.start(requested, countdown)).resolves.toEqual({ id: 47 });
     });
     expect(mockSend).not.toHaveBeenCalled();
+    expect(countdown).not.toHaveBeenCalled();
     expect(local.startRunning).toHaveBeenCalledTimes(1);
     expect(local.startRunning).toHaveBeenCalledWith(requested, countdown);
   });
@@ -326,16 +489,16 @@ describe('connected watch runs', () => {
 
   it('does not switch to the phone on timeout, a wrong account or late readiness', async () => {
     const local = phone();
-    const { result } = renderHook(() => useWatchRun(local));
+    const { result } = renderHook(() => ({ ...useWatchRun(local), ...useRunningCountdown() }));
     await act(async () => {
-      const starting = result.current.start();
+      const starting = result.current.start(() => true, result.current.startCountdown);
       send({ ...data, ownerUserId: '8' });
       const check = expect(starting).rejects.toMatchObject({ reason: 'cancelled' });
-      await jest.advanceTimersByTimeAsync(5100);
+      await jest.advanceTimersByTimeAsync(5000);
       await check;
-      send({ state: 'ready', sessionId: data.sessionId, ownerUserId: '7' });
+      send(ready);
     });
-    expect(mockSend.mock.calls.every(([message]) => message.action === 'prepare')).toBe(true);
+    expect(mockSend).not.toHaveBeenCalledWith(expect.objectContaining({ action: 'start' }));
     expect(local.startRunning).not.toHaveBeenCalled();
     expect(Alert.alert).toHaveBeenCalledTimes(1);
     expect(result.current.values).toBeNull();
@@ -475,6 +638,11 @@ describe('connected watch runs', () => {
       jest.advanceTimersByTime(8100);
       await expect(starting).rejects.toMatchObject({ reason: 'cancelled' });
     });
+    // Release an unconsumed preparation, but never stop a workout whose reply was lost.
+    expect(mockSend).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ...target, action: 'cancel' }),
+    );
+    expect(mockSend).not.toHaveBeenCalledWith(expect.objectContaining({ action: 'stop' }));
     expect(local.startRunning).not.toHaveBeenCalled();
     act(() => send(data));
     expect(result.current.values?.distance).toBe(1000);

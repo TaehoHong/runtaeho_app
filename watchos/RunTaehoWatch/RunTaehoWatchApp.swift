@@ -5,8 +5,7 @@ import CoreMotion
 @main
 struct RunTaehoWatchApp: App {
   @WKExtensionDelegateAdaptor(WatchAppDelegate.self) private var delegate
-  @StateObject private var recorder = RunRecorder()
-  var body: some Scene { WindowGroup { RunView().environmentObject(recorder) } }
+  var body: some Scene { WindowGroup { RunView().environmentObject(delegate.recorder) } }
 }
 
 // Native counterparts of PRIMARY[500]/GREY[900] in shared/styles/colors.ts,
@@ -37,21 +36,24 @@ struct RunView: View {
           .accessibilityAction(.escape) { recorder.cancelLocalStart() }
       } else { controls }
     }
+    .onAppear { if phase == .active { recorder.warmLocation() } }
     .onChange(of: phase) { state in
-      if state == .background || (state == .inactive && recorder.countdown != nil) { recorder.cancelLocalStart() }
+      if state != .active { recorder.stopHomeWarmup() }
+      // Lowering the wrist can leave the app frontmost but inactive.
+      if state == .background { recorder.cancelLocalStart() }
     }
-    .onDisappear { recorder.cancelLocalStart() }
-    .onReceive(NotificationCenter.default.publisher(for: WatchAppDelegate.phoneRunRequested)) { _ in
-      recorder.refreshPhoneRun()
-    }.onChange(of: settings) { value in value.save() }
+    .onDisappear { recorder.stopHomeWarmup(); recorder.cancelLocalStart() }
+    .onChange(of: settings) { value in value.save() }
   }
   private var controls: some View {
-    NavigationStack {
+    let pending = recorder.pendingMetrics
+    let showMetrics = pending || recorder.record != nil || recorder.phoneRun != nil
+    return NavigationStack {
       VStack(spacing: 0) {
         HStack(spacing: 4) {
-          if recorder.record != nil || recorder.phoneRun != nil {
-            let paused = recorder.isPaused
-            Circle().fill(paused ? Color.orange : WatchPalette.primary).frame(width: 6, height: 6)
+          if showMetrics {
+            let paused = !pending && recorder.isPaused
+            if !pending { Circle().fill(paused ? Color.orange : WatchPalette.primary).frame(width: 6, height: 6) }
             Text(paused ? "일시정지" : recorder.errorMessage == RunRecorder.gpsWarning ? "GPS 없음" : settings.active(for: .top).label)
               .font(.system(size: 11, weight: .medium)).foregroundStyle(paused ? .orange : WatchPalette.text)
           } else if recorder.result != nil {
@@ -60,7 +62,7 @@ struct RunView: View {
           }
         }.frame(maxWidth: .infinity, minHeight: 27, alignment: .leading).padding(.leading, 16)
         VStack(spacing: 0) {
-          if recorder.record != nil || recorder.phoneRun != nil {
+          if showMetrics {
             TimelineView(.periodic(from: .now, by: 1)) { context in
               WatchMetricGrid(settings: settings, values: recorder.metricValues(at: context.date), now: context.date,
                 highlighted: highlighted, avatar: recorder.record == nil || recorder.record?.ownerUserId == recorder.owner ? recorder.avatar : nil,
@@ -69,7 +71,7 @@ struct RunView: View {
                 WKInterfaceDevice.current().play(.click)
                 highlighted = slot
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { if highlighted == slot { highlighted = nil } }
-              }
+              }.disabled(pending)
             }
           } else if let result = recorder.result {
             summary(result)
@@ -78,21 +80,24 @@ struct RunView: View {
               Text(error).font(.system(size: 10.5)).foregroundStyle(.orange).multilineTextAlignment(.center)
             }
             home
+              .onChange(of: phase) { if $0 == .active { recorder.warmLocation() } }
+              .onChange(of: recorder.owner) { _ in if phase == .active { recorder.warmLocation() } }
+              .onDisappear { recorder.stopHomeWarmup() }
           }
         }.frame(maxWidth: .infinity, maxHeight: .infinity).padding(.horizontal, 6)
         HStack(spacing: 7) {
-          if recorder.record != nil || recorder.phoneRun != nil {
-            let paused = recorder.isPaused
+          if showMetrics {
+            let paused = !pending && recorder.isPaused
             Button { recorder.togglePause() } label: {
               Image(systemName: paused ? "play.fill" : "pause.fill").font(.system(size: 19, weight: .bold))
                 .frame(maxWidth: .infinity, minHeight: 44).foregroundStyle(WatchPalette.background)
                 .background(WatchPalette.primary, in: Capsule())
             }.accessibilityLabel(paused ? "계속 달리기" : "일시정지")
-              .disabled(!recorder.hasLiveSession || recorder.finishing)
+              .disabled(pending || !recorder.hasLiveSession || recorder.finishing)
             Button { recorder.finish() } label: {
               Text("종료").font(.system(size: 14, weight: .bold)).frame(width: 63, height: 44)
                 .background(WatchPalette.control, in: Capsule())
-            }.disabled(recorder.finishing)
+            }.disabled(pending || recorder.finishing)
           } else if recorder.result != nil {
             Button { recorder.result = nil } label: {
               Text("확인").font(.system(size: 16, weight: .bold)).frame(maxWidth: .infinity, minHeight: 44)

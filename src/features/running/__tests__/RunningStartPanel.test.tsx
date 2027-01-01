@@ -1,6 +1,8 @@
 import React from 'react';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
+import { permissionManager } from '~/services/PermissionManager';
+import { locationService } from '../services/LocationService';
 import type { StartCountdown } from '../hooks/tracking/useRunningCountdown';
 import { RunningStartError } from '~/features/running/models/RunningStartError';
 import { RunningStartPanel } from '~/features/running/screens/running/RunningStartPanel';
@@ -10,9 +12,25 @@ import { renderWithProviders } from '~/test-utils/renderWithProviders';
 import { resetAllStores } from '~/test-utils/resetState';
 
 const mockStartRunning = jest.fn();
+const mockPreviewWatch = jest.fn().mockResolvedValue(null);
+const mockHaptic = jest.fn().mockResolvedValue(undefined);
+let mockTabPress: () => void;
+const mockNavigation = {
+  addListener: jest.fn((_: string, action: () => void) => {
+    mockTabPress = action;
+    return () => {};
+  }),
+};
+let mockStartingAt: number | null = null;
 let mockScreenFocused = true;
 
+jest.mock('expo-haptics', () => ({
+  notificationAsync: () => mockHaptic(),
+  NotificationFeedbackType: { Success: 'success' },
+}));
+
 jest.mock('expo-router', () => ({
+  useNavigation: () => mockNavigation,
   useFocusEffect: (effect: () => () => void) => {
     require('react').useEffect(
       () => (mockScreenFocused ? effect() : undefined),
@@ -24,6 +42,11 @@ jest.mock('expo-router', () => ({
 jest.mock('~/features/running/contexts/RunningContext', () => ({
   useRunning: () => ({
     startRunning: mockStartRunning,
+    previewWatch: mockPreviewWatch,
+    startingAt: mockStartingAt,
+    stats: { instantPace: { totalSeconds: 0 }, pace: { totalSeconds: 0 } },
+    elapsedTime: 0,
+    distance: 0,
   }),
 }));
 
@@ -39,6 +62,7 @@ describe('RunningStartPanel', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockScreenFocused = true;
+    mockStartingAt = null;
     resetAllStores();
     useAppStore.getState().setRunningState(RunningState.Stopped);
   });
@@ -48,7 +72,76 @@ describe('RunningStartPanel', () => {
     jest.useRealTimers();
   });
 
-  it('counts down once if a prepared watch falls back to the phone', async () => {
+  it('warms the phone only on explicit visits without a watch and releases it on blur', async () => {
+    const release = jest.fn();
+    const warm = jest.spyOn(locationService, 'warmUp').mockReturnValue(release);
+    const check = jest.spyOn(permissionManager, 'checkRequiredPermissions').mockResolvedValue({
+      canStartRunning: true,
+      location: true,
+      motion: true,
+      needsPreciseLocation: false,
+      canRequest: false,
+    });
+    mockPreviewWatch
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
+    const view = renderWithProviders(<RunningStartPanel />);
+    await waitFor(() => expect(check).toHaveBeenCalledTimes(1));
+    expect(warm).not.toHaveBeenCalled();
+    await act(async () => mockTabPress());
+    expect(warm).not.toHaveBeenCalled();
+    await act(async () => mockTabPress());
+    expect(warm).toHaveBeenCalledTimes(1);
+    mockScreenFocused = false;
+    view.rerender(<RunningStartPanel />);
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it('displays measured phone time while waiting for the server and confirms only once', async () => {
+    jest.useFakeTimers();
+    let confirm!: () => void;
+    mockStartRunning.mockImplementationOnce(async (_, countdown: StartCountdown) => {
+      await countdown();
+      await new Promise<void>((resolve) => {
+        confirm = resolve;
+      });
+      return { id: 1 };
+    });
+    const view = renderWithProviders(<RunningStartPanel />);
+    fireEvent.press(screen.getByText('START !'));
+    await act(async () => jest.advanceTimersByTimeAsync(3000));
+    mockStartingAt = Date.now();
+    view.rerender(<RunningStartPanel />);
+    await act(async () => jest.advanceTimersByTimeAsync(2000));
+    expect(screen.getByText(/00:02$/)).toBeOnTheScreen();
+    expect(mockHaptic).not.toHaveBeenCalled();
+    await act(async () => confirm());
+    expect(mockHaptic).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the metrics panel after 3s until a delayed watch confirms actual recording', async () => {
+    jest.useFakeTimers();
+    let confirm!: () => void;
+    mockStartRunning.mockImplementationOnce(async (_, countdown: StartCountdown) => {
+      await countdown();
+      await new Promise<void>((resolve) => {
+        confirm = resolve;
+      });
+      return { source: 'APPLE_WATCH' };
+    });
+    renderWithProviders(<RunningStartPanel />);
+    fireEvent.press(screen.getByText('START !'));
+    await act(async () => jest.advanceTimersByTimeAsync(3100));
+    expect(screen.queryByText('START !')).toBeNull();
+    expect(screen.getByTestId('running-starting-container')).toBeOnTheScreen();
+    expect(screen.getAllByText('--').length).toBeGreaterThanOrEqual(2);
+    expect(mockHaptic).not.toHaveBeenCalled();
+    await act(async () => confirm());
+    expect(mockHaptic).toHaveBeenCalledTimes(1);
+  });
+
+  it('counts down once if the same start requests the countdown twice', async () => {
     jest.useFakeTimers();
     const initialState = AppState.currentState;
     Object.defineProperty(AppState, 'currentState', { configurable: true, value: 'active' });

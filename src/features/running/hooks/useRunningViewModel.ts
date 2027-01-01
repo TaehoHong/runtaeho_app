@@ -287,6 +287,9 @@ export const useRunningViewModel = (isCharacterReady: boolean = false) => {
 
     // Loading states
     isStarting: isStarting || watch.waiting,
+    previewWatch: watch.previewWatch,
+    startingAt: isStarting ? startTime : null,
+    watchStartSent: watch.startSent,
     isEnding,
     endRejection,
 

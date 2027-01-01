@@ -12,6 +12,7 @@ public final class WatchRegressionTests {
     private static final String ID = "95eb5600-38e0-489b-bf44-8bdf27187bee";
     private static int passed;
     public static void main(String[] args) throws Exception {
+        checkRemoteStart();
         ExerciseGps gps = ExerciseGps.INSTANCE;
         check(!gps.enabled(false, true, () -> { throw new AssertionError("queried GPS without fine location"); }),
             "denied, approximate or revoked location keeps sensor recording available");
@@ -149,6 +150,36 @@ public final class WatchRegressionTests {
     }
     private static JSONObject ack() throws Exception {
         return new JSONObject().put("sessionId", ID).put("ownerUserId", "11").put("source", "WEAR_OS").put("runningRecordId", "789");
+    }
+    private static void checkRemoteStart() {
+        RemoteRunStart start = new RemoteRunStart();
+        RemoteRunStart.Request run = new RemoteRunStart.Request("11", ID, "phone");
+        RemoteRunStart.Request differentPhone = new RemoteRunStart.Request("11", ID, "other");
+        RemoteRunStart.Request retry = new RemoteRunStart.Request("11", "new-run", "phone");
+        check(start.prepare(run, 0), "phone prepare survives a cold start without a screen listener");
+        check(!start.consume(run, 200), "no start until the foreground service is ready");
+        check(run.equals(start.markReady("11", 500)), "service acquires the pending request on launch");
+        check(start.prepare(run, 900), "a lost ready acknowledgement can be retried");
+        check(!start.consume(differentPhone, 2000), "a second phone cannot claim the pending start");
+        check(start.consume(run, 3000), "start commits after three seconds without a visible activity");
+        check(!start.consume(run, 3900) && !start.prepare(run, 4000), "lost acknowledgement cannot restart a run");
+        check(start.prepare(retry, 4100), "a new session can be prepared");
+        check(!start.cancel(run), "a previous session cannot release the new service");
+        check(retry.equals(start.markReady("11", 4300)), "a late cancel cannot clear a newer session");
+        check(start.cancel(retry) && !start.cancel(retry), "cancellation releases the service exactly once");
+        check(!start.consume(retry, 5000) && !start.prepare(retry, 5100), "cancel retires the request");
+        RemoteRunStart.Request next = new RemoteRunStart.Request("11", "retry-run", "phone");
+        check(start.prepare(next, 5100) && next.equals(start.markReady("11", 5200)),
+            "a replacement prepare can be served immediately after cancellation");
+        start = new RemoteRunStart();
+        start.prepare(run, 0);
+        check(start.markReady("11", 5000) == null, "a delayed activity launch cannot revive an expired request");
+        start.prepare(run, 6000);
+        check(start.markReady("12", 7000) == null && !start.consume(run, 7001), "owner changes invalidate preparation");
+        start.prepare(retry, 8000);
+        start.markReady("11", 8100);
+        check(!start.consume(retry, 22000), "a delayed start after radio loss cannot create a workout");
+        check(!new RemoteRunStart().consume(run, 3000), "process restart requires a fresh preparation");
     }
     private static void check(boolean value, String behavior) {
         if (!value) throw new AssertionError(behavior);

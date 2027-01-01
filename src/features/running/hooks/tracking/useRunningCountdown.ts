@@ -6,8 +6,12 @@ export type StartCountdown = () => Promise<void>;
 
 export function useRunningCountdown() {
   const [startedAt, setStartedAt] = useState<number | null>(null);
+  const [completed, setCompleted] = useState(false);
   const cancel = useRef<(() => void) | null>(null);
-  const cancelCountdown = useCallback(() => cancel.current?.(), []);
+  const cancelCountdown = useCallback(() => {
+    cancel.current?.();
+    setCompleted(false);
+  }, []);
   useEffect(() => cancelCountdown, [cancelCountdown]);
 
   const startCountdown = useCallback<StartCountdown>(() => {
@@ -17,6 +21,7 @@ export function useRunningCountdown() {
         clearTimeout(timer);
         subscription.remove();
         cancel.current = null;
+        setCompleted(!cancelled);
         setStartedAt(null);
         if (cancelled) reject(new RunningStartError('cancelled', 'Countdown cancelled'));
         else resolve();
@@ -29,5 +34,5 @@ export function useRunningCountdown() {
     });
   }, []);
 
-  return { startedAt, startCountdown, cancelCountdown };
+  return { startedAt, completed, startCountdown, cancelCountdown };
 }

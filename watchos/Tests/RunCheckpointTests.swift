@@ -3,6 +3,7 @@ import Foundation
 @main
 struct RunCheckpointTests {
   static func main() throws {
+    warmupPointsBeforeHealthKitStartAreExcluded()
     try routeAndWalkingRunningDistance()
     let start = Date(timeIntervalSince1970: 1000)
     var run = RunCheckpoint(ownerUserId: 7, startTimestamp: 1000, activeSince: start)
@@ -133,6 +134,15 @@ struct RunCheckpointTests {
     do { _ = try fractional.completedData(); assertionFailure("A larger time discrepancy must stay out of the upload queue") }
     catch RunCheckpoint.CompletionError.invalidTimeline {}
     print("RunCheckpointTests: route, distance, pause/resume, recovery and timeline passed")
+  }
+  static func warmupPointsBeforeHealthKitStartAreExcluded() {
+    let started = Date(timeIntervalSince1970: 1000.75)
+    let run = RunCheckpoint(ownerUserId: 7, startTimestamp: 1000, activeSince: started)
+    var point = RunCheckpoint.Point(latitude: 37, longitude: 127, timestampMs: 1000749, speed: 1, altitude: 2, accuracy: 5)
+    assert(!run.accepts(point, nowMs: 1001500, liveStartedAt: started))
+    point.timestampMs = 1000750
+    assert(run.accepts(point, nowMs: 1001500, liveStartedAt: started))
+    assert(run.elapsed(at: Date(timeIntervalSince1970: 1001.5)) == 0)
   }
   static func routeAndWalkingRunningDistance() throws {
     var run = RunCheckpoint(ownerUserId: 7, startTimestamp: 1000, endTimestamp: 1060, durationSec: 60)

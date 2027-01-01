@@ -1,7 +1,11 @@
 package com.runtaeho.wear
 
+import android.Manifest
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.os.SystemClock
 import android.util.Base64
 import android.util.Log
 import com.google.android.gms.tasks.Tasks
@@ -19,7 +23,7 @@ class WatchDataService : WearableListenerService() {
         val message = runCatching { JSONObject(String(event.data)) }.getOrNull() ?: return
         val snapshot = message.optJSONObject("phoneRun")
         val owner = WatchStore(this).read("owner")?.optString("ownerUserId") ?: return
-        if ((snapshot ?: message).optString("ownerUserId") != owner) return
+        if ((owner.toLongOrNull() ?: 0) <= 0 || (snapshot ?: message).optString("ownerUserId") != owner) return
         android.os.Handler(mainLooper).post {
             if (snapshot != null) {
                 updatePhone(snapshot)
@@ -29,12 +33,41 @@ class WatchDataService : WearableListenerService() {
             val sent = message.optLong("updatedAtMs")
             if (!id.matches(Regex("[0-9a-f-]{36}")) || sent <= lastCommand ||
                 sent !in (System.currentTimeMillis() - 10000)..(System.currentTimeMillis() + 5000)) return@post
+            val store = WatchStore(this)
+            if (store.read("owner")?.optString("ownerUserId") != owner) return@post
             lastCommand = sent
-            phoneNode = event.sourceNodeId
             val action = message.optString("action")
+            val request = RemoteRunStart.Request(owner, id, event.sourceNodeId)
+            if (action == "cancel") {
+                cancelPreparation(request)
+                return@post
+            }
             if (action == "prepare" || action == "start") {
-                if (WatchStore(this).read("active") == null) onStartRequest?.invoke(message)
-            } else onControl?.invoke(message)
+                if (store.read("active") != null) {
+                    // Only the service's next measured snapshot can acknowledge an existing run.
+                    phoneNode = event.sourceNodeId
+                    return@post
+                }
+                if (remote.retired(request)) return@post
+                val now = SystemClock.elapsedRealtime()
+                if (action == "prepare") {
+                    if (!remote.prepare(request, now)) return@post
+                    if (remote.ready && onControl != null) reply(this, request, "ready")
+                    else retryPreparation(this)
+                    return@post
+                }
+                if (phoneActive(request.owner)) {
+                    cancelPreparation(request)
+                    reply(this, request, "cancelled")
+                    return@post
+                }
+                if (onControl == null || !remote.consume(request, now)) {
+                    reply(this, request, "needsPrepare")
+                    return@post
+                }
+            }
+            phoneNode = event.sourceNodeId
+            onControl?.invoke(message)
         }
     }
 
@@ -56,10 +89,49 @@ class WatchDataService : WearableListenerService() {
     override fun onPeerConnected(peer: Node) { retry(applicationContext) }
     override fun onCapabilityChanged(info: CapabilityInfo) { retry(applicationContext) }
     companion object {
-        var onStartRequest: ((JSONObject) -> Unit)? = null
+        internal val remote = RemoteRunStart()
         var onControl: ((JSONObject) -> Unit)? = null
         private var lastCommand = 0L
         private var phoneNode: String? = null
+        private fun cancelPreparation(request: RemoteRunStart.Request) {
+            if (remote.cancel(request)) onControl?.invoke(JSONObject().put("action", "cancel"))
+        }
+
+        internal fun reply(context: Context, request: RemoteRunStart.Request, state: String) {
+            val message = JSONObject().put("ownerUserId", request.owner).put("sessionId", request.id)
+                .put("state", state).put("updatedAtMs", System.currentTimeMillis())
+            WatchTransport.sendLive(context, message, request.node)
+        }
+
+        internal fun phoneActive(owner: String): Boolean {
+            val phone = phoneRun?.let { RunMetricDisplay.phoneSummary(it, owner, System.currentTimeMillis()) }
+            return phone != null && phone.optString("state") != "finished"
+        }
+
+        // The phone's remote launch and prepare can arrive in either order. Android may
+        // refuse the service launch until the activity is visible. Never queue a start.
+        fun retryPreparation(context: Context) {
+            val request = remote.current(SystemClock.elapsedRealtime()) ?: return
+            val store = WatchStore(context)
+            if (request.owner != store.read("owner")?.optString("ownerUserId")) {
+                cancelPreparation(request)
+                return
+            }
+            if (context.checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED ||
+                phoneActive(request.owner) ||
+                listOf("pending-", "receipt-", "unmeasured-", "clock-error-").any { store.read(it + request.id) != null }) {
+                cancelPreparation(request)
+                reply(context, request, "unavailable")
+                return
+            }
+            try {
+                context.startForegroundService(Intent(context, RunService::class.java).setAction("PREPARE"))
+            } catch (_: IllegalStateException) {
+                Log.w("WatchSync", "Foreground service launch deferred")
+            } catch (_: SecurityException) {
+                Log.w("WatchSync", "Foreground permissions deferred")
+            }
+        }
         fun send(context: Context, message: JSONObject, done: (Boolean) -> Unit = {}) {
             WatchTransport.sendLive(context, message.put("updatedAtMs", System.currentTimeMillis()), phoneNode, done)
         }
@@ -94,6 +166,12 @@ class WatchDataService : WearableListenerService() {
             val owner = WatchTransport.read(context, item) ?: return
             val userId = if (owner.isNull("ownerUserId")) null else owner.getString("ownerUserId")
             store.setOwner(userId)
+            android.os.Handler(context.mainLooper).post {
+                val pending = remote.current(SystemClock.elapsedRealtime())
+                if (pending != null && pending.owner != store.read("owner")?.optString("ownerUserId")) {
+                    cancelPreparation(pending)
+                }
+            }
             if (avatar?.owner != userId) avatar = null
             if (userId == null) return
             val asset = DataMapItem.fromDataItem(item).dataMap.getAsset("avatar")

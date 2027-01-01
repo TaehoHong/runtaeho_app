@@ -37,7 +37,7 @@ export interface WatchSyncNativeBridge extends NativeModule {
   sendRunCommand?(command: {
     ownerUserId: string;
     sessionId: string;
-    action: 'prepare' | 'start' | 'pause' | 'resume' | 'stop';
+    action: 'prepare' | 'start' | 'cancel' | 'pause' | 'resume' | 'stop';
     updatedAtMs: number;
     launch?: boolean;
   }): Promise<boolean>;

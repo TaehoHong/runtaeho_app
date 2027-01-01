@@ -61,11 +61,12 @@ class RunActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(
             android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { navigateBack() }
         WatchDataService.retry(this)
-        if (displayedRun != null && hasActivityPermission())
+        if (displayedRun != null && hasActivityPermission() && WatchDataService.onControl == null)
             send("RECOVER")
     }
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         WatchDataService.retry(applicationContext)
     }
     override fun onSaveInstanceState(outState: Bundle) {
@@ -73,31 +74,25 @@ class RunActivity : Activity() {
         outState.putBoolean("startRequested", startRequested)
         super.onSaveInstanceState(outState)
     }
-    private var prepared: String? = null
     override fun onResume() {
         super.onResume()
         resumed = true
         handler.post(refresh)
-        WatchDataService.onStartRequest = { request ->
-            val id = request.getString("sessionId")
-            val owner = request.getString("ownerUserId")
-            if (owner == store.read("owner")?.optString("ownerUserId") && displayedRun == null) {
-                if (request.optString("action") == "prepare") {
-                    val ready = hasActivityPermission() && page != Page.PHONE && page != Page.RUN
-                    prepared = if (ready) id else null
-                    WatchDataService.send(this, JSONObject().put("ownerUserId", owner).put("sessionId", id)
-                        .put("state", if (ready) "ready" else "unavailable"))
-                } else if (prepared == id) {
-                    prepared = null
-                    if (countdown != null) show(Page.HOME)
-                    send("START", id, owner)
-                }
+        WatchDataService.retryPreparation(this)
+        if (page == Page.HOME && intent.data?.host != "phone-run" && hasActivityPermission() &&
+            checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+            val owner = store.read("owner")?.optString("ownerUserId") ?: return
+            val now = SystemClock.elapsedRealtime()
+            if ((owner.toLongOrNull() ?: 0) > 0 && WatchDataService.remote.current(now) == null &&
+                RunService.local.current(now) == null && !WatchDataService.phoneActive(owner)) {
+                RunService.local.enter(owner, now)
+                send("LOCAL_PREPARE")
             }
         }
     }
     override fun onPause() {
-        WatchDataService.onStartRequest = null
         resumed = false
+        RunService.leaveHome()
         if (countdown != null) show(Page.HOME)
         avatar?.stop()
         handler.removeCallbacks(refresh)
@@ -121,6 +116,7 @@ class RunActivity : Activity() {
         }
     }
     private fun show(next: Page) {
+        if (page == Page.HOME && (next != page || countdown != null)) RunService.leaveHome()
         countdown = null
         avatar?.stop()
         avatar = null
@@ -333,6 +329,7 @@ class RunActivity : Activity() {
                     show(Page.RUN)
                 }
             } else if (page == Page.RUN) {
+                if (RunService.local.committing && previous == null) return
                 val completed = store.read("status")
                 if (completed != null && completed.has("durationMs") &&
                     completed.optString("completedSessionId") == previous?.optString("sessionId") &&
@@ -534,15 +531,22 @@ class RunActivity : Activity() {
         primary?.isEnabled = true
         if (!hasActivityPermission()) { renderMetrics(); return }
         startRequested = false
-        val owner = store.read("owner")?.optLong("ownerUserId") ?: return
+        val owner = store.read("owner")?.optString("ownerUserId") ?: return
+        val now = SystemClock.elapsedRealtime()
+        if (WatchDataService.remote.current(now) != null || WatchDataService.phoneActive(owner)) return
+        if (!RunService.local.request(owner, now)) return
+        RunService.onReady = ::showCountdown
+        send("LOCAL_PREPARE")
+    }
+    private fun showCountdown(owner: String) {
+        if (!resumed || isFinishing || page != Page.HOME) { RunService.leaveHome(); return }
         avatar?.stop()
         avatarHost = null
         val view = RunCountdownView(this, accent) {
             refreshRecord()
             if (countdown != null) {
                 if (resumed && hasWindowFocus() && !isFinishing && hasActivityPermission() &&
-                    owner == store.read("owner")?.optLong("ownerUserId")) {
-                    prepared = null
+                    owner == store.read("owner")?.optString("ownerUserId") && RunService.local.commit(owner)) {
                     show(Page.RUN)
                     send("START")
                 } else show(Page.HOME)
@@ -551,7 +555,7 @@ class RunActivity : Activity() {
         countdown = view
         setContentView(view)
     }
-    private fun send(action: String, id: String? = null, owner: String? = null) {
+    private fun send(action: String) {
         if (page == Page.PHONE && action in setOf("PAUSE", "RESUME", "END")) {
             val phone = summary ?: return
             WatchDataService.send(this, JSONObject().put("state", "control")
@@ -561,11 +565,14 @@ class RunActivity : Activity() {
             }
             return
         }
-        try { startForegroundService(Intent(this, RunService::class.java).setAction(action)
-            .putExtra("sessionId", id).putExtra("ownerUserId", owner)) }
+        try { startForegroundService(Intent(this, RunService::class.java).setAction(action)) }
         catch (_: Exception) {
-            if (id != null) WatchDataService.send(this, JSONObject().put("state", "cancelled")
-                .put("sessionId", id).put("ownerUserId", owner))
+            if (action == "LOCAL_PREPARE" || action == "START") {
+                val passive = !RunService.local.requested && !RunService.local.committing
+                RunService.local.reset()
+                RunService.leaveHome()
+                if (passive) return
+            }
             if (action == "START" && page == Page.RUN) show(Page.HOME)
             status.text = "앱 권한을 확인해 주세요"; status.visibility = View.VISIBLE
         }
