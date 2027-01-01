@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, NativeEventEmitter } from 'react-native';
+import { Alert, NativeEventEmitter, Platform } from 'react-native';
 import { randomUUID } from 'expo-crypto';
 import {
   getSessionSnapshot,
@@ -302,12 +302,20 @@ export function useWatchRun(phone: Phone) {
   }, [accept, clear, clearCommand]);
 
   const start: StartRunning = async (requested, startCountdown) => {
+    const tapMs = Date.now();
     const session = getSessionSnapshot();
     if (!watchSyncBridge?.sendRunCommand) return phone.startRunning(requested, startCountdown);
     if (!session.userId) throw new RunningStartError('cancelled', 'No active user');
     if (pending.current || phoneStarting.current || current.current)
       throw new RunningStartError('cancelled', 'Already started');
     const sessionId = randomUUID().toLowerCase();
+    if (Platform.OS === 'ios' && (__DEV__ || process.env.EXPO_PUBLIC_ENV === 'develop')) {
+      try {
+        watchSyncBridge.traceRunStart?.(sessionId, tapMs);
+      } catch {
+        // Diagnostics must never prevent a watch start.
+      }
+    }
     const ownerUserId = String(session.userId);
     const valid = () => isSessionCurrent(session) && (!requested || requested());
     setWaiting(true);

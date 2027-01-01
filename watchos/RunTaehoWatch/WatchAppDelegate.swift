@@ -6,7 +6,7 @@ final class WatchAppDelegate: NSObject, WKExtensionDelegate {
   let recorder = RunRecorder()
 
   func handle(_ workoutConfiguration: HKWorkoutConfiguration) {
-    recorder.preparePhoneWorkout(configuration: workoutConfiguration)
+    recorder.preparePhoneWorkout(configuration: workoutConfiguration, receivedAt: Date())
   }
 
   func handle(_ backgroundTasks: Set<WKRefreshBackgroundTask>) {

@@ -81,6 +81,39 @@ distance for a watch session. Verify with `useWatchRun`, `useRunningLiveStatus`,
 directions, no permissions, screen lock, disconnect/reconnect during pause, and
 one completed record after either device stops.
 
+## Apple Watch start diagnostics
+
+Use matching local or development builds on the iPhone and Apple Watch. Connect
+the iPhone to a Mac, select the iPhone in Console, start streaming and filter
+for `[RunStart]`. Start a run from the phone. Group messages by the eight-character
+`id` prefix and read the latest line for each attempt. Each line includes the
+earlier observations. Missing fields mean the phone has no observation yet.
+
+| Field | Observation |
+| --- | --- |
+| `tapMs` | Entry to the phone start handler before pairing checks |
+| `appInitMs`, `watchEntryMs` | Watch recorder construction, then receipt of the workout launch or direct prepare that began this preparation. A running app can have a much earlier initialization time. |
+| `gpsRequestMs` | Initial Core Location request, including a still-active home warm-up |
+| `firstFixMs` | First callback with a valid coordinate sampled since the request, no later than receipt, under 30 seconds old, with finite altitude and 0–50 m horizontal accuracy. This is independent of route recording and does not prove satellite lock. |
+| `workoutStartMs`, `confirmedMs` | HealthKit start date and the later confirmation of running with active collection |
+| `firstRouteMs` | When the recorder first accepts a point into the current run |
+
+All timestamps are Unix milliseconds. Compare `tapToReadyMs`, `tapToStartCommandMs`
+and `tapToRunningMs` on the phone. The last includes return delivery. `launchMs`
+means the phone attempted a HealthKit launch. A reachable watch can skip it.
+On the watch, `entryToGPSMs` can be negative after warm-up. `gpsWaitMs` measures
+request to valid callback, `startToConfirmedMs` measures HealthKit confirmation
+and `startToRouteMs` measures the gap before the first accepted point.
+Only `estTapToEntryMs` and `estTapToWorkoutMs` depend on clock agreement between
+devices. Preparation, location and the countdown overlap. Do not add the intervals.
+
+The optional `startTiming` dictionary rides up to three existing live replies
+after a new observation. The phone checks the owner and session, merges the first
+value for each known event and removes the dictionary before dispatching to JS.
+The trace contains no coordinates, account identifiers or sensor measurements.
+It stays out of checkpoints, completion files and server requests. If no reply
+arrives, only the phone side is observable. Do not interpret that as a GPS delay.
+
 ## Avatar delivery
 
 Pants and shoes occupy separate equipment slots. Changing only the shoe refreshes the phone-rendered sheet without changing the watch protocol.

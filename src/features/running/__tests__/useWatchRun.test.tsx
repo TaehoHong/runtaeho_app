@@ -7,6 +7,7 @@ import { useRunningCountdown } from '../hooks/tracking/useRunningCountdown';
 
 const mockSend = jest.fn();
 const mockHasWatch = jest.fn();
+const mockTraceStart = jest.fn();
 const originalPlatform = Platform.OS;
 let mockAuthChange: (state: object, prev: object) => void;
 let mockComplete: (record: unknown, serverId?: number) => void;
@@ -32,6 +33,7 @@ jest.mock('~/features/watchSync/watchSyncService', () => ({
     addListener: jest.fn(),
     removeListeners: jest.fn(),
     hasWatch: () => mockHasWatch(),
+    traceRunStart: (...args: unknown[]) => mockTraceStart(...args),
     sendRunCommand: (...args: unknown[]) => mockSend(...args),
   },
   onWatchCompletion: (listener: typeof mockComplete) => {
@@ -78,6 +80,7 @@ describe('connected watch runs', () => {
     jest.useFakeTimers();
     mockSend.mockReset().mockResolvedValue(true);
     mockHasWatch.mockReset().mockResolvedValue(true);
+    mockTraceStart.mockClear();
     jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     useAppStore.getState().setRunningState(RunningState.Stopped);
   });
@@ -128,11 +131,13 @@ describe('connected watch runs', () => {
       await act(async () => {
         const tapped = Date.now();
         const starting = result.current.start(() => true, result.current.startCountdown);
+        if (os === 'ios') expect(mockTraceStart).toHaveBeenCalledWith(data.sessionId, tapped);
         await jest.advanceTimersByTimeAsync(900);
         send(ready);
         await jest.advanceTimersByTimeAsync(2100);
         send({ ...data, source });
         await expect(starting).resolves.toMatchObject({ source });
+        expect(mockTraceStart).toHaveBeenCalledTimes(os === 'ios' ? 1 : 0);
         expect(mockSend.mock.calls.map(([msg]) => msg)).toEqual([
           expect.objectContaining({ ...target, action: 'prepare', updatedAtMs: tapped }),
           expect.objectContaining({ ...target, action: 'prepare', updatedAtMs: tapped + 900 }),
@@ -165,6 +170,23 @@ describe('connected watch runs', () => {
       expect(local.startRunning).not.toHaveBeenCalled();
     },
   );
+
+  it('keeps starting on Apple Watch if the diagnostic bridge fails', async () => {
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
+    mockTraceStart.mockImplementationOnce(() => {
+      throw new Error('Logger unavailable');
+    });
+    const local = phone();
+    const { result } = renderHook(() => useWatchRun(local));
+    await act(async () => {
+      const starting = result.current.start();
+      await jest.advanceTimersByTimeAsync(0);
+      send(ready);
+      send(data);
+      await expect(starting).resolves.toMatchObject({ source: 'APPLE_WATCH' });
+    });
+    expect(local.startRunning).not.toHaveBeenCalled();
+  });
 
   it('uses a recent pairing to begin preparing immediately but never caches absence', async () => {
     const local = phone();

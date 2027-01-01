@@ -35,6 +35,9 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
   var pendingMetrics: Bool { workoutStart?.pendingMetrics == true }
   private let health = HKHealthStore()
   private let location = CLLocationManager()
+  private let recorderInit = Date()
+  private let traceStarts = Bundle.main.bundleIdentifier == "com.runtaeho.runtaeho.dev.watchkitapp"
+  private var startTiming: WatchStartTiming?
   private var homeWarmup: Timer?
   private var startingLocations: [CLLocation] = []
   private var workout: HKWorkoutSession?
@@ -46,7 +49,7 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
   private static let startConfirmationSeconds: TimeInterval = 8
   @Published private var workoutStart: WorkoutStart?
   private var startTimeout: Timer?
-  private var awaitingOwnerUntil: ContinuousClock.Instant?
+  private var awaitingOwner: (deadline: ContinuousClock.Instant, entry: Date)?
   private var retiredStart: String?
   private var lastCommand = 0.0
   private var latestPhoneTime = 0.0
@@ -114,6 +117,8 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
   }
   func warmLocation() {
     guard homeWarmup == nil, canStart, missingPermission == nil else { return }
+    if traceStarts { startTiming = WatchStartTiming() }
+    startTiming?.mark(.gpsRequest)
     location.startUpdatingLocation()
     homeWarmup = Timer.scheduledTimer(withTimeInterval: 10, repeats: false) { [weak self] _ in
       self?.stopHomeWarmup()
@@ -123,6 +128,7 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
     guard let homeWarmup else { return }
     homeWarmup.invalidate()
     self.homeWarmup = nil
+    startTiming = nil
     location.stopUpdatingLocation()
   }
   func start() {
@@ -168,25 +174,30 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
     localStart = nil
     if workoutStart?.finishCountdown() == true { beginWorkout() }
   }
-  func preparePhoneWorkout(configuration: HKWorkoutConfiguration) {
+  func preparePhoneWorkout(configuration: HKWorkoutConfiguration, receivedAt: Date) {
     if WCSession.isSupported(), WCSession.default.activationState == .activated {
       updateOwner(WCSession.default.receivedApplicationContext)
     }
     guard configuration.activityType == .running, configuration.locationType == .outdoor else { return }
     // On first login, the workout launch can precede delivery of the owner context.
     guard owner != nil else {
-      awaitingOwnerUntil = .now.advanced(by: .seconds(Self.prepareSeconds))
+      awaitingOwner = (.now.advanced(by: .seconds(Self.prepareSeconds)), receivedAt)
       return
     }
-    prepareRemote(configuration: configuration)
+    prepareRemote(configuration: configuration, receivedAt: receivedAt)
   }
-  private func prepareRemote(id: String? = nil, configuration: HKWorkoutConfiguration? = nil) {
+  private func prepareRemote(id: String? = nil, configuration: HKWorkoutConfiguration? = nil, receivedAt: Date) {
     guard record == nil, owner != nil, localStart == nil, phoneRun == nil, missingPermission == nil,
           RunCheckpoint.canStart(at: checkpoint) else {
       if let id { sendLive(id, "unavailable") }
       return
     }
     if workoutStart == nil {
+      if traceStarts {
+        if homeWarmup == nil { startTiming = WatchStartTiming() }
+        startTiming?.mark(.appInit, at: recorderInit)
+        startTiming?.mark(.watchEntry, at: receivedAt)
+      }
       guard configureWorkout(configuration, local: false) else {
         if let id { sendLive(id, "unavailable") }
         return
@@ -195,6 +206,7 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
     guard let id else { return }
     let alreadyReady = workoutStart?.readyID != nil
     if workoutStart?.bind(id) == true {
+      startTiming?.sessionID = id
       sendReadiness(repeated: alreadyReady)
     } else if workoutStart?.sessionID != id {
       sendLive(id, "unavailable")
@@ -217,11 +229,13 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
       workout.delegate = self; builder.delegate = self
       self.workout = workout; self.builder = builder
       workoutStart = WorkoutStart(local: local)
+      if local { startTiming = nil }
       // Transfer the location subscription before the home view disappears.
       if let homeWarmup {
         homeWarmup.invalidate()
         self.homeWarmup = nil
       } else {
+        startTiming?.mark(.gpsRequest)
         location.startUpdatingLocation()
       }
       workout.prepare()
@@ -249,6 +263,7 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
       retiredStart = id
       if failed { sendLive(id, "cancelled") }
     }
+    startTiming = nil
     if failed && (pending.isLocal || pending.isCommitted) { errorMessage = "운동 측정 시작 실패" }
   }
   private func beginWorkout() {
@@ -272,6 +287,8 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
   private func confirmStart() {
     guard let pending = workoutStart, pending.isActive, let workout, let builder, let owner else { return }
     guard let date = workout.startDate, workout.state == .running else { discardStart(failed: true); return }
+    startTiming?.mark(.workoutStart, at: date)
+    startTiming?.mark(.confirmed)
     measuredCalories = nil
     completedAt = nil
     record = RunCheckpoint(ownerUserId: owner, startTimestamp: Int(date.timeIntervalSince1970), activeSince: date)
@@ -390,12 +407,14 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
         if saved { publish(value, state: "finished") } else { sendLive(value.sessionId, "cancelled") }
       }
       retiredStart = value.sessionId
+      startTiming = nil
       record = nil; workout = nil; builder = nil; route = nil; finishing = false
       transferPending()
       return true
     } catch { finishing = false; errorMessage = "기록 저장 실패. 다시 종료하세요."; return false }
   }
   func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+    startTiming?.receive(locations)
     if workoutStart?.isCommitted == true {
       // Confirmation may trail HealthKit's start date. Replay only after validating that date.
       startingLocations.append(contentsOf: locations)
@@ -414,6 +433,7 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
       guard record?.accepts(sample, nowMs: Int64(Date().timeIntervalSince1970 * 1000), liveStartedAt: liveStartedAt) == true else { continue }
       guard (record?.gpsPoints.count ?? 0) < 100_000 else { errorMessage = "GPS 저장 한도에 도달했습니다. 기록을 종료하세요."; togglePause(); return }
       liveSpeed = speed
+      if record?.gpsPoints.isEmpty == true { startTiming?.mark(.firstRoute) }
       record?.gpsPoints.append(sample)
       accepted.append(point)
     }
@@ -457,6 +477,8 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
         frozen.elapsed = self.record?.durationSec ?? frozen.elapsed
         self.pausedValues = frozen
         self.record?.captureSegment(at: date, force: true)
+        // A fix acquired after a resume would include paused time in the initial wait.
+        self.startTiming = nil
         self.location.stopUpdatingLocation()
       }
       if toState == .running && !self.finishing { if self.record?.activeSince == nil { self.record?.activeSince = date }; self.startLiveMetrics(at: date); self.location.startUpdatingLocation() }
@@ -468,6 +490,7 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
     DispatchQueue.main.async {
       guard self.workout === workoutSession else { return }
       if self.workoutStart != nil { self.discardStart(failed: true); return }
+      self.startTiming = nil
       self.clearLiveMetrics(); self.record?.pause(at: Date()); self.location.stopUpdatingLocation()
       self.persist(); self.errorMessage = "운동 측정이 중단되었습니다. 기록을 종료하세요."
     }
@@ -511,6 +534,7 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
     message["sessionId"] = id
     message["state"] = state
     message["updatedAtMs"] = Date().timeIntervalSince1970 * 1000
+    if let timing = startTiming?.payload(for: id) { message["startTiming"] = timing }
     session.sendMessage(message, replyHandler: nil) { [weak self] _ in
       if state == "control" { DispatchQueue.main.async { self?.errorMessage = "휴대폰 연결을 확인하세요." } }
     }
@@ -543,6 +567,7 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
     }
   }
   func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+    let receivedAt = Date()
     DispatchQueue.main.async {
       guard let owner = self.owner, message["ownerUserId"] as? String == String(owner) else { return }
       if let phone = message["phoneRun"] as? [String: Any] { self.receivePhone(phone); return }
@@ -561,7 +586,7 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
           return
         }
         guard id != self.retiredStart else { self.sendLive(id, "cancelled"); return }
-        if action == "prepare" { self.prepareRemote(id: id) }
+        if action == "prepare" { self.prepareRemote(id: id, receivedAt: receivedAt) }
         else if self.workoutStart?.commit(id) == true { self.beginWorkout() }
         else if self.workoutStart?.isCommitted != true { self.sendLive(id, "needsPrepare") }
       } else if self.record?.sessionId == id, self.record?.ownerUserId == owner, !self.finishing {
@@ -631,9 +656,9 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
       result = nil; phoneRun = nil; latestPhoneTime = 0; owner = nextOwner
     }
     if let data = context["phoneRun"] as? [String: Any] { receivePhone(data) }
-    if let deadline = awaitingOwnerUntil, owner != nil {
-      awaitingOwnerUntil = nil
-      if .now < deadline { prepareRemote() }
+    if let pending = awaitingOwner, owner != nil {
+      awaitingOwner = nil
+      if .now < pending.deadline { prepareRemote(receivedAt: pending.entry) }
     }
     if previous?["ownerUserId"] as? String == value && previous?["avatarPNG"] as? Data == png { return }
     var cached: [String: Any] = ["ownerUserId": value]

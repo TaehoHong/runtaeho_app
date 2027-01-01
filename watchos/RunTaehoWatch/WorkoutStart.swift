@@ -1,3 +1,6 @@
+import CoreLocation
+import Foundation
+
 // HealthKit can wake the app before WatchConnectivity supplies the request ID.
 // The activity and collection callbacks also arrive independently.
 struct WorkoutStart {
@@ -47,4 +50,39 @@ struct WorkoutStart {
 
   mutating func didStartActivity() { if isCommitted { running = true } }
   mutating func didStartCollection() { if isCommitted { collecting = true } }
+}
+
+// Development-only timestamps. These observations never gate a workout or become part of a run.
+struct WatchStartTiming {
+  enum Event: String {
+    case appInit, watchEntry, gpsRequest, firstFix, workoutStart, confirmed, firstRoute
+  }
+  var sessionID: String?
+  private var times: [String: Int64] = [:]
+  private var waitingSince: Date?
+  private var copiesLeft = 0
+
+  mutating func mark(_ event: Event, at date: Date = Date()) {
+    guard times[event.rawValue] == nil else { return }
+    times[event.rawValue] = Int64(date.timeIntervalSince1970 * 1000)
+    if event == .gpsRequest { waitingSince = date }
+    copiesLeft = 3
+  }
+
+  mutating func receive(_ locations: [CLLocation], at now: Date = Date()) {
+    guard let request = waitingSince, locations.contains(where: { point in
+      point.timestamp >= request && point.timestamp <= now && now.timeIntervalSince(point.timestamp) < 30 &&
+        (0...50).contains(point.horizontalAccuracy) && CLLocationCoordinate2DIsValid(point.coordinate) &&
+        point.altitude.isFinite
+    }) else { return }
+    waitingSince = nil
+    mark(.firstFix, at: now)
+  }
+
+  // Repeat changed snapshots on existing live replies to tolerate a dropped message.
+  mutating func payload(for id: String) -> [String: Int64]? {
+    guard sessionID == id, copiesLeft > 0 else { return nil }
+    copiesLeft -= 1
+    return times
+  }
 }

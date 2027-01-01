@@ -32,6 +32,7 @@ export interface WatchSyncAttempt {
 export interface WatchSyncNativeBridge extends NativeModule {
   /** False permits phone recording. A failed or incomplete lookup returns null. */
   hasWatch?(): Promise<boolean | null>;
+  traceRunStart?(sessionId: string, tapMs: number): void;
   isWatchSyncJobActive?(jobRunId: string): Promise<boolean>;
   finishWatchSyncJob?(jobRunId: string, outcome: WatchSyncOutcome): Promise<boolean>;
   sendRunCommand?(command: {

@@ -128,7 +128,8 @@ swiftc -module-cache-path /tmp/runtaeho-watch-test-modules RunTaehoWatch/Workout
 ```
 
 These exercise both orders of the local countdown and HealthKit preparation,
-remote retries, pending metrics, the device selected for start feedback,
+remote retries, [startup timing](../src/features/watchSync/README.md#apple-watch-start-diagnostics)
+including warm-up, stale samples and a late first location, pending metrics, the device selected for start feedback,
 pre-start GPS exclusion, checkpoint recovery, wire validation, settings persistence,
 metric cycling/conversion, live-value display rules, sprite ordering and animation timing. They do not emulate
 HealthKit, CoreMotion, paired transfers, haptics or OS background execution.

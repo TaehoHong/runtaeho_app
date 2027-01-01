@@ -41,6 +41,8 @@
 
 [폰에서 시작한 운동](../../src/features/watchSync/README.md#phone-run-display)은 [WatchAppDelegate](../RunTaehoWatch/WatchAppDelegate.swift)가 화면과 공유하는 `RunRecorder`에서 HealthKit을 준비한다. [WorkoutStart](../RunTaehoWatch/WorkoutStart.swift)는 준비 완료와 요청 ID를 모두 확인한 후 시작을 한 번만 허용한다. 직접 시작과 원격 시작 모두 운동 실행과 데이터 수집 성공이 확인되어야 체크포인트를 만들고 폰에 기록 중 상태를 전송한다. 상태와 측정값을 매초 전송하고 일시정지·재개·종료 명령을 받는다. 폰이 측정할 때만 `PhoneRun`이 동일한 지표 화면에서 폰으로 조작을 전달한다.
 
+개발 빌드에서 `WatchStartTiming`은 이미 요청한 위치의 첫 유효 수신 시각과 운동 시작 후 첫 경로점 채택 시각을 구별한다. 요청 ID가 일치할 때만 기존 응답에 시각을 담는다. [아이폰 시작 지연 로그](../../src/features/watchSync/README.md#apple-watch-start-diagnostics)에서 같은 기기의 구간과 기기 간 추정 시간을 구분한다.
+
 `RunRecorder`의 거리 원본은 HealthKit의 `distanceWalkingRunning` 누적 합계다. 경로의 좌표 유효성과 속도 유효성은 따로 검사한다. Core Location 속도 또는 속도 정확도가 음수이거나 유한하지 않으면 유효한 좌표를 유지하고 완료 파일의 필수 속도 필드에 결측값 0을 쓴다. 측정한 거리 0m는 전송할 수 있고, 거리 미측정은 좌표가 있어도 `.unmeasured`로 보관한다.
 
 [WatchMetricValues.currentSpeed](../RunTaehoWatch/WatchDisplaySettings.swift)는 화면과 폰 실시간 전송에 함께 쓰인다. 속도는 측정 후 5초부터 만료되고 10m/s 초과 시 현재 속도·페이스 표시에서 제외한다. 경로에는 유효한 측정 속도를 보존한다. 정지 속도 0은 유효하고 현재 페이스는 표시하지 않는다. 심박·케이던스의 유효 시간은 30초다. 유효한 GPS 표본을 다시 받거나 운동을 저장하면 GPS 수신 안내를 지운다. GPS 상태 변화는 별도의 저장·전송 오류를 지우지 않는다.

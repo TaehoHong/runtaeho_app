@@ -1,3 +1,6 @@
+import CoreLocation
+import Foundation
+
 @main
 struct WorkoutStartTests {
   static let id = "097978e3-e836-48db-a6b4-f323a19cb9c6"
@@ -10,7 +13,50 @@ struct WorkoutStartTests {
     callbacksBeforeCommitCannotConfirmAStart()
     localCountdownCompletionStillRequiresHealthKit()
     latePreparationNeverRestartsTheLocalCountdown()
-    print("WorkoutStartTests: preparation order, retries, session identity and HealthKit confirmation passed")
+    prewarmedFixSurvivesBindingAndRetries()
+    invalidLocationsCannotHideALateFix()
+    print("WorkoutStartTests: preparation, retries, identity, confirmation and start timing passed")
+  }
+
+  private static func location(_ seconds: Double, accuracy: Double = 10) -> CLLocation {
+    CLLocation(coordinate: .init(latitude: 37, longitude: 127), altitude: 1,
+               horizontalAccuracy: accuracy, verticalAccuracy: 10, timestamp: Date(timeIntervalSince1970: seconds))
+  }
+
+  static func prewarmedFixSurvivesBindingAndRetries() {
+    var timing = WatchStartTiming()
+    timing.mark(.gpsRequest, at: Date(timeIntervalSince1970: 100))
+    timing.receive([location(101)], at: Date(timeIntervalSince1970: 102))
+    timing.mark(.watchEntry, at: Date(timeIntervalSince1970: 105))
+    timing.mark(.watchEntry, at: Date(timeIntervalSince1970: 106))
+    assert(timing.payload(for: id) == nil)
+    timing.sessionID = id
+    assert(timing.payload(for: other) == nil)
+    let expected: [String: Int64] = ["gpsRequest": 100000, "firstFix": 102000, "watchEntry": 105000]
+    for _ in 0..<3 {
+      guard let payload = timing.payload(for: id) else { preconditionFailure("Missing timing reply") }
+      assert(payload == expected)
+      assert(PropertyListSerialization.propertyList(["startTiming": payload], isValidFor: .binary))
+    }
+    assert(timing.payload(for: id) == nil)
+    timing.mark(.workoutStart, at: Date(timeIntervalSince1970: 108))
+    assert(timing.payload(for: id)?["firstFix"] == 102000)
+  }
+
+  static func invalidLocationsCannotHideALateFix() {
+    var timing = WatchStartTiming()
+    timing.sessionID = id
+    timing.mark(.gpsRequest, at: Date(timeIntervalSince1970: 100))
+    timing.mark(.workoutStart, at: Date(timeIntervalSince1970: 103))
+    timing.receive([location(99), location(105, accuracy: -1), location(106, accuracy: 51), location(111)],
+                   at: Date(timeIntervalSince1970: 110))
+    timing.receive([location(101)], at: Date(timeIntervalSince1970: 131))
+    assert(timing.payload(for: id)?["firstFix"] == nil)
+    timing.receive([location(131, accuracy: 50)], at: Date(timeIntervalSince1970: 132))
+    timing.receive([location(133)], at: Date(timeIntervalSince1970: 134))
+    let snapshot = timing.payload(for: id)
+    assert(snapshot?["workoutStart"] == 103000 && snapshot?["firstFix"] == 132000)
+    assert(snapshot?["firstRoute"] == nil)
   }
 
   static func phoneRequestBeforeHealthKitPreparation() {

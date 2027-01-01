@@ -1,8 +1,55 @@
 import Foundation
 import HealthKit
 import ImageIO
+import OSLog
 import React
 import WatchConnectivity
+
+// Owned by the inbox queue. Only the current phone request can supply a baseline.
+private struct PhoneStartTrace {
+  private static let log = Logger(subsystem: "com.runtaeho.runtaeho.dev", category: "RunStart")
+  private static let watchKeys = ["appInit", "watchEntry", "gpsRequest", "firstFix", "workoutStart", "confirmed", "firstRoute"]
+  let id: String
+  private var times: [String: Int64] = [:]
+
+  init(id: String, tapMs: Int64) {
+    self.id = id
+    record("tap", at: tapMs)
+  }
+
+  mutating func record(_ event: String, at ms: Int64 = Int64(Date().timeIntervalSince1970 * 1000),
+                       watch: [String: NSNumber]? = nil) {
+    let previousCount = times.count
+    if times[event] == nil { times[event] = ms }
+    if let watch {
+      for key in Self.watchKeys where times[key] == nil {
+        if let value = watch[key]?.int64Value, value > 0 && value < 10_000_000_000_000 { times[key] = value }
+      }
+    }
+    guard times.count != previousCount else { return }
+    let line = "[RunStart] id=\(id.prefix(8)) \(summary)"
+    Self.log.notice("\(line, privacy: .public)")
+  }
+
+  var summary: String {
+    let keys = ["tap", "prepare", "launch", "ready", "start", "running", "cancel", "unavailable", "cancelled"] + Self.watchKeys
+    var fields = keys.compactMap { key in times[key].map { "\(key)Ms=\($0)" } }
+    func delta(_ label: String, _ from: String, _ to: String) {
+      if let start = times[from], let end = times[to] { fields.append("\(label)Ms=\(end - start)") }
+    }
+    // Only these two estimates span clocks.
+    delta("estTapToEntry", "tap", "watchEntry")
+    delta("estTapToWorkout", "tap", "workoutStart")
+    delta("entryToGPS", "watchEntry", "gpsRequest")
+    delta("gpsWait", "gpsRequest", "firstFix")
+    delta("startToConfirmed", "workoutStart", "confirmed")
+    delta("startToRoute", "workoutStart", "firstRoute")
+    delta("tapToReady", "tap", "ready")
+    delta("tapToStartCommand", "tap", "start")
+    delta("tapToRunning", "tap", "running")
+    return fields.joined(separator: " ")
+  }
+}
 
 // Initialized before React: WatchConnectivity can deliver while JS is suspended.
 final class PhoneWatchInbox: NSObject, WCSessionDelegate {
@@ -56,12 +103,20 @@ final class PhoneWatchInbox: NSObject, WCSessionDelegate {
   private var launchPending = false
   private var pendingPrepare: [String: Any]?
   private var wakingSession: String?
+  private var startTrace: PhoneStartTrace?
+
+  func traceRunStart(_ id: String, tapMs: Int64) {
+    guard Bundle.main.bundleIdentifier == "com.runtaeho.runtaeho.dev", UUID(uuidString: id) != nil,
+          tapMs > 0, tapMs < 10_000_000_000_000 else { return }
+    queue.async { self.startTrace = PhoneStartTrace(id: id, tapMs: tapMs) }
+  }
 
   func sendCommand(_ command: [String: Any]) -> Bool {
     guard WCSession.isSupported() else { return false }
     return queue.sync {
       let session = WCSession.default
       guard let id = command["sessionId"] as? String, let action = command["action"] as? String else { return false }
+      if startTrace?.id == id, ["prepare", "start", "cancel"].contains(action) { startTrace?.record(action) }
       if action == "cancel" || action == "start" {
         if pendingPrepare?["sessionId"] as? String == id { pendingPrepare = nil }
         if action == "cancel", wakingSession == id { wakingSession = nil }
@@ -79,6 +134,7 @@ final class PhoneWatchInbox: NSObject, WCSessionDelegate {
       if action == "prepare" { pendingPrepare = command }
       if (action == "prepare" || action == "start"), wakingSession != id {
         wakingSession = id
+        if startTrace?.id == id { startTrace?.record("launch") }
         launchWatch(sessionId: id)
       }
       return false
@@ -128,7 +184,18 @@ final class PhoneWatchInbox: NSObject, WCSessionDelegate {
   func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
     guard let owner = message["ownerUserId"] as? String, !owner.isEmpty,
       ownerContext["ownerUserId"] as? String == owner else { return }
-    DispatchQueue.main.async { self.onLive?(message) }
+    var live = message
+    let timing = live.removeValue(forKey: "startTiming") as? [String: NSNumber]
+    if Bundle.main.bundleIdentifier == "com.runtaeho.runtaeho.dev",
+       let id = live["sessionId"] as? String, let state = live["state"] as? String,
+       ["ready", "running", "cancelled", "unavailable"].contains(state) {
+      let received = Int64(Date().timeIntervalSince1970 * 1000)
+      queue.async {
+        guard self.startTrace?.id == id, self.ownerContext["ownerUserId"] as? String == owner else { return }
+        self.startTrace?.record(state, at: received, watch: timing)
+      }
+    }
+    DispatchQueue.main.async { [live] in self.onLive?(live) }
   }
 
   func showPhoneRun(_ snapshot: [String: Any], launch: Bool) throws {
@@ -162,6 +229,7 @@ final class PhoneWatchInbox: NSObject, WCSessionDelegate {
         launchPending = false
         pendingPrepare = nil
         wakingSession = nil
+        startTrace = nil
         ownerContext = ["ownerUserId": value]
       }
       // A rejected previous outfit must not block setOwner → setAvatarSheet retries.
@@ -278,6 +346,10 @@ final class RNWatchSyncBridge: RCTEventEmitter {
     // Pairing is meaningful only after activation, independent of reachability or app installation.
     guard session.activationState == .activated else { resolve(nil); return }
     resolve(session.isPaired)
+  }
+  @objc(traceRunStart:tapMs:)
+  func traceRunStart(_ sessionId: String, tapMs: NSNumber) {
+    PhoneWatchInbox.shared.traceRunStart(sessionId, tapMs: tapMs.int64Value)
   }
   @objc(sendRunCommand:resolver:rejecter:)
   func sendRunCommand(_ command: [String: Any], resolve: RCTPromiseResolveBlock, reject: RCTPromiseRejectBlock) {
