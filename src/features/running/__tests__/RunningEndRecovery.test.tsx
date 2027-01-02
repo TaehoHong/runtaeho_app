@@ -10,6 +10,9 @@ import { renderWithProviders } from '~/test-utils/renderWithProviders';
 const mockEndRunning = jest.fn();
 const mockResumeRunning = jest.fn();
 const mockResetRunning = jest.fn();
+const mockFinishRestored = jest.fn();
+const mockDismissRestored = jest.fn();
+let mockRecovery = false;
 let mockEndRejection: string | null = null;
 let mockScreenFocused = true;
 let mockCurrentRecord: { endTimestamp?: number } | null = null;
@@ -37,6 +40,8 @@ jest.mock('~/features/running/contexts/RunningContext', () => ({
     pauseRunning: jest.fn(),
     resumeRunning: mockResumeRunning,
     endRunning: mockEndRunning,
+    finishRestoredRun: mockRecovery ? mockFinishRestored : undefined,
+    dismissRestoredRun: mockRecovery ? mockDismissRestored : undefined,
   }),
 }));
 
@@ -47,12 +52,12 @@ jest.mock('~/features/running/components/MainDistanceCard', () => ({
 }));
 
 jest.mock('~/features/running/screens/running/StopButton', () => ({
-  StopButton: ({ onPress }: { onPress: () => void }) => {
+  StopButton: ({ onStop }: { onStop: () => void }) => {
     const React = require('react');
     const { TouchableOpacity, Text } = require('react-native');
     return React.createElement(
       TouchableOpacity,
-      { onPress },
+      { onPress: onStop },
       React.createElement(Text, null, '종료'),
     );
   },
@@ -77,6 +82,7 @@ describe('running end recovery', () => {
     jest.clearAllMocks();
     useAppStore.getState().resetAppState();
     mockCurrentRecord = null;
+    mockRecovery = false;
     mockEndRejection = null;
     useUserStore.setState({
       currentUser: {
@@ -95,6 +101,22 @@ describe('running end recovery', () => {
     await i18n.changeLanguage('ko');
   });
 
+  it('offers the interrupted phone record only while stopped and never ends on opening', async () => {
+    mockRecovery = true;
+    renderWithProviders(<RunningControlPanel />);
+    expect(screen.getByText('이전 러닝을 종료할까요?')).toBeOnTheScreen();
+    expect(mockFinishRestored).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByRole('button', { name: '취소' }));
+    expect(mockDismissRestored).toHaveBeenCalledTimes(1);
+    expect(mockFinishRestored).not.toHaveBeenCalled();
+    // The StopButton mock invokes the callback after the separately tested hold.
+    await act(async () => fireEvent.press(screen.getByText('종료')));
+    expect(mockFinishRestored).toHaveBeenCalledTimes(1);
+    expect(mockEndRunning).not.toHaveBeenCalled();
+    act(() => useAppStore.getState().setRunningState(RunningState.Running));
+    expect(screen.queryByText('이전 러닝을 종료할까요?')).toBeNull();
+  });
+
   it.each([
     { name: 'running', state: RunningState.Running },
     { name: 'paused', state: RunningState.Paused },
@@ -111,7 +133,7 @@ describe('running end recovery', () => {
       fireEvent.press(screen.getByText('종료'));
 
       expect(await screen.findByRole('header', { name: '저장 실패' })).toBeOnTheScreen();
-      expect(screen.getByRole('alert')).toHaveTextContent(/종료 버튼을 눌러 다시 시도해주세요/);
+      expect(screen.getByRole('alert')).toHaveTextContent(/종료 버튼을 3초간/);
       expect(Alert.alert).not.toHaveBeenCalled();
       fireEvent.press(screen.getByRole('button', { name: '확인' }));
       expect(screen.queryByRole('alert')).toBeNull();
@@ -207,7 +229,7 @@ describe('running end recovery', () => {
 
     expect(screen.getByRole('header', { name: '保存失敗' })).toBeOnTheScreen();
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'ランニング記録を保存できませんでした。アプリを閉じずに、終了ボタンを押してもう一度お試しください。',
+      'ランニング記録を保存できませんでした。アプリを閉じずに、終了ボタンを3秒間長押ししてもう一度お試しください。',
     );
   });
 

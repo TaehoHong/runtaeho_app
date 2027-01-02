@@ -26,6 +26,20 @@ struct WatchStartCountdown: Equatable {
   }
 }
 
+enum WatchFinishHold: Equatable {
+  case idle, holding(until: ContinuousClock.Instant), cancelled
+
+  mutating func update(inside: Bool, at now: ContinuousClock.Instant) {
+    guard inside else { self = .cancelled; return }
+    if self == .idle { self = .holding(until: now + .seconds(3)) }
+  }
+
+  func remaining(at now: ContinuousClock.Instant) -> Int? {
+    guard case .holding(let deadline) = self else { return nil }
+    return max(0, Int(ceil((deadline - now) / .seconds(1))))
+  }
+}
+
 enum WatchMetric: String, CaseIterable, Codable {
   case distance, duration, currentPace, averagePace, heartRate, cadence, speed, calories
   var label: String {

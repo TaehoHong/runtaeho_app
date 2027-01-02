@@ -42,10 +42,24 @@ class WatchDataService : WearableListenerService() {
                 cancelPreparation(request)
                 return@post
             }
+            if (action == "stop" && onControl == null) {
+                val active = store.recoverActive() ?: return@post
+                if (!RunRecovery.requestStop(active, owner, id)) return@post
+                store.write("active", active)
+                phoneNode = event.sourceNodeId
+                wakeRecovery()
+                return@post
+            }
             if (action == "prepare" || action == "start") {
-                if (store.read("active") != null) {
+                val active = store.read("active")
+                if (active != null) {
+                    if (!RunRecovery.canControl(active, owner)) {
+                        reply(this, request, "unavailable")
+                        return@post
+                    }
                     // Only the service's next measured snapshot can acknowledge an existing run.
                     phoneNode = event.sourceNodeId
+                    if (onControl == null) wakeRecovery()
                     return@post
                 }
                 if (remote.retired(request)) return@post
@@ -71,6 +85,12 @@ class WatchDataService : WearableListenerService() {
         }
     }
 
+    private fun wakeRecovery() {
+        try { startForegroundService(Intent(this, RunService::class.java).setAction("RECOVER")) }
+        catch (_: IllegalStateException) { Log.w("WatchSync", "Watch recovery waits for foreground") }
+        catch (_: SecurityException) { Log.w("WatchSync", "Watch recovery waits for permission") }
+    }
+
     override fun onDataChanged(events: DataEventBuffer) {
         val items = events.filter { it.type == DataEvent.TYPE_CHANGED }.map { it.dataItem.freeze() }
         WatchTransport.executor.execute {
@@ -86,11 +106,26 @@ class WatchDataService : WearableListenerService() {
             if (items.any { it.uri.path != WatchTransport.ROOT + "/phone-run" }) publish(applicationContext)
         }
     }
-    override fun onPeerConnected(peer: Node) { retry(applicationContext) }
-    override fun onCapabilityChanged(info: CapabilityInfo) { retry(applicationContext) }
+    override fun onPeerConnected(peer: Node) { reconnect() }
+    override fun onCapabilityChanged(info: CapabilityInfo) {
+        if (info.nodes.isEmpty()) retry(applicationContext) else reconnect()
+    }
+
+    private fun reconnect() {
+        retry(applicationContext)
+        android.os.Handler(mainLooper).post {
+            if (onControl != null || checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED)
+                return@post
+            val store = WatchStore(this)
+            val active = store.recoverActive() ?: return@post
+            if (RunRecovery.canControl(active, store.read("owner")?.optString("ownerUserId"))) wakeRecovery()
+        }
+    }
+
     companion object {
         internal val remote = RemoteRunStart()
         var onControl: ((JSONObject) -> Unit)? = null
+        var onOwnerChanged: (() -> Unit)? = null
         private var lastCommand = 0L
         private var phoneNode: String? = null
         private fun cancelPreparation(request: RemoteRunStart.Request) {
@@ -167,6 +202,7 @@ class WatchDataService : WearableListenerService() {
             val userId = if (owner.isNull("ownerUserId")) null else owner.getString("ownerUserId")
             store.setOwner(userId)
             android.os.Handler(context.mainLooper).post {
+                onOwnerChanged?.invoke()
                 val pending = remote.current(SystemClock.elapsedRealtime())
                 if (pending != null && pending.owner != store.read("owner")?.optString("ownerUserId")) {
                     cancelPreparation(pending)
@@ -213,7 +249,9 @@ class WatchDataService : WearableListenerService() {
         }
         private fun publish(context: Context) {
             try {
-                WatchStore(context).entries("pending-").forEach {
+                val store = WatchStore(context)
+                val owner = store.read("owner")?.optString("ownerUserId")
+                store.entries("pending-").filter { RunRecovery.canControl(it, owner) }.forEach {
                     WatchTransport.put(context, "/record/" + it.getString("sessionId"), it, true)
                 }
             } catch (_: Exception) { Log.w("WatchSync", "Watch outbox retained for retry") }

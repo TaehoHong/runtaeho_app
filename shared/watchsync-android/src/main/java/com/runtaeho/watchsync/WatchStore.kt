@@ -62,11 +62,42 @@ class WatchStore(private val directory: File, private val replace: (File, File) 
         write("ack-$id", ack)
         remove("inbox-$id")
     }
+    // Inspect and remove a superseded checkpoint under the same lock as finalization and ACKs.
+    fun recoverActive(): JSONObject? = synchronized(lock) {
+        val active = read("active") ?: return@synchronized null
+        val id = active.getString("sessionId")
+        if (read("pending-$id")?.let { WatchRecords.sameIdentity(active, it) } == true ||
+            read("receipt-$id")?.let { WatchRecords.sameRecord(active, it) } == true) {
+            remove("active")
+            return@synchronized null
+        }
+        active
+    }
+    // Publish the complete payload before releasing the active slot. An ACK cannot race the summary write.
+    fun finalizePending(payload: JSONObject, status: JSONObject) = synchronized(lock) {
+        val id = payload.getString("sessionId")
+        val active = requireNotNull(read("active"))
+        require(WatchRecords.sameIdentity(active, payload) && status.getString("completedSessionId") == id &&
+            status.optString("ownerUserId") == payload.optString("ownerUserId")) { "Completion mismatch" }
+        val receipt = read("receipt-$id")
+        if (receipt == null) {
+            val pending = read("pending-$id")
+            if (pending == null) write("pending-$id", payload)
+            else require(WatchRecords.sameIdentity(pending, payload)) { "Pending record mismatch" }
+            write("status", status)
+        } else require(WatchRecords.sameRecord(payload, receipt)) { "Receipt mismatch" }
+        remove("active")
+    }
     fun acknowledgePending(ack: JSONObject): Boolean = synchronized(lock) {
         val id = ack.getString("sessionId")
         val record = read("pending-$id") ?: return@synchronized false
         if (!WatchRecords.sameRecord(record, ack)) return@synchronized false
         write("receipt-$id", ack)
+        val status = read("status")
+        if (status?.optString("completedSessionId") == id &&
+            status.optString("ownerUserId") == ack.optString("ownerUserId")) remove("status")
+        // A restart between the pending write and active cleanup can leave both copies.
+        if (read("active")?.let { WatchRecords.sameRecord(it, ack) } == true) remove("active")
         remove("pending-$id")
         true
     }

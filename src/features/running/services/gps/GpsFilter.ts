@@ -112,6 +112,7 @@ export type GpsRejectReason =
   | 'JUMP_QUARANTINED';
 
 export interface GpsFilterResult {
+  deltaStartMs?: number;
   acceptedForDistance: boolean;
   acceptedForPath: boolean;
   acceptedForPace: boolean;
@@ -201,6 +202,7 @@ const rejected = (
 });
 
 interface DeltaMetrics {
+  deltaStartMs: number;
   deltaSeconds: number;
   distanceMeters: number;
   distanceSpeedMps: number;
@@ -229,6 +231,7 @@ const computeDeltaMetrics = (
   const fusedSpeedMps = sensorSpeedMps ?? distanceSpeedMps;
 
   return {
+    deltaStartMs: previousSample.timestampMs,
     deltaSeconds,
     distanceMeters,
     distanceSpeedMps,
@@ -238,6 +241,7 @@ const computeDeltaMetrics = (
 };
 
 const accepted = (reason: GpsRejectReason, metrics: DeltaMetrics): GpsFilterResult => ({
+  deltaStartMs: metrics.deltaStartMs,
   acceptedForDistance: true,
   acceptedForPath: true,
   acceptedForPace: true,

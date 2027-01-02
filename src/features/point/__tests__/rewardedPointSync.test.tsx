@@ -66,7 +66,7 @@ jest.mock('~/services/TokenRefreshInterceptor', () => ({
 const native = jest.mocked(healthImportBridge);
 const watch = jest.mocked(watchSyncBridge!);
 const record: CompletedRunningRequest = {
-  schemaVersion: 1, sessionId: 'watch-first', ownerUserId: 7, source: 'APPLE_WATCH',
+  schemaVersion: 1, sessionId: '00000000-0000-4000-8000-000000000001', ownerUserId: 7, source: 'APPLE_WATCH',
   startTimestamp: 10, endTimestamp: 20, distance: 12, durationSec: 10,
   cadence: 0, heartRate: 0, calorie: 0, gpsPoints: [],
 };
@@ -168,7 +168,7 @@ it('refreshes the displayed authoritative balance once after a multi-batch healt
 });
 
 it('refreshes the displayed balance once after acknowledging multiple watch records', async () => {
-  watch.getPendingRecords.mockResolvedValue([record, { ...record, sessionId: 'watch-second' }]);
+  watch.getPendingRecords.mockResolvedValue([record, { ...record, sessionId: '00000000-0000-4000-8000-000000000002' }]);
   const { result } = setup(usePointViewModel);
   await act(async () => { expect(await syncWatchRecords()).toBe('success'); });
   await waitFor(() => expect(result.current.currentPoints).toBe(1543));
@@ -199,7 +199,7 @@ it('keeps a successful watch acknowledgment when balance fails and recovers on m
   await act(async () => { expect(await syncWatchRecords()).toBe('success'); });
   expect(useUserStore.getState().totalPoint).toBe(1200);
   expect(balanceRequests()).toHaveLength(1);
-  expect(watch.acknowledgeRecord).toHaveBeenCalledWith('watch-first', 'APPLE_WATCH', '7', '99');
+  expect(watch.acknowledgeRecord).toHaveBeenCalledWith(record.sessionId, 'APPLE_WATCH', '7', '99');
   const uploaded = requests.filter(request => request.method === 'post').length;
   balance = async () => ({ userId: 7, point: 1601 });
   await act(async () => { await result.current.refreshPointHistory(); });

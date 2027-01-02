@@ -10,7 +10,8 @@ import type { RunningRecord } from '../models/RunningRecord';
 import type { RunningStats } from '../models/RunningStats';
 
 export type RunningLiveStatusState = 'running' | 'paused' | 'ending';
-export type RunningLiveStatusCommandAction = 'pause' | 'resume' | 'stop';
+// Old native builds can still enqueue 'stop'. It is consumed without ending the run.
+export type RunningLiveStatusCommandAction = 'pause' | 'resume' | 'open' | 'stop';
 
 export interface RunningLiveStatusSnapshot {
   recordId: number;
@@ -83,7 +84,7 @@ const normalizeCommand = (value: unknown): RunningLiveStatusCommand | null => {
 
   const candidate = value as Partial<RunningLiveStatusCommand>;
   const action = candidate.action;
-  if (action !== 'pause' && action !== 'resume' && action !== 'stop') {
+  if (action !== 'pause' && action !== 'resume' && action !== 'open' && action !== 'stop') {
     return null;
   }
 

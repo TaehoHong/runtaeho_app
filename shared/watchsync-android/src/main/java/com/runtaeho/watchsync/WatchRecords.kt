@@ -109,9 +109,11 @@ object WatchRecords {
         return double.isFinite() && double == number.toLong().toDouble() && number.toLong() in min..max
     }
 
+    fun sameIdentity(record: JSONObject, other: JSONObject): Boolean =
+        record.optString("sessionId") == other.optString("sessionId") &&
+            record.optString("ownerUserId") == other.optString("ownerUserId") &&
+            record.optString("source") == other.optString("source")
+
     fun sameRecord(record: JSONObject, ack: JSONObject): Boolean =
-        record.optString("sessionId") == ack.optString("sessionId") &&
-            record.optString("ownerUserId") == ack.optString("ownerUserId") &&
-            record.optString("source") == ack.optString("source") &&
-            ack.optString("runningRecordId").toLongOrNull()?.let { it > 0 } == true
+        sameIdentity(record, ack) && ack.optString("runningRecordId").toLongOrNull()?.let { it > 0 } == true
 }

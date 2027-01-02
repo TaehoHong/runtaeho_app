@@ -48,8 +48,8 @@ struct ResumeRunningIntent: LiveActivityIntent {
 }
 
 @available(iOS 17.0, *)
-struct StopRunningIntent: LiveActivityIntent {
-  static var title: LocalizedStringResource = "종료"
+struct OpenRunningIntent: LiveActivityIntent {
+  static var title: LocalizedStringResource = "러닝 열기"
   static var openAppWhenRun: Bool = true
 
   @Parameter(title: "운동 ID") var recordId: Int
@@ -58,7 +58,7 @@ struct StopRunningIntent: LiveActivityIntent {
   init(recordId: Int) { self.recordId = recordId }
 
   func perform() async throws -> some IntentResult {
-    storeRunningLiveStatusCommand("stop", recordId: recordId)
+    storeRunningLiveStatusCommand("open", recordId: recordId)
     return .result()
   }
 }

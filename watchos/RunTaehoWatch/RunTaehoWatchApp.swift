@@ -47,14 +47,15 @@ struct RunView: View {
   }
   private var controls: some View {
     let pending = recorder.pendingMetrics
-    let showMetrics = pending || recorder.record != nil || recorder.phoneRun != nil
+    let showMetrics = !recorder.otherOwner && (pending || recorder.record != nil || recorder.phoneRun != nil)
     return NavigationStack {
       VStack(spacing: 0) {
         HStack(spacing: 4) {
           if showMetrics {
             let paused = !pending && recorder.isPaused
             if !pending { Circle().fill(paused ? Color.orange : WatchPalette.primary).frame(width: 6, height: 6) }
-            Text(paused ? "일시정지" : recorder.errorMessage == RunRecorder.gpsWarning ? "GPS 없음" : settings.active(for: .top).label)
+            let pausedLabel = recorder.awaitingResume ? "복구 · 일시정지" : "일시정지"
+            Text(paused ? pausedLabel : recorder.errorMessage == RunRecorder.gpsWarning ? "GPS 없음" : settings.active(for: .top).label)
               .font(.system(size: 11, weight: .medium)).foregroundStyle(paused ? .orange : WatchPalette.text)
           } else if recorder.result != nil {
             Text("러닝 완료")
@@ -73,6 +74,8 @@ struct RunView: View {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { if highlighted == slot { highlighted = nil } }
               }.disabled(pending)
             }
+          } else if recorder.otherOwner {
+            Text("기록을 이어가려면 원래 계정으로 로그인하세요.").font(.caption).multilineTextAlignment(.center)
           } else if let result = recorder.result {
             summary(result)
           } else {
@@ -93,17 +96,16 @@ struct RunView: View {
                 .frame(maxWidth: .infinity, minHeight: 44).foregroundStyle(WatchPalette.background)
                 .background(WatchPalette.primary, in: Capsule())
             }.accessibilityLabel(paused ? "계속 달리기" : "일시정지")
-              .disabled(pending || !recorder.hasLiveSession || recorder.finishing)
-            Button { recorder.finish() } label: {
-              Text("종료").font(.system(size: 14, weight: .bold)).frame(width: 63, height: 44)
-                .background(WatchPalette.control, in: Capsule())
-            }.disabled(pending || recorder.finishing)
+              .disabled(!recorder.canTogglePause)
+            WatchFinishButton(finish: recorder.finish)
+              .disabled(!recorder.canControl || phase != .active)
+              .id(recorder.canControl && phase == .active)
           } else if recorder.result != nil {
             Button { recorder.result = nil } label: {
               Text("확인").font(.system(size: 16, weight: .bold)).frame(maxWidth: .infinity, minHeight: 44)
                 .foregroundStyle(WatchPalette.background).background(WatchPalette.primary, in: Capsule())
             }
-          } else {
+          } else if !recorder.otherOwner {
             Button { recorder.start() } label: {
               HStack(spacing: 3) { Image(systemName: "play.fill"); Text("시작") }
                 .font(.system(size: 16, weight: .bold)).frame(maxWidth: .infinity, minHeight: 44)
@@ -157,6 +159,45 @@ struct RunView: View {
       Image(systemName: "gearshape.fill").font(.system(size: 19)).frame(width: 44, height: 44)
         .background(WatchPalette.control, in: Circle())
     }.buttonStyle(.plain).accessibilityLabel("설정")
+  }
+}
+
+private struct WatchFinishButton: View {
+  let finish: () -> Void
+  @Environment(\.isEnabled) private var enabled
+  @GestureState private var hold = WatchFinishHold.idle
+  @State private var finishedHold = WatchFinishHold.idle
+
+  private func finishIfReady() {
+    guard enabled, hold != finishedHold, hold.remaining(at: .now) == 0 else { return }
+    finishedHold = hold
+    finish()
+  }
+
+  var body: some View {
+    let frame = CGRect(x: 0, y: 0, width: 63, height: 44)
+    TimelineView(.animation(minimumInterval: 0.1, paused: hold == .idle)) { _ in
+      let seconds = hold.remaining(at: .now)
+      Text(seconds.map { "\($0)초" } ?? "종료 3초")
+        .font(.system(size: 14, weight: .bold)).monospacedDigit()
+        .frame(width: frame.width, height: frame.height)
+        .background(WatchPalette.control, in: Capsule())
+    }
+    .frame(width: frame.width, height: frame.height)
+    .contentShape(Capsule())
+    .gesture(DragGesture(minimumDistance: 0).updating($hold) { value, state, _ in
+      state.update(inside: Capsule().path(in: frame).contains(value.location), at: .now)
+    }.onEnded { value in
+      if Capsule().path(in: frame).contains(value.location) { finishIfReady() }
+    })
+    .task(id: hold) {
+      guard case .holding(let deadline) = hold else { return }
+      do { try await Task.sleep(until: deadline, clock: .continuous) } catch { return }
+      if !Task.isCancelled { finishIfReady() }
+    }
+    .accessibilityAddTraits(.isButton)
+    .accessibilityLabel("러닝 종료")
+    .accessibilityHint("3초간 길게 누르세요")
   }
 }
 

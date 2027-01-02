@@ -219,6 +219,56 @@ batch samples with the screen off. Zero measured
 speed/cadence/distance/calories remains distinct from missing values. No dependency,
 permission, server schema or completed-record field was added for these screens.
 
+### Ending and recovering a run
+
+Hold the existing end control for three consecutive seconds. Its label counts
+down during the hold. An early release, leaving the button, losing focus, or
+a different session cancels it. The same gesture applies when controlling a
+phone-owned run. On a round watch, verify cancellation and a single completion
+from both active and paused screens.
+
+When the service restarts, it attaches to a surviving Health Services exercise.
+If that exercise is gone, the saved run appears paused to the linked phone.
+The original account can resume it or finish at its last saved measurement.
+Resuming starts another Health Services exercise under the same app session.
+Its cumulative totals are added to the saved duration, distance and calories.
+The original start, intervals, route and sensor aggregates survive. The gap
+while powered down contributes no active time. [Health Services checkpoints](https://developer.android.com/reference/kotlin/androidx/health/services/client/data/ExerciseUpdate)
+are state-transition anchors, so activity is measured through the delivered
+update or last saved location. Data never delivered before power loss cannot
+be reconstructed.
+
+The phone can supplement a missing workout interval with GPS it recorded
+under the same session. When an active exercise disappears, the paused live
+message includes `interruptedAtMs`, the last durable measurement in Unix
+milliseconds. A surviving exercise, a manual pause, an account change and an
+already requested finish do not start an interval. Once Health Services
+confirms the new exercise, live messages and the completion file carry
+`recoveryGaps` as ordered pairs of `startMs` and `endMs`. A failed restart
+keeps the interval open. Finishing instead sends both `interruptedAtMs` and
+`interruptedFinishMs` in the file and finished message. The watch keeps
+`endTimestamp` at its last measurement. Live messages set
+`distanceMeasured: false` until Health Services supplies a distance sample.
+
+Signing out or switching accounts freezes the original record and stops
+collecting location and sensor readings for it. Losing the phone connection
+alone does not change the owner. Only the original account can resume, finish
+or receive the pending upload. A rejected end command clears the saved intent
+so the next restart still offers recovery.
+
+To test on a paired watch, restart the app during an exercise and repeat after
+a reboot. Check both resume and finish without resuming. Disconnect the phone
+before ending, reopen the watch and reconnect. The complete pending payload
+takes precedence over a stale active copy. An exact server acknowledgement
+clears the payload and its saved summary. The small receipt prevents replays.
+Repeat with the phone finishing offline. On reconnection, the watch requests
+recovery for the signed-in owner's saved run. If Android blocks foreground
+service startup, opening the watch app retries recovery. The matching stop
+command survives deferred service startup. A command for a different owner or
+run must leave the current exercise untouched. Reboot twice and compare the
+two gaps in the live and completed records. Verify that a manual pause before
+reboot adds no gap.
+
 The standalone host harness additionally checks slot independence, deterministic
 cycles and selection bounds, persisted settings recovery, unit math without
 canonical mutations, live-versus-average pace, rounding, missing/paused/stale/zero

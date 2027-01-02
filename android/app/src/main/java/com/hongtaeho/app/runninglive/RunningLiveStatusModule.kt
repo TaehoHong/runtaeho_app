@@ -11,6 +11,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.ContextCompat
 import com.facebook.react.bridge.Arguments
+import com.facebook.react.bridge.BaseActivityEventListener
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
@@ -34,7 +35,8 @@ class RunningLiveStatusModule(
     const val EVENT_COMMAND = "runningLiveStatusCommand"
     const val ACTION_PAUSE = "com.runtaeho.runtaeho.runninglive.PAUSE"
     const val ACTION_RESUME = "com.runtaeho.runtaeho.runninglive.RESUME"
-    const val ACTION_STOP = "com.runtaeho.runtaeho.runninglive.STOP"
+    private const val ACTION_OPEN = "com.runtaeho.runtaeho.runninglive.OPEN"
+    private const val EXTRA_RECORD_ID = "runningRecordId"
 
     private const val CHANNEL_ID = "running_live_status"
     private const val NOTIFICATION_ID = 48201
@@ -48,7 +50,7 @@ class RunningLiveStatusModule(
       val commandAction = when (action) {
         ACTION_PAUSE -> "pause"
         ACTION_RESUME -> "resume"
-        ACTION_STOP -> "stop"
+        ACTION_OPEN -> "open"
         else -> return null
       }
       val command = JSONObject()
@@ -96,9 +98,27 @@ class RunningLiveStatusModule(
   }
 
   private var listenerCount = 0
+  private val openListener = object : BaseActivityEventListener() {
+    override fun onNewIntent(intent: Intent) {
+      readOpenAction(intent)?.let { emitCommandIfPossible(it) }
+    }
+  }
 
   init {
     instance = WeakReference(this)
+    reactContext.addActivityEventListener(openListener)
+  }
+
+  override fun invalidate() {
+    reactContext.removeActivityEventListener(openListener)
+    super.invalidate()
+  }
+
+  private fun readOpenAction(intent: Intent): WritableMap? {
+    if (intent.action != ACTION_OPEN || !intent.hasExtra(EXTRA_RECORD_ID)) return null
+    val recordId = intent.getLongExtra(EXTRA_RECORD_ID, 0)
+    intent.removeExtra(EXTRA_RECORD_ID)
+    return storePendingCommand(reactContext, ACTION_OPEN, recordId)
   }
 
   override fun getName(): String = MODULE_NAME
@@ -132,6 +152,8 @@ class RunningLiveStatusModule(
 
   @ReactMethod
   fun getPendingCommand(promise: Promise) {
+    // Cold launches precede the React activity listener.
+    reactContext.currentActivity?.intent?.let { readOpenAction(it) }
     val raw = reactContext
       .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
       .getString(PREF_PENDING_COMMAND, null)
@@ -206,7 +228,10 @@ class RunningLiveStatusModule(
     val contentIntent = PendingIntent.getActivity(
       reactContext,
       0,
-      Intent(reactContext, MainActivity::class.java),
+      Intent(reactContext, MainActivity::class.java).apply {
+        action = ACTION_OPEN
+        putExtra(EXTRA_RECORD_ID, recordId)
+      },
       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
 
@@ -233,7 +258,7 @@ class RunningLiveStatusModule(
     } else if (state != "ending") {
       builder.addAction(buildAction("일시정지", ACTION_PAUSE, recordId))
     }
-    builder.addAction(buildAction("종료", ACTION_STOP, recordId))
+    builder.addAction(Notification.Action.Builder(R.mipmap.ic_launcher, "러닝 열기", contentIntent).build())
 
     return builder.build()
   }

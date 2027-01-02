@@ -112,6 +112,26 @@ with the phone offline to verify cached playback. Reconnect, open
 `runtaeho-dev://qa?scenario=guest` on the phone and check the avatar disappears.
 See [local UI QA](../docs/ui-qa.md) for fixture cleanup.
 
+## Phone coverage after a watch interruption
+
+An active checkpoint is checked against HealthKit before the watch reports a
+measurement gap. A matching workout can continue through a process restart.
+Manual pauses and connectivity loss alone do not start gaps.
+
+The live snapshot and completion file use the same optional Unix millisecond
+fields. A stopped recorder reports `interruptedAtMs` at its last measured
+boundary. Resuming closes that interval in `recoveryGaps` as
+`{startMs, endMs}`. Finishing without resuming preserves the open interval and
+adds `interruptedFinishMs` for the end request. The original watch
+`endTimestamp`, distance and duration still describe watch measurements.
+Live messages mark a missing HealthKit distance sample with
+`distanceMeasured: false`. A measured zero is valid.
+
+Test a paused reboot, two interrupted running legs, a process restart with a
+surviving HealthKit workout, and a phone stop arriving while recovery is in
+progress. Check that the original owner and session remain unchanged and that
+only a matching server acknowledgement removes the outbox file.
+
 ## Host regressions
 
 From the same directory, using the Swift compiler shipped with Xcode:
@@ -130,7 +150,8 @@ swiftc -module-cache-path /tmp/runtaeho-watch-test-modules RunTaehoWatch/Workout
 These exercise both orders of the local countdown and HealthKit preparation,
 remote retries, [startup timing](../src/features/watchSync/README.md#apple-watch-start-diagnostics)
 including warm-up, stale samples and a late first location, pending metrics, the device selected for start feedback,
-pre-start GPS exclusion, checkpoint recovery, wire validation, settings persistence,
+pre-start GPS exclusion, the three-second finish hold, interrupted splits,
+cumulative recovery after repeated restarts, matching receipts, wire validation, settings persistence,
 metric cycling/conversion, live-value display rules, sprite ordering and animation timing. They do not emulate
 HealthKit, CoreMotion, paired transfers, haptics or OS background execution.
 Paired-device recording and delivery still need hardware validation.

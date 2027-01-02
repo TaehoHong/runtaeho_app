@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { router } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { RunningState } from '~/stores/app/appStore';
 import { getSessionSnapshot, isSessionCurrent } from '~/features/auth/stores/authStore';
@@ -32,6 +33,16 @@ interface UseRunningLiveStatusProps {
 
 const UPDATE_THROTTLE_MS = 5000;
 
+function canRestorePhoneRun(saved: RunningLiveStatusSession) {
+  const { record } = saved;
+  return (
+    !record.watchSessionId &&
+    (!record.source || record.source === 'LIVE') &&
+    record.endTimestamp === undefined &&
+    (saved.state === 'running' || saved.state === 'paused')
+  );
+}
+
 export const useRunningLiveStatus = ({
   runningState,
   currentRecord,
@@ -51,6 +62,17 @@ export const useRunningLiveStatus = ({
   const lastStateRef = useRef<RunningState>(runningState);
   const drainingRef = useRef(false);
   const processedCommandIdsRef = useRef(new Set<string>());
+  const restoreGeneration = useRef(0);
+  const restoring = useRef(false);
+  const [recovery, setRecovery] = useState<{
+    generation: number;
+    session: ReturnType<typeof getSessionSnapshot>;
+    record: RunningRecord;
+  }>();
+  const dismissRestoredRun = useCallback(() => {
+    restoreGeneration.current += 1;
+    setRecovery(undefined);
+  }, []);
 
   const liveStateRef = useRef({
     runningState,
@@ -238,6 +260,7 @@ export const useRunningLiveStatus = ({
 
   const wrappedStartRunning = useCallback<StartRunning>(
     async (isRequested, startCountdown) => {
+      dismissRestoredRun();
       const record = await startRunning(isRequested, startCountdown);
       if (record.source === 'APPLE_WATCH' || record.source === 'WEAR_OS') return record;
       const startedAtMs = Math.round(record.startTimestamp * 1000);
@@ -256,7 +279,7 @@ export const useRunningLiveStatus = ({
       await publishSnapshot(snapshot, record, 'start');
       return record;
     },
-    [publishSnapshot, startRunning],
+    [dismissRestoredRun, publishSnapshot, startRunning],
   );
 
   const wrappedPauseRunning = useCallback(() => {
@@ -287,15 +310,70 @@ export const useRunningLiveStatus = ({
   }, [buildSnapshot, endRunning, watchOwned]);
 
   const wrappedResetRunning = useCallback(() => {
+    dismissRestoredRun();
     resetRunning();
     activeRecordIdRef.current = null;
     void runningLiveStatusService.endLiveStatus();
     void runningLiveStatusService.clearSession();
-  }, [resetRunning]);
+  }, [dismissRestoredRun, resetRunning]);
+
+  // Only the in-app hold control confirms an interrupted phone workout.
+  const finishRestoredRun = useCallback(async () => {
+    if (!recovery || restoring.current || recovery.generation !== restoreGeneration.current)
+      return null;
+    const { session, record, generation } = recovery;
+    const stoppedAt = Date.now();
+    restoring.current = true;
+    try {
+      const saved = await runningLiveStatusService.loadSession();
+      if (generation !== restoreGeneration.current) return null;
+      if (
+        !isSessionCurrent(session) ||
+        liveStateRef.current.currentRecord ||
+        liveStateRef.current.runningState !== RunningState.Stopped ||
+        !saved ||
+        saved.ownerUserId !== session.userId ||
+        saved.record.id !== record.id ||
+        saved.record.startTimestamp !== record.startTimestamp ||
+        !canRestorePhoneRun(saved)
+      ) {
+        dismissRestoredRun();
+        return null;
+      }
+      const elapsed =
+        saved.state === 'running'
+          ? Math.floor((stoppedAt - saved.startTime) / 1000 - saved.pausedDuration)
+          : 0;
+      const result = await actionsRef.current
+        .endRunning({
+          currentRecord: saved.record,
+          elapsedTime: Math.max(saved.elapsedSec, Number.isFinite(elapsed) ? elapsed : 0),
+          distance: saved.distanceMeters,
+          session,
+        })
+        .catch((error) => {
+          // A permanent rejection is consumed only after the owner saved the failed record.
+          if (!(error instanceof RunningValidationError)) throw error;
+          return null;
+        });
+      const stillCurrent = () =>
+        isSessionCurrent(session) && generation === restoreGeneration.current;
+      if (!stillCurrent()) return result;
+      await runningLiveStatusService.endLiveStatus();
+      if (!stillCurrent()) return result;
+      await runningLiveStatusService.clearSession();
+      if (stillCurrent()) dismissRestoredRun();
+      return result;
+    } finally {
+      restoring.current = false;
+    }
+  }, [dismissRestoredRun, recovery]);
 
   const applyCommand = useCallback(
     async (command: RunningLiveStatusCommand): Promise<boolean> => {
+      if (command.action === 'stop') return true;
       const liveState = liveStateRef.current;
+      const generation = restoreGeneration.current;
 
       const { recordId } = command;
       if (!recordId || !Number.isSafeInteger(recordId) || recordId < 0) return true;
@@ -305,7 +383,7 @@ export const useRunningLiveStatus = ({
       const storedSession = liveState.currentRecord
         ? null
         : await runningLiveStatusService.loadSession();
-      if (!isSessionCurrent(session)) return true;
+      if (!isSessionCurrent(session) || generation !== restoreGeneration.current) return true;
       const restoredSession =
         session.userId !== null && storedSession?.ownerUserId === session.userId
           ? storedSession
@@ -313,6 +391,24 @@ export const useRunningLiveStatus = ({
       if ((liveStateRef.current.currentRecord?.id ?? restoredSession?.record.id) !== recordId)
         return true;
 
+      if (command.action === 'open') {
+        if (!session.userId) return true;
+        router.navigate('/(tabs)/running');
+        if (
+          !restoring.current &&
+          !liveStateRef.current.currentRecord &&
+          liveStateRef.current.runningState === RunningState.Stopped &&
+          restoredSession &&
+          canRestorePhoneRun(restoredSession)
+        ) {
+          setRecovery({
+            generation: ++restoreGeneration.current,
+            session,
+            record: restoredSession.record,
+          });
+        }
+        return true;
+      }
       if (restoredSession?.record.watchSessionId) {
         if (Math.abs(Date.now() - command.createdAtMs) < 10000 && session.userId)
           await watchSyncBridge?.sendRunCommand?.({
@@ -327,7 +423,6 @@ export const useRunningLiveStatus = ({
         if (Math.abs(Date.now() - command.createdAtMs) > 10000) return true;
         if (command.action === 'pause') actionsRef.current.pauseRunning();
         else if (command.action === 'resume') actionsRef.current.resumeRunning();
-        else await actionsRef.current.endRunning();
         return true;
       }
       if (command.action === 'pause') {
@@ -344,37 +439,7 @@ export const useRunningLiveStatus = ({
           return true;
         }
         if (actionsRef.current.resumeRunning()) await updateNow(RunningState.Running);
-        return true;
       }
-
-      const stoppedAt = Math.min(command.createdAtMs, Date.now());
-      const restoredElapsed =
-        restoredSession?.state === 'running'
-          ? Math.floor(
-              (stoppedAt - restoredSession.startTime) / 1000 - restoredSession.pausedDuration,
-            )
-          : 0;
-      await actionsRef.current
-        .endRunning(
-          restoredSession
-            ? {
-                currentRecord: restoredSession.record,
-                elapsedTime: Math.max(
-                  restoredSession.elapsedSec,
-                  Number.isFinite(restoredElapsed) ? restoredElapsed : 0,
-                ),
-                distance: restoredSession.distanceMeters,
-                session,
-              }
-            : undefined,
-        )
-        .catch((error) => {
-          // A permanent rejection is consumed only after the owner saved the failed record.
-          if (!(error instanceof RunningValidationError)) throw error;
-        });
-      await runningLiveStatusService.endLiveStatus();
-      await runningLiveStatusService.clearSession();
-      activeRecordIdRef.current = null;
       return true;
     },
     [updateNow],
@@ -386,8 +451,9 @@ export const useRunningLiveStatus = ({
       drainingRef.current = true;
 
       try {
+        const generation = restoreGeneration.current;
         const command = incomingCommand ?? (await runningLiveStatusService.getPendingCommand());
-        if (!command) return;
+        if (!command || generation !== restoreGeneration.current) return;
 
         if (processedCommandIdsRef.current.has(command.id)) {
           await runningLiveStatusService.clearPendingCommand(command.id);
@@ -416,6 +482,7 @@ export const useRunningLiveStatus = ({
     void drainPendingCommand();
 
     return () => {
+      restoreGeneration.current += 1;
       subscription.remove();
     };
   }, [drainPendingCommand]);
@@ -431,6 +498,10 @@ export const useRunningLiveStatus = ({
       subscription.remove();
     };
   }, [drainPendingCommand]);
+
+  useEffect(() => {
+    if (recovery && currentRecord && !restoring.current) dismissRestoredRun();
+  }, [currentRecord, dismissRestoredRun, recovery]);
 
   useEffect(() => {
     if (!currentRecord || !runningLiveStatusService.isLiveState(runningState)) {
@@ -461,6 +532,8 @@ export const useRunningLiveStatus = ({
     pauseRunning: wrappedPauseRunning,
     resumeRunning: wrappedResumeRunning,
     endRunning: wrappedEndRunning,
+    finishRestoredRun: recovery ? finishRestoredRun : undefined,
+    dismissRestoredRun: recovery ? dismissRestoredRun : undefined,
     resetRunning: wrappedResetRunning,
     drainPendingCommand,
   };

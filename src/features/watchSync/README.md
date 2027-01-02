@@ -8,11 +8,11 @@ receives an event. Phone receipt is not server completion.
 
 ## Phone run display
 
-`useWatchRun` chooses a single recorder. On a phone start, `hasWatch` checks
+`useWatchRun` prefers the watch. On a phone start, `hasWatch` checks
 WatchConnectivity pairing on iOS and connected Wear nodes or advertised
 capabilities (including offline nodes) on Android. An offline watch that has
-never advertised the app may be invisible on Android. Only an explicit absence
-selects the phone on builds with remote start. Entering the running tab checks
+never advertised the app may be invisible on Android. An absent watch selects
+the normal phone workflow. Entering the running tab checks
 presence without launching the watch. A positive result can be reused for
 ten seconds. An absence must be checked again on tap. Unknown state still
 attempts watch preparation. Once the phone confirms a watch, it runs the three-second
@@ -40,11 +40,12 @@ the handshake with the same UUID, countdown and original start deadline.
 Only a live request can commit an exercise. A lost reply must not stop a
 workout already in progress. Reachability changes trigger a pending retry.
 An immediate start send failure can trigger one extra retry for that UUID.
-Neither event extends the deadline or selects the phone. After the countdown
-the phone displays pending metrics until it receives the actual watch state.
-If preparation fails, authorization is missing, or the watch cancels the
-start, the phone asks the runner to check the watch. The phone recorder stays
-off, including when a start acknowledgement is missing after eight seconds.
+Neither event extends the deadline. A failed or timed-out preparation returns
+to the phone's usual permission and GPS checks. The countdown runs only once.
+Cancelling the request or changing accounts aborts it. After sending `start`,
+the phone allows eight seconds for the watch to report its state. If the reply
+is lost, an available phone GPS backup continues with the original watch UUID.
+Without the backup the app asks the runner to check the watch.
 
 A local watch start and a phone-requested watch start use the same native
 workout, metric grid, favorites, units, controls and finish screen. Live messages
@@ -54,8 +55,8 @@ The peer can request pause, resume or stop. Match the linked owner and session,
 reject stale commands and use the recorder's reported state. Running time is
 active seconds, distance is meters, speed is m/s and pace is derived for display.
 Only available sensor readings are shown. A disconnected watch keeps recording.
-On reconnect the next snapshot updates the phone. GPS points and segments
-travel with the durable completion file, never in a second phone workout.
+On reconnect the next matching snapshot replaces overlapping phone estimates.
+Both devices contribute to one workout with the same user, source and UUID.
 
 Apple Watch distance comes from HealthKit. Wear OS enables Health Services
 exercise GPS when precise location, the location foreground service and the
@@ -70,16 +71,80 @@ For a phone-owned run, `useRunningLiveStatus` publishes the same metrics through
 `showPhoneRun`. The watch renders the same controls and display settings without
 creating another workout. Application context or a replaceable phone-run DataItem
 backs up live snapshots. This view expires after 60 seconds without an update.
-The recording device stays fixed through reconnections. OS launch and delivery
+An independent phone run keeps its own ID through reconnections. OS launch and delivery
 depend on pairing, permissions and background execution.
 
-A watch finish can show local totals before upload. Only a matching inbox record
-supplies the complete route. Only a server ACK supplies the record ID, and the
+A watch finish can show local totals before upload. A matching inbox record
+supplies the watch route. Only a server ACK supplies the record ID, and the
 record detail determines reward eligibility. Never post a phone end or add league
 distance for a watch session. Verify with `useWatchRun`, `useRunningLiveStatus`,
 `RunningFinishedScreen` and watch sync tests. On paired devices test both start
 directions, no permissions, screen lock, disconnect/reconnect during pause, and
 one completed record after either device stops.
+
+## Phone backup and handoff
+
+`WatchBackup.ts` starts `watchPhoneGps.ts` at the watch start command or the
+first active watch snapshot. It reuses the phone GPS filter and checks existing
+foreground permission without prompting. The Expo task `watch-run-phone-location`
+stores two-minute pages by owner, source and UUID separately from phone-only runs.
+Parallel GPS uses additional battery. A denied permission, a stopped app or OS
+background restrictions can leave gaps. The watch can still record independently.
+
+After five seconds without a live update, the phone displays its own progress
+from the last local receipt. On reconnect the watch's cumulative totals win.
+The watch reports an actual interruption using `interruptedAtMs`, completed
+`recoveryGaps` with `startMs` and `endMs`, or `interruptedFinishMs` for a finish
+without resuming. These epoch millisecond fields stay between the two devices.
+An interrupted watch can receive a resume command if the phone is actively
+continuing that session. A manual pause or a surviving OS workout creates no gap.
+
+`watchHandoff.ts` fills only the observed portions of confirmed interruptions,
+prorating GPS legs across their boundaries. The latest interrupted checkpoint
+clips both open and paused phone intervals. If a pause times out, discard fixes
+after the tap from memory and disk. Accumulate fractional seconds and meters
+before rounding. Fold a short phone leg into the adjacent split when integer
+rounding would create a zero-second split or exceed the server's 40 km/h limit.
+Strip recovery metadata before upload. A live `distanceMeasured: false` distinguishes
+unavailable distance from a valid zero. Independent workouts with different
+identities stay separate even if their timestamps overlap.
+
+When the phone finishes a disconnected watch run, a confirmed stop supersedes
+an unanswered pause or resume. The pending save survives screen teardown while
+the authenticated session remains valid. `watchPhoneFinish.ts` saves the result
+before the network request. The first saved result takes priority
+over a late watch file. Replay uses the original watch identity and completed
+records endpoint. A late active watch receives a stop command. After server
+confirmation and native acknowledgement, remove the phone payload and GPS
+pages. Retain a small delivery receipt to acknowledge the late watch file
+without another upload. Failed cleanup retries by identity. Logout stops GPS
+and keeps pending data for the original account. Account deletion removes
+that user's phone backup and finish files. Replay leaves a noncanonical native
+UUID in the inbox without blocking the next valid workout.
+
+## Finishing and recovering a run
+
+Hold the finish control for three continuous seconds in the phone or watch app.
+The control counts down while pressed. Releasing early, leaving the control or
+losing focus cancels the hold. The recording device accepts the completed remote
+command immediately. Pause, resume and cancellation before recording remain
+single actions. iOS Live Activity and Android notification shortcuts open the
+running screen. Legacy one-tap stop commands from these shortcuts are ignored.
+
+When a watch app relaunches, it checks for its existing OS exercise. If the
+exercise survived, reuse its cumulative totals. Otherwise show the last durable
+checkpoint paused. Its owner can resume on the same watch or finish the saved
+portion without the phone. A new OS exercise contributes only its own totals
+to the previous checkpoint. The app keeps the original UUID, start time, route
+and intervals. Only the phone can fill an interrupted interval it measured.
+Samples after the last successful checkpoint can be lost on sudden power failure.
+
+After finish, the immutable pending file takes precedence over an interrupted
+active-file cleanup. Reconnect and retry the same record through the phone. A
+successful phone transfer alone cannot delete the pending workout. A matching
+server acknowledgement clears the phone inbox and then the watch payload.
+Identifier-only delivery receipts can remain for retries. An older receipt
+cannot clear another session's active workout or completion summary.
 
 ## Apple Watch start diagnostics
 
@@ -213,8 +278,8 @@ be uploaded again. For the three permanent validation codes (
 `watchRejectionStorage.ts` stores only source/session/code under the current
 owner's AsyncStorage key. Later replay skips that immutable identity, including
 after a JS restart, without acknowledging or removing the native workout. Replay
-removes only the current owner's index entries that are absent from the native
-pending inbox. Index read/write errors propagate. Unknown 400 responses remain
+removes only the current owner's index entries absent from both pending queues.
+Index read/write errors propagate. Unknown 400 responses remain
 retryable on later triggers; other errors stop that replay attempt while
 preserving the inbox.
 
@@ -222,6 +287,9 @@ Implementation evidence, relative to `runtaeho_app/`:
 
 - `src/features/watchSync/watchSyncService.ts`, `background.ts`, `useWatchSync.ts`:
   replay, session boundaries and lifecycle integration.
+- `src/features/watchSync/__tests__/{watchHandoff,watchPhoneGps,watchSyncService}.test.ts`
+  and `src/features/running/__tests__/useWatchRun.test.tsx` cover both phone
+  platforms, overlapping samples, outages, recovery and completion races.
 - `ios/WatchSync/RNWatchSyncBridge.swift`: native iOS inbox, atomic files and
   WatchConnectivity acknowledgement retry; activated from `ios/app/AppDelegate.swift`.
 - `watchos/RunTaehoWatch/RunRecorder.swift`, `RunCheckpoint.swift`,
@@ -281,8 +349,7 @@ credentials may defer it until eligible execution. Existing token storage
 accessibility is unchanged (`WHEN_UNLOCKED_THIS_DEVICE_ONLY`); no watch tokens,
 new token refresh implementation, or credential accessibility relaxation is used.
 
-Apple checkpoints recover paused at the last durable snapshot, not as continuous
-recording across reboot. Missing distance differs from measured zero: Apple keeps
+Missing distance differs from measured zero. Apple keeps
 it privately as `.unmeasured`; invalid wall-clock/duration/GPS timelines remain
 `.invalidtimeline`. Both release the active slot, show an explanatory message and
 stay outside transfer enumeration. Original times and metrics are not fabricated
@@ -335,7 +402,7 @@ the same API server.
 From `runtaeho_app/`:
 
 ```sh
-npm run test:unit -- --silent useWatchRun RunningCountdown RunningStartPanel useRunningLiveStatus
+npm run test:unit -- --silent useWatchRun watchPhoneGps watchHandoff RunningCountdown RunningStartPanel useRunningLiveStatus
 swiftc -module-cache-path /tmp/watch-start-modules watchos/RunTaehoWatch/WorkoutStart.swift watchos/Tests/WorkoutStartTests.swift -o /tmp/watch-start-tests
 /tmp/watch-start-tests
 npm run test:unit -- --runTestsByPath src/features/watchSync/__tests__/watchSyncService.test.ts src/features/watchSync/__tests__/background.test.ts src/features/running/__tests__/useOfflineSync.test.tsx src/features/running/__tests__/OfflineStorageService.ownership.test.ts src/features/running/__tests__/runningService.test.ts

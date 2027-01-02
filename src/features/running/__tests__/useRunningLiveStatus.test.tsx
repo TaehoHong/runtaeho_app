@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import { RunningState } from '~/stores/app/appStore';
 import type { RunningRecord } from '../models';
 import { useRunningLiveStatus } from '../hooks/tracking/useRunningLiveStatus';
@@ -8,6 +9,7 @@ import { runningLiveStatusService } from '../services/RunningLiveStatusService';
 const mockSessionCurrent = jest.fn(() => true);
 const mockCommand = jest.fn().mockResolvedValue(true);
 const mockShowPhoneRun = jest.fn().mockResolvedValue(undefined);
+jest.mock('expo-router', () => ({ router: { navigate: jest.fn() } }));
 jest.mock('~/features/watchSync/watchSyncService', () => ({
   watchSyncBridge: { sendRunCommand: (...args: unknown[]) => mockCommand(...args), showPhoneRun: (...args: unknown[]) => mockShowPhoneRun(...args) },
 }));
@@ -75,6 +77,7 @@ const buildProps = (overrides?: Partial<Parameters<typeof useRunningLiveStatus>[
 describe('useRunningLiveStatus', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockSessionCurrent.mockReturnValue(true);
     jest.spyOn(Date, 'now').mockReturnValue(1000);
     mockService.getPendingCommand.mockResolvedValue(null);
     mockService.loadSession.mockResolvedValue(null);
@@ -131,7 +134,7 @@ describe('useRunningLiveStatus', () => {
     }
   });
 
-  it.each(['pause', 'resume', 'stop'] as const)('routes restored %s to the watch without closing a phone record', async action => {
+  it.each(['pause', 'resume'] as const)('routes restored %s to the watch without closing a phone record', async action => {
     const props = buildProps();
     mockService.loadSession.mockResolvedValue({
       record: { ...createRecord(), watchSessionId: 'watch-id', source: 'WEAR_OS' }, ownerUserId: 1,
@@ -355,7 +358,48 @@ describe('useRunningLiveStatus', () => {
     );
   });
 
-  it.each([['running', 510], ['paused', 480]] as const)('restores a %s record at the stop command time', async (state, elapsedTime) => {
+  const pausedSnapshot = (recordId: number) => ({
+    record: createRecord(recordId),
+    ownerUserId: 1,
+    state: 'paused' as const,
+    startTime: 1735689600000,
+    elapsedSec: 480,
+    pausedDuration: 0,
+    distanceMeters: 1500,
+    paceSecPerKm: 320,
+    updatedAtMs: 1735690080000,
+  });
+
+  it.each(['stop', 'open'] as const)('never ends a current phone or watch run on a native %s', async (action) => {
+    const props = buildProps({ runningState: RunningState.Running, currentRecord: createRecord() });
+    const { result, rerender } = renderHook(useRunningLiveStatus, { initialProps: props });
+    const issue = (id: string) => result.current.drainPendingCommand({ id, action, recordId: 42, createdAtMs: 990 });
+    await act(async () => undefined);
+    await act(async () => { await issue('phone'); });
+    rerender({ ...props, currentRecord: { ...createRecord(), source: 'APPLE_WATCH', watchSessionId: 'watch' } });
+    await act(async () => { await issue('watch'); });
+    expect(props.endRunning).not.toHaveBeenCalled();
+    expect(mockCommand).not.toHaveBeenCalled();
+    expect(mockService.clearPendingCommand).toHaveBeenCalledWith('watch');
+    expect(result.current.finishRestoredRun).toBeUndefined();
+  });
+
+  it.each(['open', 'stop'] as const)('does not forward a restored %s to a watch', async (action) => {
+    const props = buildProps();
+    mockService.loadSession.mockResolvedValue({
+      ...pausedSnapshot(42),
+      record: { ...createRecord(), watchSessionId: 'watch-id', source: 'WEAR_OS' },
+    });
+    mockService.getPendingCommand.mockResolvedValue({ action, id: 'watch', createdAtMs: 990, recordId: 42 });
+    const { result } = renderHook(() => useRunningLiveStatus(props));
+    await act(async () => undefined);
+    expect(mockCommand).not.toHaveBeenCalled();
+    expect(props.endRunning).not.toHaveBeenCalled();
+    expect(result.current.finishRestoredRun).toBeUndefined();
+    expect(mockService.clearPendingCommand).toHaveBeenCalledWith('watch');
+  });
+
+  it.each([['running', 600], ['paused', 480]] as const)('finishes a restored %s run only at explicit confirmation', async (state, elapsedTime) => {
     const restoredRecord = createRecord(77);
     jest.mocked(Date.now).mockReturnValue(1735690200000);
     mockService.loadSession.mockResolvedValue({
@@ -378,13 +422,17 @@ describe('useRunningLiveStatus', () => {
     await act(async () => undefined);
     await act(async () => {
       await result.current.drainPendingCommand({
-        id: 'stop-1',
+        id: 'open-1',
         recordId: 77,
-        action: 'stop',
+        action: 'open',
         createdAtMs: 1735690110000,
       });
     });
 
+    expect(router.navigate).toHaveBeenCalledWith('/(tabs)/running');
+    expect(props.endRunning).not.toHaveBeenCalled();
+    expect(mockService.clearSession).not.toHaveBeenCalled();
+    await act(async () => { await result.current.finishRestoredRun?.(); });
     expect(props.endRunning).toHaveBeenCalledWith({
       currentRecord: restoredRecord,
       elapsedTime,
@@ -393,12 +441,84 @@ describe('useRunningLiveStatus', () => {
     });
     expect(mockService.endLiveStatus).toHaveBeenCalled();
     expect(mockService.clearSession).toHaveBeenCalled();
+    expect(result.current.finishRestoredRun).toBeUndefined();
+  });
+
+  const showRecovery = async () => {
+    const props = buildProps();
+    mockService.loadSession.mockResolvedValue(pausedSnapshot(77));
+    mockService.getPendingCommand.mockResolvedValue({
+      id: 'open',
+      action: 'open',
+      recordId: 77,
+      createdAtMs: 990,
+    });
+    const { result } = renderHook(() => useRunningLiveStatus(props));
+    await act(async () => undefined);
+    const confirm = result.current.finishRestoredRun;
+    if (!confirm) throw new Error('Expected a confirmation action');
+    return { result, props, confirm };
+  };
+
+  it('preserves the snapshot and invalidates an already captured callback on dismissal', async () => {
+    const { result, props, confirm } = await showRecovery();
+    act(() => result.current.dismissRestoredRun?.());
+    await act(async () => {
+      await confirm();
+    });
+    expect(props.endRunning).not.toHaveBeenCalled();
+    expect(mockService.clearSession).not.toHaveBeenCalled();
+    expect(result.current.finishRestoredRun).toBeUndefined();
+  });
+
+  it('invalidates a confirmation when a new workout starts', async () => {
+    const { result, props, confirm } = await showRecovery();
+    await act(async () => {
+      await result.current.startRunning();
+      await confirm();
+    });
+    expect(props.endRunning).not.toHaveBeenCalled();
+    expect(mockService.clearSession).not.toHaveBeenCalled();
+    expect(result.current.finishRestoredRun).toBeUndefined();
+  });
+
+  it('does not close a recovered run after a session change', async () => {
+    const { props, confirm } = await showRecovery();
+    mockSessionCurrent.mockReturnValue(false);
+    await act(async () => {
+      await confirm();
+    });
+    expect(props.endRunning).not.toHaveBeenCalled();
+    expect(mockService.clearSession).not.toHaveBeenCalled();
+  });
+
+  it('rechecks the saved workout before a delayed confirmation', async () => {
+    const { props, confirm } = await showRecovery();
+    mockService.loadSession.mockResolvedValue(pausedSnapshot(78));
+    await act(async () => {
+      await confirm();
+    });
+    expect(props.endRunning).not.toHaveBeenCalled();
+    expect(mockService.clearSession).not.toHaveBeenCalled();
+  });
+
+  it('keeps the recovered workout available after a storage failure', async () => {
+    const { result, props, confirm } = await showRecovery();
+    jest.mocked(props.endRunning).mockRejectedValueOnce(new Error('No space'));
+    await act(async () => {
+      await expect(confirm()).rejects.toThrow('No space');
+    });
+    expect(mockService.clearSession).not.toHaveBeenCalled();
+    await act(async () => {
+      await result.current.finishRestoredRun?.();
+    });
+    expect(mockService.clearSession).toHaveBeenCalledTimes(1);
   });
 
   it.each([
     { ownerUserId: 2, recordId: 77 },
     { ownerUserId: 1, recordId: 78 },
-  ])('ignores a stop for a different persisted owner or run ($ownerUserId, $recordId)', async ({ ownerUserId, recordId }) => {
+  ])('ignores an open for a different persisted owner or run ($ownerUserId, $recordId)', async ({ ownerUserId, recordId }) => {
     mockService.loadSession.mockResolvedValue({
       record: createRecord(77),
       ownerUserId,
@@ -416,14 +536,15 @@ describe('useRunningLiveStatus', () => {
     await act(async () => undefined);
     await act(async () => {
       await result.current.drainPendingCommand({
-        id: 'other-user-stop',
+        id: 'other-user-open',
         recordId,
-        action: 'stop',
+        action: 'open',
         createdAtMs: 1000,
       });
     });
 
     expect(props.endRunning).not.toHaveBeenCalled();
-    expect(mockService.clearPendingCommand).toHaveBeenCalledWith('other-user-stop');
+    expect(result.current.finishRestoredRun).toBeUndefined();
+    expect(mockService.clearPendingCommand).toHaveBeenCalledWith('other-user-open');
   });
 });

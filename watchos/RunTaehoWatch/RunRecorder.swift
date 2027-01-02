@@ -48,12 +48,15 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
   private static let prepareSeconds = 5
   private static let startConfirmationSeconds: TimeInterval = 8
   @Published private var workoutStart: WorkoutStart?
+  @Published private var recoveringWorkout = false
+  private var pendingRecoveryStop: (session: String, owner: Int64, receivedAt: Date)?
   private var startTimeout: Timer?
   private var awaitingOwner: (deadline: ContinuousClock.Instant, entry: Date)?
   private var retiredStart: String?
   private var lastCommand = 0.0
   private var latestPhoneTime = 0.0
   private let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Runs")
+  private var pendingTransfers = PendingWatchTransfers()
   private var checkpoint: URL { directory.appendingPathComponent("active.json") }
   var canStart: Bool { !isStarting && record == nil && phoneRun == nil && result == nil && owner != nil && RunCheckpoint.canStart(at: checkpoint) }
   override init() {
@@ -70,8 +73,15 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
         errorMessage = "시계 변경으로 확인이 필요한 기록은 기기에 보관되어 있습니다. 서버에 전송되지 않습니다."
       }
       if FileManager.default.fileExists(atPath: checkpoint.path) {
-        record = try RunCheckpoint.restore(from: checkpoint)
-        errorMessage = "기록이 복구되었습니다. 종료하여 저장하세요."
+        var saved = try RunCheckpoint.restore(from: checkpoint)
+        if saved.endTimestamp > 0 {
+          // The end request was durable even if the app stopped before queuing the file.
+          saved.captureSegment(at: Date(timeIntervalSince1970: Double(saved.endTimestamp)), force: true)
+          record = saved
+          finalizeRecord()
+        } else {
+          record = saved
+        }
       }
     } catch { errorMessage = "저장된 기록을 읽지 못했습니다." }
     if let context = UserDefaults.standard.dictionary(forKey: "watchOwnerContext") {
@@ -79,12 +89,57 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
     } else {
       owner = UserDefaults.standard.object(forKey: "ownerUserId") as? Int64
     }
+    // Resolve an active checkpoint before the first connectivity callback can publish a gap.
+    if record?.interruptedAtMs != nil { recoverActiveWorkout() }
     if WCSession.isSupported() { WCSession.default.delegate = self; WCSession.default.activate() }
     timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
       guard let self else { return }
       if let run = self.phoneRun, Date().timeIntervalSince(run.updatedAt) > 60 { self.phoneRun = nil }
-      if self.record != nil { self.persist() }
+      if self.record?.activeSince != nil { self.persist() }
+      if self.record != nil && self.workout == nil { self.publishCurrent() }
       self.transferPending()
+    }
+  }
+  // After a process crash HealthKit can still be recording. A reboot has no surviving session.
+  func recoverActiveWorkout() {
+    guard let saved = record, saved.canResume(owner: owner), workout == nil, !recoveringWorkout else { return }
+    recoveringWorkout = true
+    health.recoverActiveWorkoutSession { [weak self] session, _ in
+      DispatchQueue.main.async {
+        guard let self else { return }
+        defer {
+          self.recoveringWorkout = false
+          if let stop = self.pendingRecoveryStop {
+            self.pendingRecoveryStop = nil
+            if stop.owner == self.owner && stop.session == self.record?.sessionId {
+              self.finish(requestedAt: stop.receivedAt)
+            }
+          }
+          self.publishCurrent()
+        }
+        guard let session, let start = session.startDate, session.state == .running || session.state == .paused,
+              self.record?.sessionId == saved.sessionId, saved.ownerUserId == self.owner,
+              self.workout == nil, self.record?.reattachWorkout(start: start, owner: saved.ownerUserId) == true else { return }
+        let builder = session.associatedWorkoutBuilder()
+        builder.dataSource = HKLiveWorkoutDataSource(healthStore: self.health, workoutConfiguration: session.workoutConfiguration)
+        self.workout = session; self.builder = builder
+        session.delegate = self; builder.delegate = self
+        self.errorMessage = nil
+        self.route = HKWorkoutRouteBuilder(healthStore: self.health, device: .local())
+        let now = Date()
+        self.record?.setWorkoutElapsed(builder.elapsedTime(at: now), at: now)
+        if session.state == .running {
+          self.record?.activeSince = now
+          self.startLiveMetrics(at: now)
+          self.location.startUpdatingLocation()
+        }
+        self.updateMetrics(builder)
+        if session.state == .paused, let measured = self.record?.lastMeasuredAt {
+          self.record?.captureSegment(at: measured, force: true)
+        }
+        self.persist()
+        self.beginPublishing()
+      }
     }
   }
   @discardableResult private func persist() -> Bool {
@@ -291,20 +346,26 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
     startTiming?.mark(.confirmed)
     measuredCalories = nil
     completedAt = nil
-    record = RunCheckpoint(ownerUserId: owner, startTimestamp: Int(date.timeIntervalSince1970), activeSince: date)
-    if let id = pending.sessionID { record?.sessionId = id }
-    record?.items = []
-    guard persist() else { record = nil; discardStart(failed: true); return }
+    let previous = record
+    var next = previous ?? RunCheckpoint(ownerUserId: owner, startTimestamp: Int(date.timeIntervalSince1970), items: [])
+    guard next.beginWorkout(at: date, owner: owner) else { discardStart(failed: true); return }
+    if let id = pending.sessionID { next.sessionId = id }
+    record = next
+    guard persist() else { record = previous; discardStart(failed: true); return }
     startTimeout?.invalidate(); startTimeout = nil
     workoutStart = nil
     route = HKWorkoutRouteBuilder(healthStore: health, device: .local())
     startLiveMetrics(at: date)
-    if pending.confirmOnWatch { WKInterfaceDevice.current().play(.start) }
+    if previous == nil && pending.confirmOnWatch { WKInterfaceDevice.current().play(.start) }
     if !startingLocations.isEmpty {
       appendRoute(startingLocations)
       startingLocations.removeAll()
     }
     updateMetrics(builder)
+    beginPublishing()
+  }
+  private func beginPublishing() {
+    liveTimer?.invalidate()
     liveTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.publishCurrent() }
     publishCurrent()
   }
@@ -344,20 +405,39 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
     }
   }
   var isPaused: Bool { phoneRun.map { $0.state == "paused" } ?? (record?.activeSince == nil) }
-  var hasLiveSession: Bool { workout != nil || phoneRun != nil }
+  var otherOwner: Bool { record.map { $0.ownerUserId != owner } ?? false }
+  var canControl: Bool { !otherOwner && !finishing && !isStarting && !recoveringWorkout && (record != nil || phoneRun != nil) }
+  var canTogglePause: Bool { canControl && (phoneRun != nil || record?.endTimestamp == 0) }
+  var awaitingResume: Bool { workout == nil && record?.canResume(owner: owner) == true }
   func togglePause() {
+    guard canTogglePause else { return }
     if let phoneRun { sendLive(phoneRun.sessionId, "control", ["action": isPaused ? "resume" : "pause"]); return }
-    guard workout != nil, !finishing else { return }
+    if workout == nil {
+      guard record?.canResume(owner: owner) == true else { return }
+      if let missingPermission { errorMessage = missingPermission.rawValue; return }
+      guard configureWorkout(local: true) else { return }
+      // A resumed run waits for HealthKit preparation but skips the new-run countdown.
+      if workoutStart?.finishCountdown() == true { beginWorkout() }
+      return
+    }
     if record?.activeSince != nil { workout?.pause() }
     else { workout?.resume() }
   }
   func finish() {
+    finish(requestedAt: Date())
+  }
+  private func finish(requestedAt: Date) {
+    guard canControl else { return }
     if let phoneRun { sendLive(phoneRun.sessionId, "control", ["action": "stop"]); return }
-    guard !finishing, record != nil else { return }
     finishing = true
-    let endedAt = Date()
+    if let end = record?.endTimestamp, end > 0 && workout == nil {
+      record?.captureSegment(at: Date(timeIntervalSince1970: Double(end)), force: true)
+      finalizeRecord()
+      return
+    }
+    let endedAt = workout == nil ? record?.lastMeasuredAt ?? Date() : Date()
     clearLiveMetrics()
-    record?.pause(at: endedAt); record?.endTimestamp = Int(endedAt.timeIntervalSince1970)
+    record?.end(at: endedAt, requestedAt: requestedAt)
     guard persist() else { finishing = false; return }
     location.stopUpdatingLocation()
     let completedBuilder = builder
@@ -366,10 +446,10 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
     guard let completedBuilder else { record?.captureSegment(at: endedAt, force: true); finalizeRecord(); return }
     completedBuilder.endCollection(withEnd: endedAt) { success, _ in
       DispatchQueue.main.async {
+        self.detachWorkout()
         guard success else { self.finishing = false; self.errorMessage = "운동 종료 실패. 다시 종료하세요."; return }
         self.updateMetrics(completedBuilder)
-        self.record?.activeSeconds = completedBuilder.elapsedTime(at: endedAt)
-        self.record?.durationSec = max(0, Int(completedBuilder.elapsedTime(at: endedAt)))
+        self.record?.setWorkoutElapsed(completedBuilder.elapsedTime(at: endedAt), at: endedAt)
         self.record?.captureSegment(at: endedAt, force: true)
         guard let id = self.record?.sessionId, self.finalizeRecord() else { return }
         completedBuilder.addMetadata(["com.runtaeho.watchSessionId": id]) { success, _ in
@@ -385,18 +465,13 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
   @discardableResult private func finalizeRecord() -> Bool {
     guard let value = record else { finishing = false; return false }
     do {
-      var saved = false
-      do {
-        try value.completedData().write(to: directory.appendingPathComponent(value.sessionId + ".json"), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-        saved = true
-      } catch let error as RunCheckpoint.CompletionError {
-        let reason = error == .distanceUnavailable ? "unmeasured" : "invalidtimeline"
-        try JSONEncoder().encode(value).write(to: directory.appendingPathComponent(value.sessionId + "." + reason), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-        errorMessage = reason == "unmeasured"
+      let issue = try value.stageCompletion(replacing: checkpoint)
+      let saved = issue == nil
+      if let issue {
+        errorMessage = issue == .distanceUnavailable
           ? "거리를 측정하지 못했습니다. 기록은 기기에 보관되며 서버에 전송되지 않습니다."
           : "시계 변경으로 기록 시간을 확인해야 합니다. 기록은 기기에 보관되며 서버에 전송되지 않습니다."
       }
-      try FileManager.default.removeItem(at: checkpoint)
       if errorMessage == Self.gpsWarning { errorMessage = nil }
       if value.ownerUserId == owner && saved {
         completedAt = Date()
@@ -466,39 +541,53 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
         return
       }
       guard self.record != nil else { return }
-      if self.finishing && toState == .ended { return } // finish() owns the final boundary.
-      if toState == .paused || toState == .ended {
+      if self.finishing { return } // finish() owns the final boundary.
+      if toState == .paused || toState == .ended || toState == .stopped {
         var frozen = self.metricValues(at: date)
         frozen.active = false
         frozen.pausedAt = date
         self.clearLiveMetrics()
-        self.record?.pause(at: date)
-        if let builder = self.builder { self.record?.activeSeconds = builder.elapsedTime(at: date); self.record?.durationSec = max(0, Int(builder.elapsedTime(at: date))) }
+        if toState == .paused { self.record?.pause(at: date) }
+        else { self.record?.interrupt(at: date) }
+        if let builder = self.builder { self.record?.setWorkoutElapsed(builder.elapsedTime(at: date), at: date) }
         frozen.elapsed = self.record?.durationSec ?? frozen.elapsed
         self.pausedValues = frozen
-        self.record?.captureSegment(at: date, force: true)
+        let segmentEnd = self.record?.lastMeasuredAt ?? date
+        self.record?.captureSegment(at: segmentEnd, force: true)
         // A fix acquired after a resume would include paused time in the initial wait.
         self.startTiming = nil
         self.location.stopUpdatingLocation()
+        if toState != .paused { self.detachWorkout() }
       }
       if toState == .running && !self.finishing { if self.record?.activeSince == nil { self.record?.activeSince = date }; self.startLiveMetrics(at: date); self.location.startUpdatingLocation() }
       self.persist()
       self.publishCurrent()
     }
   }
+  private func detachWorkout() {
+    workout = nil; builder = nil; route = nil
+    liveTimer?.invalidate(); liveTimer = nil
+  }
   func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: Error) {
     DispatchQueue.main.async {
       guard self.workout === workoutSession else { return }
       if self.workoutStart != nil { self.discardStart(failed: true); return }
       self.startTiming = nil
-      self.clearLiveMetrics(); self.record?.pause(at: Date()); self.location.stopUpdatingLocation()
-      self.persist(); self.errorMessage = "운동 측정이 중단되었습니다. 기록을 종료하세요."
+      self.clearLiveMetrics()
+      if let measured = self.record?.activeSince {
+        self.record?.interrupt(at: measured)
+        self.record?.captureSegment(at: measured, force: true)
+      }
+      self.location.stopUpdatingLocation()
+      self.detachWorkout()
+      self.persist()
+      self.errorMessage = "측정이 중단됐어요. 이어 달리거나 종료할 수 있어요."
     }
   }
   func workoutBuilderDidCollectEvent(_ workoutBuilder: HKLiveWorkoutBuilder) {}
   func workoutBuilder(_ workoutBuilder: HKLiveWorkoutBuilder, didCollectDataOf collectedTypes: Set<HKSampleType>) {
     DispatchQueue.main.async {
-      guard self.record != nil, self.builder === workoutBuilder else { return }
+      guard self.record != nil, self.builder === workoutBuilder, self.workoutStart == nil, !self.finishing else { return }
       self.updateMetrics(workoutBuilder)
       self.persist()
     }
@@ -511,16 +600,18 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
     }
     if let quantity = builder.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity() {
       let calories = quantity.doubleValue(for: .kilocalorie())
-      measuredCalories = calories.isFinite && calories >= 0 ? calories : nil
-    }
-    if let stat = builder.statistics(for: HKQuantityType(.heartRate)) { record?.heartRate = min(255, max(0, Int(stat.averageQuantity()?.doubleValue(for: .count().unitDivided(by: .minute())) ?? 0))) }
-    if let stat = builder.statistics(for: HKQuantityType(.activeEnergyBurned)) { record?.calorie = max(0, Int(stat.sumQuantity()?.doubleValue(for: .kilocalorie()) ?? 0)) }
-    if let quantity = builder.statistics(for: HKQuantityType(.distanceWalkingRunning))?.sumQuantity() {
-      let meters = quantity.doubleValue(for: .meter())
-      if meters.isFinite && meters >= 0 {
-        record?.distance = Int(meters.rounded())
-        record?.distanceMeasured = true
+      if calories.isFinite && calories >= 0 {
+        let total = Double(record?.workoutBase?.calorie ?? 0) + calories
+        let cumulative = max(total, Double(record?.calorie ?? 0))
+        measuredCalories = cumulative
+        record?.calorie = Int(cumulative)
       }
+    }
+    if let average = builder.statistics(for: HKQuantityType(.heartRate))?.averageQuantity() {
+      record?.setWorkoutHeartRate(average.doubleValue(for: .count().unitDivided(by: .minute())), seconds: builder.elapsedTime(at: Date()))
+    }
+    if let quantity = builder.statistics(for: HKQuantityType(.distanceWalkingRunning))?.sumQuantity() {
+      record?.setWorkoutDistance(quantity.doubleValue(for: .meter()))
     }
   }
   private func sendLive(_ id: String, _ state: String, _ metrics: [String: Any] = [:]) {
@@ -541,7 +632,7 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
   }
 
   private func publishCurrent() {
-    guard let record, !finishing, record.ownerUserId == owner, workout != nil else { return }
+    guard let record, canTogglePause else { return }
     publish(record, state: isPaused ? "paused" : "running")
   }
   private func publish(_ value: RunCheckpoint, state: String) {
@@ -550,6 +641,7 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
     let time = metrics.pausedAt ?? now
     var data: [String: Any] = ["source": value.source, "startTimestamp": value.startTimestamp,
       "distanceMeters": value.distance, "elapsedSec": state == "finished" ? value.durationSec : metrics.elapsed]
+    data.merge(value.liveRecoveryFields) { _, new in new }
     data["speed"] = metrics.currentSpeed(at: now)
     data["heartRate"] = metrics.heartRate?.value(at: time)
     data["cadence"] = metrics.cadence?.value(at: time)
@@ -581,7 +673,7 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
         }
       } else if action == "prepare" || action == "start" {
         if self.record != nil {
-          if self.workout != nil { self.publishCurrent() }
+          if self.canTogglePause { self.publishCurrent() }
           else { self.sendLive(id, "unavailable") }
           return
         }
@@ -590,9 +682,16 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
         else if self.workoutStart?.commit(id) == true { self.beginWorkout() }
         else if self.workoutStart?.isCommitted != true { self.sendLive(id, "needsPrepare") }
       } else if self.record?.sessionId == id, self.record?.ownerUserId == owner, !self.finishing {
-        if action == "stop" { self.finish() }
+        if action == "stop" {
+          if self.recoveringWorkout {
+            if self.pendingRecoveryStop == nil { self.pendingRecoveryStop = (id, owner, receivedAt) }
+          } else {
+            if self.workoutStart != nil { self.discardStart() }
+            self.finish(requestedAt: receivedAt)
+          }
+        }
         else if action == "pause" && !self.isPaused { self.workout?.pause() }
-        else if action == "resume" && self.isPaused { self.workout?.resume() }
+        else if action == "resume" && self.isPaused { self.togglePause() }
         else { self.publishCurrent() }
       }
     }
@@ -601,9 +700,20 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
   private func transferPending() {
     let session = WCSession.default
     guard session.activationState == .activated else { return }
+    let linkedOwner = (session.receivedApplicationContext["ownerUserId"] as? String).flatMap(Int64.init)
+    let recipient = owner == linkedOwner ? owner : nil
     do {
-      let inFlight = Set(session.outstandingFileTransfers.map { $0.file.fileURL.lastPathComponent })
+      var inFlight = Set<String>()
+      for transfer in session.outstandingFileTransfers {
+        let name = transfer.file.fileURL.lastPathComponent
+        guard UUID(uuidString: transfer.file.fileURL.deletingPathExtension().lastPathComponent) != nil else { continue }
+        if pendingTransfers.canSend(directory.appendingPathComponent(name), owner: recipient) { inFlight.insert(name) }
+        else { transfer.cancel() }
+      }
+      guard let recipient else { return }
       for url in try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) where url.lastPathComponent != "active.json" && url.pathExtension == "json" && !inFlight.contains(url.lastPathComponent) {
+        guard url.deletingPathExtension().lastPathComponent != record?.sessionId,
+              pendingTransfers.canSend(url, owner: recipient) else { continue }
         session.transferFile(url, metadata: nil)
       }
     } catch { errorMessage = "전송 대기 기록을 읽지 못했습니다." }
@@ -612,6 +722,7 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
     DispatchQueue.main.async {
       if error != nil { NSLog("[WatchSync] Phone connection deferred") }
       self.updateOwner(session.receivedApplicationContext); self.transferPending()
+      self.publishCurrent()
     }
   }
   func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) { DispatchQueue.main.async { self.updateOwner(applicationContext) } }
@@ -651,9 +762,13 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
     if owner != nextOwner {
       stopHomeWarmup()
       cancelLocalStart()
+      if let record, record.ownerUserId != nextOwner, record.activeSince != nil { workout?.pause() }
       // An unbound warm-up has no command or recording to transfer between users.
       if nextOwner == nil || workoutStart?.sessionID != nil || workoutStart?.isCommitted == true { discardStart() }
       result = nil; phoneRun = nil; latestPhoneTime = 0; owner = nextOwner
+      pendingRecoveryStop = nil
+      if record?.interruptedAtMs != nil { recoverActiveWorkout() }
+      if WCSession.isSupported() { transferPending() }
     }
     if let data = context["phoneRun"] as? [String: Any] { receivePhone(data) }
     if let pending = awaitingOwner, owner != nil {
@@ -668,16 +783,11 @@ final class RunRecorder: NSObject, ObservableObject, HKWorkoutSessionDelegate, H
   }
   func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
     DispatchQueue.main.async {
-      guard let id = userInfo["sessionId"] as? String, UUID(uuidString: id) != nil,
-        userInfo["source"] as? String == "APPLE_WATCH", let owner = userInfo["ownerUserId"] as? String,
-        let server = userInfo["runningRecordId"] as? String, (Int64(server) ?? 0) > 0 else { return }
-      let url = self.directory.appendingPathComponent(id.lowercased() + ".json")
       do {
-        if !FileManager.default.fileExists(atPath: url.path) { return }
-        guard let saved = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any],
-          (saved["ownerUserId"] as? NSNumber)?.stringValue == owner, saved["sessionId"] as? String == id else { return }
-        try FileManager.default.removeItem(at: url)
-      } catch { self.errorMessage = "동기화 확인 저장 실패" }
+        try RunCheckpoint.acknowledge(userInfo, in: self.directory)
+        if let id = userInfo["sessionId"] as? String { self.pendingTransfers.forget(id) }
+      }
+      catch { self.errorMessage = "동기화 확인 저장 실패" }
     }
   }
 }

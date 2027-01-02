@@ -73,6 +73,8 @@ object RunMetricDisplay {
             .put("sessionId", record.getString("sessionId")).put("startTimestamp", record.getLong("startTimestamp"))
             .put("state", if (active) "running" else "paused").put("distanceMeters", record.optDouble("distance", 0.0))
             .put("elapsedSec", elapsed / 1000)
+        if (nonnegative(record, "distance") == null) message.put("distanceMeasured", false)
+        RunRecovery.copyTiming(record, message)
         for (key in listOf("speed", "heartRate", "cadence")) {
             val field = if (key == "speed") key else key + "Latest"
             live(record, field, key + "SampleEpochMs", key + "Available", now)?.let { message.put(key, it) }

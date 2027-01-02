@@ -5,6 +5,10 @@ import WatchConnectivity
 final class WatchAppDelegate: NSObject, WKExtensionDelegate {
   let recorder = RunRecorder()
 
+  func handleActiveWorkoutRecovery() {
+    recorder.recoverActiveWorkout()
+  }
+
   func handle(_ workoutConfiguration: HKWorkoutConfiguration) {
     recorder.preparePhoneWorkout(configuration: workoutConfiguration, receivedAt: Date())
   }

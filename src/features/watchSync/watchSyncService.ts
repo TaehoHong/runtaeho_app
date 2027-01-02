@@ -12,12 +12,26 @@ import { getRunningRejectionCode } from '~/features/running/services/runningReje
 import { apiClient } from '~/services/api/client';
 import { queryClient, queryKeys } from '~/services/queryClient';
 import { refreshRunProgress } from '~/services/runProgressQueries';
+import { SessionSupersededError } from '~/utils/storage/errors';
 import type {
   CompletedRunningRequest,
   WatchSyncNativeBridge,
   WatchSyncAttempt,
   WatchSyncOutcome,
 } from './types';
+import { clearWatchHandoff, mergeWatchCompletion } from './watchHandoff';
+import {
+  deferGpsCleanup,
+  finishGpsCleanup,
+  hasCanonicalIdentity,
+  hasPhoneFinish,
+  pendingPhoneFinishes,
+  phoneFinishReceipt,
+  removePhonePayload,
+  savePhoneFinish,
+  savePhoneReceipt,
+} from './watchPhoneFinish';
+import type { GpsKey } from './watchPhoneGps';
 import { watchRecordIdentity, watchRejectionStorage } from './watchRejectionStorage';
 
 export const watchSyncBridge = NativeModules.RNWatchSyncBridge as WatchSyncNativeBridge | undefined;
@@ -66,8 +80,34 @@ function prepareWatchCompletion(record: CompletedRunningRequest): CompletedRunni
   return { ...record, gpsPoints: filterWatchRoute(gpsPoints) };
 }
 
-// The native inbox is the durable queue. Reuse the phone replay lock so foreground,
-// reconnect, and background attempts cannot race each other.
+// Android's headless job and the foreground share the same ReactHost. A stop
+// reserves only its workout while awaiting the last GPS batch and disk write.
+const reservations = new Set<string>();
+const finishKey = (key: GpsKey) => `${key.ownerUserId}:${watchRecordIdentity(key)}`;
+
+export function reservePhoneFinish(key: GpsKey): () => void {
+  const id = finishKey(key);
+  reservations.add(id);
+  return () => reservations.delete(id);
+}
+
+export async function wasFinishedOnPhone(key: GpsKey): Promise<boolean> {
+  return hasPhoneFinish(key);
+}
+
+export async function finishOnPhone(record: CompletedRunningRequest): Promise<void> {
+  const session = getSessionSnapshot();
+  if (session.userId !== record.ownerUserId || !isSessionCurrent(session))
+    throw new SessionSupersededError();
+  if (hasPhoneFinish(record)) return;
+  savePhoneFinish(record);
+  notifyCompletion(record);
+  void syncWatchRecords().catch(() => {
+    console.warn('[WatchSync] Phone finish retained for replay');
+  });
+}
+
+// Both durable queues share the replay lock across foreground and background attempts.
 export const syncWatchRecords = async (
   attempt: WatchSyncAttempt = {},
 ): Promise<WatchSyncOutcome> => {
@@ -79,7 +119,8 @@ export const syncWatchRecords = async (
     return 'blocked-auth';
   if (!useAuthStore.getState().accessToken) return 'retry';
   const snapshot = getSessionSnapshot();
-  if (snapshot.userId === null) return 'blocked-auth';
+  const owner = snapshot.userId;
+  if (owner === null) return 'blocked-auth';
   const active = async () => {
     const nativeActive = (await attempt.isActive?.()) ?? true;
     return nativeActive && !attempt.signal?.aborted && isSessionCurrent(snapshot);
@@ -88,42 +129,92 @@ export const syncWatchRecords = async (
   try {
     return await offlineStorageService.serializeReplay(async (): Promise<WatchSyncOutcome> => {
       if (!(await active())) return 'blocked-auth';
-      const records = await watchSyncBridge.getPendingRecords();
+      const inbox = await watchSyncBridge.getPendingRecords();
       if (!(await active())) return 'blocked-auth';
-      const rejected = await watchRejectionStorage.readPending(records, snapshot, attempt);
+      const { pending: local, cleanup } = pendingPhoneFinishes(owner);
       let retryNeeded = false;
+      for (const key of cleanup) {
+        if (!(await active())) return 'blocked-auth';
+        try {
+          await clearWatchHandoff(key);
+          if (!(await active())) return 'blocked-auth';
+          finishGpsCleanup(key);
+        } catch {
+          retryNeeded = true;
+        }
+      }
+      const phoneKeys = new Set(local.map(watchRecordIdentity));
+      const records = [
+        ...local,
+        ...inbox.filter(
+          (item) =>
+            item.ownerUserId === owner &&
+            hasCanonicalIdentity(item) &&
+            !phoneKeys.has(watchRecordIdentity(item)),
+        ),
+      ];
+      const rejected = await watchRejectionStorage.readPending(records, snapshot, attempt);
       for (const pending of records) {
         if (!(await active())) return 'blocked-auth';
-        if (pending.ownerUserId !== snapshot.userId) continue;
-        const record = prepareWatchCompletion(pending);
-        notifyCompletion(record);
+        const fromPhone = phoneKeys.has(watchRecordIdentity(pending));
+        const receipt = phoneFinishReceipt(pending);
+        let record = pending;
+        if (!fromPhone && !receipt) {
+          const merged = await mergeWatchCompletion(pending);
+          if (!(await active())) return 'blocked-auth';
+          // A phone stop can begin or complete while preparing this watch file.
+          if (reservations.has(finishKey(pending))) {
+            retryNeeded = true;
+            continue;
+          }
+          if (hasPhoneFinish(pending)) continue;
+          record = prepareWatchCompletion(merged);
+          notifyCompletion(record);
+        }
         if (rejected.has(watchRecordIdentity(record))) continue;
         try {
-          const { data } = await apiClient.post<{
-            sessionId: string;
-            runningRecordId: number;
-            status: string;
-          }>('/running/completed-records', record, {
-            sessionSnapshot: snapshot,
-            ...(attempt.signal ? { signal: attempt.signal } : {}),
-          });
-          if (!(await active())) return 'blocked-auth';
-          if (
-            data.sessionId !== record.sessionId ||
-            !Number.isSafeInteger(data.runningRecordId) ||
-            data.runningRecordId <= 0 ||
-            (data.status !== 'CREATED' && data.status !== 'DUPLICATE')
-          )
-            throw new Error('Invalid watch completion response');
+          let serverId = receipt;
+          if (!serverId) {
+            const { data } = await apiClient.post<{
+              sessionId: string;
+              runningRecordId: number;
+              status: string;
+            }>('/running/completed-records', record, {
+              sessionSnapshot: snapshot,
+              ...(attempt.signal ? { signal: attempt.signal } : {}),
+            });
+            if (!(await active())) return 'blocked-auth';
+            if (
+              data.sessionId !== record.sessionId ||
+              !Number.isSafeInteger(data.runningRecordId) ||
+              data.runningRecordId <= 0 ||
+              (data.status !== 'CREATED' && data.status !== 'DUPLICATE')
+            )
+              throw new Error('Invalid watch completion response');
+            serverId = data.runningRecordId;
+            if (fromPhone) savePhoneReceipt(record, serverId);
+          }
           await watchSyncBridge.acknowledgeRecord(
             record.sessionId,
             record.source,
             String(record.ownerUserId),
-            String(data.runningRecordId),
+            String(serverId),
           );
-          acknowledged = true;
           if (!(await active())) return 'blocked-auth';
-          notifyCompletion(record, data.runningRecordId);
+          if (receipt && !fromPhone) continue;
+          acknowledged = true;
+          notifyCompletion(record, serverId);
+          // Cleanup is independent of the accepted result. Retry it using only
+          // the identity, without replaying the workout or issuing a new ACK.
+          try {
+            await clearWatchHandoff(record);
+          } catch {
+            if (!(await active())) return 'blocked-auth';
+            deferGpsCleanup(record);
+            retryNeeded = true;
+          }
+          if (!(await active())) return 'blocked-auth';
+          if (fromPhone) removePhonePayload(record);
           for (const queryKey of [
             queryKeys.running.all,
             queryKeys.statistics.all,

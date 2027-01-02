@@ -8,6 +8,9 @@ import { createRunningRecord } from '~/features/running/models/RunningRecord';
 import { useUserStore } from '~/stores/user/userStore';
 import { tokenStorage } from '~/utils/storage';
 import { resetAllAppData, waitForLogout } from '../AppResetService';
+import { removePhoneFinishes } from '~/features/watchSync/watchPhoneFinish';
+
+jest.mock('~/features/watchSync/watchPhoneFinish', () => ({ removePhoneFinishes: jest.fn() }));
 
 jest.mock('~/config/sentry', () => ({ clearUserContext: jest.fn() }));
 jest.mock('expo-secure-store', () => ({
@@ -80,6 +83,19 @@ it('retains all four running queues through logout and discards only the withdra
   for (const key of keys) expect(await AsyncStorage.getItem(key)).toBe(JSON.stringify(entries));
   await resetAllAppData(new QueryClient(), { withdrawnUserId: 1 });
   for (const key of keys) expect(await AsyncStorage.getItem(key)).toBe(JSON.stringify([entries[1]]));
+});
+
+it('preserves offline handoff on logout and erases only the departing runner on withdrawal', async () => {
+  const first = '@watch_phone_gps:1:APPLE_WATCH:run:0';
+  const second = '@watch_phone_gps:12:WEAR_OS:run:0';
+  await AsyncStorage.multiSet([[first, 'route-a'], [second, 'route-b']]);
+  await resetAllAppData(new QueryClient());
+  expect(await AsyncStorage.getItem(first)).toBe('route-a');
+  expect(removePhoneFinishes).not.toHaveBeenCalled();
+  await resetAllAppData(new QueryClient(), { withdrawnUserId: 1 });
+  expect(await AsyncStorage.getItem(first)).toBeNull();
+  expect(await AsyncStorage.getItem(second)).toBe('route-b');
+  expect(removePhoneFinishes).toHaveBeenCalledWith(1);
 });
 
 it('preserves per-user health progress through logout and removes only a withdrawn owner', async () => {

@@ -19,6 +19,14 @@
 
 ## Shared Capability Catalog
 
+[WatchStore.recoverActive](../../shared/watchsync-android/src/main/java/com/runtaeho/watchsync/WatchStore.kt)는 같은 운동의 전송 대기 기록이나 서버 확인이 있으면 이전 진행본을 다시 열지 않는다. [RunService](../app/src/main/java/com/runtaeho/wear/RunService.kt)는 살아 있는 운동에 다시 연결한다. 운동이 사라졌다면 마지막 측정분을 일시정지 상태로 전송한다. [RunRecovery](../app/src/main/java/com/runtaeho/wear/RunRecovery.kt)는 계정 변경 시 측정을 중단하고 원래 계정이 이어 달릴 때 새 운동의 누적치만 기존 거리·시간·칼로리에 더한다. 시작 시각·세션·경로·구간을 유지한다. 종료하면 완료 기록과 요약을 저장한 뒤 진행본을 정리하고 서버 확인 뒤 전송 대기 기록과 요약을 지운다.
+
+활동 중 운동이 사라지면 일시정지 메시지에 마지막 실측 시각 `interruptedAtMs`를 담는다. 이어 달리기가 실제로 시작되면 `recoveryGaps`에 공백을 누적해 실시간 메시지와 완료 파일에 함께 보낸다. 재개 없이 종료하면 `interruptedFinishMs`로 종료 조작 시각을 구분한다. 이 시각은 모두 Unix 밀리초다. 폰은 같은 세션에서 별도로 측정한 구간만 보충할 수 있다. 단순 연결 해제·수동 일시정지·계정 전환은 보충 구간을 만들지 않는다. [RunMetricDisplay](../app/src/main/java/com/runtaeho/wear/RunMetricDisplay.kt)는 거리 표본이 없으면 `distanceMeasured: false`를 보낸다.
+
+워치 직접 측정과 폰 운동 제어는 [RunActivity](../app/src/main/java/com/runtaeho/wear/RunActivity.kt)의 같은 종료 버튼과 [FinishHold](../app/src/main/java/com/runtaeho/wear/RunCountdownView.kt)를 쓴다. 3초 동안 누르면 한 번만 종료하고, 손을 떼거나 화면을 벗어나거나 세션이 바뀌면 취소한다. 폰이 먼저 확정한 뒤 같은 계정·세션의 종료 요청이 도착하면 [WatchDataService](../app/src/main/java/com/runtaeho/wear/WatchDataService.kt)가 서비스 복구 전에도 요청을 저장한다. 재연결 시 복구를 시도하고 Android가 백그라운드 실행을 막으면 워치 앱을 열 때 재시도한다. [복구 및 종료 검증](../README.md#ending-and-recovering-a-run)을 따른다.
+
+기존 운동에 다시 연결할 때 `RunRecovery.applyExerciseState`는 Health Services가 상태 전환 중이면 복구 상태를 유지한다. 처음으로 활동 중이거나 일시정지 상태임이 확인되면 저장한 종료 요청을 한 번 처리한다.
+
 | 공유 기능 | 소유 구현/원본 | 사용·경계 |
 | --- | --- | --- |
 | Android 기록·저장·전송 | [watchsync-android](../../shared/watchsync-android/src/main/java/com/runtaeho/watchsync) / [Wear sourceSets](../app/build.gradle) / [폰 sourceSets](../../android/app/build.gradle) | 같은 공통 소스를 폰과 워치가 함께 컴파일 |

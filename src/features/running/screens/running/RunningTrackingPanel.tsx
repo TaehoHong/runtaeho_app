@@ -88,7 +88,12 @@ export function RunningTrackingPanel({ phase, onStop }: RunningTrackingPanelProp
           )
         )}
         {(!starting || (!watchStartSent && !startingAt)) && (
-          <StopButton disabled={isEnding} onPress={onStop} />
+          <StopButton
+            key={currentRecord?.watchSessionId ?? currentRecord?.id}
+            disabled={isEnding}
+            cancelStart={starting}
+            onStop={onStop}
+          />
         )}
       </View>
     </ScrollView>

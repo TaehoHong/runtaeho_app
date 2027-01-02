@@ -1,7 +1,14 @@
 import type { NativeModule } from 'react-native';
 import type { HealthImportBatchItem } from '../healthImport/models/HealthImport';
 
-export interface CompletedRunningRequest {
+/** Relay-only times. The phone removes these before sending a completed record. */
+export interface WatchRecovery {
+  recoveryGaps?: { startMs: number; endMs: number }[];
+  interruptedAtMs?: number;
+  interruptedFinishMs?: number;
+}
+
+export interface CompletedRunningRequest extends WatchRecovery {
   schemaVersion: 1;
   sessionId: string;
   ownerUserId: number;

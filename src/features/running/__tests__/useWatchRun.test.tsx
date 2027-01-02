@@ -1,17 +1,26 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, renderHook } from '@testing-library/react-native';
 import { Alert, DeviceEventEmitter, Platform } from 'react-native';
 import { RunningState, useAppStore } from '~/stores/app/appStore';
 import { watchSyncBridge } from '~/features/watchSync/watchSyncService';
+import type { PhoneSample } from '~/features/watchSync/watchPhoneGps';
 import { useWatchRun } from '../hooks/tracking/useWatchRun';
 import { useRunningCountdown } from '../hooks/tracking/useRunningCountdown';
 
 const mockSend = jest.fn();
 const mockHasWatch = jest.fn();
 const mockTraceStart = jest.fn();
+const mockStartGps = jest.fn();
+const mockStopGps = jest.fn();
+const mockFinishOnPhone = jest.fn();
+const mockWasFinishedOnPhone = jest.fn();
+let mockPhoneSamples: PhoneSample[];
+let mockActiveSinceMs: number;
+let mockReceiveGps: ((samples: PhoneSample[]) => void) | undefined;
 const originalPlatform = Platform.OS;
 let mockAuthChange: (state: object, prev: object) => void;
 let mockComplete: (record: unknown, serverId?: number) => void;
-const mockSession = { userId: 7, generation: 1 };
+let mockSession: { userId: number; generation: number };
 jest.mock('../api/runningApi', () => ({
   runningService: {
     getRunningRecord: jest.fn().mockResolvedValue({ id: 91, acceptanceStatus: 'PERSONAL_ONLY' }),
@@ -20,7 +29,8 @@ jest.mock('../api/runningApi', () => ({
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'bfd0a8cb-c20d-4118-bf92-c632dc85634d' }));
 jest.mock('~/features/auth/stores/authStore', () => ({
   getSessionSnapshot: () => mockSession,
-  isSessionCurrent: () => true,
+  isSessionCurrent: (snapshot: typeof mockSession) =>
+    snapshot.userId === mockSession.userId && snapshot.generation === mockSession.generation,
   useAuthStore: {
     subscribe: (listener: typeof mockAuthChange) => {
       mockAuthChange = listener;
@@ -29,6 +39,9 @@ jest.mock('~/features/auth/stores/authStore', () => ({
   },
 }));
 jest.mock('~/features/watchSync/watchSyncService', () => ({
+  reservePhoneFinish: () => () => {},
+  finishOnPhone: (...args: unknown[]) => mockFinishOnPhone(...args),
+  wasFinishedOnPhone: (...args: unknown[]) => mockWasFinishedOnPhone(...args),
   watchSyncBridge: {
     addListener: jest.fn(),
     removeListeners: jest.fn(),
@@ -42,6 +55,14 @@ jest.mock('~/features/watchSync/watchSyncService', () => ({
   },
 }));
 
+jest.mock('~/features/watchSync/watchPhoneGps', () => ({
+  startWatchPhoneGps: (...args: unknown[]) => mockStartGps(...args),
+  stopWatchPhoneGps: (...args: unknown[]) => mockStopGps(...args),
+  readWatchPhoneGps: async () => mockPhoneSamples,
+  clearWatchPhoneGps: jest.fn().mockResolvedValue(undefined),
+  purgeWatchPhoneGps: jest.fn().mockResolvedValue(undefined),
+}));
+
 const phone = () => ({
   currentRecord: null,
   isStarting: false,
@@ -52,6 +73,12 @@ const phone = () => ({
   endRunning: jest.fn().mockResolvedValue(null),
   resetRunning: jest.fn(),
 });
+
+const phoneStartAfterCountdown = async (_: unknown, count?: () => Promise<void>) => {
+  await count?.();
+  return { id: 47 };
+};
+
 const data = {
   sessionId: 'bfd0a8cb-c20d-4118-bf92-c632dc85634d',
   ownerUserId: '7',
@@ -75,9 +102,51 @@ function send(fields: object) {
   DeviceEventEmitter.emit('watchRunLive', { updatedAtMs: Date.now(), ...fields });
 }
 
+function switchAccount() {
+  mockSession = { userId: 8, generation: 2 };
+  mockAuthChange({ sessionGeneration: 2 }, { sessionGeneration: 1 });
+}
+
+async function runWithPhoneGps(seconds: number) {
+  await act(async () => {
+    for (let i = 0; i < seconds; i++) {
+      await jest.advanceTimersByTimeAsync(1000);
+      const sample = {
+        latitude: 37 + mockPhoneSamples.length * 0.000027,
+        longitude: 127,
+        timestampMs: Date.now(),
+        activeSinceMs: mockActiveSinceMs,
+        accuracy: 4,
+        speed: 3,
+        altitude: 20,
+        deltaMeters: 3,
+      };
+      mockPhoneSamples.push(sample);
+      mockReceiveGps?.([sample]);
+    }
+  });
+}
+
 describe('connected watch runs', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await AsyncStorage.clear();
     jest.useFakeTimers();
+    mockSession = { userId: 7, generation: 1 };
+    jest.setSystemTime((data.startTimestamp + data.elapsedSec) * 1000);
+    mockPhoneSamples = [];
+    mockActiveSinceMs = Date.now();
+    mockReceiveGps = undefined;
+    mockStartGps.mockReset().mockImplementation(async (_, sinceMs, receive) => {
+      mockActiveSinceMs = sinceMs;
+      mockReceiveGps = receive;
+      if (mockPhoneSamples.length) receive([...mockPhoneSamples]);
+      return true;
+    });
+    mockStopGps.mockReset().mockResolvedValue(undefined);
+    mockFinishOnPhone.mockReset().mockImplementation(async (record) => {
+      mockComplete(record);
+    });
+    mockWasFinishedOnPhone.mockReset().mockResolvedValue(false);
     mockSend.mockReset().mockResolvedValue(true);
     mockHasWatch.mockReset().mockResolvedValue(true);
     mockTraceStart.mockClear();
@@ -260,11 +329,13 @@ describe('connected watch runs', () => {
     expect(local.startRunning).not.toHaveBeenCalled();
   });
 
-  it('keeps the original start deadline when preparation is lost on reconnect', async () => {
+  it('keeps the same watch ID and original start deadline after lost preparation', async () => {
     const local = phone();
     const { result } = renderHook(() => useWatchRun(local));
     await act(async () => {
-      const check = expect(result.current.start()).rejects.toMatchObject({ reason: 'cancelled' });
+      const check = expect(result.current.start()).resolves.toMatchObject({
+        watchSessionId: target.sessionId,
+      });
       await Promise.resolve();
       send(ready);
       await jest.advanceTimersByTimeAsync(6500);
@@ -275,7 +346,7 @@ describe('connected watch runs', () => {
       );
       send(ready);
       await jest.advanceTimersByTimeAsync(500);
-      expect(Alert.alert).toHaveBeenCalledTimes(1);
+      expect(Alert.alert).not.toHaveBeenCalled();
       await check;
     });
     expect(local.startRunning).not.toHaveBeenCalled();
@@ -351,7 +422,7 @@ describe('connected watch runs', () => {
         'stop',
       ]);
       expect(local.endRunning).not.toHaveBeenCalled();
-      act(() => send({ ...data, source, state: 'finished' }));
+      await act(async () => send({ ...data, source, state: 'finished' }));
       expect(result.current.values?.currentRecord.acceptanceStatus).toBe('PENDING');
       await act(async () =>
         mockComplete(
@@ -375,10 +446,11 @@ describe('connected watch runs', () => {
     },
   );
 
-  it('waits for a real pause, suppresses double taps and allows retry after connection loss', async () => {
+  it('keeps the watch in control if phone location is denied and a pause reply is lost', async () => {
+    mockStartGps.mockResolvedValue(false);
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     const { result } = renderHook(() => useWatchRun(phone()));
-    act(() => send(data));
+    await act(async () => send(data));
     await act(async () => {
       result.current.pause();
       result.current.pause();
@@ -405,7 +477,7 @@ describe('connected watch runs', () => {
     await act(async () => {
       const start = result.current.start(() => true, result.current.startCountdown);
       await jest.advanceTimersByTimeAsync(1200);
-      mockAuthChange({ sessionGeneration: 2 }, { sessionGeneration: 1 });
+      switchAccount();
       send(ready);
       await expect(start).rejects.toMatchObject({ reason: 'cancelled' });
       await jest.advanceTimersByTimeAsync(4000);
@@ -455,7 +527,7 @@ describe('connected watch runs', () => {
     },
   );
 
-  it.each(['paired', 'sent'])('stops checking absence after %s evidence', async (event) => {
+  it.each(['paired', 'sent'])('waits for the watch deadline after %s evidence', async (event) => {
     mockHasWatch.mockResolvedValueOnce(null);
     if (event === 'paired') mockHasWatch.mockResolvedValueOnce(true);
     mockHasWatch.mockResolvedValue(false);
@@ -463,12 +535,14 @@ describe('connected watch runs', () => {
     const local = phone();
     const { result } = renderHook(() => useWatchRun(local));
     await act(async () => {
-      const check = expect(result.current.start()).rejects.toMatchObject({ reason: 'cancelled' });
-      await jest.advanceTimersByTimeAsync(5100);
-      await check;
+      const start = result.current.start();
+      await jest.advanceTimersByTimeAsync(4999);
+      expect(local.startRunning).not.toHaveBeenCalled();
+      await jest.advanceTimersByTimeAsync(1);
+      await expect(start).resolves.toEqual({ id: 47 });
     });
     expect(mockHasWatch).toHaveBeenCalledTimes(event === 'paired' ? 2 : 1);
-    expect(local.startRunning).not.toHaveBeenCalled();
+    expect(local.startRunning).toHaveBeenCalledTimes(1);
   });
 
   it('ignores a delayed absence result after ready and never overlaps checks', async () => {
@@ -509,53 +583,71 @@ describe('connected watch runs', () => {
     }
   });
 
-  it('does not switch to the phone on timeout, a wrong account or late readiness', async () => {
-    const local = phone();
-    const { result } = renderHook(() => ({ ...useWatchRun(local), ...useRunningCountdown() }));
-    await act(async () => {
-      const starting = result.current.start(() => true, result.current.startCountdown);
-      send({ ...data, ownerUserId: '8' });
-      const check = expect(starting).rejects.toMatchObject({ reason: 'cancelled' });
-      await jest.advanceTimersByTimeAsync(5000);
-      await check;
-      send(ready);
-    });
-    expect(mockSend).not.toHaveBeenCalledWith(expect.objectContaining({ action: 'start' }));
-    expect(local.startRunning).not.toHaveBeenCalled();
-    expect(Alert.alert).toHaveBeenCalledTimes(1);
-    expect(result.current.values).toBeNull();
-  });
-
-  it.each(['APPLE_WATCH', 'WEAR_OS'])(
-    '%s keeps the phone off when preparation or workout creation fails',
-    async (source) => {
-      Object.defineProperty(Platform, 'OS', {
-        configurable: true,
-        value: source === 'APPLE_WATCH' ? 'ios' : 'android',
-      });
+  it.each(pairedWatches)(
+    '$os starts on the phone after a silent paired watch without counting down twice',
+    async ({ os, source }) => {
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: os });
       const local = phone();
-      const { result } = renderHook(() => useWatchRun(local));
-      const reply = { ownerUserId: data.ownerUserId, sessionId: data.sessionId };
+      local.startRunning.mockImplementation(phoneStartAfterCountdown);
+      const { result } = renderHook(() => ({ ...useWatchRun(local), ...useRunningCountdown() }));
+      const countdown = jest.fn(result.current.startCountdown);
       await act(async () => {
-        const denied = result.current.start();
-        await Promise.resolve();
-        send({ ...reply, state: 'unavailable' });
-        await expect(denied).rejects.toMatchObject({ reason: 'cancelled' });
-        const failed = result.current.start();
-        await Promise.resolve();
-        send({ ...reply, state: 'ready' });
-        send({ ...reply, state: 'cancelled' });
-        await expect(failed).rejects.toMatchObject({ reason: 'cancelled' });
-        const retry = result.current.start();
-        await Promise.resolve();
-        send({ ...reply, state: 'ready' });
-        send({ ...data, source });
-        await expect(retry).resolves.toMatchObject({ source });
+        const check = expect(result.current.start(() => true, countdown)).resolves.toEqual({
+          id: 47,
+        });
+        send({ ...data, source, ownerUserId: '8' });
+        await jest.advanceTimersByTimeAsync(4999);
+        expect(local.startRunning).not.toHaveBeenCalled();
+        await jest.advanceTimersByTimeAsync(1);
+        send(ready);
+        await jest.advanceTimersByTimeAsync(3000);
+        await check;
       });
-      expect(local.startRunning).not.toHaveBeenCalled();
-      expect(Alert.alert).toHaveBeenCalledTimes(2);
+      expect(countdown).toHaveBeenCalledTimes(1);
+      expect(local.startRunning).toHaveBeenCalledTimes(1);
+      expect(mockSend).not.toHaveBeenCalledWith(expect.objectContaining({ action: 'start' }));
+      expect(Alert.alert).not.toHaveBeenCalled();
+      expect(result.current.values).toBeNull();
     },
   );
+
+  it.each(['unavailable', 'cancelled'])(
+    'falls back to the phone when the watch reports %s without a workout',
+    async (state) => {
+      const local = phone();
+      const { result } = renderHook(() => useWatchRun(local));
+      await act(async () => {
+        const start = result.current.start();
+        await Promise.resolve();
+        if (state === 'cancelled') send(ready);
+        send({ ...target, state });
+        await expect(start).resolves.toEqual({ id: 47 });
+      });
+      expect(local.startRunning).toHaveBeenCalledTimes(1);
+      expect(Alert.alert).not.toHaveBeenCalled();
+    },
+  );
+
+  it('cancels a phone fallback when the user dismisses an in-progress countdown', async () => {
+    const local = phone();
+    local.startRunning.mockImplementation(phoneStartAfterCountdown);
+    const { result } = renderHook(() => ({ ...useWatchRun(local), ...useRunningCountdown() }));
+    const countdown = jest.fn(result.current.startCountdown);
+    await act(async () => {
+      const check = expect(result.current.start(() => true, countdown)).rejects.toMatchObject({
+        reason: 'cancelled',
+      });
+      await jest.advanceTimersByTimeAsync(1000);
+      send({ ...target, state: 'unavailable' });
+      await jest.advanceTimersByTimeAsync(100);
+      result.current.cancelCountdown();
+      await jest.advanceTimersByTimeAsync(6000);
+      await check;
+    });
+    expect(countdown).toHaveBeenCalledTimes(1);
+    expect(mockSend).not.toHaveBeenCalledWith(expect.objectContaining({ action: 'start' }));
+    expect(useAppStore.getState().runningState).toBe(RunningState.Stopped);
+  });
 
   it.each([
     'offline',
@@ -566,7 +658,7 @@ describe('connected watch runs', () => {
     'check threw',
     'check hung',
     'old bridge',
-  ])('does not infer absence when %s and rechecks on the next tap', async (failure) => {
+  ])('can run on the phone when watch discovery fails (%s)', async (failure) => {
     if (failure === 'check hung') mockHasWatch.mockReturnValueOnce(new Promise(() => {}));
     if (failure === 'check failed') mockHasWatch.mockRejectedValueOnce(new Error('lookup'));
     if (failure === 'check threw')
@@ -586,21 +678,16 @@ describe('connected watch runs', () => {
     const { result } = renderHook(() => useWatchRun(local));
     try {
       await act(async () => {
-        const check = expect(result.current.start()).rejects.toMatchObject({ reason: 'cancelled' });
+        const check = expect(result.current.start()).resolves.toEqual({ id: 47 });
         await jest.advanceTimersByTimeAsync(5100);
         await check;
       });
-      expect(local.startRunning).not.toHaveBeenCalled();
-      expect(Alert.alert).toHaveBeenCalledTimes(1);
+      expect(local.startRunning).toHaveBeenCalledTimes(1);
+      expect(Alert.alert).not.toHaveBeenCalled();
       expect(result.current.waiting).toBe(false);
     } finally {
       watchSyncBridge!.hasWatch = presence!;
     }
-    mockHasWatch.mockResolvedValue(false);
-    await act(async () => {
-      await expect(result.current.start()).resolves.toEqual({ id: 47 });
-    });
-    expect(local.startRunning).toHaveBeenCalledTimes(1);
   });
 
   it('discards a negative presence result if the watch is already recording', async () => {
@@ -639,7 +726,7 @@ describe('connected watch runs', () => {
     const { result } = renderHook(() => useWatchRun(local));
     await act(async () => {
       const start = result.current.start();
-      mockAuthChange({ sessionGeneration: 2 }, { sessionGeneration: 1 });
+      switchAccount();
       resolve(false);
       await expect(start).rejects.toMatchObject({ reason: 'cancelled' });
       await jest.advanceTimersByTimeAsync(6000);
@@ -649,37 +736,421 @@ describe('connected watch runs', () => {
     expect(Alert.alert).not.toHaveBeenCalled();
   });
 
-  it('never starts a second recording after a lost start acknowledgement', async () => {
-    const local = phone();
-    const { result } = renderHook(() => useWatchRun(local));
-    await act(async () => {
-      const starting = result.current.start();
-      await Promise.resolve();
-      send({ state: 'ready', sessionId: data.sessionId, ownerUserId: '7' });
-      send({ state: 'unavailable', sessionId: data.sessionId, ownerUserId: '7' });
-      jest.advanceTimersByTime(8100);
-      await expect(starting).rejects.toMatchObject({ reason: 'cancelled' });
-    });
-    // Release an unconsumed preparation, but never stop a workout whose reply was lost.
-    expect(mockSend).toHaveBeenLastCalledWith(
-      expect.objectContaining({ ...target, action: 'cancel' }),
-    );
-    expect(mockSend).not.toHaveBeenCalledWith(expect.objectContaining({ action: 'stop' }));
-    expect(local.startRunning).not.toHaveBeenCalled();
-    act(() => send(data));
-    expect(result.current.values?.distance).toBe(1000);
-  });
+  it.each(pairedWatches)(
+    '$os carries on under the same ID after a lost start response and accepts late $source totals',
+    async ({ os, source }) => {
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: os });
+      const local = phone();
+      const { result } = renderHook(() => useWatchRun(local));
+      const startTimestamp = Date.now() / 1000;
+      await act(async () => {
+        const starting = result.current.start();
+        await Promise.resolve();
+        send(ready);
+        send({ ...target, state: 'unavailable' });
+        await jest.advanceTimersByTimeAsync(8000);
+        await expect(starting).resolves.toMatchObject({ source, watchSessionId: data.sessionId });
+      });
+      expect(mockSend).not.toHaveBeenCalledWith(expect.objectContaining({ action: 'stop' }));
+      expect(local.startRunning).not.toHaveBeenCalled();
+      await runWithPhoneGps(6);
+      expect(result.current.values?.distance).toBe(18);
+      await act(async () =>
+        send({ ...data, source, startTimestamp, elapsedSec: 14, distanceMeters: 38 }),
+      );
+      expect(result.current.values).toMatchObject({ distance: 38, elapsedTime: 14 });
+    },
+  );
 
-  it('adopts an independent watch start, ignores other sessions and catches up after reconnect', () => {
+  it('adopts an independent watch start, ignores other sessions and catches up after reconnect', async () => {
     const { result } = renderHook(() => useWatchRun(phone()));
-    act(() => send(data));
-    act(() => {
-      jest.advanceTimersByTime(70000);
+    await act(async () => send(data));
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(70000);
       send({ ...data, sessionId: 'other', distanceMeters: 10 });
     });
     expect(result.current.values?.distance).toBe(1000);
-    act(() => send({ ...data, distanceMeters: 1300, elapsedSec: 370 }));
+    await act(async () => send({ ...data, distanceMeters: 1300, elapsedSec: 370 }));
     expect(result.current.values?.distance).toBe(1300);
+  });
+
+  describe.each(pairedWatches)('$os and $source handoff', ({ os, source }) => {
+    const running = { ...data, source };
+    const key = { sessionId: target.sessionId, source, ownerUserId: 7 };
+
+    beforeEach(() => {
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: os });
+    });
+
+    it('measures silence from receipt when the watch clock is six seconds behind', async () => {
+      const { result } = renderHook(() => useWatchRun(phone()));
+      await act(async () => send({ ...running, updatedAtMs: Date.now() - 6000 }));
+      await runWithPhoneGps(4);
+      expect(result.current.values).toMatchObject({ distance: 1000, elapsedTime: 300 });
+      await runWithPhoneGps(2);
+      expect(result.current.values).toMatchObject({ distance: 1018, elapsedTime: 306 });
+    });
+
+    it('keeps watch totals during a short dropout, then replaces overlapping phone distance', async () => {
+      const local = phone();
+      const { result } = renderHook(() => useWatchRun(local));
+      await act(async () => send(running));
+      await runWithPhoneGps(4);
+      expect(result.current.values?.distance).toBe(1000);
+      await runWithPhoneGps(2);
+      expect(result.current.values).toMatchObject({ distance: 1018, elapsedTime: 306 });
+      await act(async () => {
+        send({ ...running, distanceMeters: 1015, elapsedSec: 306 });
+        send({ ...running, updatedAtMs: Date.now() - 3000, distanceMeters: 1009, elapsedSec: 303 });
+      });
+      expect(result.current.values).toMatchObject({ distance: 1015, elapsedTime: 306 });
+      await runWithPhoneGps(6);
+      expect(result.current.values).toMatchObject({ distance: 1033, elapsedTime: 312 });
+      expect(local.startRunning).not.toHaveBeenCalled();
+    });
+
+    it('retains only the phone-only part when a rebooted watch resumes under the same ID', async () => {
+      const { result } = renderHook(() => useWatchRun(phone()));
+      const startMs = Date.now();
+      await act(async () => send(running));
+      await runWithPhoneGps(12);
+      const recoveryGaps = [{ startMs: startMs + 2000, endMs: startMs + 8000 }];
+      await act(async () => {
+        send({ ...running, distanceMeters: 1016, elapsedSec: 306, recoveryGaps });
+      });
+      expect(result.current.values).toMatchObject({ distance: 1034, elapsedTime: 312 });
+      await runWithPhoneGps(1);
+      await act(async () =>
+        send({ ...running, distanceMeters: 1019, elapsedSec: 307, recoveryGaps }),
+      );
+      expect(result.current.values).toMatchObject({ distance: 1037, elapsedTime: 313 });
+    });
+
+    it('keeps the watch pause authoritative if connectivity is lost while paused', async () => {
+      const { result } = renderHook(() => useWatchRun(phone()));
+      await act(async () => send(running));
+      await act(async () => send({ ...running, state: 'paused' }));
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(15000);
+      });
+      expect(useAppStore.getState().runningState).toBe(RunningState.Paused);
+      expect(result.current.values).toMatchObject({ distance: 1000, elapsedTime: 300 });
+    });
+
+    it('continues on the phone if a rebooted watch reports an interrupted workout', async () => {
+      const { result } = renderHook(() => useWatchRun(phone()));
+      const interruptedAtMs = Date.now();
+      await act(async () => send(running));
+      await runWithPhoneGps(7);
+      await act(async () => send({ ...running, state: 'paused', interruptedAtMs }));
+      await runWithPhoneGps(2);
+      await act(async () => send({ ...running, state: 'paused', interruptedAtMs }));
+      expect(mockSend.mock.calls.map(([command]) => command.action)).toEqual(['resume']);
+      expect(useAppStore.getState().runningState).toBe(RunningState.Running);
+      expect(result.current.values).toMatchObject({ distance: 1027, elapsedTime: 309 });
+    });
+
+    it('does not restart an interrupted watch without an ongoing phone backup', async () => {
+      renderHook(() => useWatchRun(phone()));
+      await act(async () =>
+        send({ ...running, state: 'paused', interruptedAtMs: Date.now() - 7000 }),
+      );
+      expect(useAppStore.getState().runningState).toBe(RunningState.Paused);
+      expect(mockSend).not.toHaveBeenCalled();
+    });
+
+    it('excludes a phone pause from a watch reboot gap even after GPS history is replayed', async () => {
+      const { result } = renderHook(() => useWatchRun(phone()));
+      const startMs = Date.now();
+      await act(async () => send(running));
+      await runWithPhoneGps(6);
+      mockSend.mockResolvedValue(false);
+      await act(async () => {
+        result.current.pause();
+      });
+      expect(useAppStore.getState().runningState).toBe(RunningState.Paused);
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(20000);
+        result.current.resume();
+      });
+      await runWithPhoneGps(6);
+      const recoveryGaps = [{ startMs, endMs: Date.now() }];
+      await runWithPhoneGps(1);
+      await act(async () => {
+        send({ ...running, distanceMeters: 1003, elapsedSec: 301, recoveryGaps });
+      });
+      // Six seconds on either side of a 20-second rest, plus one second back on the watch.
+      expect(result.current.values).toMatchObject({ distance: 1039, elapsedTime: 313 });
+    });
+
+    it('preserves a phone pause when a late interrupted watch reports after resume and the phone finishes', async () => {
+      const { result } = renderHook(() => useWatchRun(phone()));
+      const interruptedAtMs = Date.now();
+      await act(async () => send(running));
+      await runWithPhoneGps(6);
+      mockSend.mockResolvedValue(false);
+      await act(async () => {
+        result.current.pause();
+      });
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(3000);
+        result.current.resume();
+      });
+      await runWithPhoneGps(3);
+      expect(result.current.values).toMatchObject({ distance: 1027, elapsedTime: 309 });
+      await act(async () => send({ ...running, state: 'paused', interruptedAtMs }));
+      await runWithPhoneGps(1);
+      const beforeEnd = result.current.values?.elapsedTime;
+      await act(async () => {
+        await result.current.end();
+      });
+      expect(beforeEnd).toBe(310);
+      expect(result.current.values).toMatchObject({ distance: 1030, elapsedTime: 310 });
+      expect(mockFinishOnPhone).toHaveBeenCalledWith(
+        expect.objectContaining({ ...key, distance: 1030, durationSec: 310 }),
+      );
+    });
+
+    it('can pause and resume locally when a control reply never arrives', async () => {
+      const { result } = renderHook(() => useWatchRun(phone()));
+      await act(async () => send(running));
+      await act(async () => {
+        result.current.pause();
+        await jest.advanceTimersByTimeAsync(5000);
+      });
+      expect(useAppStore.getState().runningState).toBe(RunningState.Paused);
+      const pausedAt = result.current.values!.elapsedTime;
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(20000);
+      });
+      expect(result.current.values?.elapsedTime).toBe(pausedAt);
+      mockSend.mockResolvedValue(false);
+      await act(async () => {
+        result.current.resume();
+      });
+      expect(useAppStore.getState().runningState).toBe(RunningState.Running);
+      await runWithPhoneGps(6);
+      expect(result.current.values).toMatchObject({ distance: 1018, elapsedTime: pausedAt + 6 });
+    });
+
+    it('does not count a late watch snapshot twice if a pause command times out', async () => {
+      const { result } = renderHook(() => useWatchRun(phone()));
+      await act(async () => send(running));
+      await runWithPhoneGps(1);
+      await act(async () => {
+        result.current.pause();
+        send({ ...running, distanceMeters: 1003, elapsedSec: 301 });
+        await jest.advanceTimersByTimeAsync(5000);
+      });
+      expect(useAppStore.getState().runningState).toBe(RunningState.Paused);
+      expect(result.current.values).toMatchObject({ distance: 1003, elapsedTime: 301 });
+    });
+
+    it('prefers a watch reading from the finish instant when the stop reply is lost', async () => {
+      const { result } = renderHook(() => useWatchRun(phone()));
+      await act(async () => send(running));
+      await runWithPhoneGps(1);
+      await act(async () => {
+        const ending = result.current.end();
+        send({ ...running, distanceMeters: 1002, elapsedSec: 301 });
+        await jest.advanceTimersByTimeAsync(5000);
+        await ending;
+      });
+      expect(mockFinishOnPhone).toHaveBeenCalledWith(
+        expect.objectContaining({ ...key, distance: 1002, durationSec: 301 }),
+      );
+    });
+
+    it('stops accepting old GPS callbacks after account changes', async () => {
+      const { result } = renderHook(() => useWatchRun(phone()));
+      await act(async () => send(running));
+      await runWithPhoneGps(6);
+      await act(async () => switchAccount());
+      await runWithPhoneGps(6);
+      expect(result.current.values).toBeNull();
+      expect(mockStopGps).toHaveBeenCalledWith(expect.objectContaining(key), undefined);
+      expect(mockFinishOnPhone).not.toHaveBeenCalled();
+    });
+
+    it('ignores a cached receipt lookup that resolves after an account switch', async () => {
+      let resolve!: (finished: boolean) => void;
+      mockWasFinishedOnPhone.mockReturnValueOnce(new Promise<boolean>((done) => (resolve = done)));
+      const { result } = renderHook(() => useWatchRun(phone()));
+      await act(async () => {
+        send(running);
+        await jest.advanceTimersByTimeAsync(0);
+        expect(mockWasFinishedOnPhone).toHaveBeenCalledWith(expect.objectContaining(key));
+        switchAccount();
+        resolve(false);
+      });
+      expect(result.current.values).toBeNull();
+      expect(mockStartGps).not.toHaveBeenCalled();
+    });
+
+    it('clips a local interval to a later watch checkpoint while paused', async () => {
+      const { result } = renderHook(() => useWatchRun(phone()));
+      const interruptedAtMs = Date.now() + 5000;
+      await act(async () => send(running));
+      await runWithPhoneGps(8);
+      mockSend.mockResolvedValue(false);
+      await act(async () => result.current.pause());
+      await act(async () => {
+        send({
+          ...running,
+          state: 'paused',
+          interruptedAtMs,
+          elapsedSec: 305,
+          distanceMeters: 1015,
+        });
+      });
+      expect(result.current.values).toMatchObject({ distance: 1024, elapsedTime: 308 });
+      await act(async () => {
+        await result.current.end();
+      });
+      expect(mockFinishOnPhone).toHaveBeenCalledWith(
+        expect.objectContaining({ distance: 1024, durationSec: 308 }),
+      );
+    });
+
+    it('does not restore five seconds of phone rest when a pause reply times out', async () => {
+      const { result } = renderHook(() => useWatchRun(phone()));
+      const startMs = Date.now();
+      await act(async () => send(running));
+      await runWithPhoneGps(3);
+      await act(async () => result.current.pause());
+      await runWithPhoneGps(4);
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(1000);
+      });
+      const recoveryGaps = [{ startMs, endMs: Date.now() }];
+      await act(async () => send({ ...running, recoveryGaps, state: 'paused' }));
+      expect(result.current.values).toMatchObject({ distance: 1009, elapsedTime: 303 });
+    });
+
+    it('commits an accepted stop even if the screen closes while loading GPS', async () => {
+      const { result, unmount } = renderHook(() => useWatchRun(phone()));
+      await act(async () => send(running));
+      await runWithPhoneGps(6);
+      mockFinishOnPhone.mockResolvedValueOnce(undefined);
+      const ended = result.current.end();
+      unmount();
+      await ended;
+      expect(mockFinishOnPhone).toHaveBeenCalledWith(
+        expect.objectContaining({ ...key, distance: 1018, durationSec: 306 }),
+      );
+      expect(mockSend).toHaveBeenCalledWith(expect.objectContaining({ action: 'stop' }));
+    });
+
+    it('does not send a stop after the original account leaves during GPS loading', async () => {
+      const { result } = renderHook(() => useWatchRun(phone()));
+      await act(async () => send(running));
+      await runWithPhoneGps(6);
+      await act(async () => {
+        const ended = result.current.end();
+        switchAccount();
+        await ended;
+      });
+      expect(mockFinishOnPhone).not.toHaveBeenCalled();
+      expect(mockSend).not.toHaveBeenCalledWith(expect.objectContaining({ action: 'stop' }));
+    });
+
+    it('finishes once while a pause response is missing after disconnect', async () => {
+      const { result } = renderHook(() => useWatchRun(phone()));
+      await act(async () => send(running));
+      await runWithPhoneGps(3);
+      await act(async () => result.current.pause());
+      await runWithPhoneGps(3);
+      await act(async () => {
+        await result.current.end();
+        await jest.advanceTimersByTimeAsync(5000);
+      });
+      expect(mockFinishOnPhone).toHaveBeenCalledTimes(1);
+      expect(useAppStore.getState().runningState).toBe(RunningState.Finished);
+    });
+
+    it('displays the saved phone finish time even if the watch clock is ahead', async () => {
+      const { result } = renderHook(() => useWatchRun(phone()));
+      await act(async () => send({ ...running, updatedAtMs: Date.now() + 9000 }));
+      await runWithPhoneGps(6);
+      await act(async () => {
+        await result.current.end();
+      });
+      expect(result.current.values?.currentRecord.endTimestamp).toBe(data.startTimestamp + 306);
+    });
+
+    it('keeps a recoverable run if writing a disconnected finish fails', async () => {
+      const { result } = renderHook(() => useWatchRun(phone()));
+      await act(async () => send(running));
+      await runWithPhoneGps(6);
+      mockSend.mockResolvedValue(false);
+      mockFinishOnPhone.mockRejectedValueOnce(new Error('disk full'));
+      await act(async () => {
+        await expect(result.current.end()).rejects.toThrow();
+      });
+      expect(useAppStore.getState().runningState).not.toBe(RunningState.Finished);
+      expect(result.current.values?.distance).toBe(1018);
+      await act(async () => {
+        await result.current.end();
+      });
+      expect(useAppStore.getState().runningState).toBe(RunningState.Finished);
+      expect(mockFinishOnPhone).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps active time without inventing distance if both the watch and GPS signal disappear', async () => {
+      const { result } = renderHook(() => useWatchRun(phone()));
+      await act(async () => send(running));
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(6000);
+      });
+      expect(result.current.values).toMatchObject({ distance: 1000, elapsedTime: 306 });
+      mockSend.mockResolvedValue(false);
+      await act(async () => {
+        await result.current.end();
+      });
+      expect(mockFinishOnPhone).toHaveBeenCalledWith(
+        expect.objectContaining({ ...key, distance: 1000, durationSec: 306 }),
+      );
+      expect(result.current.values).toMatchObject({ distance: 1000, elapsedTime: 306 });
+    });
+
+    it('commits on the phone without waiting for a disconnected watch or accepting its late totals', async () => {
+      const local = phone();
+      const { result } = renderHook(() => useWatchRun(local));
+      await act(async () => send(running));
+      await runWithPhoneGps(6);
+      mockSend.mockResolvedValue(false);
+      await act(async () => {
+        await Promise.all([result.current.end(), result.current.end()]);
+      });
+      expect(mockFinishOnPhone).toHaveBeenCalledTimes(1);
+      expect(mockFinishOnPhone).toHaveBeenCalledWith(
+        expect.objectContaining({
+          ...key,
+          startTimestamp: data.startTimestamp,
+          endTimestamp: data.startTimestamp + 306,
+          distance: 1018,
+          durationSec: 306,
+        }),
+      );
+      expect(local.endRunning).not.toHaveBeenCalled();
+      expect(useAppStore.getState().runningState).toBe(RunningState.Finished);
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(15000);
+        send({ ...running, distanceMeters: 1040, elapsedSec: 321 });
+      });
+      expect(result.current.values).toMatchObject({ distance: 1018, elapsedTime: 306 });
+      expect(useAppStore.getState().runningState).toBe(RunningState.Finished);
+    });
+
+    it('does not reopen a phone-finalized run when the watch reconnects after app restart', async () => {
+      mockWasFinishedOnPhone.mockResolvedValue(true);
+      const { result } = renderHook(() => useWatchRun(phone()));
+      await act(async () => send(running));
+      expect(result.current.values).toBeNull();
+      expect(useAppStore.getState().runningState).toBe(RunningState.Stopped);
+      expect(mockStartGps).not.toHaveBeenCalled();
+      expect(mockSend).toHaveBeenCalledWith(expect.objectContaining({ ...target, action: 'stop' }));
+    });
   });
 
   it('executes a phone-owned watch command only once on the matching record', () => {

@@ -1,4 +1,10 @@
-import { onWatchCompletion, syncWatchRecords, watchSyncBridge } from '../watchSyncService';
+import { File } from 'expo-file-system';
+import { clearWatchHandoff, mergeWatchCompletion } from '../watchHandoff';
+import { removePhoneFinishes } from '../watchPhoneFinish';
+import {
+  finishOnPhone, onWatchCompletion, reservePhoneFinish, syncWatchRecords,
+  wasFinishedOnPhone, watchSyncBridge,
+} from '../watchSyncService';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { apiClient } from '~/services/api/client';
 import { queryClient } from '~/services/queryClient';
@@ -6,7 +12,48 @@ import { getSessionSnapshot, isSessionCurrent } from '~/features/auth/stores/aut
 import type { CompletedRunningRequest } from '../types';
 jest.mock('react-native', () => ({ NativeModules: { RNWatchSyncBridge: { getPendingRecords: jest.fn(), acknowledgeRecord: jest.fn(), setOwnerUserId: jest.fn() } } }));
 jest.mock('~/features/auth/stores/authStore', () => ({ getSessionSnapshot: jest.fn(), isSessionCurrent: jest.fn(), useAuthStore: { getState: () => ({ isLoggedIn: true, accessToken: 'available' }) } }));
-jest.mock('~/features/running/services/OfflineStorageService', () => ({ offlineStorageService: { serializeReplay: (work: () => Promise<void>) => work() } }));
+let mockLastReplay: Promise<unknown>;
+jest.mock('~/features/running/services/OfflineStorageService', () => ({
+  offlineStorageService: { serializeReplay: (work: () => Promise<unknown>) => (mockLastReplay = work()) },
+}));
+jest.mock('../watchHandoff', () => ({
+  mergeWatchCompletion: jest.fn(async (record) => record),
+  clearWatchHandoff: jest.fn(async () => {}),
+}));
+
+const mockFiles = new Map<string, string>();
+jest.mock('expo-file-system', () => {
+  class Directory {
+    exists = true;
+    name: string;
+    constructor(_root: string, name: string) { this.name = name; }
+    create() {}
+    list() {
+      const prefix = this.name + '/';
+      return Array.from(mockFiles.keys())
+        .filter(path => path.startsWith(prefix))
+        .map(path => new File(this, path.slice(prefix.length)));
+    }
+    delete() { this.list().forEach(file => file.delete()); }
+  }
+  class File {
+    parent: Directory;
+    name: string;
+    constructor(parent: Directory, name: string) { this.parent = parent; this.name = name; }
+    get uri() { return this.parent.name + '/' + this.name; }
+    get exists() { return mockFiles.has(this.uri); }
+    textSync() { return mockFiles.get(this.uri)!; }
+    write(text: string) { mockFiles.set(this.uri, text); }
+    delete() { mockFiles.delete(this.uri); }
+    rename(name: string) {
+      const saved = this.textSync();
+      this.delete();
+      this.name = name;
+      this.write(saved);
+    }
+  }
+  return { Directory, File, Paths: { document: 'documents' } };
+});
 jest.mock('~/services/api/client', () => ({ apiClient: { get: jest.fn(), post: jest.fn() } }));
 jest.mock('~/services/queryClient', () => ({ queryClient: { invalidateQueries: jest.fn(), cancelQueries: jest.fn() }, queryKeys: { running: { all: ['running'] }, statistics: { all: ['stats'] }, league: { current: ['league'] }, point: { all: ['points'] }, user: { all: ['user'] } } }));
 const record: CompletedRunningRequest = { schemaVersion: 1, sessionId: 'e8dd6930-5915-4c6a-b57a-7538eab48b4b', ownerUserId: 7, source: 'APPLE_WATCH', startTimestamp: 10, endTimestamp: 20, distance: 12, durationSec: 10, cadence: 0, heartRate: 0, calorie: 0, gpsPoints: [] };
@@ -15,6 +62,7 @@ const ack = watchSyncBridge!.acknowledgeRecord as jest.Mock;
 const post = apiClient.post as jest.Mock;
 beforeEach(async () => {
   jest.clearAllMocks();
+  mockFiles.clear();
   await AsyncStorage.clear();
   (getSessionSnapshot as jest.Mock).mockReturnValue({ generation: 1, userId: 7 });
   (isSessionCurrent as jest.Mock).mockReturnValue(true);
@@ -23,6 +71,215 @@ beforeEach(async () => {
   post.mockResolvedValue({ data: { sessionId: record.sessionId, runningRecordId: 99, status: 'CREATED' } });
 });
 afterEach(() => { jest.restoreAllMocks(); });
+
+it('retains a noncanonical native ID without blocking the next valid workout', async () => {
+  pending.mockResolvedValue([{ ...record, sessionId: record.sessionId.toUpperCase() }, record]);
+  await syncWatchRecords();
+  expect(post.mock.calls.map(call => call[1])).toEqual([record]);
+  expect(ack.mock.calls).toEqual([[record.sessionId, record.source, '7', '99']]);
+});
+
+describe.each(['APPLE_WATCH', 'WEAR_OS'] as const)('%s finish on phone', (source) => {
+  const workout = { ...record, source, distance: 25 };
+  const lateWatch = { ...workout, distance: 38, durationSec: 15, endTimestamp: 25 };
+  const response = { data: { sessionId: workout.sessionId, runningRecordId: 99, status: 'CREATED' } };
+  const restart = () => {
+    let fresh!: typeof import('../watchSyncService');
+    jest.isolateModules(() => {
+      fresh = jest.requireActual('../watchSyncService');
+    });
+    return fresh;
+  };
+
+  it('sends a watch completion with a recovered phone-only interval exactly once', async () => {
+    pending.mockResolvedValue([workout]);
+    const filled = { ...workout, distance: 35, durationSec: 15, endTimestamp: 25 };
+    jest.mocked(mergeWatchCompletion).mockResolvedValueOnce(filled);
+    await syncWatchRecords();
+    expect(post.mock.calls.map(call => call[1])).toEqual([filled]);
+    expect(clearWatchHandoff).toHaveBeenCalledWith(expect.objectContaining({ sessionId: workout.sessionId }));
+  });
+
+  it('shows the durable phone result immediately, then ignores a later watch result after ACK', async () => {
+    pending.mockResolvedValue([]);
+    let release!: (result: typeof response) => void;
+    post.mockReturnValueOnce(new Promise(resolve => { release = resolve; }));
+    const listener = jest.fn();
+    const unsubscribe = onWatchCompletion(listener);
+    try {
+      await finishOnPhone(workout);
+      expect(listener.mock.calls).toEqual([[workout, undefined]]);
+      expect(await wasFinishedOnPhone(workout)).toBe(true);
+      expect(ack).not.toHaveBeenCalled();
+      expect(clearWatchHandoff).not.toHaveBeenCalled();
+      release(response);
+      await mockLastReplay;
+      expect(listener).toHaveBeenLastCalledWith(workout, 99);
+      expect(clearWatchHandoff).toHaveBeenCalledWith(expect.objectContaining({ sessionId: workout.sessionId }));
+      expect([...mockFiles.values()]).toEqual(['99']);
+      expect(await wasFinishedOnPhone(workout)).toBe(true);
+      listener.mockClear();
+      pending.mockResolvedValue([lateWatch]);
+      const fresh = restart();
+      expect(await fresh.wasFinishedOnPhone(workout)).toBe(true);
+      const remove = fresh.onWatchCompletion(listener);
+      await fresh.syncWatchRecords();
+      remove();
+      expect(post).toHaveBeenCalledTimes(1);
+      expect(ack).toHaveBeenCalledTimes(2);
+      expect(ack).toHaveBeenLastCalledWith(workout.sessionId, source, '7', '99');
+      expect(listener).not.toHaveBeenCalled();
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it('restores the phone file after response loss, before a clashing watch upload', async () => {
+    pending.mockResolvedValue([]);
+    post.mockRejectedValueOnce(new Error('radio off'));
+    await finishOnPhone(workout);
+    await expect(mockLastReplay).rejects.toThrow('radio off');
+    expect(await wasFinishedOnPhone(workout)).toBe(true);
+    expect(await wasFinishedOnPhone({ ...workout, ownerUserId: 8 })).toBe(false);
+    expect(ack).not.toHaveBeenCalled();
+    pending.mockResolvedValue([lateWatch]);
+    post.mockResolvedValueOnce({ data: { ...response.data, status: 'DUPLICATE' } });
+    await restart().syncWatchRecords();
+    expect(post.mock.calls.map(call => call[1])).toEqual([workout, workout]);
+    expect(mergeWatchCompletion).not.toHaveBeenCalled();
+    expect(ack).toHaveBeenCalledWith(workout.sessionId, source, '7', '99');
+    expect([...mockFiles.values()]).toEqual(['99']);
+  });
+
+  it('keeps an invalid reply unconfirmed and retries native delivery without a second POST after server ACK', async () => {
+    pending.mockResolvedValue([lateWatch]);
+    post.mockResolvedValueOnce({ data: { ...response.data, runningRecordId: 0 } });
+    await finishOnPhone(workout);
+    await expect(mockLastReplay).rejects.toThrow('Invalid watch completion response');
+    expect(ack).not.toHaveBeenCalled();
+    expect(clearWatchHandoff).not.toHaveBeenCalled();
+    ack.mockRejectedValueOnce(new Error('outbox unavailable'));
+    await expect(syncWatchRecords()).rejects.toThrow('outbox unavailable');
+    expect(clearWatchHandoff).not.toHaveBeenCalled();
+    await syncWatchRecords();
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(ack).toHaveBeenCalledTimes(2);
+    expect([...mockFiles.values()]).toEqual(['99']);
+  });
+
+  it('does not publish a result if writing the local final file fails', async () => {
+    const listener = jest.fn();
+    const unsubscribe = onWatchCompletion(listener);
+    try {
+      jest.spyOn(File.prototype, 'rename').mockImplementationOnce(() => { throw new Error('disk full'); });
+      await expect(finishOnPhone(workout)).rejects.toThrow('disk full');
+      expect(listener).not.toHaveBeenCalled();
+      expect(await wasFinishedOnPhone(workout)).toBe(false);
+      expect(post).not.toHaveBeenCalled();
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it('respects a phone finish while preparing the watch result and ignores a repeat finish', async () => {
+    pending.mockResolvedValue([lateWatch]);
+    jest.mocked(mergeWatchCompletion).mockImplementationOnce(async () => {
+      await finishOnPhone(workout);
+      await finishOnPhone(lateWatch);
+      return lateWatch;
+    });
+    await syncWatchRecords();
+    await mockLastReplay;
+    expect(post.mock.calls.map(call => call[1])).toEqual([workout]);
+  });
+
+  it('keeps a headless delivery out of a pending phone stop, but allows retry if local storage fails', async () => {
+    pending.mockResolvedValue([lateWatch]);
+    const release = reservePhoneFinish(workout);
+    try {
+      await expect(syncWatchRecords({ isActive: async () => true })).resolves.toBe('retry');
+      expect(post).not.toHaveBeenCalled();
+      expect(ack).not.toHaveBeenCalled();
+      expect(await wasFinishedOnPhone(workout)).toBe(false);
+    } finally {
+      release();
+    }
+    await syncWatchRecords();
+    expect(post.mock.calls.map(call => call[1])).toEqual([lateWatch]);
+  });
+
+  it('honors a reservation arriving mid-merge until the phone result reaches disk', async () => {
+    pending.mockResolvedValue([lateWatch]);
+    let release: (() => void) | undefined;
+    jest.mocked(mergeWatchCompletion).mockImplementationOnce(async () => {
+      release = reservePhoneFinish(workout);
+      return lateWatch;
+    });
+    try {
+      await expect(syncWatchRecords()).resolves.toBe('retry');
+      await finishOnPhone(workout);
+      await mockLastReplay;
+      expect(post.mock.calls.map(call => call[1])).toEqual([workout]);
+    } finally {
+      release?.();
+    }
+  });
+
+  it('delivers a confirmed watch result even if deleting temporary phone samples fails', async () => {
+    const listener = jest.fn();
+    const unsubscribe = onWatchCompletion(listener);
+    pending.mockResolvedValue([workout]);
+    jest.mocked(clearWatchHandoff).mockRejectedValueOnce(new Error('storage temporarily unavailable'));
+    try {
+      await expect(syncWatchRecords()).resolves.toBe('retry');
+      expect(listener).toHaveBeenLastCalledWith(workout, 99);
+      expect(ack).toHaveBeenCalledTimes(1);
+      pending.mockResolvedValue([]);
+      await restart().syncWatchRecords();
+      expect(clearWatchHandoff).toHaveBeenCalledTimes(2);
+      expect(post).toHaveBeenCalledTimes(1);
+      expect(mockFiles.size).toBe(0);
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it('retries cleanup after restart without posting a phone finish again', async () => {
+    const listener = jest.fn();
+    const unsubscribe = onWatchCompletion(listener);
+    pending.mockResolvedValue([]);
+    jest.mocked(clearWatchHandoff).mockRejectedValueOnce(new Error('storage temporarily unavailable'));
+    try {
+      await finishOnPhone(workout);
+      await mockLastReplay;
+      expect(listener).toHaveBeenLastCalledWith(workout, 99);
+      await restart().syncWatchRecords();
+      expect(post).toHaveBeenCalledTimes(1);
+      expect(clearWatchHandoff).toHaveBeenCalledTimes(2);
+      expect([...mockFiles.values()]).toEqual(['99']);
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it('preserves a pending record across account switches without uploading it as the new user', async () => {
+    pending.mockResolvedValue([]);
+    post.mockRejectedValueOnce(new Error('offline'));
+    await finishOnPhone(workout);
+    await expect(mockLastReplay).rejects.toThrow('offline');
+    (getSessionSnapshot as jest.Mock).mockReturnValue({ userId: 8, generation: 2 });
+    await expect(finishOnPhone(workout)).rejects.toThrow();
+    await syncWatchRecords();
+    expect(post).toHaveBeenCalledTimes(1);
+    (getSessionSnapshot as jest.Mock).mockReturnValue({ userId: 7, generation: 3 });
+    await syncWatchRecords();
+    expect(post).toHaveBeenCalledTimes(2);
+    removePhoneFinishes(8);
+    expect(await wasFinishedOnPhone(workout)).toBe(true);
+    removePhoneFinishes(7);
+    expect(await wasFinishedOnPhone(workout)).toBe(false);
+  });
+});
 
 describe.each(['APPLE_WATCH', 'WEAR_OS'] as const)('%s completed route', (source) => {
   const start = {

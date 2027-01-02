@@ -6,6 +6,7 @@ struct WatchDisplaySettingsTests {
     workoutPermissions()
     gpsSpeedAndRecovery()
     startCountdown()
+    finishRequiresOneContinuousHold()
     pendingMetrics()
     defaultsAndIndependentCycling()
     selectionBoundsAndActivePreservation()
@@ -74,6 +75,20 @@ struct WatchDisplaySettingsTests {
       let frame = countdown.frame(at: start + .milliseconds(ms), reduceMotion: false)!
       assert(abs(frame.scale - expected) < 0.0001)
     }
+  }
+  static func finishRequiresOneContinuousHold() {
+    let start = ContinuousClock.now
+    var hold = WatchFinishHold.idle
+    hold.update(inside: true, at: start)
+    hold.update(inside: true, at: start + .seconds(1))
+    assert(hold.remaining(at: start + .milliseconds(2999)) == 1)
+    assert(hold.remaining(at: start + .seconds(3)) == 0)
+    hold.update(inside: false, at: start + .milliseconds(2999))
+    hold.update(inside: true, at: start + .seconds(3))
+    assert(hold.remaining(at: start + .seconds(6)) == nil)
+    hold = .idle
+    hold.update(inside: true, at: start + .seconds(7))
+    assert(hold.remaining(at: start + .seconds(8)) == 2)
   }
   static func phoneRunDisplay() {
     let now = Date(timeIntervalSince1970: 1000)

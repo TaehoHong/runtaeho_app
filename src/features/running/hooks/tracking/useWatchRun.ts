@@ -1,12 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, NativeEventEmitter, Platform } from 'react-native';
+import { Alert, AppState, NativeEventEmitter, Platform } from 'react-native';
 import { randomUUID } from 'expo-crypto';
 import {
   getSessionSnapshot,
   isSessionCurrent,
   useAuthStore,
 } from '~/features/auth/stores/authStore';
-import { onWatchCompletion, watchSyncBridge } from '~/features/watchSync/watchSyncService';
+import { WatchBackup, type WatchReading } from '~/features/watchSync/WatchBackup';
+import { gpsKey } from '~/features/watchSync/watchHandoff';
+import { clearWatchPhoneGps } from '~/features/watchSync/watchPhoneGps';
+import {
+  finishOnPhone,
+  reservePhoneFinish,
+  wasFinishedOnPhone,
+  onWatchCompletion,
+  watchSyncBridge,
+} from '~/features/watchSync/watchSyncService';
 import { RunningState, useAppStore } from '~/stores/app/appStore';
 import { runningService } from '../../api/runningApi';
 import type { Location } from '../../models/Location';
@@ -15,19 +24,8 @@ import { RUN_PREVIEW_MS } from '../../services/LocationService';
 import type { RunningRecord } from '../../models/RunningRecord';
 import type { StartRunning, UseRunningLifecycleReturn } from './types';
 
-interface WatchState {
-  ownerUserId: string;
-  sessionId: string;
-  source: 'APPLE_WATCH' | 'WEAR_OS';
-  state: 'running' | 'paused' | 'finished';
-  startTimestamp: number;
-  updatedAtMs: number;
-  elapsedSec: number;
-  distanceMeters: number;
-  speed?: number;
-  heartRate?: number | undefined;
-  cadence?: number | undefined;
-  calories?: number;
+interface WatchState extends WatchReading {
+  endTimestamp?: number;
   serverId?: number | undefined;
   acceptance?: RunningRecord['acceptanceStatus'];
   locations?: Location[];
@@ -72,7 +70,7 @@ function project(run: WatchState) {
     calorie: calories ?? 0,
     ...(run.state === 'finished'
       ? ({
-          endTimestamp: Math.floor(run.updatedAtMs / 1000),
+          endTimestamp: run.endTimestamp ?? Math.floor(run.updatedAtMs / 1000),
           acceptanceStatus: run.acceptance ?? 'PENDING',
         } as const)
       : {}),
@@ -109,6 +107,38 @@ type Phone = Pick<
 export function useWatchRun(phone: Phone) {
   const [run, setRun] = useState<WatchState | null>(null);
   const current = useRef<WatchState | null>(null);
+  const backup = useRef<WatchBackup | null>(null);
+  const finishing = useRef<string | null>(null);
+  const generation = useRef(0);
+  const identifying = useRef<Promise<void> | null>(null);
+  const present = useCallback((snapshot: WatchState) => {
+    const shown = backup.current?.display(snapshot, Date.now()) ?? snapshot;
+    setRun(shown);
+    const state =
+      shown.state === 'finished'
+        ? RunningState.Finished
+        : shown.state === 'paused'
+          ? RunningState.Paused
+          : RunningState.Running;
+    const store = useAppStore.getState();
+    if (store.runningState !== state) store.setRunningState(state);
+  }, []);
+  const ensureBackup = useCallback(
+    (target: Pick<WatchState, 'sessionId' | 'ownerUserId' | 'source'>) => {
+      if (
+        backup.current?.key.sessionId !== target.sessionId ||
+        backup.current.key.source !== target.source
+      ) {
+        void backup.current?.stop();
+        backup.current = new WatchBackup(gpsKey(target), () => {
+          const latest = current.current;
+          if (latest && latest.state !== 'finished') present(latest);
+        });
+      }
+      return backup.current;
+    },
+    [present],
+  );
   const actions = useRef(phone);
   actions.current = phone;
   const pending = useRef<((message?: Message) => void) | null>(null);
@@ -128,14 +158,23 @@ export function useWatchRun(phone: Phone) {
   const phoneStarting = useRef(false);
   const lastControl = useRef(0);
   const retired = useRef('');
-  const commandTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const commandTimer = useRef<{
+    timer: ReturnType<typeof setTimeout>;
+    action: 'pause' | 'resume' | 'stop';
+    at: number;
+  } | null>(null);
   const clearCommand = useCallback(() => {
-    if (commandTimer.current !== null) clearTimeout(commandTimer.current);
+    if (commandTimer.current !== null) clearTimeout(commandTimer.current.timer);
     commandTimer.current = null;
   }, []);
   const clear = useCallback(() => {
     if (current.current) retired.current = current.current.sessionId;
+    generation.current++;
+    identifying.current = null;
     current.current = null;
+    finishing.current = null;
+    void backup.current?.stop();
+    backup.current = null;
     clearCommand();
     setRun(null);
   }, [clearCommand]);
@@ -154,25 +193,68 @@ export function useWatchRun(phone: Phone) {
           if (previous.state === 'finished' && !next.locations) return;
         }
       }
-      if (previous?.state !== next.state) clearCommand();
+      const controlling = commandTimer.current !== null;
+      if (
+        next.state === 'finished' ||
+        (previous?.state !== next.state && commandTimer.current?.action !== 'stop')
+      )
+        clearCommand();
       current.current = next;
-      setRun(next);
-      useAppStore
-        .getState()
-        .setRunningState(
-          next.state === 'finished'
-            ? RunningState.Finished
-            : next.state === 'paused'
-              ? RunningState.Paused
-              : RunningState.Running,
-        );
+      const capture = ensureBackup(next);
+      capture.receive(next);
+      // Only rejoin the same interrupted workout if the phone is still measuring it.
+      if (
+        next.state === 'paused' &&
+        next.interruptedAtMs &&
+        capture.continuing &&
+        previous?.interruptedAtMs !== next.interruptedAtMs &&
+        !controlling
+      ) {
+        void watchSyncBridge
+          ?.sendRunCommand?.({
+            ownerUserId: next.ownerUserId,
+            sessionId: next.sessionId,
+            action: 'resume',
+            updatedAtMs: Date.now(),
+          })
+          .catch(() => {});
+      }
+      present(next);
       pending.current?.(next);
+    },
+    [clearCommand, ensureBackup, present],
+  );
+
+  const commit = useCallback(
+    async (target: WatchState, at: number) => {
+      const capture = backup.current;
+      if (!capture || finishing.current || capture.key.sessionId !== target.sessionId) return false;
+      const session = getSessionSnapshot();
+      const version = generation.current;
+      finishing.current = target.sessionId;
+      const release = reservePhoneFinish(capture.key);
+      clearCommand();
+      try {
+        const record = await capture.finish(target, at);
+        // A confirmed stop belongs to the authenticated session, even after the screen closes.
+        if (!isSessionCurrent(session)) return false;
+        if (current.current?.sessionId === target.sessionId && current.current.state === 'finished')
+          return false;
+        await finishOnPhone(record);
+        return isSessionCurrent(session);
+      } finally {
+        release();
+        if (version === generation.current) finishing.current = null;
+      }
     },
     [clearCommand],
   );
 
   useEffect(() => {
     if (!watchSyncBridge?.sendRunCommand) return;
+    const foreground = AppState.addEventListener('change', (state) => {
+      if (state === 'active') backup.current?.resumeCapture();
+    });
     const emitter = new NativeEventEmitter(watchSyncBridge);
     const reachable = emitter.addListener('watchRunReachable', () => retryPending.current?.());
     const failed = emitter.addListener('watchRunStartSendFailure', (id: string) =>
@@ -210,13 +292,17 @@ export function useWatchRun(phone: Phone) {
             .catch(() => Alert.alert('러닝 저장 실패', '휴대폰에서 다시 종료해 주세요.'));
         return;
       }
-      if (local.currentRecord || local.isStarting || phoneStarting.current) return;
       if (msg.state === 'ready' || msg.state === 'needsPrepare' || msg.state === 'unavailable') {
         pending.current?.(msg);
         return;
       }
       if (msg.state === 'cancelled') {
         if (msg.sessionId === current.current?.sessionId) {
+          if (current.current.state === 'finished' || finishing.current) return;
+          if (backup.current?.hasSamples) {
+            void commit(current.current, Date.now()).catch(showWatchConnectionAlert);
+            return;
+          }
           clear();
           local.resetRunning();
         }
@@ -233,7 +319,44 @@ export function useWatchRun(phone: Phone) {
         (msg.state === 'finished' && !current.current)
       )
         return;
-      accept(msg);
+      // A delayed watch wake-up or a process restart must not reopen a phone finish.
+      if (finishing.current === msg.sessionId) return;
+      const reading = { ...msg, receivedAtMs: Date.now() };
+      if (msg.sessionId === current.current?.sessionId && current.current.state !== 'finished') {
+        accept(reading);
+        return;
+      }
+      const version = generation.current;
+      const lookup = wasFinishedOnPhone(gpsKey(msg))
+        .then((settled) => {
+          if (version !== generation.current || !isSessionCurrent(session)) return;
+          if (settled) {
+            if (msg.state !== 'finished')
+              void watchSyncBridge
+                ?.sendRunCommand?.({
+                  ownerUserId: msg.ownerUserId,
+                  sessionId: msg.sessionId,
+                  action: 'stop',
+                  updatedAtMs: Date.now(),
+                })
+                .catch(() => {});
+            return;
+          }
+          if (
+            !actions.current.currentRecord &&
+            !actions.current.isStarting &&
+            !phoneStarting.current &&
+            finishing.current !== msg.sessionId
+          )
+            accept(reading);
+        })
+        .catch(() => {
+          console.warn('[WatchSync] Could not check the phone finish receipt');
+        })
+        .finally(() => {
+          if (identifying.current === lookup) identifying.current = null;
+        });
+      identifying.current = lookup;
     });
     const unsubscribe = onWatchCompletion((record, serverId) => {
       const previous = current.current;
@@ -257,6 +380,7 @@ export function useWatchRun(phone: Phone) {
         serverId,
         locations,
         updatedAtMs: Math.max(previous.updatedAtMs, record.endTimestamp * 1000),
+        endTimestamp: record.endTimestamp,
         elapsedSec: record.durationSec,
         distanceMeters: record.distance,
         calories: record.calorie,
@@ -290,6 +414,10 @@ export function useWatchRun(phone: Phone) {
       }
     });
     return () => {
+      generation.current += 1;
+      foreground.remove();
+      void backup.current?.stop();
+      backup.current = null;
       subscription.remove();
       reachable.remove();
       failed.remove();
@@ -299,7 +427,7 @@ export function useWatchRun(phone: Phone) {
       clearCommand();
       current.current = null;
     };
-  }, [accept, clear, clearCommand]);
+  }, [accept, clear, clearCommand, commit]);
 
   const start: StartRunning = async (requested, startCountdown) => {
     const tapMs = Date.now();
@@ -318,6 +446,10 @@ export function useWatchRun(phone: Phone) {
     }
     const ownerUserId = String(session.userId);
     const valid = () => isSessionCurrent(session) && (!requested || requested());
+    let countdown: Promise<void> | undefined;
+    const source = Platform.OS === 'ios' ? 'APPLE_WATCH' : 'WEAR_OS';
+    const target = { sessionId, ownerUserId, source } as const;
+    let sentAt = 0;
     setWaiting(true);
     try {
       // A delayed prepare can never start an exercise. Only commit while this request is live.
@@ -347,7 +479,7 @@ export function useWatchRun(phone: Phone) {
           clearTimeout(timeout);
           pending.current = null;
           retryPending.current = null;
-          if (phase !== 'discovery' && (cancel || (value && value.sessionId !== sessionId)))
+          if (phase !== 'discovery' && (cancel || value?.sessionId !== sessionId))
             void send('cancel');
           if (cancel || !valid())
             reject(new RunningStartError('cancelled', 'Watch start cancelled'));
@@ -355,8 +487,7 @@ export function useWatchRun(phone: Phone) {
         };
         const unavailable = () => {
           if (pending.current !== receive) return;
-          if (valid()) showWatchConnectionAlert();
-          finish(null, true);
+          finish(null);
         };
         let retriedFailure = false;
         const retryStart = (launch = false) => {
@@ -366,7 +497,8 @@ export function useWatchRun(phone: Phone) {
             void send('prepare', launch);
             return;
           }
-          void send('start', launch).then((sent) => {
+          void send('start', launch).then(async (sent) => {
+            if (!sent && identifying.current) await identifying.current;
             if (!sent && pending.current === receive) retryPending.current?.(sessionId);
           });
         };
@@ -375,9 +507,24 @@ export function useWatchRun(phone: Phone) {
           if (!valid()) return finish(null, true);
           phase = 'start';
           setStartSent(true);
+          sentAt = Date.now();
+          ensureBackup(target).capture(sentAt);
           timeout = setTimeout(() => {
-            if (valid()) Alert.alert('워치 연결 확인', '워치에서 러닝이 시작됐는지 확인해 주세요.');
-            finish(null, true);
+            if (!valid()) return finish(null, true);
+            // The watch may already be running. Use the same ID until it reports back.
+            if (!backup.current?.available) {
+              showWatchConnectionAlert();
+              return finish(null, true);
+            }
+            accept({
+              ...target,
+              state: 'running',
+              startTimestamp: Math.floor(sentAt / 1000),
+              updatedAtMs: sentAt,
+              elapsedSec: 0,
+              distanceMeters: 0,
+              distanceMeasured: false,
+            });
           }, WATCH_START_MS);
           retry = setInterval(retryStart, WATCH_RETRY_MS);
           retryStart();
@@ -385,7 +532,8 @@ export function useWatchRun(phone: Phone) {
         const countOnce = () => {
           if (countdownStarted || !startCountdown || pending.current !== receive) return;
           countdownStarted = true;
-          void startCountdown().then(
+          countdown = startCountdown();
+          void countdown.then(
             () => {
               countdownDone = true;
               startWatch();
@@ -398,7 +546,7 @@ export function useWatchRun(phone: Phone) {
           if ('source' in msg) return finish(msg);
           if (msg.sessionId !== sessionId || msg.updatedAtMs < lastReplyMs) return;
           lastReplyMs = msg.updatedAtMs;
-          if (msg.state === 'cancelled' || (msg.state === 'unavailable' && phase !== 'start'))
+          if (msg.state === 'cancelled' || (msg.state === 'unavailable' && !sentAt))
             return unavailable();
           // A restarted watch can lose its preparation. Keep the original start deadline.
           if (msg.state === 'needsPrepare' && phase === 'start') {
@@ -420,8 +568,7 @@ export function useWatchRun(phone: Phone) {
         };
         pending.current = receive;
         let timeout = setTimeout(unavailable, WATCH_PREPARE_MS);
-        // Include discovery in the prepare deadline. Older command bridges can still reach a
-        // watch, but only an explicit negative discovery result may select the phone.
+        // A missing prepare reply can safely select the phone. No start has been committed.
         // A fresh positive result can start preparation. Absence must be confirmed at tap.
         const paired = Date.now() < pairedUntil.current;
         pairedUntil.current = 0;
@@ -473,12 +620,24 @@ export function useWatchRun(phone: Phone) {
         void prepare();
       });
       // A live workout can arrive between a negative lookup and this continuation.
+      if (!selected && identifying.current) await identifying.current;
       const watchRun = current.current ?? selected;
       if (watchRun) return project(watchRun).currentRecord;
       if (!valid()) throw new RunningStartError('cancelled', 'Watch start cancelled');
       phoneStarting.current = true;
-      return await phone.startRunning(requested, startCountdown);
+      if (sentAt) {
+        await backup.current?.stop();
+        backup.current = null;
+        await clearWatchPhoneGps(gpsKey(target));
+      }
+      if (countdown) await countdown;
+      if (!valid()) throw new RunningStartError('cancelled', 'Watch start cancelled');
+      return await phone.startRunning(requested, countdown ? undefined : startCountdown);
     } finally {
+      if (!current.current && backup.current?.key.sessionId === sessionId) {
+        void backup.current.stop();
+        backup.current = null;
+      }
       phoneStarting.current = false;
       setStartSent(false);
       setWaiting(false);
@@ -486,31 +645,65 @@ export function useWatchRun(phone: Phone) {
   };
   const control = async (action: 'pause' | 'resume' | 'stop') => {
     const target = current.current;
+    const capture = backup.current;
+    const at = Date.now();
     if (
       !target ||
+      !capture ||
       target.state === 'finished' ||
-      (action === 'pause' && target.state !== 'running') ||
-      (action === 'resume' && target.state !== 'paused') ||
-      commandTimer.current !== null ||
+      finishing.current ||
       String(getSessionSnapshot().userId) !== target.ownerUserId
     )
       return;
-    const failed = () => {
-      if (commandTimer.current !== timer) return;
+    const pendingCommand = commandTimer.current;
+    if (pendingCommand) {
+      if (action !== 'stop' || pendingCommand.action === 'stop') return;
       clearCommand();
-      showWatchConnectionAlert();
+      if (capture.available && capture.disconnected(target, at))
+        capture.control(pendingCommand.action, target, pendingCommand.at);
+    }
+    const state = capture.display(target, at).state;
+    if ((action === 'pause' && state !== 'running') || (action === 'resume' && state !== 'paused'))
+      return;
+    const fallback = async () => {
+      if (current.current?.sessionId !== target.sessionId || current.current.state === 'finished')
+        return false;
+      // A final snapshot can land between the tap and a failed transport reply.
+      const latest = current.current;
+      if (action === 'stop')
+        return commit((latest.receivedAtMs ?? latest.updatedAtMs) <= at ? latest : target, at);
+      if (!capture.available) {
+        showWatchConnectionAlert();
+        return false;
+      }
+      capture.control(action, latest, at);
+      present(latest);
+      return true;
     };
-    const timer = setTimeout(failed, 5000);
-    commandTimer.current = timer;
-    const sent = await watchSyncBridge
-      ?.sendRunCommand?.({
-        sessionId: target.sessionId,
-        ownerUserId: target.ownerUserId,
-        action,
-        updatedAtMs: Date.now(),
-      })
-      .catch(() => false);
-    if (!sent) failed();
+    const send = () =>
+      watchSyncBridge
+        ?.sendRunCommand?.({
+          sessionId: target.sessionId,
+          ownerUserId: target.ownerUserId,
+          action,
+          updatedAtMs: at,
+        })
+        .catch(() => false);
+    if (capture.disconnected(target, at) && (capture.available || action === 'stop')) {
+      if (await fallback()) void send();
+      return;
+    }
+    const timer = setTimeout(() => {
+      if (commandTimer.current?.timer !== timer) return;
+      clearCommand();
+      void fallback().catch(showWatchConnectionAlert);
+    }, 5000);
+    commandTimer.current = { timer, action, at };
+    const sent = await send();
+    if (!sent && commandTimer.current?.timer === timer) {
+      clearCommand();
+      await fallback();
+    }
   };
   return {
     values: run && project(run),

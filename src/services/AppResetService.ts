@@ -20,11 +20,19 @@ import { useLeagueCheckStore } from '~/stores/league/leagueCheckStore';
 import { clearUserContext } from '~/config/sentry';
 import { tokenStorage } from '~/utils/storage';
 import { detachPushRegistration } from '~/features/notifications/services/pushRegistration';
+import {
+  isWatchPhoneGpsPage,
+  purgeWatchPhoneGps,
+  stopActiveWatchPhoneGps,
+} from '~/features/watchSync/watchPhoneGps';
+import { removePhoneFinishes } from '~/features/watchSync/watchPhoneFinish';
 
 const healthProgressKey = /^@healthSync(?:Cursor|Deferred):v1:(?:android|ios):(\d+)$/;
 
 /** A late DELETE can complete after logout or a new login. Never reset that newer session. */
 export async function removeWithdrawnUserData(userId: number): Promise<void> {
+  await purgeWatchPhoneGps(userId);
+  removePhoneFinishes(userId);
   const keys = await AsyncStorage.getAllKeys();
   const healthKeys = keys.filter((key) => healthProgressKey.exec(key)?.[1] === String(userId));
   if (healthKeys.length) await AsyncStorage.multiRemove(healthKeys);
@@ -79,6 +87,7 @@ export const resetAllAppData = (
         } catch {
           console.warn('[AppReset] Google sign-out failed');
         }
+        await stopActiveWatchPhoneGps();
         if (cleanupReason === 'auth-expired') {
           await AsyncStorage.multiRemove(['auth-storage', 'user-storage', 'backgroundEnterTime']);
         }
@@ -89,6 +98,7 @@ export const resetAllAppData = (
             (key) =>
               !RUNNING_QUEUE_KEYS.includes(key) &&
               !ACTIVITY_LOG_QUEUE_KEYS.includes(key) &&
+              !isWatchPhoneGpsPage(key) &&
               !healthProgressKey.test(key),
           );
           if (disposable.length) await AsyncStorage.multiRemove(disposable);

@@ -22,6 +22,90 @@ struct RunCheckpoint: Codable {
   var lastCadenceSampleTime: Int64?
   var activeSince: Date?
   var activeSeconds: Double = 0
+  var lastMeasuredAt: Date?
+  private(set) var interruptedAtMs: Int64?
+  private(set) var interruptedFinishMs: Int64?
+  private(set) var recoveryGaps: [RecoveryGap]?
+  struct RecoveryGap: Codable {
+    let startMs: Int64
+    let endMs: Int64
+  }
+  // HealthKit restarts cumulative statistics at zero after a power cycle.
+  private(set) var workoutBase: WorkoutBase?
+  struct WorkoutBase: Codable {
+    let start: Date
+    let seconds: TimeInterval
+    let distance: Int
+    let calorie: Int
+    let heartRate: Int
+  }
+  func canResume(owner: Int64?) -> Bool {
+    ownerUserId == owner && ownerUserId > 0 && endTimestamp == 0 && activeSince == nil
+  }
+  func matchesWorkout(start: Date) -> Bool {
+    if let workoutBase { return abs(workoutBase.start.timeIntervalSince(start)) < 0.001 }
+    return Int(start.timeIntervalSince1970) == startTimestamp
+  }
+  mutating func reattachWorkout(start: Date, owner: Int64) -> Bool {
+    guard canResume(owner: owner), matchesWorkout(start: start) else { return false }
+    // HealthKit kept measuring through an app restart, even if the session is paused now.
+    interruptedAtMs = nil
+    return true
+  }
+  mutating func interrupt(at date: Date) {
+    guard activeSince != nil, endTimestamp == 0 else { return }
+    pause(at: date)
+    interruptedAtMs = Int64(date.timeIntervalSince1970 * 1000)
+  }
+  mutating func beginWorkout(at date: Date, owner: Int64) -> Bool {
+    guard canResume(owner: owner), date >= (lastMeasuredAt ?? Date(timeIntervalSince1970: Double(startTimestamp))) else { return false }
+    if let startMs = interruptedAtMs {
+      let endMs = Int64(date.timeIntervalSince1970 * 1000)
+      guard endMs >= startMs else { return false }
+      if endMs > startMs { recoveryGaps = (recoveryGaps ?? []) + [RecoveryGap(startMs: startMs, endMs: endMs)] }
+      interruptedAtMs = nil
+    }
+    workoutBase = WorkoutBase(start: date, seconds: activeSeconds, distance: distance, calorie: calorie, heartRate: heartRate)
+    activeSince = date
+    return true
+  }
+  mutating func end(at measuredEnd: Date, requestedAt: Date) {
+    guard endTimestamp == 0 else { return }
+    pause(at: measuredEnd)
+    endTimestamp = Int(measuredEnd.timeIntervalSince1970)
+    if let start = interruptedAtMs {
+      let finish = Int64(requestedAt.timeIntervalSince1970 * 1000)
+      if finish >= start { interruptedFinishMs = finish }
+    }
+  }
+  // WatchConnectivity accepts property lists, while the outbox uses the same fields via Codable.
+  var liveRecoveryFields: [String: Any] {
+    var fields: [String: Any] = [:]
+    if distanceMeasured != true { fields["distanceMeasured"] = false }
+    if let interruptedAtMs { fields["interruptedAtMs"] = interruptedAtMs }
+    if let interruptedFinishMs { fields["interruptedFinishMs"] = interruptedFinishMs }
+    if let recoveryGaps { fields["recoveryGaps"] = recoveryGaps.map { ["startMs": $0.startMs, "endMs": $0.endMs] } }
+    return fields
+  }
+  mutating func setWorkoutElapsed(_ seconds: TimeInterval, at date: Date) {
+    guard seconds.isFinite && seconds >= 0 else { return }
+    let elapsed = (workoutBase?.seconds ?? 0) + seconds
+    guard elapsed > activeSeconds else { return }
+    activeSeconds = elapsed
+    lastMeasuredAt = date
+    durationSec = Int(activeSeconds)
+  }
+  mutating func setWorkoutDistance(_ meters: Double) {
+    guard meters.isFinite && meters >= 0 else { return }
+    distance = max(distance, (workoutBase?.distance ?? 0) + Int(meters.rounded()))
+    distanceMeasured = true
+  }
+  mutating func setWorkoutHeartRate(_ bpm: Double, seconds: TimeInterval) {
+    guard bpm.isFinite, bpm > 0, seconds.isFinite, seconds > 0 else { return }
+    let previous = workoutBase?.heartRate ?? 0
+    let priorSeconds = previous > 0 ? workoutBase?.seconds ?? 0 : 0
+    heartRate = min(255, Int((Double(previous) * priorSeconds + bpm * seconds) / (priorSeconds + seconds)))
+  }
   struct Point: Codable {
     var latitude: Double; var longitude: Double; var timestampMs: Int64
     var speed: Double; var altitude: Double; var accuracy: Double?
@@ -53,7 +137,8 @@ struct RunCheckpoint: Codable {
     let meters = distance - (segmentDistance ?? 0), end = Int(date.timeIntervalSince1970)
     guard meters >= 0, seconds >= 0, force || seconds >= 10 else { return }
     if seconds == 0 {
-      if !segments.isEmpty { segments[segments.count - 1].distance += meters; segments[segments.count - 1].endTimestamp = end }
+      guard !segments.isEmpty else { return }
+      segments[segments.count - 1].distance += meters; segments[segments.count - 1].endTimestamp = end
     } else {
       let samples = segmentSamples ?? []
       func average(_ read: (SensorSample) -> Double?) -> Int {
@@ -75,7 +160,10 @@ struct RunCheckpoint: Codable {
     let data = try Data(contentsOf: file)
     do {
       var saved = try JSONDecoder().decode(Self.self, from: data)
-      saved.activeSince = nil
+      if let interruptedAt = saved.activeSince {
+        saved.interrupt(at: interruptedAt)
+        saved.captureSegment(at: interruptedAt, force: true)
+      }
       return saved
     } catch {
       let archive = file.deletingLastPathComponent().appendingPathComponent(UUID().uuidString + ".unreadable")
@@ -115,6 +203,42 @@ struct RunCheckpoint: Codable {
     return true
   }
   enum CompletionError: Error { case distanceUnavailable, invalidTimeline }
+  static func completedOwner(_ file: URL, id: String) throws -> Int64? {
+    guard UUID(uuidString: id) != nil, let saved = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any],
+          saved["source"] as? String == "APPLE_WATCH", saved["sessionId"] as? String == id,
+          let owner = saved["ownerUserId"] as? Int64, owner > 0 else { return nil }
+    return owner
+  }
+  func stageCompletion(replacing checkpoint: URL) throws -> CompletionError? {
+    guard UUID(uuidString: sessionId) != nil, source == "APPLE_WATCH", ownerUserId > 0 else { throw CocoaError(.fileReadCorruptFile) }
+    let directory = checkpoint.deletingLastPathComponent()
+    let completed = directory.appendingPathComponent(sessionId + ".json")
+    var issue: CompletionError?
+    do {
+      if FileManager.default.fileExists(atPath: completed.path) {
+        // A restart between the two file operations must preserve the final builder totals.
+        guard try Self.completedOwner(completed, id: sessionId) == ownerUserId else { throw CocoaError(.fileWriteFileExists) }
+      } else {
+        try completedData().write(to: completed, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+      }
+    } catch let error as CompletionError {
+      issue = error
+      let reason = error == .distanceUnavailable ? "unmeasured" : "invalidtimeline"
+      try JSONEncoder().encode(self).write(to: directory.appendingPathComponent(sessionId + "." + reason),
+                                          options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+    try FileManager.default.removeItem(at: checkpoint)
+    return issue
+  }
+  static func acknowledge(_ receipt: [String: Any], in directory: URL) throws {
+    guard let id = receipt["sessionId"] as? String, UUID(uuidString: id) != nil,
+          receipt["source"] as? String == "APPLE_WATCH", let owner = receipt["ownerUserId"] as? String,
+          let server = receipt["runningRecordId"] as? String, (Int64(server) ?? 0) > 0 else { return }
+    let url = directory.appendingPathComponent(id.lowercased() + ".json")
+    guard FileManager.default.fileExists(atPath: url.path), let saved = try completedOwner(url, id: id),
+          String(saved) == owner else { return }
+    try FileManager.default.removeItem(at: url)
+  }
   func completedData() throws -> Data {
     guard distanceMeasured == true else { throw CompletionError.distanceUnavailable }
     var completed = self
@@ -124,6 +248,8 @@ struct RunCheckpoint: Codable {
     object.removeValue(forKey: "distanceMeasured")
     object.removeValue(forKey: "activeSeconds")
     object.removeValue(forKey: "activeSince")
+    object.removeValue(forKey: "lastMeasuredAt")
+    object.removeValue(forKey: "workoutBase")
     for key in ["segmentDistance", "segmentDuration", "segmentSamples", "lastHeartSampleTime", "lastCadenceSampleTime"] { object.removeValue(forKey: key) }
     object["gpsPoints"] = gpsPoints.map { point -> [String: Any] in
       ["latitude": point.latitude, "longitude": point.longitude, "timestampMs": point.timestampMs,
@@ -162,10 +288,28 @@ struct RunCheckpoint: Codable {
     items = aligned
   }
   mutating func pause(at now: Date) {
-    if let since = activeSince { activeSeconds += max(0, now.timeIntervalSince(since)) }
+    if let since = activeSince {
+      activeSeconds += max(0, now.timeIntervalSince(since))
+      lastMeasuredAt = now
+    }
     activeSince = nil
     durationSec = Int(activeSeconds)
   }
   func elapsed(at now: Date) -> Int { Int(activeSeconds + (activeSince.map { max(0, now.timeIntervalSince($0)) } ?? 0)) }
+}
+
+// Completed files are immutable until acknowledged. Cache only their owners between retries.
+struct PendingWatchTransfers {
+  private var owners: [String: Int64] = [:]
+  mutating func canSend(_ file: URL, owner: Int64?) -> Bool {
+    guard let owner, owner > 0 else { return false }
+    let id = file.deletingPathExtension().lastPathComponent
+    if owners[id] == nil {
+      do { owners[id] = try RunCheckpoint.completedOwner(file, id: id) ?? 0 }
+      catch { return false }
+    }
+    return owners[id] == owner
+  }
+  mutating func forget(_ id: String) { owners[id] = nil }
 }
 

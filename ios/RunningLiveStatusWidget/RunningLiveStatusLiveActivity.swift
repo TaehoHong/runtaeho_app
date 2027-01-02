@@ -88,10 +88,9 @@ private struct RunningLiveStatusActions: View {
         }
       }
 
-      Button(intent: StopRunningIntent(recordId: recordId)) {
-        Text("종료")
+      Button(intent: OpenRunningIntent(recordId: recordId)) {
+        Text("러닝 열기")
       }
-      .tint(.red)
     }
   }
 }

@@ -160,6 +160,8 @@ export const useRunningViewModel = (isCharacterReady: boolean = false) => {
     pauseRunning: pauseRunningWithLiveStatus,
     resumeRunning: resumeRunningWithLiveStatus,
     endRunning: endRunningWithLiveStatus,
+    finishRestoredRun,
+    dismissRestoredRun,
     resetRunning: resetLiveStatus,
   } = useRunningLiveStatus({
     runningState: endRejection ? RunningState.Stopped : runningState,
@@ -298,6 +300,8 @@ export const useRunningViewModel = (isCharacterReady: boolean = false) => {
     pauseRunning: pauseRunningWithLiveStatus,
     resumeRunning: resumeRunningWithLiveStatus,
     endRunning: endRunningWithLiveStatus,
+    finishRestoredRun,
+    dismissRestoredRun,
     updateCurrentRecord,
     resetRunning,
 

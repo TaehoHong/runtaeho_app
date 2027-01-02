@@ -31,7 +31,15 @@
 
 측정·파일 저장/복구는 `RunRecorder`, 체크포인트 모델은 `RunCheckpoint`, 표시 설정은 `WatchDisplaySettings`의 현재 구조를 따른다. `RunCheckpoint`의 원본 식별자·소유자·측정 값과 `WatchDisplaySettings`의 표시 상태를 구분한다. 폰과 서버로 이어지는 계약은 동기화 원본에서 확인한다. 독립 워치 빌드는 Xcode 프로젝트, 폰 참조 관계는 폰 프로젝트가 소유한다. 기본 폰 타깃에는 Watch 빌드 의존성과 포함 단계가 없다. [배포 스크립트](../../scripts/deploy-store.sh)가 개발용 IPA에만 WatchDevelopment를 포함하고 [서명 도구](../../scripts/sign-ios.py)가 검증한다.
 
-[RunCheckpoint](../RunTaehoWatch/RunCheckpoint.swift)는 복구한 운동을 일시정지 상태로 열고 재개 전에 측정한 좌표를 제외한다. 저장 폴더 목록을 읽지 못하거나 `active.json`이 남아 있으면 새 운동을 시작하지 않는다. 파일을 읽었으나 디코딩에 실패한 경우에만 원본을 `.unreadable`로 옮긴다.
+[RunCheckpoint](../RunTaehoWatch/RunCheckpoint.swift)는 복구한 운동을 마지막 저장 시점에 일시정지하고 구간을 닫는다. 원래 계정은 워치 또는 연결된 폰에서 재개하거나 종료할 수 있다. 재개하면 새 HealthKit 세션의 거리·활동 시간·칼로리를 기존 누적값에 더하고, 운동 ID·시작 시각·구간·경로를 보존한다. 재부팅 공백과 재개 전 좌표는 제외한다. 앱만 중단되어 HealthKit이 [활성 운동을 반환](https://developer.apple.com/documentation/healthkit/hkhealthstore/recoveractiveworkoutsession(completion:))하면 운동 시각을 대조해 해당 세션에 다시 연결한다.
+
+일시정지 상태로 다시 연결된 HealthKit 운동의 누적 활동 시간이 늘었다면 `setWorkoutElapsed`가 확인 시각도 함께 저장한다. 다시 재부팅한 뒤 재개 없이 종료해도 해당 시각까지의 측정값을 보존한다.
+
+저장 폴더 목록을 읽지 못하거나 `active.json`이 남아 있으면 새 운동을 시작하지 않는다. 파일을 읽었으나 디코딩에 실패한 경우에만 원본을 `.unreadable`로 옮긴다. 종료 시각이 저장된 체크포인트는 재실행 때 완료 파일로 옮기며, 같은 운동의 완료 파일이 이미 있으면 보존한다. `PendingWatchTransfers`는 불변 완료 파일의 소유자를 캐시한다. 워치 계정과 연결된 폰이 보낸 계정이 모두 원본과 일치할 때만 파일을 보내고, 소유자가 바뀌면 전송 대기를 취소하고 원본은 보존한다. [RunCheckpoint.acknowledge](../RunTaehoWatch/RunCheckpoint.swift)는 서버 기록 ID가 양수이고 소유자·운동 ID·출처가 일치할 때만 해당 완료 파일을 지운다.
+
+[폰 보충 구간](../README.md#phone-coverage-after-a-watch-interruption)은 `RunCheckpoint`가 관리한다. 실측 도중 워치 운동이 끊기면 `interruptedAtMs`를 보낸다. 재개하면 `recoveryGaps`에 기간을 추가하고, 재개 없이 종료하면 실측 종료 시각과 별도로 `interruptedFinishMs`를 남긴다. 실시간 응답과 완료 파일 양쪽에서 같은 밀리초 값을 쓴다. 수동 일시정지·연결 끊김·동일한 HealthKit 세션 복구는 보충 구간을 만들지 않는다. `RunRecorder`는 복구 중 수신한 종료 요청의 소유자와 세션을 다시 대조하고 처리한다.
+
+[WatchFinishButton](../RunTaehoWatch/RunTaehoWatchApp.swift)은 워치 자체 운동과 폰 제어에 동일하게 적용한다. 종료 버튼에서 손을 떼거나 밖으로 움직이거나 앱이 비활성화되면 대기를 취소한다. [WatchFinishHold](../RunTaehoWatch/WatchDisplaySettings.swift)는 연속으로 3초간 누른 경우에만 종료를 허용한다.
 
 `RunRecorder`는 워치 홈이 활성화되고 로그인·건강·위치 권한이 이미 확인된 경우에만 최대 10초 동안 위치를 예열한다. 홈에서는 권한 창을 띄우지 않는다. 운동을 시작하면 같은 위치 구독을 이어받고, 홈 이탈·계정 변경·만료 시 사용하지 않은 구독을 종료한다. 직접 시작과 폰 요청 모두 HealthKit과 위치를 함께 준비하며, 경로와 시간의 기준은 실제 HealthKit 시작 시각이다. 확인이 늦어져도 이 시각 이후의 좌표만 보존한다.
 

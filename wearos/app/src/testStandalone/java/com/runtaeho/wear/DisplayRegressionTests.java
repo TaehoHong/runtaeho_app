@@ -20,6 +20,18 @@ public final class DisplayRegressionTests {
             check(countdown.digit(1000) == 2 && countdown.digit(1999) == 2, "second boundary switches to two");
             check(countdown.digit(2000) == 1 && countdown.digit(2999) == 1, "one stays until the last millisecond");
             check(countdown.digit(3000) == 0 && countdown.digit(4100) == 0, "completion includes delayed frames");
+            FinishHold hold = new FinishHold();
+            hold.begin("first", 2000);
+            check(hold.advance("first", 4999) == 1, "a short press still has time left");
+            hold.cancel();
+            check(hold.advance("first", 5100) == null, "release or loss of focus cancels the hold");
+            hold.begin("first", 6000);
+            check(hold.advance("second", 9000) == null, "a different run cannot inherit an end gesture");
+            hold.begin("second", 10000);
+            check(hold.advance("second", 10000) == 3 && hold.advance("second", 11000) == 2 &&
+                hold.advance("second", 12999) == 1, "each press needs its own three complete seconds");
+            check(hold.advance("second", 13000) == 0 && hold.advance("second", 13100) == null,
+                "one completion after exactly three consecutive seconds");
             check(countdown.scale(0, true) == 1.12f && countdown.scale(1000, true) == 1.12f,
                 "each new digit begins enlarged");
             check(countdown.scale(230, true) == 1f && countdown.scale(1860, true) == 1f &&

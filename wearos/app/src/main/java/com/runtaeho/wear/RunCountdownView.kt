@@ -7,6 +7,29 @@ import android.graphics.*
 import android.os.SystemClock
 import android.view.View
 
+/** Reuse the three countdown digits without carrying a hold across sessions or interruptions. */
+internal class FinishHold {
+    private var session: String? = null
+    private var startedAt = 0L
+
+    fun begin(id: String, now: Long) {
+        session = id
+        startedAt = now
+    }
+
+    fun cancel() { session = null }
+
+    fun advance(id: String?, now: Long): Int? {
+        if (session == null || session != id) {
+            cancel()
+            return null
+        }
+        val remaining = RunCountdown.digit(now - startedAt)
+        if (remaining == 0) cancel()
+        return remaining
+    }
+}
+
 internal object RunCountdown {
     fun digit(elapsedMs: Long) = (3L - elapsedMs / 1000).coerceAtLeast(0).toInt()
 
